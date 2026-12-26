@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 19 - Distributed Training | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 19 of 60 — Week 3: Training Fundamentals</div>
+<h1>Distributed Training</h1>
+<div class="subtitle">FSDP, DeepSpeed ZeRO, and the Art of Training Across Multiple GPUs</div>
+<div class="progress-bar"><div class="progress-fill" style="width:32%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>A single GPU can't train (or even hold) a 70B parameter model. Distributed training splits work across multiple GPUs — but HOW you split matters enormously. Today we cover the three parallelism strategies (Data, Tensor, Pipeline), the revolutionary ZeRO optimizer (which makes Data Parallel memory-efficient), FSDP (PyTorch's native ZeRO), and DeepSpeed (Microsoft's training framework). By the end, you'll understand exactly how companies train 70B-405B parameter models across hundreds of GPUs.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why Backend Engineers Need Distributed Training Knowledge</h4>
+<ul>
+<li><strong>Infrastructure planning:</strong> How many GPUs, what interconnect, which framework? These decisions cost $10K-$1M+ in compute.</li>
+<li><strong>Fine-tuning at scale:</strong> Even fine-tuning 70B models requires multi-GPU setups. You'll configure FSDP/DeepSpeed regularly.</li>
+<li><strong>Debugging training failures:</strong> Distributed training introduces new failure modes (NCCL timeouts, OOM on specific ranks, gradient desync). Understanding the architecture helps debug.</li>
+<li><strong>Performance optimization:</strong> Is your training bottlenecked by compute or communication? The answer determines the fix.</li>
+<li><strong>Cost optimization:</strong> Choosing the right parallelism strategy can 2× throughput at the same GPU cost.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>📚 Writing a Book Analogy — Three Parallelism Strategies</h4>
+<p><strong>Data Parallelism (DP):</strong> You have 8 identical copies of yourself. Each reads a different chapter of the source material, writes notes independently. At the end of each hour, you all compare notes and merge them. Everyone has the FULL book knowledge; you just read different parts of the source faster.</p>
+<p><strong>Tensor Parallelism (TP):</strong> You split each PAGE across 8 writers. Writer 1 handles the first paragraph, Writer 2 the second, etc. Requires constant communication (every page = every layer). Works great when writers sit next to each other (same node, NVLink). Terrible over phone (across nodes).</p>
+<p><strong>Pipeline Parallelism (PP):</strong> Writer 1 writes Chapter 1, passes it to Writer 2 who writes Chapter 2, etc. Like an assembly line — each writer handles sequential layers of the model. Simple communication (pass intermediate results forward) but creates "bubbles" (idle time while waiting for your turn).</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Data Parallelism (DDP)</h3><span class="chevron">▼</span></div>
+<p class="summary">Each GPU has a full copy of the model, processes different data batches, synchronizes gradients</p>
+<div class="details">
+<p><strong>How it works:</strong></p>
+<p>1. Replicate the entire model on each GPU (N copies for N GPUs)</p>
+<p>2. Split each batch into N mini-batches, one per GPU</p>
+<p>3. Each GPU does forward + backward independently</p>
+<p>4. All-Reduce: average all gradients across N GPUs</p>
+<p>5. Each GPU updates its local model with the averaged gradient</p>
+<p>Result: equivalent to training with batch_size × N, but N× faster.</p>
+<p><strong>PyTorch DDP (DistributedDataParallel):</strong></p>
+<p>• Overlaps communication with computation (sends gradients for layer L while computing layer L-1)</p>
+<p>• Near-linear scaling up to 8 GPUs (with NVLink) and good scaling to 64+ GPUs (with InfiniBand)</p>
+<p><strong>Limitation:</strong> Each GPU needs enough memory for the FULL model + optimizer + gradients + activations. For a 7B model with Adam: ~100 GB per GPU. Doesn't fit on 80GB GPUs! This is the problem ZeRO/FSDP solves.</p>
+<p><strong>When to use:</strong> Model fits on a single GPU. You just want to train faster / use larger effective batch size. Simplest to set up.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>ZeRO — Zero Redundancy Optimizer</h3><span class="chevron">▼</span></div>
+<p class="summary">The breakthrough that makes Data Parallelism memory-efficient by sharding optimizer states</p>
+<div class="details">
+<p><strong>The insight:</strong> In standard DDP, every GPU stores a FULL copy of: parameters + gradients + optimizer states. That's 3× redundancy! ZeRO eliminates this redundancy by SHARDING (distributing) these across GPUs.</p>
+<p><strong>ZeRO Stage 1 — Shard Optimizer States:</strong></p>
+<p>• Each GPU only stores 1/N of the optimizer states (Adam m + v)</p>
+<p>• Memory savings: ~4× reduction in optimizer memory (from 56GB to 14GB for 7B model on 4 GPUs)</p>
+<p>• Communication: same as DDP (all-reduce gradients)</p>
+<p><strong>ZeRO Stage 2 — Shard Optimizer + Gradients:</strong></p>
+<p>• Each GPU only stores 1/N of gradients AND optimizer states</p>
+<p>• Memory savings: ~8× reduction vs naive DDP</p>
+<p>• Communication: reduce-scatter gradients (slightly different pattern, same volume)</p>
+<p><strong>ZeRO Stage 3 — Shard Everything:</strong></p>
+<p>• Each GPU only stores 1/N of parameters + gradients + optimizer states</p>
+<p>• Memory per GPU: total_memory / N (scales perfectly with GPU count!)</p>
+<p>• Communication: all-gather parameters before forward/backward (more communication)</p>
+<p>• Trade: more communication for less memory. Worth it when model doesn't fit otherwise.</p>
+<p><strong>Result:</strong> Train a 70B model on 8× 80GB GPUs (total 640GB) — each GPU only holds 1/8 of everything. ZeRO Stage 3 makes this work!</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>FSDP — Fully Sharded Data Parallel</h3><span class="chevron">▼</span></div>
+<p class="summary">PyTorch's native implementation of ZeRO Stage 3 — the recommended approach</p>
+<div class="details">
+<p><strong>What FSDP is:</strong> PyTorch's native equivalent of DeepSpeed ZeRO Stage 3. Shards parameters, gradients, and optimizer states across all GPUs. Now the recommended approach for distributed training in PyTorch.</p>
+<p><strong>How FSDP works:</strong></p>
+<p>1. Model is divided into "FSDP units" (usually one transformer layer = one unit)</p>
+<p>2. Parameters of each unit are sharded across GPUs (each GPU holds 1/N)</p>
+<p>3. Before forward pass of a unit: all-gather its full parameters temporarily</p>
+<p>4. After forward pass: discard the gathered parameters (only keep shard)</p>
+<p>5. Same for backward pass: gather → compute gradients → scatter</p>
+<p><strong>FSDP Sharding Strategies:</strong></p>
+<p>• FULL_SHARD: Shard everything (= ZeRO Stage 3). Maximum memory savings.</p>
+<p>• SHARD_GRAD_OP: Shard gradients + optimizer only (= ZeRO Stage 2). Less communication.</p>
+<p>• NO_SHARD: Standard DDP. Use when model fits on one GPU.</p>
+<p><strong>FSDP vs DeepSpeed:</strong></p>
+<p>• FSDP: Native PyTorch, easier to debug, good HuggingFace integration, slightly less optimized</p>
+<p>• DeepSpeed: More features (offloading, custom kernels), more complex, better for very large models</p>
+<p>• For most fine-tuning: FSDP is sufficient and simpler</p>
+<p>• For pre-training 100B+ models: DeepSpeed or Megatron-LM may be better</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Tensor Parallelism</h3><span class="chevron">▼</span></div>
+<p class="summary">Split individual layers across GPUs — for when even one layer is too large</p>
+<div class="details">
+<p><strong>The idea:</strong> A single matrix multiplication (e.g., hidden_dim × 4*hidden_dim in FFN) is split across GPUs. Each GPU computes a portion of the output.</p>
+<p><strong>Column-parallel linear:</strong></p>
+<p>• Weight matrix W [H, 4H] split into W₁ [H, 2H] on GPU0, W₂ [H, 2H] on GPU1</p>
+<p>• Input x is replicated on both GPUs</p>
+<p>• GPU0 computes x × W₁, GPU1 computes x × W₂</p>
+<p>• Results concatenated (or each used in subsequent row-parallel layer)</p>
+<p><strong>Row-parallel linear:</strong></p>
+<p>• Weight matrix W [4H, H] split row-wise across GPUs</p>
+<p>• Input is split across GPUs</p>
+<p>• Partial outputs are all-reduced (summed) to get final result</p>
+<p><strong>Communication requirement:</strong></p>
+<p>• Every transformer layer needs 2× all-reduce (one in attention, one in FFN)</p>
+<p>• For 80 layers: 160 all-reduce operations per forward pass!</p>
+<p>• Only feasible within a node (NVLink: 900 GB/s). Too slow across nodes (InfiniBand: 50 GB/s).</p>
+<p><strong>When to use:</strong> Model is so large that a single LAYER doesn't fit on one GPU (very rare for fine-tuning, common for training 100B+ models). Usually combined with Data Parallelism across nodes.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Pipeline Parallelism</h3><span class="chevron">▼</span></div>
+<p class="summary">Split model layers sequentially across GPUs — handling the "bubble" problem</p>
+<div class="details">
+<p><strong>The idea:</strong> Put layers 1-10 on GPU0, layers 11-20 on GPU1, layers 21-30 on GPU2, etc. Data flows through GPUs sequentially like a pipeline.</p>
+<p><strong>The bubble problem:</strong></p>
+<p>• GPU2 sits idle while GPU0 and GPU1 are processing</p>
+<p>• GPU0 sits idle while GPU1 and GPU2 are processing</p>
+<p>• With 4 GPUs and 1 micro-batch: 75% idle time (only 25% efficiency!)</p>
+<p><strong>Solution — Micro-batching:</strong></p>
+<p>• Split each batch into many micro-batches (e.g., 16)</p>
+<p>• Pipeline fills up: GPU0 processes micro-batch 1, then GPU0 processes micro-batch 2 while GPU1 processes micro-batch 1, etc.</p>
+<p>• With enough micro-batches, bubble time becomes negligible</p>
+<p>• GPipe / PipeDream / Interleaved 1F1B schedules optimize this</p>
+<p><strong>Communication requirement:</strong></p>
+<p>• Only pass activations between adjacent stages (not all-to-all!)</p>
+<p>• Volume: batch × seq_len × hidden_dim per boundary</p>
+<p>• Works well across nodes (low bandwidth requirement)</p>
+<p><strong>When to use:</strong> Model too large for FSDP on available GPUs. Combined with TP (within node) and DP (across groups of nodes). Common in Megatron-LM style training of 100B+ models.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>DeepSpeed ZeRO-Offload and ZeRO-Infinity</h3><span class="chevron">▼</span></div>
+<p class="summary">Offloading optimizer states and parameters to CPU RAM or NVMe for extreme memory savings</p>
+<div class="details">
+<p><strong>ZeRO-Offload (Stage 2 + CPU):</strong></p>
+<p>• Optimizer states live in CPU RAM (256GB+) instead of GPU memory (80GB)</p>
+<p>• GPU only holds parameters + gradients + activations for current layer</p>
+<p>• Adam optimizer step runs on CPU (slower but CPU RAM is huge and cheap)</p>
+<p>• Result: train 10B models on a SINGLE GPU by offloading optimizer to CPU!</p>
+<p><strong>ZeRO-Infinity (Stage 3 + NVMe):</strong></p>
+<p>• Even parameters are offloaded to NVMe SSDs during portions they're not needed</p>
+<p>• Enables training models with TRILLIONS of parameters (theoretically)</p>
+<p>• Very slow (NVMe is 5-7 GB/s vs GPU HBM 3350 GB/s) — usable but not fast</p>
+<p><strong>When offloading makes sense:</strong></p>
+<p>• You have 1-2 GPUs and want to fine-tune a large model (offload optimizer to CPU)</p>
+<p>• You're memory-constrained but time is not critical (research experiments)</p>
+<p>• NOT for production training (too slow) — use more GPUs instead</p>
+<p><strong>Performance impact:</strong></p>
+<p>• CPU offload: 1.5-3× slower than pure GPU training</p>
+<p>• NVMe offload: 5-10× slower</p>
+<p>• But: enables training that's otherwise IMPOSSIBLE on your hardware</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Communication Patterns</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>All-Reduce — The Heart of Data Parallelism</h3><span class="chevron">▼</span></div>
+<p class="summary">How N GPUs efficiently average their gradients using ring-based communication</p>
+<div class="details">
+<p><strong>What all-reduce does:</strong> Every GPU has a gradient tensor. After all-reduce, every GPU has the AVERAGE (or sum) of all gradients. This ensures all model copies stay in sync.</p>
+<p><strong>Naive approach (bad):</strong> Send all gradients to GPU0, average there, broadcast back. GPU0 becomes bottleneck. Time: O(N × data_size).</p>
+<p><strong>Ring all-reduce (what NCCL uses):</strong></p>
+<p>1. GPUs arranged in a ring: 0→1→2→3→0</p>
+<p>2. Each GPU sends 1/N of its data to the next GPU (reduce-scatter phase)</p>
+<p>3. After N-1 steps: each GPU has the complete sum of 1/N of the data</p>
+<p>4. Each GPU sends its complete chunk to the next GPU (all-gather phase)</p>
+<p>5. After N-1 more steps: every GPU has the complete summed result</p>
+<p>Total communication: 2 × (N-1)/N × data_size per GPU. Scales well!</p>
+<p><strong>NCCL (NVIDIA Collective Communications Library):</strong></p>
+<p>• Optimizes for NVLink, InfiniBand, PCIe topology</p>
+<p>• Automatically chooses best algorithm (ring, tree, etc.) based on message size and topology</p>
+<p>• Handles multi-node communication transparently</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Communication Overlap — Hiding Latency</h3><span class="chevron">▼</span></div>
+<p class="summary">The key optimization: communicate gradients for layer N while computing layer N-1</p>
+<div class="details">
+<p><strong>The insight:</strong> In backward pass, gradients for later layers (near output) are ready BEFORE gradients for early layers (near input). While computing gradients for layer L, we can ALREADY send gradients for layers L+1 through N.</p>
+<p><strong>DDP bucket strategy:</strong></p>
+<p>• Group gradients into "buckets" (default: 25MB per bucket)</p>
+<p>• When a bucket is full (all its gradients computed): start all-reduce immediately</p>
+<p>• By the time backward pass finishes, most communication is already done!</p>
+<p>• Ideal: communication time is completely hidden behind computation</p>
+<p><strong>When overlap fails (communication becomes visible):</strong></p>
+<p>• Very small models (backward finishes before communication completes)</p>
+<p>• Slow interconnect (PCIe instead of NVLink)</p>
+<p>• Too many GPUs (communication volume increases with model size)</p>
+<p>• FSDP Stage 3 (needs all-gather BEFORE forward — can't overlap easily)</p>
+<p><strong>Measuring overlap efficiency:</strong></p>
+<p>• Profile with PyTorch profiler: look at GPU idle gaps between backward kernels</p>
+<p>• If no gaps: communication is fully overlapped (ideal)</p>
+<p>• If gaps: communication is the bottleneck</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>3D Parallelism — Combining All Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">How to train 175B+ models: DP + TP + PP combined across different dimensions</p>
+<div class="details">
+<p><strong>The full picture (e.g., training Llama-3 405B on 16,000 GPUs):</strong></p>
+<p>• <strong>Tensor Parallelism (TP=8):</strong> Within each 8-GPU node. Splits layers across 8 GPUs connected by NVLink. High-bandwidth requirement = intra-node.</p>
+<p>• <strong>Pipeline Parallelism (PP=16):</strong> Across 16 nodes. Model layers are distributed sequentially across 16 groups. Low-bandwidth requirement = inter-node.</p>
+<p>• <strong>Data Parallelism (DP=125):</strong> 125 groups of (8 TP × 16 PP = 128 GPUs each) process different data. All-reduce gradients across groups.</p>
+<p>• Total: 8 × 16 × 125 = 16,000 GPUs!</p>
+<p><strong>Why this combination:</strong></p>
+<p>• TP within node: needs high bandwidth (NVLink: 900 GB/s)</p>
+<p>• PP across adjacent nodes: moderate bandwidth (InfiniBand: 400 Gbps)</p>
+<p>• DP across all nodes: all-reduce is efficient and scales well</p>
+<p><strong>Frameworks that implement 3D parallelism:</strong></p>
+<p>• Megatron-LM (NVIDIA): The reference for 3D parallelism. Used for Nemotron, Llama training.</p>
+<p>• DeepSpeed: ZeRO + Pipeline + Tensor parallelism support.</p>
+<p>• Fully custom solutions at Meta, Google (for Llama, PaLM training)</p>
+<p><strong>For fine-tuning (your likely use case):</strong> You'll use FSDP or DeepSpeed ZeRO on 4-64 GPUs. 3D parallelism is for pre-training at massive scale.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Gradient Synchronization Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">How gradient accumulation interacts with distributed training</p>
+<div class="details">
+<p><strong>Synchronized SGD (default):</strong></p>
+<p>• Every step: all GPUs compute gradients → all-reduce → all GPUs update</p>
+<p>• Mathematically equivalent to single-GPU with larger batch</p>
+<p>• Guarantees: all GPUs always have identical model weights</p>
+<p><strong>Gradient accumulation in distributed setting:</strong></p>
+<p>• With accumulation_steps=4: don't all-reduce after every forward/backward</p>
+<p>• Only all-reduce every 4th step (when you actually update weights)</p>
+<p>• Saves 3/4 of communication overhead! Critical optimization for slow interconnects.</p>
+<p>• PyTorch: model.no_sync() context manager skips gradient sync for accumulation steps</p>
+<p><strong>Effective batch size calculation:</strong></p>
+<p>effective_batch = per_gpu_batch × num_gpus × gradient_accumulation_steps</p>
+<p>Example: batch=4 × 8 GPUs × 4 accumulation = 128 effective batch</p>
+<p><strong>Learning rate scaling:</strong></p>
+<p>When increasing effective batch size via more GPUs:</p>
+<p>• Linear scaling: lr × num_gpus (classic rule)</p>
+<p>• Square root scaling: lr × √num_gpus (more conservative, often better for LLMs)</p>
+<p>• With warmup: always use warmup steps when scaling batch size up</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>DeepSpeed Configuration</h3><span class="chevron">▼</span></div>
+<p class="summary">Microsoft's training framework with ZeRO stages, offloading, and custom kernels</p>
+<div class="details">
+<p><strong>DeepSpeed advantages over FSDP:</strong></p>
+<p>• CPU/NVMe offloading (ZeRO-Offload, ZeRO-Infinity)</p>
+<p>• Fused Adam optimizer (faster than PyTorch Adam)</p>
+<p>• Communication compression (reduce bandwidth requirements)</p>
+<p>• 1-bit Adam, 0/1 Adam (further communication reduction)</p>
+<p>• Better memory estimation tools</p>
+<p><strong>ZeRO stages in DeepSpeed:</strong></p>
+<p>• Stage 0: Standard DDP (no sharding)</p>
+<p>• Stage 1: Shard optimizer states only</p>
+<p>• Stage 2: Shard optimizer + gradients (recommended starting point)</p>
+<p>• Stage 3: Shard everything (for large models that don't fit otherwise)</p>
+<p><strong>Configuration is JSON-based:</strong></p>
+<p>{ "zero_optimization": { "stage": 2, "offload_optimizer": { "device": "cpu" } } }</p>
+<p><strong>Integration with HuggingFace:</strong></p>
+<p>• Add deepspeed="ds_config.json" to TrainingArguments</p>
+<p>• Launch with: deepspeed --num_gpus=8 train.py</p>
+<p>• Or: accelerate launch --use_deepspeed train.py</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Failure Handling in Distributed Training</h3><span class="chevron">▼</span></div>
+<p class="summary">When one GPU crashes in a 1000-GPU training job — what happens?</p>
+<div class="details">
+<p><strong>The problem:</strong> A 1000-GPU training job running for weeks will inevitably face hardware failures. One GPU crash = entire job crashes (all GPUs use synchronized communication).</p>
+<p><strong>NCCL timeout:</strong></p>
+<p>• If one GPU stops responding (crash, memory error, hardware fault)</p>
+<p>• Other GPUs wait at the next collective operation (all-reduce)</p>
+<p>• After timeout (default 30 minutes): entire job fails with "NCCL timeout"</p>
+<p>• This is the #1 most common distributed training failure mode</p>
+<p><strong>Solutions:</strong></p>
+<p>• <strong>Checkpointing:</strong> Save model state every N steps. On crash, restart from last checkpoint. (Day 20 covers this in detail!)</p>
+<p>• <strong>Elastic training (torch.distributed.elastic):</strong> Automatically restarts failed workers without killing the entire job</p>
+<p>• <strong>Health monitoring:</strong> Check GPU temperatures, memory, and ECC errors proactively</p>
+<p>• <strong>Redundant workers:</strong> Some frameworks support "hot standby" GPUs that take over on failure</p>
+<p><strong>Real-world failure rates:</strong></p>
+<p>• Large cluster (1000+ GPUs): expect a failure every 1-4 hours</p>
+<p>• Smaller (8-64 GPUs): failures every few days to weeks</p>
+<p>• Checkpointing interval: save every 15-30 minutes for large clusters</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Distributed Training</h2>
+<div class="analogy-box">
+<h4>🏗️ Building a Skyscraper — Project Management Parallel</h4>
+<p><strong>Data Parallelism:</strong> 8 identical construction crews, each building a full floor simultaneously. Every evening they share lessons learned (sync gradients) so all floors are consistent. Simple but each crew needs full equipment (memory).</p>
+<p><strong>FSDP/ZeRO:</strong> Same 8 crews, but they SHARE expensive equipment. When crew 3 needs the crane, crew 5 (who isn't using it) sends it over. More coordination but much cheaper on equipment budget.</p>
+<p><strong>Pipeline:</strong> Foundation team → Structure team → Electrical team → Finishing team. Each team works on a different floor in sequence. Some waiting when transitioning, but each team is specialized and lightweight.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Decision Framework: Which Strategy for Your Use Case?</h4>
+<ul>
+<li><strong>Fine-tuning 7B model, 4× A100-80GB:</strong> FSDP with SHARD_GRAD_OP (ZeRO-2). Model fits, just shard optimizer.</li>
+<li><strong>Fine-tuning 70B model, 8× H100-80GB:</strong> FSDP FULL_SHARD (ZeRO-3). Need to shard parameters too.</li>
+<li><strong>Fine-tuning 70B model, 2× A100-80GB:</strong> DeepSpeed ZeRO-3 + CPU offload. Not enough GPU memory without offloading.</li>
+<li><strong>Pre-training 405B model, 8192 H100s:</strong> Megatron-LM with TP=8, PP=4, DP=256. Full 3D parallelism.</li>
+<li><strong>LoRA fine-tuning 70B, 1× A100-80GB:</strong> No distributed training needed! LoRA reduces memory enough for single GPU.</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Distributed Training Anti-Patterns</h4>
+<ul>
+<li><strong>Using 8 GPUs across PCIe (no NVLink):</strong> Communication is 14× slower than NVLink. Training may actually be SLOWER than fewer GPUs with NVLink. Always check interconnect topology.</li>
+<li><strong>ZeRO-3 when ZeRO-2 is sufficient:</strong> ZeRO-3 has more communication overhead. If your model fits with ZeRO-2, don't use ZeRO-3 "just in case."</li>
+<li><strong>Not using gradient accumulation:</strong> More accumulation steps = fewer communication syncs = higher throughput (at cost of slightly staler gradients, which doesn't matter much for LLMs).</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. FSDP with HuggingFace (Recommended for Fine-tuning)</h3>
+<div class="code-block">
+<pre><span class="comment"># fsdp_config.yaml (for HuggingFace Accelerate)</span>
+<span class="comment"># This configures FSDP for fine-tuning on multiple GPUs</span>
+
+<span class="comment"># accelerate_config.yaml:</span>
+<span class="comment"># compute_environment: LOCAL_MACHINE</span>
+<span class="comment"># distributed_type: FSDP</span>
+<span class="comment"># fsdp_config:</span>
+<span class="comment">#   fsdp_sharding_strategy: FULL_SHARD  # ZeRO-3 equivalent</span>
+<span class="comment">#   fsdp_auto_wrap_policy: TRANSFORMER_BASED_WRAP</span>
+<span class="comment">#   fsdp_backward_prefetch: BACKWARD_PRE</span>
+<span class="comment">#   fsdp_forward_prefetch: true</span>
+<span class="comment">#   fsdp_use_orig_params: true</span>
+<span class="comment">#   fsdp_state_dict_type: SHARDED_STATE_DICT</span>
+<span class="comment"># num_processes: 8</span>
+<span class="comment"># mixed_precision: bf16</span>
+
+<span class="keyword">from</span> transformers <span class="keyword">import</span> TrainingArguments, Trainer
+
+training_args = TrainingArguments(
+    output_dir=<span class="string">"./output"</span>,
+    per_device_train_batch_size=2,
+    gradient_accumulation_steps=8,  <span class="comment"># Effective: 2*8*8=128</span>
+    
+    <span class="comment"># FSDP configuration</span>
+    fsdp=<span class="string">"full_shard auto_wrap"</span>,
+    fsdp_config={
+        <span class="string">"fsdp_transformer_layer_cls_to_wrap"</span>: [<span class="string">"LlamaDecoderLayer"</span>],
+        <span class="string">"backward_prefetch"</span>: <span class="string">"backward_pre"</span>,
+        <span class="string">"forward_prefetch"</span>: <span class="keyword">True</span>,
+        <span class="string">"use_orig_params"</span>: <span class="keyword">True</span>,
+    },
+    
+    bf16=<span class="keyword">True</span>,
+    learning_rate=2e-5,
+    num_train_epochs=1,
+    save_strategy=<span class="string">"steps"</span>,
+    save_steps=100,
+    logging_steps=10,
+)
+
+<span class="comment"># Launch: torchrun --nproc_per_node=8 train.py</span>
+<span class="comment"># Or: accelerate launch --config_file accelerate_config.yaml train.py</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. DeepSpeed ZeRO Configuration</h3>
+<div class="code-block">
+<pre><span class="comment"># ds_config.json — DeepSpeed ZeRO Stage 2 (good starting point)</span>
+{
+    <span class="string">"bf16"</span>: {
+        <span class="string">"enabled"</span>: <span class="keyword">true</span>
+    },
+    <span class="string">"zero_optimization"</span>: {
+        <span class="string">"stage"</span>: 2,
+        <span class="string">"allgather_partitions"</span>: <span class="keyword">true</span>,
+        <span class="string">"allgather_bucket_size"</span>: 5e8,
+        <span class="string">"reduce_scatter"</span>: <span class="keyword">true</span>,
+        <span class="string">"reduce_bucket_size"</span>: 5e8,
+        <span class="string">"overlap_comm"</span>: <span class="keyword">true</span>,
+        <span class="string">"contiguous_gradients"</span>: <span class="keyword">true</span>
+    },
+    <span class="string">"gradient_accumulation_steps"</span>: 4,
+    <span class="string">"gradient_clipping"</span>: 1.0,
+    <span class="string">"train_batch_size"</span>: <span class="string">"auto"</span>,
+    <span class="string">"train_micro_batch_size_per_gpu"</span>: <span class="string">"auto"</span>
+}
+
+<span class="comment"># ZeRO Stage 3 with CPU offloading (for tight memory)</span>
+{
+    <span class="string">"zero_optimization"</span>: {
+        <span class="string">"stage"</span>: 3,
+        <span class="string">"offload_optimizer"</span>: {
+            <span class="string">"device"</span>: <span class="string">"cpu"</span>,
+            <span class="string">"pin_memory"</span>: <span class="keyword">true</span>
+        },
+        <span class="string">"offload_param"</span>: {
+            <span class="string">"device"</span>: <span class="string">"cpu"</span>,
+            <span class="string">"pin_memory"</span>: <span class="keyword">true</span>
+        },
+        <span class="string">"overlap_comm"</span>: <span class="keyword">true</span>,
+        <span class="string">"contiguous_gradients"</span>: <span class="keyword">true</span>,
+        <span class="string">"sub_group_size"</span>: 1e9,
+        <span class="string">"stage3_prefetch_bucket_size"</span>: 5e8,
+        <span class="string">"stage3_param_persistence_threshold"</span>: 1e6,
+        <span class="string">"stage3_gather_16bit_weights_on_model_save"</span>: <span class="keyword">true</span>
+    }
+}
+
+<span class="comment"># Usage with HuggingFace:</span>
+<span class="comment"># training_args = TrainingArguments(..., deepspeed="ds_config.json")</span>
+<span class="comment"># Launch: deepspeed --num_gpus=8 train.py --deepspeed ds_config.json</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Basic PyTorch DDP (Understanding the Fundamentals)</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">import</span> torch.distributed <span class="keyword">as</span> dist
+<span class="keyword">from</span> torch.nn.parallel <span class="keyword">import</span> DistributedDataParallel <span class="keyword">as</span> DDP
+
+<span class="keyword">def</span> <span class="function">setup_distributed</span>(rank, world_size):
+    <span class="string">"""Initialize distributed training process group."""</span>
+    dist.init_process_group(
+        backend=<span class="string">"nccl"</span>,  <span class="comment"># Use NCCL for GPU communication</span>
+        rank=rank,
+        world_size=world_size,
+    )
+    torch.cuda.set_device(rank)
+
+<span class="keyword">def</span> <span class="function">train_ddp</span>(rank, world_size, model, dataset):
+    <span class="string">"""Basic DDP training loop."""</span>
+    setup_distributed(rank, world_size)
+    
+    <span class="comment"># Move model to this GPU and wrap with DDP</span>
+    model = model.to(rank)
+    model = DDP(model, device_ids=[rank])
+    
+    <span class="comment"># Distributed sampler ensures each GPU gets different data</span>
+    sampler = torch.utils.data.distributed.DistributedSampler(
+        dataset, num_replicas=world_size, rank=rank
+    )
+    dataloader = torch.utils.data.DataLoader(
+        dataset, batch_size=4, sampler=sampler
+    )
+    
+    optimizer = torch.optim.AdamW(model.parameters(), lr=2e-5)
+    
+    <span class="keyword">for</span> epoch <span class="keyword">in</span> range(3):
+        sampler.set_epoch(epoch)  <span class="comment"># Important! Shuffles differently each epoch</span>
+        
+        <span class="keyword">for</span> batch <span class="keyword">in</span> dataloader:
+            <span class="keyword">with</span> torch.autocast(device_type=<span class="string">"cuda"</span>, dtype=torch.bfloat16):
+                loss = model(batch.to(rank)).loss
+            
+            loss.backward()  <span class="comment"># DDP auto-syncs gradients via all-reduce</span>
+            optimizer.step()
+            optimizer.zero_grad()
+    
+    dist.destroy_process_group()
+
+<span class="comment"># Launch: torchrun --nproc_per_node=8 train.py</span></pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:12</span><br><span class="activity">Why Distributed? — The Memory Wall</span><p class="activity-desc">Calculate memory for 7B model training on one GPU: doesn't fit! Show the math. Introduce the three parallelism strategies at a high level. Key insight: "Distributed training is not about speed (bonus) — it's about FITTING the model."</p></div>
+<div class="timeline-item"><span class="time">0:12 – 0:25</span><br><span class="activity">Data Parallelism and ZeRO</span><p class="activity-desc">Start with DDP (simple, each GPU has everything). Show the redundancy. Introduce ZeRO stages 1→2→3 as progressive memory optimization. Visualize: "Before: 100GB per GPU. ZeRO-3: 25GB per GPU with 4 GPUs." The magic: same algorithm, shared memory.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:35</span><br><span class="activity">FSDP Hands-On</span><p class="activity-desc">Live demo: configure FSDP for a 7B model on 4 GPUs. Show memory per GPU dropping from OOM to comfortable. Train for 100 steps, verify loss decreasing. Explain the wrapping policy and why transformer layer = FSDP unit.</p></div>
+<div class="timeline-item"><span class="time">0:35 – 0:45</span><br><span class="activity">DeepSpeed Configuration</span><p class="activity-desc">Same model, switch to DeepSpeed. Show JSON config. Compare: ZeRO-2 vs ZeRO-3 memory and speed. Enable CPU offloading — now it works on fewer GPUs! Students see the flexibility of the configuration-based approach.</p></div>
+<div class="timeline-item"><span class="time">0:45 – 0:55</span><br><span class="activity">Tensor and Pipeline Parallelism (Conceptual)</span><p class="activity-desc">Explain TP and PP with diagrams. Show when they're needed (100B+ models). Discuss 3D parallelism at companies like Meta and Google. Students understand the full landscape even if they'll mostly use FSDP day-to-day.</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Common Failures and Debugging</span><p class="activity-desc">Show NCCL timeout error — what it means and how to debug. Discuss: hanging processes, OOM on specific ranks, gradient desync. Preview tomorrow: checkpointing (essential for recovering from distributed training failures).</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Using DDP when model doesn't fit on one GPU</h4><p>DDP requires the FULL model on each GPU. If you get OOM, DDP won't help — it actually uses MORE memory (due to gradient buffers). Switch to FSDP (FULL_SHARD) or DeepSpeed ZeRO-3 to shard the model across GPUs.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Forgetting DistributedSampler</h4><p>Without DistributedSampler, all GPUs process the SAME data → you train N× on the same examples with no benefit. Each GPU must see different data. HuggingFace Trainer handles this automatically, but custom training loops must set it up explicitly.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Not scaling learning rate with batch size</h4><p>Going from 1 GPU to 8 GPUs = 8× larger effective batch. The learning rate should increase (linear or sqrt scaling) to maintain similar training dynamics. Without scaling, training is slower to converge (effectively too-small LR).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Using ZeRO-3 for small models</h4><p>ZeRO-3 adds communication overhead (all-gather parameters before each layer). If your model fits with ZeRO-2, use ZeRO-2 — it's faster! ZeRO-3 should only be used when you actually need the memory savings from parameter sharding.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Ignoring gradient accumulation for communication reduction</h4><p>With gradient_accumulation_steps=1, you communicate EVERY step. Set it to 4-8 to reduce communication by 4-8× with minimal impact on convergence. This is free performance in most cases.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>📊 Start Simple, Scale Up</h4><p>Begin with DDP or FSDP SHARD_GRAD_OP (ZeRO-2). Only move to FULL_SHARD (ZeRO-3) when you get OOM. Only add CPU offloading when ZeRO-3 alone isn't enough. Each step adds complexity and reduces speed.</p></div>
+<div class="tip-card"><h4>🔧 Use Accelerate for Flexibility</h4><p>HuggingFace Accelerate lets you switch between DDP, FSDP, and DeepSpeed by changing a config file — no code changes. Write your training script once, deploy with any strategy. Perfect for experimentation.</p></div>
+<div class="tip-card"><h4>⚡ Profile Before Optimizing</h4><p>Use PyTorch profiler or DeepSpeed Flops Profiler to identify your bottleneck. Is it compute, communication, or data loading? The answer determines whether you need faster GPUs, better interconnect, or more DataLoader workers.</p></div>
+<div class="tip-card"><h4>🛡️ Save Checkpoints Frequently</h4><p>Distributed training is fragile. Save checkpoints every 30-60 minutes for large clusters, every few hours for small ones. The cost of re-computation from a failure far exceeds the cost of checkpoint storage.</p></div>
+<div class="tip-card"><h4>📈 Monitor All Ranks</h4><p>Errors on rank 3 may look different than rank 0. Log from all ranks (at least errors/warnings). OOM often hits specific ranks first (due to sharding imbalance). Check nvidia-smi on all GPUs, not just the first one.</p></div>
+<div class="tip-card"><h4>🔮 Tomorrow: Checkpointing</h4><p>Distributed training makes checkpointing complex: each GPU has a shard of the model. How do you save, load, and resume correctly? How do you handle changing GPU counts? Tomorrow covers all of this.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-18/day-18-teaching.html" class="nav-prev">&larr; Day 18: Mixed Precision Training</a>
+<a href="../day-20/day-20-teaching.html" class="nav-next">Day 20: Checkpointing and Recovery &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 19: Distributed Training</p><p style="margin-top:.5rem;">Week 3 of 9 — Training Fundamentals</p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const h=document.documentElement,b=document.querySelector('.theme-toggle');if(h.getAttribute('data-theme')==='dark'){h.setAttribute('data-theme','light');b.innerHTML='☀️';localStorage.setItem('theme','light')}else{h.setAttribute('data-theme','dark');b.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const s=localStorage.getItem('theme');if(s==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.theme-toggle');if(b)b.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

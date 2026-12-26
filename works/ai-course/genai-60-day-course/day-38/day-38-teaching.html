@@ -1,0 +1,1477 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 38 — Agent Communication Patterns | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark/light mode">🌙</button>
+        <span class="badge">DAY 38 OF 60</span>
+        <h1>Agent Communication Patterns</h1>
+        <p>Week 6: Multi-Agent Systems — How agents share information, coordinate work, and pass structured messages</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Implement direct output-to-input passing between agents</li>
+                <li>Build asynchronous communication using message queues</li>
+                <li>Design shared blackboard patterns for multi-agent collaboration</li>
+                <li>Create event-driven pub/sub communication between agents</li>
+                <li>Define structured message schemas with Pydantic for inter-agent communication</li>
+                <li>Choose the right communication pattern for different multi-agent architectures</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: Why Communication Matters -->
+        <section>
+            <h2>📡 Why Communication Matters</h2>
+            <p>An agent in isolation is just a function. The moment you have two or more agents, the <strong>communication layer</strong> becomes the most critical architectural decision. Agents are useless if they can't share information — they'd just repeat each other's work or produce inconsistent results.</p>
+
+            <div class="callout">
+                <div class="callout-title">💡 Key Insight</div>
+                <p>The communication pattern you choose determines the system's scalability, debuggability, and fault tolerance. Get it wrong, and your multi-agent system becomes a tangled mess of implicit dependencies.</p>
+            </div>
+
+            <h3>What Agents Need to Share</h3>
+            <ul>
+                <li><strong>Task results</strong> — the output of one agent's work (text, data, decisions)</li>
+                <li><strong>Context</strong> — background information the next agent needs</li>
+                <li><strong>Status signals</strong> — success, failure, need-more-info</li>
+                <li><strong>Metadata</strong> — timestamps, confidence scores, source attribution</li>
+            </ul>
+
+            <div class="ascii-art">
+┌──────────┐          ┌──────────┐          ┌──────────┐
+│ Agent A  │──message──│ Agent B  │──message──│ Agent C  │
+│(Research)│          │ (Write)  │          │(Review)  │
+└──────────┘          └──────────┘          └──────────┘
+     │                      │                      │
+     └──────── shared state / event bus ───────────┘
+            </div>
+        </section>
+
+        <!-- Section 3: Direct Passing -->
+        <section>
+            <h2>🔗 Direct Passing (Output of A → Input of B)</h2>
+            <p>The simplest communication pattern: one agent's output becomes the next agent's input. This is <strong>synchronous</strong>, <strong>sequential</strong>, and easy to understand. Think of it like a relay race — each runner hands off the baton directly.</p>
+
+            <h3>When to Use</h3>
+            <ul>
+                <li>Linear pipelines with clear step ordering</li>
+                <li>Small number of agents (2–4)</li>
+                <li>Each step depends entirely on the previous step's output</li>
+            </ul>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from openai import OpenAI
+
+client = OpenAI()
+
+def agent_research(topic: str) -> str:
+    """Agent A: Researches a topic and returns findings."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": "You are a research agent. "
+             "Gather key facts and return a structured summary."},
+            {"role": "user", "content": f"Research this topic: {topic}"}
+        ]
+    )
+    return response.choices[0].message.content
+
+def agent_writer(research_output: str) -> str:
+    """Agent B: Takes research and writes a polished article."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": "You are a writing agent. "
+             "Turn research notes into a clear, engaging article."},
+            {"role": "user", "content": f"Write an article from this "
+             f"research:\n\n{research_output}"}
+        ]
+    )
+    return response.choices[0].message.content
+
+# Direct passing: output of A becomes input of B
+research = agent_research("quantum computing breakthroughs 2025")
+article = agent_writer(research)
+print(article)</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Limitation</div>
+                <p>Direct passing creates tight coupling. If Agent B's interface changes, Agent A must adapt. There's no buffering — if Agent B is slow, Agent A blocks.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Message Queue Pattern -->
+        <section>
+            <h2>📬 Message Queue Pattern (Async Communication)</h2>
+            <p>Agents communicate through a shared queue. Producers push messages; consumers pull them. This <strong>decouples</strong> agents — they don't need to know about each other. It also allows different processing speeds and retry logic.</p>
+
+            <h3>Benefits</h3>
+            <ul>
+                <li>Agents work at their own pace (no blocking)</li>
+                <li>Easy to add new consumers without changing producers</li>
+                <li>Built-in buffering for bursty workloads</li>
+                <li>Failed messages can be retried from the queue</li>
+            </ul>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+from dataclasses import dataclass, field
+from typing import Any
+
+@dataclass
+class Message:
+    sender: str
+    content: Any
+    msg_type: str = "task"
+    priority: int = 0
+
+class MessageQueue:
+    """Simple async message queue for agent communication."""
+
+    def __init__(self):
+        self._queue: asyncio.Queue[Message] = asyncio.Queue()
+        self._subscribers: dict[str, list] = {}
+
+    async def publish(self, message: Message):
+        """Producer pushes a message to the queue."""
+        await self._queue.put(message)
+        print(f"[Queue] {message.sender} published: {message.msg_type}")
+
+    async def consume(self, consumer_name: str) -> Message:
+        """Consumer pulls next message from the queue."""
+        message = await self._queue.get()
+        print(f"[Queue] {consumer_name} consumed from {message.sender}")
+        return message
+
+    @property
+    def pending(self) -> int:
+        return self._queue.qsize()
+
+
+async def research_agent(queue: MessageQueue, topic: str):
+    """Produces research results into the queue."""
+    # Simulate research work
+    await asyncio.sleep(1)
+    result = f"Key findings about {topic}: [data points here]"
+    await queue.publish(Message(
+        sender="researcher",
+        content=result,
+        msg_type="research_complete"
+    ))
+
+async def writer_agent(queue: MessageQueue):
+    """Consumes research results and produces articles."""
+    message = await queue.consume("writer")
+    # Simulate writing
+    await asyncio.sleep(0.5)
+    article = f"Article based on: {message.content}"
+    await queue.publish(Message(
+        sender="writer",
+        content=article,
+        msg_type="article_complete"
+    ))
+
+async def main():
+    queue = MessageQueue()
+    # Run agents concurrently
+    await asyncio.gather(
+        research_agent(queue, "AI safety"),
+        writer_agent(queue)
+    )
+    print(f"Remaining messages: {queue.pending}")
+
+asyncio.run(main())</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 5: Shared Blackboard Pattern -->
+        <section>
+            <h2>📋 Shared Blackboard Pattern</h2>
+            <p>All agents read from and write to a <strong>shared state object</strong> (the "blackboard"). Any agent can contribute information, and any agent can read what others have posted. This is ideal when agents need to collaboratively build up a solution.</p>
+
+            <h3>How It Works</h3>
+            <ol>
+                <li>A central blackboard holds the evolving state</li>
+                <li>Agents read the current state, decide if they can contribute</li>
+                <li>Agents write their contributions back to the blackboard</li>
+                <li>A controller checks if the task is complete</li>
+            </ol>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from dataclasses import dataclass, field
+from typing import Any
+
+@dataclass
+class Blackboard:
+    """Shared state that all agents can read/write."""
+    topic: str = ""
+    research_notes: list[str] = field(default_factory=list)
+    draft: str = ""
+    review_comments: list[str] = field(default_factory=list)
+    final_output: str = ""
+    status: str = "pending"  # pending | researching | writing | reviewing | done
+
+    def add_research(self, note: str, agent_name: str):
+        self.research_notes.append(f"[{agent_name}] {note}")
+        print(f"  Blackboard: {agent_name} added research note")
+
+    def set_draft(self, draft: str, agent_name: str):
+        self.draft = draft
+        print(f"  Blackboard: {agent_name} posted draft")
+
+    def add_review(self, comment: str, agent_name: str):
+        self.review_comments.append(f"[{agent_name}] {comment}")
+        print(f"  Blackboard: {agent_name} added review comment")
+
+
+def researcher_step(blackboard: Blackboard):
+    """Researcher reads topic, writes research notes."""
+    if blackboard.status != "researching":
+        return
+    blackboard.add_research(
+        f"Found 3 key papers on '{blackboard.topic}'",
+        "researcher"
+    )
+    blackboard.add_research(
+        "Main consensus: approach X outperforms Y by 15%",
+        "researcher"
+    )
+    blackboard.status = "writing"
+
+def writer_step(blackboard: Blackboard):
+    """Writer reads research notes, writes draft."""
+    if blackboard.status != "writing":
+        return
+    notes = "\n".join(blackboard.research_notes)
+    blackboard.set_draft(
+        f"Article draft based on {len(blackboard.research_notes)} notes...",
+        "writer"
+    )
+    blackboard.status = "reviewing"
+
+def reviewer_step(blackboard: Blackboard):
+    """Reviewer reads draft, posts comments."""
+    if blackboard.status != "reviewing":
+        return
+    blackboard.add_review("Paragraph 2 needs a citation", "reviewer")
+    blackboard.add_review("Overall tone is good", "reviewer")
+    blackboard.status = "done"
+
+
+# Controller loop
+board = Blackboard(topic="Agent Communication", status="researching")
+agents = [researcher_step, writer_step, reviewer_step]
+
+for round_num in range(5):
+    print(f"\n--- Round {round_num + 1} (status: {board.status}) ---")
+    for agent in agents:
+        agent(board)
+    if board.status == "done":
+        print("\n✓ Blackboard complete!")
+        break</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Best For</div>
+                <p>Collaborative tasks where multiple agents incrementally build a solution — like brainstorming, code review, or multi-step analysis where each agent adds its perspective.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Event-Driven Communication -->
+        <section>
+            <h2>📢 Event-Driven Communication (Pub/Sub)</h2>
+            <p>Agents subscribe to specific event types. When an agent publishes an event, all subscribers to that event type are notified. This creates a <strong>loosely coupled</strong> system where agents react to events without knowing who produced them.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from dataclasses import dataclass
+from typing import Callable, Any
+from collections import defaultdict
+
+@dataclass
+class Event:
+    event_type: str
+    payload: Any
+    source: str
+
+class EventBus:
+    """Pub/Sub event bus for agent communication."""
+
+    def __init__(self):
+        self._subscribers: dict[str, list[Callable]] = defaultdict(list)
+        self._event_log: list[Event] = []
+
+    def subscribe(self, event_type: str, handler: Callable):
+        """Agent subscribes to an event type."""
+        self._subscribers[event_type].append(handler)
+        print(f"[EventBus] Subscribed to '{event_type}'")
+
+    def publish(self, event: Event):
+        """Publish event to all subscribers of that type."""
+        self._event_log.append(event)
+        handlers = self._subscribers.get(event.event_type, [])
+        print(f"[EventBus] '{event.event_type}' from {event.source} "
+              f"-> {len(handlers)} handlers")
+        for handler in handlers:
+            handler(event)
+
+    @property
+    def history(self) -> list[Event]:
+        return self._event_log
+
+
+# Define agent handlers
+def writer_on_research_done(event: Event):
+    """Writer reacts when research is complete."""
+    print(f"  Writer received research: {event.payload[:50]}...")
+    # Would call LLM to write article here
+
+def reviewer_on_draft_done(event: Event):
+    """Reviewer reacts when a draft is ready."""
+    print(f"  Reviewer received draft: {event.payload[:50]}...")
+    # Would call LLM to review here
+
+def logger_on_any(event: Event):
+    """Logger agent records all events for audit."""
+    print(f"  Logger: [{event.source}] {event.event_type}")
+
+
+# Wire up the event bus
+bus = EventBus()
+bus.subscribe("research_complete", writer_on_research_done)
+bus.subscribe("draft_complete", reviewer_on_draft_done)
+bus.subscribe("research_complete", logger_on_any)
+bus.subscribe("draft_complete", logger_on_any)
+
+# Simulate agent actions
+bus.publish(Event(
+    event_type="research_complete",
+    payload="Findings: LLMs can now reason about code with 95% accuracy...",
+    source="researcher"
+))
+bus.publish(Event(
+    event_type="draft_complete",
+    payload="Draft article: The Rise of Code-Reasoning LLMs...",
+    source="writer"
+))</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Pub/Sub vs. Queue</div>
+                <p>In a queue, each message is consumed by ONE consumer. In pub/sub, each event is received by ALL subscribers. Use pub/sub when multiple agents need to react to the same event (e.g., logging + processing + monitoring).</p>
+            </div>
+        </section>
+
+        <!-- Section 7: Structured Messages -->
+        <section>
+            <h2>📐 Structured Messages (Pydantic Models)</h2>
+            <p>Free-form strings are fragile. When agents pass <strong>structured messages</strong> with validated schemas, you get type safety, documentation, and guaranteed field presence. Pydantic models are the gold standard for inter-agent communication contracts.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel, Field
+from typing import Literal
+from datetime import datetime
+
+class AgentMessage(BaseModel):
+    """Base message schema for all inter-agent communication."""
+    sender: str = Field(description="Name of the sending agent")
+    recipient: str = Field(description="Name of the intended recipient")
+    timestamp: datetime = Field(default_factory=datetime.now)
+    msg_type: Literal["request", "response", "error", "status"]
+    correlation_id: str = Field(
+        description="Links related messages in a conversation"
+    )
+
+class ResearchRequest(AgentMessage):
+    """Researcher receives this to start work."""
+    msg_type: Literal["request"] = "request"
+    topic: str
+    depth: Literal["shallow", "medium", "deep"] = "medium"
+    max_sources: int = Field(default=5, ge=1, le=20)
+
+class ResearchResponse(AgentMessage):
+    """Researcher sends this when done."""
+    msg_type: Literal["response"] = "response"
+    findings: list[str]
+    confidence: float = Field(ge=0.0, le=1.0)
+    sources_used: int
+    summary: str
+
+class AgentError(AgentMessage):
+    """Sent when an agent encounters a failure."""
+    msg_type: Literal["error"] = "error"
+    error_code: str
+    error_message: str
+    recoverable: bool = True
+    retry_after_seconds: int | None = None
+
+
+# Usage: creating validated messages
+request = ResearchRequest(
+    sender="orchestrator",
+    recipient="researcher",
+    correlation_id="task-001",
+    topic="multi-agent communication patterns",
+    depth="deep",
+    max_sources=10
+)
+print(request.model_dump_json(indent=2))
+
+# Validation catches errors early
+try:
+    bad_response = ResearchResponse(
+        sender="researcher",
+        recipient="orchestrator",
+        correlation_id="task-001",
+        findings=["item1"],
+        confidence=1.5,  # Invalid! Must be <= 1.0
+        sources_used=3,
+        summary="test"
+    )
+except Exception as e:
+    print(f"Validation error: {e}")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Why Pydantic?</div>
+                <p>Automatic validation, JSON serialization, clear documentation via Field descriptions, IDE autocomplete, and compatibility with OpenAI's structured output feature. It's the standard for Python agent frameworks.</p>
+            </div>
+        </section>
+
+        <!-- Section 8: Communication Pattern Comparison -->
+        <section>
+            <h2>📊 Communication Pattern Comparison</h2>
+            <p>Each pattern has trade-offs. Choose based on your system's requirements:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Pattern</th>
+                        <th>Coupling</th>
+                        <th>Complexity</th>
+                        <th>Best For</th>
+                        <th>Scaling</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Direct Passing</strong></td>
+                        <td>Tight</td>
+                        <td>Low</td>
+                        <td>Simple linear pipelines</td>
+                        <td>Poor</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Message Queue</strong></td>
+                        <td>Loose</td>
+                        <td>Medium</td>
+                        <td>Async workloads, varying speeds</td>
+                        <td>Excellent</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Blackboard</strong></td>
+                        <td>Medium</td>
+                        <td>Medium</td>
+                        <td>Collaborative problem-solving</td>
+                        <td>Moderate</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Pub/Sub Events</strong></td>
+                        <td>Very Loose</td>
+                        <td>High</td>
+                        <td>Reactive systems, many observers</td>
+                        <td>Excellent</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Structured Messages</strong></td>
+                        <td>Contract-based</td>
+                        <td>Medium</td>
+                        <td>Type-safe, enterprise systems</td>
+                        <td>Good</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Rule of Thumb</div>
+                <p>Start with Direct Passing. Move to Message Queue when you need async. Use Pub/Sub when multiple agents need to react to the same event. Always add Structured Messages regardless of the transport pattern.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: Error Propagation Between Agents -->
+        <section>
+            <h2>🚨 Error Propagation Between Agents</h2>
+            <p>When Agent A fails, what happens to Agent B waiting for input? Without explicit error handling, failures become silent deadlocks. A robust system propagates errors as first-class messages.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from dataclasses import dataclass
+from typing import Any
+from enum import Enum
+
+class AgentStatus(Enum):
+    SUCCESS = "success"
+    FAILURE = "failure"
+    PARTIAL = "partial"
+    TIMEOUT = "timeout"
+
+@dataclass
+class AgentResult:
+    """Every agent returns this — success or failure."""
+    agent_name: str
+    status: AgentStatus
+    data: Any = None
+    error_message: str | None = None
+    retry_count: int = 0
+    max_retries: int = 3
+
+    @property
+    def is_ok(self) -> bool:
+        return self.status == AgentStatus.SUCCESS
+
+    @property
+    def can_retry(self) -> bool:
+        return (self.status == AgentStatus.FAILURE and
+                self.retry_count < self.max_retries)
+
+
+def run_agent_with_error_handling(
+    agent_fn,
+    input_data: Any,
+    agent_name: str,
+    max_retries: int = 3
+) -> AgentResult:
+    """Wraps any agent call with retry and error propagation."""
+    for attempt in range(max_retries):
+        try:
+            result = agent_fn(input_data)
+            return AgentResult(
+                agent_name=agent_name,
+                status=AgentStatus.SUCCESS,
+                data=result
+            )
+        except TimeoutError:
+            print(f"  [{agent_name}] Timeout (attempt {attempt + 1})")
+            continue
+        except Exception as e:
+            print(f"  [{agent_name}] Error: {e} (attempt {attempt + 1})")
+            if attempt == max_retries - 1:
+                return AgentResult(
+                    agent_name=agent_name,
+                    status=AgentStatus.FAILURE,
+                    error_message=str(e),
+                    retry_count=attempt + 1,
+                    max_retries=max_retries
+                )
+    return AgentResult(
+        agent_name=agent_name,
+        status=AgentStatus.TIMEOUT,
+        error_message="Exhausted all retries"
+    )
+
+
+def pipeline_with_error_handling(topic: str):
+    """Pipeline that gracefully handles agent failures."""
+    # Step 1: Research
+    research_result = run_agent_with_error_handling(
+        agent_fn=lambda t: f"Research on {t}",
+        input_data=topic,
+        agent_name="researcher"
+    )
+    if not research_result.is_ok:
+        print(f"Pipeline failed at research: {research_result.error_message}")
+        return research_result
+
+    # Step 2: Writing (depends on research)
+    write_result = run_agent_with_error_handling(
+        agent_fn=lambda data: f"Article about {data}",
+        input_data=research_result.data,
+        agent_name="writer"
+    )
+    if not write_result.is_ok:
+        print(f"Pipeline failed at writing: {write_result.error_message}")
+        return write_result
+
+    return write_result
+
+result = pipeline_with_error_handling("agent communication")
+print(f"Final status: {result.status.value}")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 10: Conversation History Sharing -->
+        <section>
+            <h2>💬 Conversation History Sharing</h2>
+            <p>When agents collaborate, they often need to share not just the final output, but the <strong>conversation context</strong> that produced it. This lets downstream agents understand the reasoning, ask follow-ups, or continue the conversation.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from dataclasses import dataclass, field
+from typing import Any
+
+@dataclass
+class ConversationTurn:
+    role: str  # "system", "user", "assistant"
+    content: str
+    agent_name: str | None = None
+    metadata: dict = field(default_factory=dict)
+
+@dataclass
+class SharedConversation:
+    """Shared conversation history across agents."""
+    turns: list[ConversationTurn] = field(default_factory=list)
+    max_history: int = 50
+
+    def add_turn(self, role: str, content: str, agent_name: str = None,
+                 metadata: dict = None):
+        self.turns.append(ConversationTurn(
+            role=role,
+            content=content,
+            agent_name=agent_name,
+            metadata=metadata or {}
+        ))
+        # Trim if too long
+        if len(self.turns) > self.max_history:
+            self.turns = self.turns[-self.max_history:]
+
+    def get_messages_for_api(self) -> list[dict]:
+        """Convert to OpenAI-compatible message format."""
+        return [{"role": t.role, "content": t.content} for t in self.turns]
+
+    def get_summary(self, last_n: int = 5) -> str:
+        """Get a readable summary of recent turns."""
+        recent = self.turns[-last_n:]
+        lines = []
+        for turn in recent:
+            prefix = f"[{turn.agent_name}]" if turn.agent_name else ""
+            lines.append(f"{prefix} {turn.role}: {turn.content[:80]}...")
+        return "\n".join(lines)
+
+
+# Example: Agents sharing conversation context
+conv = SharedConversation()
+
+# Researcher adds its context
+conv.add_turn("system", "You are a research agent.", agent_name="researcher")
+conv.add_turn("user", "Research quantum computing", agent_name="orchestrator")
+conv.add_turn("assistant", "Found 5 papers on quantum error correction...",
+              agent_name="researcher")
+
+# Writer receives the full history and continues
+conv.add_turn("system", "You are a writer. Use the research above.",
+              agent_name="writer")
+conv.add_turn("assistant",
+              "Here's an article based on the quantum computing research...",
+              agent_name="writer")
+
+# Any agent can read the full context
+print(conv.get_summary())
+print(f"\nTotal turns: {len(conv.turns)}")
+print(f"API messages: {len(conv.get_messages_for_api())}")</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Context Window Management</div>
+                <p>Sharing full history works for short interactions. For long-running systems, use summarization agents to compress history before passing it to the next agent, keeping within token limits.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Full Example -->
+        <section>
+            <h2>🏗️ Full Example: Three-Agent Pipeline with Structured Messages</h2>
+            <p>Putting it all together: a complete pipeline with structured Pydantic messages, error handling, and clear agent boundaries.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel, Field
+from typing import Literal
+from datetime import datetime
+from openai import OpenAI
+import uuid
+
+client = OpenAI()
+
+# ─── Message Schemas ───────────────────────────────────────
+
+class PipelineMessage(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4())[:8])
+    timestamp: datetime = Field(default_factory=datetime.now)
+    sender: str
+    status: Literal["success", "error"] = "success"
+    error: str | None = None
+
+class ResearchOutput(PipelineMessage):
+    sender: str = "researcher"
+    topic: str
+    findings: list[str]
+    source_count: int
+
+class ArticleOutput(PipelineMessage):
+    sender: str = "writer"
+    title: str
+    body: str
+    word_count: int
+
+class ReviewOutput(PipelineMessage):
+    sender: str = "reviewer"
+    approved: bool
+    score: float = Field(ge=0.0, le=10.0)
+    feedback: list[str]
+
+# ─── Agent Implementations ─────────────────────────────────
+
+def research_agent(topic: str) -> ResearchOutput:
+    """Step 1: Research a topic."""
+    print(f"\n[Researcher] Starting research on: {topic}")
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": (
+                "Research the topic. Return exactly 3 key findings "
+                "as a numbered list. Be concise."
+            )},
+            {"role": "user", "content": topic}
+        ]
+    )
+    text = response.choices[0].message.content
+    findings = [line.strip() for line in text.split("\n") if line.strip()]
+
+    return ResearchOutput(
+        topic=topic,
+        findings=findings[:5],
+        source_count=3
+    )
+
+def writer_agent(research: ResearchOutput) -> ArticleOutput:
+    """Step 2: Write article from research."""
+    print(f"\n[Writer] Writing article from {len(research.findings)} findings")
+    findings_text = "\n".join(f"- {f}" for f in research.findings)
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": (
+                "Write a short article (150 words max) from these findings. "
+                "Include a title on the first line."
+            )},
+            {"role": "user", "content": findings_text}
+        ]
+    )
+    text = response.choices[0].message.content
+    lines = text.strip().split("\n")
+    title = lines[0].strip("# ")
+    body = "\n".join(lines[1:]).strip()
+
+    return ArticleOutput(
+        title=title,
+        body=body,
+        word_count=len(body.split())
+    )
+
+def reviewer_agent(article: ArticleOutput) -> ReviewOutput:
+    """Step 3: Review the article quality."""
+    print(f"\n[Reviewer] Reviewing: '{article.title}'")
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": (
+                "Review this article. Give a score 1-10, whether you approve "
+                "it (yes/no), and 2 specific feedback points. "
+                "Format: SCORE: N\nAPPROVED: yes/no\nFEEDBACK:\n- point1\n- point2"
+            )},
+            {"role": "user", "content": f"Title: {article.title}\n\n{article.body}"}
+        ]
+    )
+    text = response.choices[0].message.content
+
+    # Parse review (simplified)
+    score = 7.0  # Default
+    approved = True
+    feedback = ["Clear structure", "Could use more examples"]
+
+    for line in text.split("\n"):
+        if "SCORE" in line.upper():
+            try:
+                score = float(line.split(":")[-1].strip().split("/")[0])
+            except ValueError:
+                pass
+        elif "APPROVED" in line.upper():
+            approved = "yes" in line.lower()
+
+    return ReviewOutput(
+        approved=approved,
+        score=min(score, 10.0),
+        feedback=feedback
+    )
+
+# ─── Pipeline Execution ────────────────────────────────────
+
+def run_pipeline(topic: str) -> dict:
+    """Execute the full three-agent pipeline."""
+    print("=" * 50)
+    print(f"PIPELINE START: {topic}")
+    print("=" * 50)
+
+    # Step 1
+    research = research_agent(topic)
+    print(f"  ✓ Research complete: {research.source_count} sources")
+
+    # Step 2
+    article = writer_agent(research)
+    print(f"  ✓ Article written: {article.word_count} words")
+
+    # Step 3
+    review = reviewer_agent(article)
+    print(f"  ✓ Review complete: {review.score}/10")
+    print(f"  {'✓ APPROVED' if review.approved else '✗ REJECTED'}")
+
+    return {
+        "research": research.model_dump(),
+        "article": article.model_dump(),
+        "review": review.model_dump()
+    }
+
+# Run it
+result = run_pipeline("Benefits of multi-agent AI systems")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔗</div>
+                    <h4>Unstructured String Passing</h4>
+                    <p>Passing raw strings instead of typed messages between agents</p>
+                    <div class="card-detail">
+                        When you pass plain strings, downstream agents must guess the format. A small change in Agent A's output breaks Agent B. Always use Pydantic models or dataclasses as communication contracts. This gives you validation, documentation, and IDE support for free.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔇</div>
+                    <h4>Silent Failure Swallowing</h4>
+                    <p>Catching exceptions without propagating them to other agents</p>
+                    <div class="card-detail">
+                        If Agent A fails silently, Agent B receives nothing and blocks forever (or worse, operates on stale data). Always return explicit success/failure status in your message schema. Make error a first-class message type that downstream agents know how to handle.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🌊</div>
+                    <h4>Unbounded Message Growth</h4>
+                    <p>Passing entire conversation history without trimming or summarization</p>
+                    <div class="card-detail">
+                        Each agent adds to the context. After 5 agents, you've blown past the context window. Implement history summarization: after each agent, compress the conversation to key facts before passing to the next. Or use a sliding window that keeps only the last N turns.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏗️</div>
+                    <h4>Over-Engineering the Bus</h4>
+                    <p>Building a complex pub/sub system when direct passing would work fine</p>
+                    <div class="card-detail">
+                        If you have 2-3 agents in a simple pipeline, you don't need Kafka. Start with the simplest pattern (direct passing) and only add complexity when the system demands it — e.g., when you need async processing, multiple consumers, or retry logic.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>🔑 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📋</div>
+                    <h4>Start Simple, Scale Up</h4>
+                    <p>Direct passing → Queue → Pub/Sub as complexity grows</p>
+                    <div class="card-detail">
+                        Begin every multi-agent system with direct function calls. Only introduce queues when you need async processing or different agent speeds. Add pub/sub when multiple agents must react to the same event. Complexity should be earned, not assumed.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📐</div>
+                    <h4>Always Use Structured Messages</h4>
+                    <p>Pydantic models as contracts between agents</p>
+                    <div class="card-detail">
+                        Regardless of which transport pattern you use, always define your inter-agent messages as Pydantic models. This gives you validation (catch schema mismatches early), serialization (easy logging and persistence), and documentation (self-describing interfaces).
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🚨</div>
+                    <h4>Errors Are Messages Too</h4>
+                    <p>Propagate failures explicitly, never swallow them</p>
+                    <div class="card-detail">
+                        Design your message schema to include error variants from day one. Every agent should be able to receive an error message and decide: retry, fallback, or propagate. This prevents the worst multi-agent bug: silent deadlocks where agents wait forever for input that will never arrive.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">💬</div>
+                    <h4>Manage Context Windows</h4>
+                    <p>Summarize history before passing to the next agent</p>
+                    <div class="card-detail">
+                        As messages flow through a pipeline, context grows. Each agent adds its system prompt, reasoning, and output. Implement a context budget: summarize or trim shared history so downstream agents get relevant context without exceeding token limits. A summarization agent can help with this.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a <strong>three-agent content pipeline</strong> that uses structured messages and error handling:</p>
+
+            <ol>
+                <li><strong>Define message schemas</strong> — Create Pydantic models for: <code>ResearchRequest</code>, <code>ResearchResult</code>, <code>WritingRequest</code>, <code>WritingResult</code>, <code>ReviewRequest</code>, <code>ReviewResult</code></li>
+                <li><strong>Implement agents</strong> — Research agent, Writer agent, Reviewer agent. Each accepts and returns structured messages.</li>
+                <li><strong>Add error handling</strong> — If research fails, return an error message. If the writer receives an error, it should skip and propagate. The reviewer should handle partial results.</li>
+                <li><strong>Add a message log</strong> — Record every message exchanged (sender, recipient, timestamp, type) for debugging.</li>
+                <li><strong>Bonus: Add retry logic</strong> — If an agent fails, retry up to 3 times before propagating the error.</li>
+            </ol>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Success Criteria</div>
+                <p>Your pipeline should: (1) successfully process a topic through all 3 agents with structured messages, (2) gracefully handle a simulated failure in any agent, (3) produce a complete message log showing all inter-agent communication.</p>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-37/day-37-teaching.html">← Day 37: Agent Roles</a>
+            <span style="color: var(--text-muted);">Day 38 of 60</span>
+            <a href="../day-39/day-39-teaching.html">Day 39: Router & Dispatcher →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Week 6: Multi-Agent Systems</p>
+        <p style="margin-top: 0.5rem;">© 2025 GenAI Course. All rights reserved.</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const code = pre.querySelector('code') || pre;
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        // Card expand/collapse
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

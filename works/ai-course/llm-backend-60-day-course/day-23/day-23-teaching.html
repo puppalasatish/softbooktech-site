@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 23 - LoRA: Low-Rank Adaptation | LLM Backend Engineering</title>
+<style>
+/* === CSS Variables & Theme === */
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* === Header === */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* === Navigation === */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* === Layout === */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* === Cards === */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* === Key Box === */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* === Callouts === */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+
+/* === Code Blocks === */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+
+/* === Timeline === */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* === Tips === */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* === Analogy Box === */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* === Footer === */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* === Responsive === */
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 23 of 60 — Week 4: Fine-Tuning</div>
+<h1>LoRA: Low-Rank Adaptation</h1>
+<div class="subtitle">Fine-Tune Billion-Parameter Models on a Single GPU by Training Only 0.1% of Weights</div>
+<div class="progress-bar"><div class="progress-fill" style="width:38%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW SECTION -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>LoRA (Low-Rank Adaptation) is the breakthrough technique that makes fine-tuning large language models accessible to everyone. Instead of updating all 7-70 billion parameters (requiring massive GPU memory), LoRA freezes the original model and adds tiny trainable "adapter" matrices. These adapters contain only 0.01-1% of the original parameters but achieve 90-99% of full fine-tuning quality. Today we'll understand the linear algebra behind LoRA, how to choose rank and target layers, and how to implement it with the PEFT library.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why LoRA Changed Everything for Backend Engineers</h4>
+<ul>
+<li><strong>Democratized fine-tuning:</strong> 7B model on a single 24GB GPU (RTX 4090). 70B model on a single A100-80GB.</li>
+<li><strong>Multi-tenant serving:</strong> One base model + many LoRA adapters = many specialized models with shared memory</li>
+<li><strong>Fast experimentation:</strong> Train a LoRA in 2-4 hours, try different configs, iterate quickly</li>
+<li><strong>No catastrophic forgetting:</strong> Base model is frozen — original capabilities are preserved by definition</li>
+<li><strong>Production-friendly:</strong> Merge adapter into base model for zero-overhead inference, or serve dynamically for multi-model setups</li>
+<li><strong>Industry standard:</strong> Used by >80% of production fine-tuning pipelines (2024-2026)</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🎨 The Sticky Note Analogy</h4>
+<p><strong>Full fine-tuning</strong> is like rewriting an entire textbook. You have to buy a new copy, rewrite every page — expensive, slow, and you might accidentally erase important content.</p>
+<p><strong>LoRA</strong> is like adding sticky notes to the textbook. The original text stays intact (frozen weights). Your sticky notes (adapter matrices) add small corrections and new information. You can add/remove sticky notes without modifying the original book. And sticky notes take up almost no space compared to the whole book!</p>
+<p><strong>Rank = size of sticky notes:</strong> rank=4 is tiny post-it notes (minimal changes). rank=64 is large sticky notes (more expressive changes). rank=256 approaches rewriting pages (expensive, rarely needed).</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The Core Insight: Weight Updates are Low-Rank</h3><span class="chevron">▼</span></div>
+<p class="summary">Most of what fine-tuning learns can be captured in a tiny low-rank matrix</p>
+<div class="details">
+<p><strong>Key observation from the LoRA paper (Hu et al., 2021):</strong></p>
+<p>When you fine-tune a large model, the weight CHANGES (ΔW) have a much lower "intrinsic rank" than the full weight matrices. For a weight matrix W ∈ ℝ^(d×k) where d=4096 and k=4096, the update ΔW during fine-tuning has effective rank of only 4-64, not 4096!</p>
+<p><strong>What this means:</strong></p>
+<p>• The 16M parameters in ΔW contain mostly redundant information</p>
+<p>• You can represent the same update with just 32K-500K parameters (rank 4-64)</p>
+<p>• This is 30-500× fewer parameters for nearly the same result</p>
+<p><strong>Mathematical formulation:</strong></p>
+<p>Instead of learning ΔW ∈ ℝ^(d×k) directly, decompose it:</p>
+<p>ΔW = B × A, where B ∈ ℝ^(d×r) and A ∈ ℝ^(r×k)</p>
+<p>Original parameters: d × k = 4096 × 4096 = 16,777,216</p>
+<p>LoRA parameters (r=16): d × r + r × k = 4096×16 + 16×4096 = 131,072</p>
+<p>That's 128× fewer parameters! And it works because ΔW was low-rank anyway.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>How LoRA Works During Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Freeze everything, add small trainable matrices alongside each target layer</p>
+<div class="details">
+<p><strong>Standard linear layer forward pass:</strong></p>
+<p>h = W × x (where W is the frozen pre-trained weight)</p>
+<p><strong>LoRA-modified forward pass:</strong></p>
+<p>h = W × x + (B × A) × x × (α/r)</p>
+<p>• W is FROZEN (no gradients, no optimizer state — saves massive memory)</p>
+<p>• A is initialized with random Gaussian (or Kaiming uniform)</p>
+<p>• B is initialized to ZERO (so ΔW starts at zero — no initial perturbation)</p>
+<p>• α (alpha) is a scaling factor (typically α = 2×r or α = r)</p>
+<p>• Only A and B receive gradients and optimizer states</p>
+<p><strong>Memory savings breakdown (7B model):</strong></p>
+<p>Full fine-tuning: 7B params × (4 bytes weight + 4 bytes grad + 8 bytes Adam states) = ~112 GB</p>
+<p>LoRA (r=16): 7B×4 bytes (frozen, no grad) + 18M×(4+4+8) bytes = ~28 GB + 0.3 GB = ~28.3 GB</p>
+<p>Savings: 4× less GPU memory!</p>
+<p><strong>Effective scaling:</strong></p>
+<p>The output is scaled by α/r. This means changing rank doesn't change the magnitude of updates (important for hyperparameter stability across different ranks).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Rank Selection: The Key Hyperparameter</h3><span class="chevron">▼</span></div>
+<p class="summary">How many parameters to add — the quality/efficiency tradeoff</p>
+<div class="details">
+<p><strong>What rank (r) controls:</strong></p>
+<p>• r = the number of columns in B and rows in A</p>
+<p>• Higher r = more expressive adapter (can represent more complex changes)</p>
+<p>• Lower r = fewer parameters, faster training, less memory</p>
+<p><strong>Practical rank guidelines:</strong></p>
+<p>• <strong>r = 4-8:</strong> Very small tasks, minimal compute. Simple style changes or format adjustments.</p>
+<p>• <strong>r = 16:</strong> Default starting point. Works well for most SFT tasks.</p>
+<p>• <strong>r = 32-64:</strong> Complex tasks requiring more model capacity. Domain-specific fine-tuning with large datasets.</p>
+<p>• <strong>r = 128-256:</strong> Approaching full fine-tuning capacity. Only needed for very complex adaptation with abundant data.</p>
+<p><strong>How to choose:</strong></p>
+<p>1. Start with r=16. Train and evaluate.</p>
+<p>2. If underfitting (training loss high): increase to r=32 or r=64</p>
+<p>3. If overfitting (validation loss diverges): decrease to r=8 or add dropout</p>
+<p>4. Compute budget constraint: lower r = faster training</p>
+<p><strong>Empirical finding:</strong> For most instruction-following SFT tasks, r=16 achieves 95%+ of the quality of r=256. Diminishing returns beyond r=64 for nearly all tasks.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Alpha (α) — The Scaling Factor</h3><span class="chevron">▼</span></div>
+<p class="summary">Controls the magnitude of LoRA's contribution relative to original weights</p>
+<div class="details">
+<p><strong>The formula:</strong></p>
+<p>Output = Wx + (α/r) × BAx</p>
+<p>• α/r is the effective scaling applied to the LoRA output</p>
+<p>• Larger α → larger LoRA contribution → more aggressive adaptation</p>
+<p>• Smaller α → smaller LoRA contribution → more conservative adaptation</p>
+<p><strong>Common settings:</strong></p>
+<p>• α = r (scaling factor = 1.0): Most common default</p>
+<p>• α = 2×r (scaling factor = 2.0): More aggressive, works well for smaller datasets</p>
+<p>• α = 16 always (regardless of r): Some practitioners fix α and only vary r</p>
+<p><strong>Why this design?</strong></p>
+<p>The α/r normalization means: if you double the rank, the per-dimension contribution stays constant. This makes it safe to experiment with different ranks without retuning learning rate.</p>
+<p><strong>Practical advice:</strong></p>
+<p>• Start with α = 2×r (e.g., r=16, α=32)</p>
+<p>• If training is unstable → decrease α</p>
+<p>• If model isn't learning enough → increase α</p>
+<p>• Alternative: fix α=16, adjust r only (simpler grid search)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Target Modules: Which Layers to Adapt</h3><span class="chevron">▼</span></div>
+<p class="summary">Choosing which weight matrices get LoRA adapters — not all layers are equal</p>
+<div class="details">
+<p><strong>Transformer layers that can be adapted:</strong></p>
+<p>• <strong>q_proj, k_proj, v_proj:</strong> Query, Key, Value projections in attention</p>
+<p>• <strong>o_proj:</strong> Output projection in attention</p>
+<p>• <strong>gate_proj, up_proj, down_proj:</strong> MLP/FFN layers</p>
+<p>• <strong>lm_head:</strong> Final output projection (vocabulary)</p>
+<p>• <strong>embed_tokens:</strong> Input embedding layer</p>
+<p><strong>What to target (ranked by impact):</strong></p>
+<p>1. <strong>All attention layers (q,k,v,o):</strong> Most common choice. Attention drives instruction-following behavior.</p>
+<p>2. <strong>All linear layers (attention + MLP):</strong> More parameters but better for complex tasks. Used by most modern implementations.</p>
+<p>3. <strong>Only q,v:</strong> Original LoRA paper choice. Minimal but effective for simpler tasks.</p>
+<p><strong>Recommendation:</strong></p>
+<p>target_modules = ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"]</p>
+<p>This targets ALL linear layers in the transformer blocks. More parameters than attention-only but better performance per epoch.</p>
+<p><strong>Don't target:</strong></p>
+<p>• lm_head (usually) — changes output distribution too aggressively</p>
+<p>• embed_tokens (usually) — embedding is already well-learned</p>
+<p>• LayerNorm — these are tiny and already well-trained</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Merging and Deployment</h3><span class="chevron">▼</span></div>
+<p class="summary">After training: merge adapter into base model for zero-overhead inference</p>
+<div class="details">
+<p><strong>The merge operation:</strong></p>
+<p>W_merged = W_original + (α/r) × B × A</p>
+<p>• Simple matrix addition! The LoRA weights are "absorbed" into the base weights.</p>
+<p>• After merging: model behaves identically but has NO adapter overhead.</p>
+<p>• Inference speed = exactly the same as the original model.</p>
+<p><strong>When to merge vs keep separate:</strong></p>
+<p><strong>Merge (single model):</strong></p>
+<p>• Deploying one fine-tuned model</p>
+<p>• Want zero inference overhead</p>
+<p>• Won't need the base model separately</p>
+<p>• Simple deployment (one set of weights)</p>
+<p><strong>Keep separate (dynamic adapters):</strong></p>
+<p>• Multi-tenant system (many customers, each with own adapter)</p>
+<p>• A/B testing different adapters on same base</p>
+<p>• Serving multiple specialized models (code, chat, medical) from one base</p>
+<p>• Using adapter-aware serving (vLLM, LoRAX, S-LoRA)</p>
+<p><strong>Multi-adapter serving:</strong></p>
+<p>• Base model: 14GB (7B × FP16)</p>
+<p>• Each adapter: ~50MB (with r=16)</p>
+<p>• 100 adapters = 14GB + 5GB = 19GB total (vs 100 × 14GB = 1.4TB for 100 merged models!)</p>
+<p>• This is WHY adapter-based serving is the standard for multi-model platforms.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS SECTION -->
+<section id="concepts" class="section">
+<h2>Deep Dive: LoRA Internals</h2>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Initialization Strategy</h3><span class="chevron">▼</span></div>
+<p class="summary">Why B=0 and A=random, and how initialization affects training dynamics</p>
+<div class="details">
+<p><strong>Standard LoRA initialization:</strong></p>
+<p>• Matrix A: initialized with random Gaussian (same as Kaiming init, scaled by 1/√r)</p>
+<p>• Matrix B: initialized to ALL ZEROS</p>
+<p>• Therefore: ΔW = B×A = 0 at initialization</p>
+<p><strong>Why this matters:</strong></p>
+<p>• At step 0, the model behaves EXACTLY like the original pre-trained model</p>
+<p>• No initial perturbation = stable training start</p>
+<p>• Gradual learning: ΔW slowly moves away from zero as B updates</p>
+<p>• If you initialized both randomly: immediate large perturbation → unstable training</p>
+<p><strong>Alternative initializations (advanced):</strong></p>
+<p>• <strong>PiSSA:</strong> Initialize A,B from SVD of original weight (start from principal components)</p>
+<p>• <strong>OLoRA:</strong> Orthogonal initialization for better gradient flow</p>
+<p>• <strong>rsLoRA:</strong> Scaling by 1/√r instead of 1/r (better for high rank)</p>
+<p>• These can sometimes give 5-10% quality improvement for the same rank</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>LoRA Dropout</h3><span class="chevron">▼</span></div>
+<p class="summary">Regularization technique to prevent adapter overfitting</p>
+<div class="details">
+<p><strong>The problem:</strong></p>
+<p>LoRA adapters have few parameters. With small datasets, they can still overfit — memorizing training examples instead of learning general patterns.</p>
+<p><strong>LoRA dropout:</strong></p>
+<p>• Applied to the LoRA output (B×A×x) before adding to frozen output</p>
+<p>• Randomly zeros out adapter contributions during training</p>
+<p>• Forces the model to not rely too heavily on any single adapter dimension</p>
+<p><strong>Settings:</strong></p>
+<p>• lora_dropout = 0.0: No dropout (default, works for most cases)</p>
+<p>• lora_dropout = 0.05-0.1: Light regularization (recommended for small datasets < 5K examples)</p>
+<p>• lora_dropout = 0.1-0.2: Strong regularization (very small datasets or overfitting observed)</p>
+<p><strong>When to use:</strong></p>
+<p>• Dataset < 5,000 examples → add lora_dropout=0.05</p>
+<p>• Seeing training loss near 0 but eval quality poor → add dropout</p>
+<p>• Large datasets (>50K examples) → usually not needed</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>LoRA vs Full Fine-Tuning: When Each Wins</h3><span class="chevron">▼</span></div>
+<p class="summary">Understanding the quality gap and when it matters</p>
+<div class="details">
+<p><strong>Quality comparison (empirical results):</strong></p>
+<p>• Simple SFT (instruction following): LoRA r=16 ≈ 95-98% of full fine-tuning quality</p>
+<p>• Complex adaptation (new language, new domain): LoRA r=64 ≈ 90-95% of full</p>
+<p>• Continued pre-training (learning new knowledge): Full fine-tuning wins more clearly</p>
+<p><strong>When LoRA is BETTER than full fine-tuning:</strong></p>
+<p>• Small dataset: LoRA's limited capacity acts as regularization → less overfitting</p>
+<p>• Preserving base knowledge: frozen weights can't be corrupted</p>
+<p>• Limited compute: 4× less memory means you can use a BIGGER base model</p>
+<p>• Using LoRA + bigger model often beats full fine-tuning + smaller model!</p>
+<p><strong>When full fine-tuning wins:</strong></p>
+<p>• Very large dataset (>100K examples): enough data to utilize all parameters</p>
+<p>• Major behavior change (pre-trained English → Japanese): needs more capacity</p>
+<p>• Maximum quality ceiling needed (willingness to pay for compute)</p>
+<p><strong>The practical answer:</strong></p>
+<p>Start with LoRA. If quality is insufficient, try higher rank. If still insufficient, consider full fine-tuning. Most teams never need full fine-tuning.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Stacking and Composing Adapters</h3><span class="chevron">▼</span></div>
+<p class="summary">Combining multiple LoRA adapters for multi-skill models</p>
+<div class="details">
+<p><strong>Adapter merging (additive):</strong></p>
+<p>W_final = W_base + ΔW_1 + ΔW_2 + ΔW_3</p>
+<p>• Each ΔW is from a different LoRA (e.g., code, math, safety)</p>
+<p>• Simple addition — but can cause interference if adapters conflict</p>
+<p><strong>Techniques for multi-adapter:</strong></p>
+<p>• <strong>TIES merging:</strong> Resolve conflicts by keeping only agreeing parameters</p>
+<p>• <strong>DARE:</strong> Randomly drop and rescale adapter weights before merging</p>
+<p>• <strong>Task arithmetic:</strong> Add/subtract adapters like vectors (add code skill, subtract toxicity)</p>
+<p><strong>Dynamic adapter selection (at inference):</strong></p>
+<p>• Route each request to the appropriate adapter based on content</p>
+<p>• E.g., code questions → code adapter, medical → medical adapter</p>
+<p>• Served from same base model, different adapter loaded per request</p>
+<p>• vLLM and LoRAX support this natively with minimal overhead</p>
+<p><strong>Sequential fine-tuning:</strong></p>
+<p>• Train LoRA #1, merge into base</p>
+<p>• Train LoRA #2 on the merged model</p>
+<p>• This is "stacking" — each adapter builds on the previous</p>
+<p>• Used for: SFT → DPO pipeline (each stage is a new LoRA)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Memory Analysis: Where the Savings Come From</h3><span class="chevron">▼</span></div>
+<p class="summary">Detailed breakdown of GPU memory with and without LoRA</p>
+<div class="details">
+<p><strong>Full fine-tuning memory (Llama-3-8B, BF16):</strong></p>
+<p>• Model weights: 8B × 2 bytes = 16 GB</p>
+<p>• Gradients: 8B × 2 bytes = 16 GB</p>
+<p>• Adam optimizer (m + v): 8B × 4 bytes × 2 = 64 GB</p>
+<p>• Activations (batch=4, seq=2048): ~8 GB</p>
+<p>• <strong>Total: ~104 GB (needs 2× A100-80GB)</strong></p>
+<p><strong>LoRA fine-tuning memory (r=16, all linear):</strong></p>
+<p>• Frozen model weights: 8B × 2 bytes = 16 GB</p>
+<p>• LoRA weights: ~40M × 2 bytes = 80 MB</p>
+<p>• Gradients (LoRA only): ~40M × 2 bytes = 80 MB</p>
+<p>• Adam optimizer (LoRA only): ~40M × 4 × 2 = 320 MB</p>
+<p>• Activations (batch=4, seq=2048): ~8 GB</p>
+<p>• <strong>Total: ~24.5 GB (fits on 1× A100-40GB or 1× RTX 4090!)</strong></p>
+<p><strong>Where memory is saved:</strong></p>
+<p>• No gradients for frozen weights: -16 GB</p>
+<p>• No optimizer states for frozen weights: -64 GB</p>
+<p>• That's 80 GB saved! The adapter's 480 MB is negligible.</p>
+<p>• With gradient checkpointing: activations drop further</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>LoRA Variants and Extensions</h3><span class="chevron">▼</span></div>
+<p class="summary">DoRA, AdaLoRA, VeRA — the evolving LoRA ecosystem</p>
+<div class="details">
+<p><strong>DoRA (Weight-Decomposed Low-Rank Adaptation):</strong></p>
+<p>• Decomposes weight into magnitude and direction components</p>
+<p>• Applies LoRA only to the direction component</p>
+<p>• 1-3% quality improvement over standard LoRA for same rank</p>
+<p>• Supported in PEFT library: use_dora=True</p>
+<p><strong>AdaLoRA (Adaptive Budget Allocation):</strong></p>
+<p>• Dynamically allocates rank budget across layers during training</p>
+<p>• Important layers get higher rank, less important layers get lower</p>
+<p>• Better parameter efficiency than uniform rank across all layers</p>
+<p><strong>VeRA (Vector-based Random-matrix Adaptation):</strong></p>
+<p>• Uses shared random matrices across layers</p>
+<p>• Only trains scaling vectors (even fewer parameters than LoRA)</p>
+<p>• 10× fewer parameters than LoRA for similar quality on some tasks</p>
+<p><strong>LoRA+ :</strong></p>
+<p>• Uses different learning rates for A and B matrices</p>
+<p>• B (initialized to 0) should learn faster → higher LR for B</p>
+<p>• Simple change that gives 1-2% quality boost</p>
+<p><strong>Practical recommendation:</strong></p>
+<p>Standard LoRA for most cases. Try DoRA if you want a free quality boost. AdaLoRA if you're parameter-constrained. Don't chase every variant — standard LoRA is well-understood and production-proven.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD SECTION -->
+<section id="realworld" class="section">
+<h2>Real-World Applications</h2>
+
+<div class="analogy-box">
+<h4>🏢 Multi-Tenant SaaS with LoRA</h4>
+<p><strong>Scenario:</strong> You're building a SaaS platform where each customer wants a customized LLM (different style, domain knowledge, output format). Without LoRA: you'd need to deploy a separate 14GB model per customer. With 100 customers = 1.4TB of GPU memory!</p>
+<p><strong>With LoRA:</strong> Deploy ONE base model (14GB). Each customer gets their own LoRA adapter (~50MB). 100 customers = 14GB + 5GB = 19GB. That's 74× less memory. You serve all 100 "different" models from a single GPU.</p>
+<p><strong>This is exactly how platforms like Anyscale, Together AI, and Fireworks serve multiple fine-tuned models efficiently.</strong></p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Production LoRA Pipeline Example</h4>
+<ul>
+<li><strong>Company:</strong> E-commerce startup with AI product descriptions</li>
+<li><strong>Base model:</strong> Llama-3-8B-Instruct (already knows how to follow instructions)</li>
+<li><strong>Goal:</strong> Generate product descriptions matching brand voice + product catalog knowledge</li>
+<li><strong>Training data:</strong> 8,000 examples (product details → brand-style description)</li>
+<li><strong>Config:</strong> r=32, α=64, target_modules=all linear, lora_dropout=0.05</li>
+<li><strong>Training:</strong> 3 epochs, lr=2e-4, batch=16, on 1× A100-40GB, took 3 hours</li>
+<li><strong>Result:</strong> 92% preference vs base model in blind human evaluation</li>
+<li><strong>Deployment:</strong> Merged adapter into base → quantized to INT4 → served with vLLM</li>
+<li><strong>Total cost:</strong> ~$15 in compute (spot A100 pricing)</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🧬 The DNA Analogy</h4>
+<p><strong>Base model weights = DNA:</strong> The fundamental blueprint that defines the organism's capabilities. Changing DNA is expensive and risky (full fine-tuning = genetic engineering).</p>
+<p><strong>LoRA adapters = Epigenetics:</strong> Small chemical modifications that change how genes are EXPRESSED without modifying the DNA itself. Fast to apply, reversible, and can dramatically change behavior while keeping the underlying organism intact.</p>
+<p><strong>Multiple adapters = Different cell types:</strong> Same DNA (base model), but different epigenetic patterns (adapters) → completely different cells (specialized behaviors). Just like how your liver cells and brain cells have the same DNA but behave completely differently.</p>
+</div>
+
+<div class="callout callout-info">
+<h4>📊 LoRA in the Wild: Who Uses It</h4>
+<ul>
+<li><strong>Microsoft:</strong> Uses LoRA for Copilot personalization across millions of users</li>
+<li><strong>Meta:</strong> Applies LoRA for language-specific adaptations of Llama models</li>
+<li><strong>Google:</strong> Uses adapter-based fine-tuning in Vertex AI platform</li>
+<li><strong>Hugging Face:</strong> TRL + PEFT libraries are the standard for LoRA training</li>
+<li><strong>Open-source community:</strong> >90% of fine-tunes on HuggingFace Hub use LoRA/QLoRA</li>
+<li><strong>vLLM:</strong> Native multi-LoRA serving since v0.3 (serve 100s of adapters from one base)</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ When LoRA Falls Short</h4>
+<ul>
+<li><strong>Continued pre-training on large corpus:</strong> Learning a new language or massive new domain requires updating most parameters. LoRA's low rank limits capacity for this.</li>
+<li><strong>Alignment training (RLHF):</strong> Some teams report better results with full fine-tuning for the reward model and policy training. But DPO with LoRA works well.</li>
+<li><strong>Very long context adaptation:</strong> Extending context window (e.g., 4K → 128K) needs full parameter updates, especially for positional embeddings.</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE SECTION -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. Basic LoRA with PEFT Library</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> peft <span class="keyword">import</span> LoraConfig, get_peft_model, TaskType
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM, AutoTokenizer
+<span class="keyword">import</span> torch
+
+<span class="comment"># Load base model</span>
+model_name = <span class="string">"meta-llama/Llama-3-8B"</span>
+model = AutoModelForCausalLM.from_pretrained(
+    model_name,
+    torch_dtype=torch.bfloat16,
+    device_map=<span class="string">"auto"</span>,
+    attn_implementation=<span class="string">"flash_attention_2"</span>,
+)
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+tokenizer.pad_token = tokenizer.eos_token
+
+<span class="comment"># Configure LoRA</span>
+lora_config = LoraConfig(
+    task_type=TaskType.CAUSAL_LM,
+    
+    <span class="comment"># Core LoRA parameters</span>
+    r=16,                          <span class="comment"># Rank — start here, increase if needed</span>
+    lora_alpha=32,                 <span class="comment"># Alpha = 2*r is a good default</span>
+    lora_dropout=0.05,             <span class="comment"># Light dropout for regularization</span>
+    
+    <span class="comment"># Target modules — all linear layers in transformer</span>
+    target_modules=[
+        <span class="string">"q_proj"</span>, <span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"o_proj"</span>,
+        <span class="string">"gate_proj"</span>, <span class="string">"up_proj"</span>, <span class="string">"down_proj"</span>,
+    ],
+    
+    <span class="comment"># Advanced options</span>
+    bias=<span class="string">"none"</span>,                   <span class="comment"># Don't train bias terms</span>
+    use_dora=<span class="keyword">False</span>,               <span class="comment"># Set True for DoRA variant</span>
+)
+
+<span class="comment"># Apply LoRA to model</span>
+model = get_peft_model(model, lora_config)
+
+<span class="comment"># Print trainable parameters</span>
+model.print_trainable_parameters()
+<span class="comment"># Output: trainable params: 41,943,040 || all params: 8,072,204,288 || trainable%: 0.52%</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Full Training Loop with TRL SFTTrainer</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> trl <span class="keyword">import</span> SFTTrainer, SFTConfig
+<span class="keyword">from</span> peft <span class="keyword">import</span> LoraConfig
+<span class="keyword">from</span> datasets <span class="keyword">import</span> load_dataset
+
+<span class="comment"># Load dataset in conversation format</span>
+dataset = load_dataset(<span class="string">"HuggingFaceH4/ultrachat_200k"</span>, split=<span class="string">"train_sft[:10000]"</span>)
+
+<span class="comment"># LoRA configuration</span>
+peft_config = LoraConfig(
+    r=16,
+    lora_alpha=32,
+    lora_dropout=0.05,
+    target_modules=[<span class="string">"q_proj"</span>, <span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"o_proj"</span>,
+                    <span class="string">"gate_proj"</span>, <span class="string">"up_proj"</span>, <span class="string">"down_proj"</span>],
+    bias=<span class="string">"none"</span>,
+    task_type=<span class="string">"CAUSAL_LM"</span>,
+)
+
+<span class="comment"># Training configuration</span>
+training_args = SFTConfig(
+    output_dir=<span class="string">"./lora-llama3-8b"</span>,
+    
+    <span class="comment"># Hyperparameters optimized for LoRA</span>
+    learning_rate=2e-4,            <span class="comment"># Higher than full fine-tuning!</span>
+    num_train_epochs=3,
+    per_device_train_batch_size=4,
+    gradient_accumulation_steps=4, <span class="comment"># Effective batch = 16</span>
+    
+    <span class="comment"># Sequence handling</span>
+    max_seq_length=2048,
+    packing=<span class="keyword">True</span>,
+    
+    <span class="comment"># Optimization</span>
+    bf16=<span class="keyword">True</span>,
+    gradient_checkpointing=<span class="keyword">True</span>,
+    optim=<span class="string">"adamw_torch"</span>,
+    
+    <span class="comment"># Schedule</span>
+    warmup_ratio=0.03,
+    lr_scheduler_type=<span class="string">"cosine"</span>,
+    
+    <span class="comment"># Saving and logging</span>
+    save_strategy=<span class="string">"steps"</span>,
+    save_steps=200,
+    logging_steps=10,
+    report_to=<span class="string">"wandb"</span>,
+)
+
+<span class="comment"># Create trainer with LoRA</span>
+trainer = SFTTrainer(
+    model=model_name,              <span class="comment"># Pass model name — trainer loads it</span>
+    args=training_args,
+    train_dataset=dataset,
+    peft_config=peft_config,       <span class="comment"># This enables LoRA!</span>
+    tokenizer=tokenizer,
+)
+
+<span class="comment"># Train</span>
+trainer.train()
+
+<span class="comment"># Save adapter (not full model — just the tiny adapter!)</span>
+trainer.save_model(<span class="string">"./lora-llama3-8b/final"</span>)
+<span class="comment"># This saves ~160MB (adapter only) instead of 16GB (full model)</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Merging Adapter into Base Model</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> peft <span class="keyword">import</span> PeftModel
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM, AutoTokenizer
+
+<span class="comment"># Load base model</span>
+base_model = AutoModelForCausalLM.from_pretrained(
+    <span class="string">"meta-llama/Llama-3-8B"</span>,
+    torch_dtype=torch.bfloat16,
+    device_map=<span class="string">"cpu"</span>,  <span class="comment"># Load on CPU for merging (saves GPU memory)</span>
+)
+
+<span class="comment"># Load adapter on top of base model</span>
+model = PeftModel.from_pretrained(
+    base_model,
+    <span class="string">"./lora-llama3-8b/final"</span>,  <span class="comment"># Path to saved adapter</span>
+)
+
+<span class="comment"># Merge adapter into base model weights</span>
+<span class="comment"># W_merged = W_base + (alpha/r) * B @ A</span>
+merged_model = model.merge_and_unload()
+
+<span class="comment"># Save the merged model (full model size, but no adapter overhead at inference)</span>
+merged_model.save_pretrained(<span class="string">"./llama3-8b-merged"</span>)
+tokenizer = AutoTokenizer.from_pretrained(<span class="string">"meta-llama/Llama-3-8B"</span>)
+tokenizer.save_pretrained(<span class="string">"./llama3-8b-merged"</span>)
+
+<span class="comment"># Now deploy merged model like any standard model</span>
+<span class="comment"># vllm serve ./llama3-8b-merged --dtype bfloat16</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. Dynamic Multi-LoRA Serving with vLLM</h3>
+<div class="code-block">
+<pre><span class="comment"># Start vLLM server with LoRA support</span>
+<span class="comment"># Command: vllm serve meta-llama/Llama-3-8B --enable-lora \</span>
+<span class="comment">#          --lora-modules code=./adapters/code math=./adapters/math</span>
+
+<span class="keyword">import</span> openai
+
+<span class="comment"># Client code — select adapter per request</span>
+client = openai.OpenAI(base_url=<span class="string">"http://localhost:8000/v1"</span>)
+
+<span class="comment"># Request using the code adapter</span>
+response = client.chat.completions.create(
+    model=<span class="string">"code"</span>,  <span class="comment"># This routes to the code LoRA adapter</span>
+    messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: <span class="string">"Write a binary search in Python"</span>}],
+    temperature=0.7,
+)
+
+<span class="comment"># Request using the math adapter</span>
+response = client.chat.completions.create(
+    model=<span class="string">"math"</span>,  <span class="comment"># This routes to the math LoRA adapter</span>
+    messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: <span class="string">"Solve: integral of x^2 * e^x dx"</span>}],
+    temperature=0.7,
+)
+
+<span class="comment"># Both requests served from the SAME base model!</span>
+<span class="comment"># Each adapter adds only ~50MB overhead</span>
+<span class="comment"># vs deploying 2 separate 16GB models</span></pre>
+</div>
+</section>
+
+<!-- TIMELINE SECTION -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:10</span><br><span class="activity">The Memory Problem Demo</span><p class="activity-desc">Show: "Let's fine-tune Llama-3-8B." Calculate memory requirements for full fine-tuning (104 GB). "We'd need 2× A100s just to train!" Then show LoRA: same model, same task, 24 GB. "One consumer GPU!" This frames the entire session — LoRA is about accessibility.</p></div>
+<div class="timeline-item"><span class="time">0:10 – 0:25</span><br><span class="activity">The Math of Low-Rank Decomposition</span><p class="activity-desc">Whiteboard: a 4096×4096 matrix W. Draw the decomposition into B(4096×16) × A(16×4096). Count parameters. Explain why fine-tuning updates are intrinsically low-rank (the key insight). Show the forward pass formula. Explain α/r scaling.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:40</span><br><span class="activity">Hands-On: Train a LoRA Adapter</span><p class="activity-desc">Live code: load model, create LoraConfig, apply PEFT, train with SFTTrainer. Monitor: memory usage (show nvidia-smi), training loss, generation quality. After training: save adapter (show it's only 160MB). Test the adapted model.</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Rank Experiments</span><p class="activity-desc">Train 3 adapters: r=4, r=16, r=64. Compare: training time, final loss, generation quality. Show diminishing returns: r=16 and r=64 are nearly identical on the SFT task. r=4 is slightly worse but 4× fewer parameters. This teaches students to START with r=16.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 0:55</span><br><span class="activity">Merging and Multi-Adapter Serving</span><p class="activity-desc">Show merge_and_unload(). Compare inference speed: adapter vs merged (identical!). Then demo multi-LoRA with vLLM: one server, two adapters, routing requests. "This is how you serve 100 customized models from one GPU."</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Preview: QLoRA Tomorrow</span><p class="activity-desc">"Today: freeze model (16-bit) + train adapter. Tomorrow: quantize frozen model to 4-bit + train adapter. Same quality, HALF the memory. 7B model fine-tuning on a laptop GPU!" QLoRA = LoRA + quantization.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES SECTION -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Using pre-training learning rate with LoRA</h4><p>LoRA learning rates should be higher than full fine-tuning (because fewer parameters need to absorb all the learning). Use 1e-4 to 3e-4 for LoRA, NOT the 1e-5 used for full fine-tuning. Too low = adapter barely changes = wasted training.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Setting rank too high "just to be safe"</h4><p>r=256 doesn't automatically mean better quality. It means 16× more parameters to train, 16× more optimizer memory, and higher overfitting risk. Start with r=16, increase ONLY if underfitting. Most tasks saturate at r=32-64.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Forgetting to set pad_token</h4><p>Many models (Llama, Mistral) don't have a pad token set. Without it, training crashes or silently pads with wrong token. Always set: tokenizer.pad_token = tokenizer.eos_token (or add a new pad token). This is the #1 beginner LoRA bug.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Only targeting q_proj and v_proj</h4><p>The original LoRA paper only targeted Q and V matrices (because it was published in 2021 when compute was more limited). Modern best practice: target ALL linear layers. This gives better quality for marginally more parameters (still &lt;1% of the model).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not using the correct chat template after fine-tuning</h4><p>If you fine-tuned with a specific chat template (e.g., Llama-3 format), you MUST use the same template at inference. Using a different template (or no template) gives degraded outputs because the model expects specific special tokens to delineate roles.</p></div>
+</section>
+
+<!-- TIPS SECTION -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start with r=16, α=32</h4><p>This is the "sensible default" that works for 80% of SFT tasks. Only change if you have evidence of under/overfitting. Many production models run with exactly these settings.</p></div>
+<div class="tip-card"><h4>⚡ Enable gradient checkpointing</h4><p>Free 30-40% memory reduction with only ~20% slower training. For LoRA this means you can use larger batch sizes or longer sequences. Always enable for models >3B parameters.</p></div>
+<div class="tip-card"><h4>📊 Monitor with wandb/tensorboard</h4><p>Track training loss, learning rate, gradient norms. LoRA training should show smooth loss decrease. If loss spikes or plateaus early, check your learning rate and alpha settings.</p></div>
+<div class="tip-card"><h4>🔄 Save adapter checkpoints frequently</h4><p>Adapters are tiny (~50-200MB). Save every 200-500 steps. This lets you pick the best checkpoint by eval quality, not just lowest loss. Training loss ≠ generation quality for SFT.</p></div>
+<div class="tip-card"><h4>🧪 Test before merging</h4><p>Always evaluate the adapter model BEFORE merging. After merging, you can't easily A/B test adapter vs base. Keep the adapter saved separately even after you deploy the merged version.</p></div>
+<div class="tip-card"><h4>🚀 Use flash_attention_2</h4><p>Flash Attention is compatible with LoRA and gives 2× faster training with less memory. Set attn_implementation="flash_attention_2" when loading the model. No reason not to use it.</p></div>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-22/day-22-teaching.html" class="nav-prev">&larr; Day 22: Supervised Fine-Tuning (SFT)</a>
+<a href="../day-24/day-24-teaching.html" class="nav-next">Day 24: QLoRA: Quantized Low-Rank Adaptation &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 23: LoRA (Low-Rank Adaptation)</p><p style="margin-top:.5rem;">Week 4 of 9 — Fine-Tuning Techniques | <a href="../day-24/day-24-teaching.html">Next: QLoRA →</a></p></footer>
+
+<script>
+// Section navigation
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+// Card expansion
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+// Theme toggle
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

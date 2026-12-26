@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 47 - Vector Store Integration | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 47 of 60 — Week 7: Backend Development</div>
+<h1>Vector Store Integration</h1>
+<div class="subtitle">Embeddings, Similarity Search, RAG Pipeline & Chunking Strategies</div>
+<div class="progress-bar"><div class="progress-fill" style="width:78%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>RAG (Retrieval-Augmented Generation) is the #1 pattern for making LLMs work with your private data. Instead of fine-tuning, you retrieve relevant documents and inject them into the prompt. Today: the complete RAG backend — embedding models, vector databases, chunking strategies, similarity search, and the full retrieval pipeline that connects your knowledge base to your LLM.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The RAG Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">How retrieval-augmented generation works end to end</p>
+<div class="details">
+<p><strong>The core idea:</strong></p>
+<p>• LLM doesn't know your private data (training cutoff, no access)</p>
+<p>• Solution: find relevant documents → inject into prompt → generate</p>
+<p>• Model uses retrieved context to answer accurately</p>
+<p><strong>RAG pipeline (query time):</strong></p>
+<p>1. User asks question</p>
+<p>2. Embed the question → query vector</p>
+<p>3. Search vector store → find top-K similar documents</p>
+<p>4. Construct prompt: system + context docs + question</p>
+<p>5. Send to LLM → get grounded answer</p>
+<p><strong>Ingestion pipeline (offline):</strong></p>
+<p>1. Load documents (PDF, HTML, Markdown, etc.)</p>
+<p>2. Split into chunks (meaningful segments)</p>
+<p>3. Embed each chunk → vectors</p>
+<p>4. Store vectors + metadata in vector database</p>
+<p><strong>Why RAG over fine-tuning:</strong></p>
+<p>• No training required (minutes vs hours/days)</p>
+<p>• Data stays fresh (update docs, not model)</p>
+<p>• Source attribution (show which document was used)</p>
+<p>• Cheaper (no GPU training costs)</p>
+<p>• Combinable with any model (swap models freely)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Embedding Models</h3><span class="chevron">▼</span></div>
+<p class="summary">Converting text to vectors for similarity search</p>
+<div class="details">
+<p><strong>What embeddings are:</strong></p>
+<p>• Text → fixed-size vector (e.g., 768 or 1536 dimensions)</p>
+<p>• Similar meaning → similar vectors (close in vector space)</p>
+<p>• "How do I reset my password?" ≈ "password recovery steps"</p>
+<p><strong>Popular embedding models:</strong></p>
+<p>• OpenAI text-embedding-3-small: 1536 dims, cheap, good quality</p>
+<p>• OpenAI text-embedding-3-large: 3072 dims, best quality</p>
+<p>• Sentence-Transformers (open source): all-MiniLM-L6-v2 (384 dims)</p>
+<p>• BGE-M3 (open source): multilingual, 1024 dims</p>
+<p>• Cohere embed-v3: excellent for search</p>
+<p><strong>Choosing an embedding model:</strong></p>
+<p>• Check MTEB leaderboard for quality rankings</p>
+<p>• Match dimensions to your latency/quality needs</p>
+<p>• Self-hosted (free, private) vs API (easy, cost per token)</p>
+<p>• CRITICAL: once chosen, switching requires re-embedding everything</p>
+<p><strong>Embedding dimensions and storage:</strong></p>
+<p>• 1536 dims × 4 bytes = 6KB per vector</p>
+<p>• 1M documents = 6GB of vectors</p>
+<p>• 10M documents = 60GB (fits in memory on a single machine)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Chunking Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">How you split documents determines retrieval quality</p>
+<div class="details">
+<p><strong>Why chunking matters:</strong></p>
+<p>• Too large chunks: irrelevant content dilutes the match</p>
+<p>• Too small chunks: loses context, partial answers</p>
+<p>• Sweet spot: ~200-500 tokens per chunk (for most use cases)</p>
+<p><strong>Chunking methods:</strong></p>
+<p>• Fixed size: every 512 tokens with 50 token overlap</p>
+<p>• Recursive: split by paragraph, then sentence, then character</p>
+<p>• Semantic: split at topic boundaries (using embedding similarity)</p>
+<p>• Document structure: split by headings/sections</p>
+<p><strong>Overlap is critical:</strong></p>
+<p>• Without overlap: information at chunk boundaries is lost</p>
+<p>• With 10-20% overlap: boundary information preserved in both chunks</p>
+<p>• Example: chunk 1 ends "...the rate limit is", chunk 2 starts "the rate limit is 100 RPM"</p>
+<p><strong>Metadata to store with chunks:</strong></p>
+<p>• source: document filename/URL</p>
+<p>• page_number: for PDFs</p>
+<p>• section_title: for structured documents</p>
+<p>• chunk_index: position in document</p>
+<p>• created_at: for freshness filtering</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Vector Databases</h3><span class="chevron">▼</span></div>
+<p class="summary">Purpose-built databases for similarity search</p>
+<div class="details">
+<p><strong>Popular vector databases:</strong></p>
+<p>• Pinecone: fully managed, serverless, easy to start</p>
+<p>• Weaviate: open source, rich features, hybrid search</p>
+<p>• Qdrant: open source, Rust-based, fast</p>
+<p>• Milvus: open source, distributed, GPU-accelerated</p>
+<p>• ChromaDB: lightweight, great for prototyping</p>
+<p>• pgvector: PostgreSQL extension (use existing infra)</p>
+<p><strong>How they work (ANN search):</strong></p>
+<p>• Exact search: compare query against ALL vectors (O(n), slow)</p>
+<p>• ANN (Approximate Nearest Neighbors): trade accuracy for speed</p>
+<p>• HNSW index: graph-based, fast, memory-intensive</p>
+<p>• IVF index: partition-based, good for large datasets</p>
+<p><strong>Choosing a vector DB:</strong></p>
+<p>• < 100K docs: pgvector is fine (no new infra)</p>
+<p>• 100K-10M docs: Qdrant or Weaviate (dedicated service)</p>
+<p>• > 10M docs: Milvus or Pinecone (distributed, managed)</p>
+<p><strong>Key operations:</strong></p>
+<p>• Upsert: add/update vectors with metadata</p>
+<p>• Search: find top-K nearest vectors to query</p>
+<p>• Filter: combine vector search with metadata filters</p>
+<p>• Delete: remove vectors by ID or filter</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Similarity Search & Ranking</h3><span class="chevron">▼</span></div>
+<p class="summary">Finding the most relevant documents for a query</p>
+<div class="details">
+<p><strong>Distance metrics:</strong></p>
+<p>• Cosine similarity: angle between vectors (most common)</p>
+<p>• Euclidean distance: straight-line distance</p>
+<p>• Dot product: for normalized vectors, same as cosine</p>
+<p>• For text embeddings: cosine similarity is standard</p>
+<p><strong>Hybrid search (vector + keyword):</strong></p>
+<p>• Vector search: semantic meaning ("reset password" ≈ "credentials recovery")</p>
+<p>• Keyword search: exact match (BM25, specific error codes)</p>
+<p>• Hybrid: combine both scores for best results</p>
+<p>• Reciprocal Rank Fusion: merge ranked lists from both</p>
+<p><strong>Reranking:</strong></p>
+<p>• Step 1: retrieve top-20 candidates (fast, approximate)</p>
+<p>• Step 2: rerank with cross-encoder (slow, accurate)</p>
+<p>• Cross-encoder sees (query, document) pair together</p>
+<p>• Much more accurate than embedding similarity alone</p>
+<p>• Cohere Rerank, BGE-Reranker, ColBERT</p>
+<p><strong>Score thresholds:</strong></p>
+<p>• Don't just return top-K blindly</p>
+<p>• If best match score < 0.7 → "I don't have information about that"</p>
+<p>• Prevents hallucination from irrelevant context</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>RAG Prompt Engineering</h3><span class="chevron">▼</span></div>
+<p class="summary">How to inject retrieved context into the LLM prompt</p>
+<div class="details">
+<p><strong>Basic RAG prompt template:</strong></p>
+<p>• System: "Answer based on the provided context. If the answer isn't in the context, say 'I don't know'."</p>
+<p>• Context: [retrieved documents]</p>
+<p>• Question: [user's question]</p>
+<p><strong>Context formatting:</strong></p>
+<p>• Separate documents clearly: "--- Source: filename.pdf, Page 3 ---"</p>
+<p>• Include metadata: source, date, relevance score</p>
+<p>• Order: most relevant first (model pays more attention to beginning)</p>
+<p><strong>Handling no results:</strong></p>
+<p>• If retrieval returns nothing relevant: don't send garbage context</p>
+<p>• Either: skip RAG and let model use general knowledge</p>
+<p>• Or: respond "I don't have specific information about that"</p>
+<p><strong>Citation/Attribution:</strong></p>
+<p>• Ask model to cite which source it used</p>
+<p>• "When answering, cite the source document in [brackets]"</p>
+<p>• Client can then link back to original document</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Production RAG</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Document Ingestion Pipeline</h3><span class="chevron">▼</span></div>
+<p class="summary">From raw documents to searchable vectors</p>
+<div class="details">
+<p><strong>Document loaders:</strong></p>
+<p>• PDF: PyPDF2, pdfplumber (tables), unstructured.io</p>
+<p>• HTML: BeautifulSoup, trafilatura (extracts main content)</p>
+<p>• Office: python-docx, openpyxl</p>
+<p>• Markdown: direct parsing (easiest format)</p>
+<p><strong>Preprocessing:</strong></p>
+<p>• Remove headers/footers (repeated noise)</p>
+<p>• Handle tables (flatten or keep structure)</p>
+<p>• Extract images → OCR if needed</p>
+<p>• Normalize whitespace, fix encoding issues</p>
+<p><strong>Pipeline architecture:</strong></p>
+<p>1. Watch folder / webhook for new documents</p>
+<p>2. Extract text (format-specific loader)</p>
+<p>3. Clean and preprocess</p>
+<p>4. Chunk with overlap</p>
+<p>5. Embed all chunks (batch for efficiency)</p>
+<p>6. Upsert to vector store with metadata</p>
+<p>7. Update document registry (track what's ingested)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Query Transformation</h3><span class="chevron">▼</span></div>
+<p class="summary">Improving retrieval by transforming the query</p>
+<div class="details">
+<p><strong>Why raw queries are bad for retrieval:</strong></p>
+<p>• User: "what's the thing I asked about yesterday?" (no semantic content)</p>
+<p>• User: "more details" (reference without context)</p>
+<p>• User: "how do I fix this?" (vague, no keywords)</p>
+<p><strong>Query expansion:</strong></p>
+<p>• Use LLM to expand query: "Generate 3 alternative phrasings"</p>
+<p>• Search with all variations, merge results</p>
+<p>• Captures different angles of the same question</p>
+<p><strong>HyDE (Hypothetical Document Embeddings):</strong></p>
+<p>• Ask LLM: "Write a short answer to this question"</p>
+<p>• Embed the hypothetical answer (not the question!)</p>
+<p>• Search with the answer embedding</p>
+<p>• Intuition: answer is more similar to actual documents than question is</p>
+<p><strong>Conversation-aware retrieval:</strong></p>
+<p>• Include recent conversation context when formulating search query</p>
+<p>• "Rewrite this question as a standalone search query given the conversation"</p>
+<p>• Resolves pronouns and references</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Metadata Filtering</h3><span class="chevron">▼</span></div>
+<p class="summary">Combining vector search with structured filters</p>
+<div class="details">
+<p><strong>Why filtering matters:</strong></p>
+<p>• "What's our refund policy?" → search ALL docs? Or just policy docs?</p>
+<p>• Filter by: document type, date, department, access level</p>
+<p>• Pre-filter + vector search = much better precision</p>
+<p><strong>Common filter patterns:</strong></p>
+<p>• By source type: filter to only "policy" documents</p>
+<p>• By recency: only docs updated in last 6 months</p>
+<p>• By access: only docs this user is authorized to see</p>
+<p>• By language: match user's language preference</p>
+<p><strong>Implementation:</strong></p>
+<p>• Store metadata as payload with each vector</p>
+<p>• Apply filter BEFORE vector search (pre-filtering)</p>
+<p>• Or: search first, filter results (post-filtering)</p>
+<p>• Pre-filtering is better (searches smaller space)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Evaluation & Quality Metrics</h3><span class="chevron">▼</span></div>
+<p class="summary">Measuring if your RAG system actually works</p>
+<div class="details">
+<p><strong>Retrieval metrics:</strong></p>
+<p>• Recall@K: did the right document appear in top-K results?</p>
+<p>• MRR (Mean Reciprocal Rank): how high was the right doc ranked?</p>
+<p>• Precision@K: what % of top-K results are relevant?</p>
+<p><strong>Generation metrics:</strong></p>
+<p>• Faithfulness: does the answer match the retrieved context?</p>
+<p>• Answer relevance: does the answer address the question?</p>
+<p>• Context relevance: was the retrieved context actually useful?</p>
+<p><strong>Tools for RAG evaluation:</strong></p>
+<p>• RAGAS: popular evaluation framework</p>
+<p>• DeepEval: automated LLM evaluation</p>
+<p>• Custom: create eval dataset of Q&A pairs with source docs</p>
+<p><strong>Red flags:</strong></p>
+<p>• Answer references info not in context (hallucination)</p>
+<p>• Context retrieved but not used (wasted tokens)</p>
+<p>• Same question gives different answers (instability)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Incremental Updates</h3><span class="chevron">▼</span></div>
+<p class="summary">Keeping your vector store in sync with source data</p>
+<div class="details">
+<p><strong>The freshness problem:</strong></p>
+<p>• Documents change: policies updated, new docs added</p>
+<p>• Vector store must reflect current state</p>
+<p>• Full re-indexing is expensive (re-embed everything)</p>
+<p><strong>Change detection:</strong></p>
+<p>• Content hash: hash each chunk, detect changes</p>
+<p>• Timestamp: re-process docs modified since last sync</p>
+<p>• Webhook: trigger re-indexing on document update</p>
+<p><strong>Incremental update flow:</strong></p>
+<p>1. Detect changed documents</p>
+<p>2. Delete old chunks for those documents from vector store</p>
+<p>3. Re-chunk and re-embed changed documents</p>
+<p>4. Upsert new vectors</p>
+<p>5. Update document registry with new hashes/timestamps</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Multi-Tenant RAG</h3><span class="chevron">▼</span></div>
+<p class="summary">Isolating data between organizations</p>
+<div class="details">
+<p><strong>The requirement:</strong></p>
+<p>• Company A's docs must never appear in Company B's results</p>
+<p>• Each tenant has their own knowledge base</p>
+<p>• Strict data isolation (compliance requirement)</p>
+<p><strong>Approaches:</strong></p>
+<p>• Separate collections: each tenant gets own collection (strong isolation)</p>
+<p>• Metadata filtering: all in one collection, filter by tenant_id (weak isolation)</p>
+<p>• Separate instances: dedicated vector DB per tenant (expensive)</p>
+<p><strong>Recommendation:</strong></p>
+<p>• Most cases: separate collections (good balance)</p>
+<p>• Regulated industries: separate instances (strongest guarantee)</p>
+<p>• Never rely solely on metadata filtering for security-critical isolation</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World RAG Systems</h2>
+<div class="analogy-box">
+<h4>📚 The Library Research Analogy</h4>
+<p><strong>RAG is like having a brilliant researcher with a specific library.</strong> The researcher (LLM) is incredibly smart but only knows what's in their head (training data). You give them access to a specific library (your documents). When asked a question, they first search the library catalog (vector search), pull relevant books off the shelf (retrieval), read the relevant pages (context injection), and then give you an informed answer (generation).</p>
+</div>
+
+<div class="analogy-box">
+<h4>🧩 The Puzzle Pieces Analogy for Chunking</h4>
+<p><strong>Documents are like a jigsaw puzzle.</strong> If you cut pieces too small (tiny chunks), you can't see the picture on any single piece. If pieces are too large (huge chunks), most of the piece is irrelevant background. The ideal chunk is like a well-cut puzzle piece: self-contained enough to understand, but focused enough to be relevant when matched.</p>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 RAG Architecture Checklist</h4>
+<ul>
+<li>Choose embedding model carefully — switching requires full re-indexing</li>
+<li>Chunk size 200-500 tokens with 10-20% overlap</li>
+<li>Store metadata with vectors (source, page, date)</li>
+<li>Use hybrid search (vector + keyword) for best results</li>
+<li>Add reranking for top results (cross-encoder)</li>
+<li>Set similarity threshold — don't retrieve garbage</li>
+<li>Evaluate with RAGAS or custom benchmarks</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">RAG Pipeline with Qdrant</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> qdrant_client <span class="keyword">import</span> QdrantClient, models
+<span class="keyword">from</span> sentence_transformers <span class="keyword">import</span> SentenceTransformer
+<span class="keyword">import</span> hashlib
+
+<span class="comment"># Initialize</span>
+qdrant = QdrantClient(url=<span class="string">"http://localhost:6333"</span>)
+embedder = SentenceTransformer(<span class="string">"all-MiniLM-L6-v2"</span>)  <span class="comment"># 384 dims</span>
+
+COLLECTION = <span class="string">"knowledge_base"</span>
+CHUNK_SIZE = 400   <span class="comment"># tokens</span>
+CHUNK_OVERLAP = 50  <span class="comment"># tokens</span>
+
+<span class="keyword">def</span> <span class="function">chunk_text</span>(text: str, chunk_size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP):
+    <span class="string">"""Split text into overlapping chunks."""</span>
+    words = text.split()
+    chunks = []
+    start = 0
+    <span class="keyword">while</span> start < len(words):
+        end = start + chunk_size
+        chunk = <span class="string">" "</span>.join(words[start:end])
+        chunks.append(chunk)
+        start = end - overlap  <span class="comment"># Overlap with previous chunk</span>
+    <span class="keyword">return</span> chunks
+
+<span class="keyword">def</span> <span class="function">ingest_document</span>(text: str, metadata: dict):
+    <span class="string">"""Chunk, embed, and store a document."""</span>
+    chunks = chunk_text(text)
+    embeddings = embedder.encode(chunks)
+    
+    points = []
+    <span class="keyword">for</span> i, (chunk, embedding) <span class="keyword">in</span> enumerate(zip(chunks, embeddings)):
+        point_id = hashlib.md5(f<span class="string">"{metadata['source']}:{i}"</span>.encode()).hexdigest()
+        points.append(models.PointStruct(
+            id=point_id,
+            vector=embedding.tolist(),
+            payload={<span class="string">"text"</span>: chunk, <span class="string">"chunk_index"</span>: i, **metadata}
+        ))
+    
+    qdrant.upsert(collection_name=COLLECTION, points=points)
+
+<span class="keyword">def</span> <span class="function">search</span>(query: str, top_k: int = 5, min_score: float = 0.7):
+    <span class="string">"""Search for relevant chunks."""</span>
+    query_vector = embedder.encode(query).tolist()
+    
+    results = qdrant.search(
+        collection_name=COLLECTION,
+        query_vector=query_vector,
+        limit=top_k,
+        score_threshold=min_score,
+    )
+    
+    <span class="keyword">return</span> [
+        {<span class="string">"text"</span>: r.payload[<span class="string">"text"</span>], <span class="string">"source"</span>: r.payload[<span class="string">"source"</span>], <span class="string">"score"</span>: r.score}
+        <span class="keyword">for</span> r <span class="keyword">in</span> results
+    ]
+
+<span class="keyword">def</span> <span class="function">build_rag_prompt</span>(query: str, contexts: list) -> str:
+    <span class="string">"""Build prompt with retrieved context."""</span>
+    context_text = <span class="string">"\n\n"</span>.join(
+        f<span class="string">"[Source: {c['source']}]\n{c['text']}"</span> <span class="keyword">for</span> c <span class="keyword">in</span> contexts
+    )
+    <span class="keyword">return</span> f<span class="string">"""Answer based on the context below. If the answer isn't in the context, say "I don't have that information."
+
+Context:
+{context_text}
+
+Question: {query}
+Answer:"""</span></pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">RAG Architecture Overview</span><p class="activity-desc">Explain the full RAG pipeline: ingest → embed → store → retrieve → generate. Why RAG over fine-tuning. "RAG gives your LLM a library card instead of memorizing every book."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Chunking & Embedding</span><p class="activity-desc">Implement chunking strategies. Compare results: 100-token vs 500-token chunks. Embed with sentence-transformers. "Chunk size is the single most impactful parameter in RAG quality."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Vector Database Setup</span><p class="activity-desc">Set up Qdrant. Create collection, ingest documents, search. Compare with pgvector. Show HNSW index configuration. "Start with pgvector, graduate to Qdrant when you need scale."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Retrieval & Ranking</span><p class="activity-desc">Implement hybrid search. Add reranking with cross-encoder. Set score thresholds. "Never blindly inject irrelevant context — it causes hallucination."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">End-to-End RAG Demo</span><p class="activity-desc">Full pipeline: upload document → ask question → get grounded answer with citations. Evaluate quality. "Tomorrow: caching and queue-based processing."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Chunks too large or too small</h4><p>2000-token chunks: most content is irrelevant noise, wastes context window. 50-token chunks: fragments without meaning, can't answer complex questions. Start with 300-500 tokens, tune based on evaluation metrics.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: No overlap between chunks</h4><p>Without overlap, information that spans a chunk boundary is lost in both chunks. A sentence split across two chunks won't match any query well. Use 10-20% overlap to preserve boundary context.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: No similarity threshold</h4><p>Always returning top-K results regardless of score means injecting irrelevant context when the answer isn't in your knowledge base. This causes confident hallucinations ("Based on the provided context..."). Set a minimum score threshold.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Using raw user queries for search</h4><p>"Tell me more about that" as a search query returns garbage. For conversational RAG, reformulate the query to be self-contained before searching. Include conversation context in query reformulation.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not tracking which documents were retrieved</h4><p>Without logging retrieved documents per query, you can't debug bad answers. When the LLM gives wrong info, was it: wrong retrieval? right retrieval but wrong generation? Log everything for debugging.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start Simple, Iterate</h4><p>Begin with: fixed-size chunks, single embedding model, cosine similarity, top-5 results. Evaluate. Only add complexity (reranking, hybrid search, query expansion) when simple approach fails on specific queries.</p></div>
+<div class="tip-card"><h4>⚡ Batch Embedding</h4><p>Never embed one chunk at a time. Batch embed: 100-1000 chunks per API call. For self-hosted models: batch size matching GPU memory. 10× faster and often cheaper (API batch pricing).</p></div>
+<div class="tip-card"><h4>📊 Build an Eval Dataset</h4><p>Create 50-100 question-answer pairs with source documents. Run RAG pipeline against these regularly. Track: retrieval accuracy, answer quality, latency. This is your regression test suite for RAG.</p></div>
+<div class="tip-card"><h4>🔄 Parent-Child Chunking</h4><p>Store small chunks for retrieval (precise matching) but return the parent chunk (larger context) to the LLM. Example: search by paragraph, but inject the full section. Best of both worlds.</p></div>
+<div class="tip-card"><h4>🛡️ Access Control at Retrieval</h4><p>Filter by user's permissions during vector search. Don't retrieve documents the user shouldn't see, even if semantically relevant. Implement as metadata filter: tenant_id, access_level, department.</p></div>
+<div class="tip-card"><h4>🚀 Cache Frequent Queries</h4><p>If the same question is asked repeatedly, cache the retrieval results (not just the LLM answer). Saves embedding + search time. Invalidate cache when underlying documents change.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-46/day-46-teaching.html" class="nav-prev">&larr; Day 46: Auth & Rate Limiting</a>
+<a href="../day-48/day-48-teaching.html" class="nav-next">Day 48: Caching & Queue-Based Processing &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 47: Vector Store Integration</p><p style="margin-top:.5rem;">Week 7 of 9 | <a href="../day-48/day-48-teaching.html">Next: Caching & Queue-Based Processing →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

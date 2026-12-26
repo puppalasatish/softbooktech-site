@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 37 - KV Cache & Memory Optimization | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 37 of 60 — Week 6: Inference Optimization</div>
+<h1>KV Cache & Memory Optimization</h1>
+<div class="subtitle">PagedAttention, Cache Compression, Multi-Query Attention & Memory Management</div>
+<div class="progress-bar"><div class="progress-fill" style="width:62%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Even after quantizing model weights to INT4, the KV cache can consume more memory than the model itself at high batch sizes or long contexts. A Llama 3 70B with 128K context can need 80GB+ just for KV cache. Today: how the KV cache works, why it grows so large, and the techniques used to manage it — PagedAttention (vLLM's key innovation), Multi-Query/Grouped-Query Attention, KV cache quantization, and sliding window attention.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>What is the KV Cache?</h3><span class="chevron">▼</span></div>
+<p class="summary">Why autoregressive generation stores all previous key-value pairs</p>
+<div class="details">
+<p><strong>The problem:</strong></p>
+<p>• To generate token N, attention needs to attend to tokens 1 through N-1</p>
+<p>• Without cache: recompute ALL key/value vectors at each step (O(n²) compute)</p>
+<p>• With cache: store K and V vectors from previous steps, only compute new ones (O(n) per step)</p>
+<p><strong>KV cache memory formula:</strong></p>
+<p>• Per token: 2 × num_layers × num_heads × head_dim × dtype_size</p>
+<p>• Llama 3 8B (32 layers, 32 heads, dim 128, FP16):</p>
+<p>  • Per token: 2 × 32 × 32 × 128 × 2 bytes = 512KB</p>
+<p>  • 4K context: 2GB per sequence</p>
+<p>  • 128K context: 64GB per sequence!</p>
+<p><strong>The scaling problem:</strong></p>
+<p>• Model weights: fixed regardless of context length</p>
+<p>• KV cache: grows linearly with sequence length × batch size</p>
+<p>• At batch_size=32, context=4K: KV cache > model weights</p>
+<p>• This is the REAL memory bottleneck in production serving</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>PagedAttention (vLLM)</h3><span class="chevron">▼</span></div>
+<p class="summary">Virtual memory for KV cache — the key innovation behind vLLM</p>
+<div class="details">
+<p><strong>The problem PagedAttention solves:</strong></p>
+<p>• Traditional: pre-allocate contiguous memory for max_seq_len per request</p>
+<p>• If max_seq_len = 4096 but actual output is 100 tokens → 97.5% wasted!</p>
+<p>• Internal fragmentation: allocated but unused memory</p>
+<p>• External fragmentation: free memory exists but not contiguous</p>
+<p><strong>How PagedAttention works (like OS virtual memory):</strong></p>
+<p>• KV cache split into fixed-size "pages" (blocks of 16 tokens)</p>
+<p>• Pages allocated on demand (only when tokens are actually generated)</p>
+<p>• Non-contiguous physical memory mapped to logical sequence</p>
+<p>• Page table tracks: logical position → physical block location</p>
+<p><strong>Benefits:</strong></p>
+<p>• Near-zero memory waste (allocate exactly what's needed)</p>
+<p>• Higher batch sizes: 2-4× more concurrent requests in same memory</p>
+<p>• Memory sharing: same prompt prefix → shared KV cache pages (CoW)</p>
+<p>• Dynamic allocation: no need to know output length in advance</p>
+<p><strong>Impact:</strong></p>
+<p>• vLLM achieves 2-4× higher throughput than naive serving</p>
+<p>• Memory utilization: 95%+ vs 50-60% without paging</p>
+<p>• This single innovation made vLLM the standard inference server</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Multi-Query & Grouped-Query Attention</h3><span class="chevron">▼</span></div>
+<p class="summary">Architectural changes that reduce KV cache size by design</p>
+<div class="details">
+<p><strong>Standard Multi-Head Attention (MHA):</strong></p>
+<p>• Each attention head has its own K, V projections</p>
+<p>• 32 heads → 32 K vectors + 32 V vectors per token</p>
+<p>• Full KV cache size</p>
+<p><strong>Multi-Query Attention (MQA):</strong></p>
+<p>• ALL heads share ONE set of K, V projections</p>
+<p>• 32 heads but only 1 K + 1 V per token</p>
+<p>• KV cache reduced 32× !</p>
+<p>• Trade-off: slight quality loss (1-2%)</p>
+<p>• Used by: PaLM, Falcon, StarCoder</p>
+<p><strong>Grouped-Query Attention (GQA):</strong></p>
+<p>• Compromise: group heads, each group shares K, V</p>
+<p>• Example: 32 heads, 8 KV groups → 4 heads per group</p>
+<p>• KV cache reduced 4× (vs MHA) with minimal quality loss</p>
+<p>• Used by: Llama 2 70B, Llama 3, Mistral, most modern models</p>
+<p><strong>Llama 3 8B specifics:</strong></p>
+<p>• 32 query heads, 8 KV heads (GQA with 4 groups)</p>
+<p>• KV cache is 4× smaller than equivalent MHA model</p>
+<p>• Enables longer contexts and larger batch sizes</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>KV Cache Quantization</h3><span class="chevron">▼</span></div>
+<p class="summary">Compressing the cache itself for additional memory savings</p>
+<div class="details">
+<p><strong>The opportunity:</strong></p>
+<p>• KV cache stores in FP16 by default (2 bytes per value)</p>
+<p>• Quantize KV cache to INT8: 2× memory reduction</p>
+<p>• Quantize to FP8: 2× reduction with minimal quality loss (H100)</p>
+<p>• Quantize to INT4: 4× reduction (noticeable quality loss)</p>
+<p><strong>Why KV quantization is different from weight quantization:</strong></p>
+<p>• KV values are computed dynamically (not fixed weights)</p>
+<p>• Distributions change per input (harder to find optimal scale)</p>
+<p>• Errors compound through attention (more sensitive)</p>
+<p><strong>Approaches:</strong></p>
+<p>• Per-head quantization: each head gets its own scale factor</p>
+<p>• Per-token quantization: scale per position (handles varying magnitudes)</p>
+<p>• Mixed precision: recent tokens FP16, older tokens INT8 (importance decays)</p>
+<p><strong>Implementation in vLLM:</strong></p>
+<p>• vLLM supports FP8 KV cache on H100</p>
+<p>• Flag: --kv-cache-dtype fp8</p>
+<p>• Gives 2× more context length at same memory</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Sliding Window Attention</h3><span class="chevron">▼</span></div>
+<p class="summary">Fixed-size attention window that caps KV cache growth</p>
+<div class="details">
+<p><strong>The idea:</strong></p>
+<p>• Instead of attending to ALL previous tokens, only attend to last W tokens</p>
+<p>• KV cache never exceeds W tokens (constant memory!)</p>
+<p>• Used by: Mistral 7B (window_size=4096)</p>
+<p><strong>How it works in practice:</strong></p>
+<p>• Layer 1: attend to last 4096 tokens</p>
+<p>• But through MULTIPLE layers, effective receptive field grows</p>
+<p>• With 32 layers × 4096 window: effective context > 100K tokens</p>
+<p>• Information "propagates" through layers even with limited per-layer window</p>
+<p><strong>Benefits:</strong></p>
+<p>• Constant KV cache memory regardless of sequence length</p>
+<p>• Linear-time attention (not quadratic)</p>
+<p>• Can process infinitely long sequences (in theory)</p>
+<p><strong>Trade-offs:</strong></p>
+<p>• Can't do exact retrieval from very old context</p>
+<p>• Some information loss for distant references</p>
+<p>• Works great for conversation, less ideal for document QA</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Prefix Caching & Sharing</h3><span class="chevron">▼</span></div>
+<p class="summary">Reusing KV cache across requests with shared prefixes</p>
+<div class="details">
+<p><strong>The insight:</strong> Many requests share the same system prompt or RAG context.</p>
+<p><strong>Scenario:</strong></p>
+<p>• System prompt: 1000 tokens (same for all users)</p>
+<p>• 100 concurrent users</p>
+<p>• Without sharing: 100 × 1000 tokens of KV cache for identical content</p>
+<p>• With sharing: 1 × 1000 tokens shared (100× savings on prefix)</p>
+<p><strong>How prefix caching works:</strong></p>
+<p>• Hash the prompt prefix → check if KV cache exists for this hash</p>
+<p>• If hit: copy-on-write (share pages until divergence)</p>
+<p>• If miss: compute KV cache, store for future reuse</p>
+<p>• Eviction: LRU when memory pressure is high</p>
+<p><strong>vLLM automatic prefix caching:</strong></p>
+<p>• --enable-prefix-caching flag</p>
+<p>• Automatically detects shared prefixes</p>
+<p>• Significant savings for RAG (same retrieved docs → shared cache)</p>
+<p>• 2-5× latency reduction for first token when prefix is cached</p>
+<p><strong>SGLang RadixAttention:</strong></p>
+<p>• Stores KV cache in a radix tree structure</p>
+<p>• Efficient prefix matching and sharing</p>
+<p>• Enables "continuation" without recomputing entire context</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Advanced KV Management</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Memory Budget Planning</h3><span class="chevron">▼</span></div>
+<p class="summary">How to calculate and plan GPU memory allocation</p>
+<div class="details">
+<p><strong>Total GPU memory breakdown:</strong></p>
+<p>• Model weights: fixed (e.g., 8GB for INT4 Llama 3 8B)</p>
+<p>• KV cache: variable (depends on batch × seq_len)</p>
+<p>• Activation memory: small during inference (~1-2GB)</p>
+<p>• CUDA overhead: ~1-2GB</p>
+<p><strong>Available for KV cache = Total GPU - Weights - Overhead</strong></p>
+<p>• A100 80GB, INT4 Llama 3 8B: 80 - 8 - 3 = 69GB for KV cache</p>
+<p>• Max concurrent sequences = 69GB / (per_seq_kv_cache)</p>
+<p><strong>Llama 3 8B example (GQA, 8 KV heads):</strong></p>
+<p>• Per token KV: 2 × 32 layers × 8 heads × 128 dim × 2 bytes = 128KB</p>
+<p>• 4K context per sequence: 512MB</p>
+<p>• Available 69GB / 512MB = ~134 concurrent 4K sequences</p>
+<p>• That's 134 concurrent users on 1 GPU!</p>
+<p><strong>With PagedAttention: even more (dynamic allocation, less waste)</strong></p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Token Eviction Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">When KV cache is full, which tokens to keep?</p>
+<div class="details">
+<p><strong>H2O (Heavy-Hitter Oracle):</strong></p>
+<p>• Track attention scores: which past tokens get most attention?</p>
+<p>• Keep "heavy hitter" tokens (frequently attended to)</p>
+<p>• Evict tokens that rarely get attention</p>
+<p>• Result: 20% of tokens get 80% of attention → keep those 20%</p>
+<p><strong>Attention Sink (StreamingLLM):</strong></p>
+<p>• Discovery: first few tokens always get high attention (regardless of content)</p>
+<p>• "Attention sinks" — positional phenomenon</p>
+<p>• Strategy: always keep first 4 tokens + last W tokens</p>
+<p>• Enables infinite-length streaming with fixed memory</p>
+<p><strong>Scissorhands:</strong></p>
+<p>• Evict based on importance score (attention × value magnitude)</p>
+<p>• More sophisticated than pure attention-based eviction</p>
+<p>• Better preservation of information</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Speculative Prefilling</h3><span class="chevron">▼</span></div>
+<p class="summary">Techniques to speed up the prefill (prompt processing) phase</p>
+<div class="details">
+<p><strong>The prefill bottleneck:</strong></p>
+<p>• Long prompts (RAG context, code, documents) require processing ALL tokens</p>
+<p>• Prefill is compute-bound (not memory-bound like decode)</p>
+<p>• 10K token prompt → 2-5 seconds prefill time (TTFT)</p>
+<p><strong>Chunked prefill:</strong></p>
+<p>• Split long prompt into chunks, process in parallel with ongoing decodes</p>
+<p>• Reduces TTFT for other requests (don't starve short requests)</p>
+<p>• vLLM implements this by default</p>
+<p><strong>Prompt cache (prefix caching):</strong></p>
+<p>• If system prompt is identical across requests, cache its KV</p>
+<p>• Only compute KV for the unique user message portion</p>
+<p>• Turns 1000-token system prompt prefill from 500ms → 0ms</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Offloading Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">Moving KV cache between GPU, CPU, and disk</p>
+<div class="details">
+<p><strong>GPU memory full? Move old KV to CPU RAM:</strong></p>
+<p>• GPU VRAM: 80GB (fast, expensive)</p>
+<p>• CPU RAM: 512GB (slower, cheaper)</p>
+<p>• Strategy: active requests on GPU, paused requests on CPU</p>
+<p><strong>When to offload:</strong></p>
+<p>• Long-running conversations with pauses between messages</p>
+<p>• When batch size exceeds GPU memory capacity</p>
+<p>• Preemption: pause low-priority requests, move to CPU</p>
+<p><strong>Bandwidth consideration:</strong></p>
+<p>• PCIe 4.0: ~25 GB/s (GPU ↔ CPU transfer)</p>
+<p>• Moving 1GB of KV cache: ~40ms</p>
+<p>• Acceptable for request resume (user won't notice 40ms)</p>
+<p>• Not acceptable per-token (would be 40ms overhead per token)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>FlashAttention & Memory Efficiency</h3><span class="chevron">▼</span></div>
+<p class="summary">IO-aware attention that reduces memory access overhead</p>
+<div class="details">
+<p><strong>FlashAttention key ideas:</strong></p>
+<p>• Standard attention materializes full N×N attention matrix in GPU memory</p>
+<p>• FlashAttention: compute attention in tiles, never store full matrix</p>
+<p>• Result: O(N) memory instead of O(N²)</p>
+<p><strong>Impact on serving:</strong></p>
+<p>• 2-4× faster attention computation</p>
+<p>• Enables longer context without OOM during prefill</p>
+<p>• Standard in all modern inference frameworks</p>
+<p><strong>FlashAttention 2/3 improvements:</strong></p>
+<p>• Better parallelism across heads</p>
+<p>• Reduced register pressure</p>
+<p>• FA3 (H100): uses hardware-specific features (TMA)</p>
+<p>• vLLM, TGI, and all modern servers use FlashAttention</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Memory Profiling & Monitoring</h3><span class="chevron">▼</span></div>
+<p class="summary">Observing and optimizing memory usage in production</p>
+<div class="details">
+<p><strong>Key metrics to monitor:</strong></p>
+<p>• GPU memory utilization (% used)</p>
+<p>• KV cache utilization (% of allocated cache in use)</p>
+<p>• Batch size over time (how many concurrent requests)</p>
+<p>• Preemption rate (requests evicted due to memory pressure)</p>
+<p><strong>Tools:</strong></p>
+<p>• nvidia-smi: basic GPU memory monitoring</p>
+<p>• vLLM metrics endpoint: detailed KV cache stats</p>
+<p>• torch.cuda.memory_allocated(): programmatic tracking</p>
+<p>• Prometheus + Grafana: production dashboards</p>
+<p><strong>Optimization workflow:</strong></p>
+<p>1. Profile: where is memory going? (weights vs KV vs activation)</p>
+<p>2. Identify bottleneck: is it batch size or sequence length?</p>
+<p>3. Apply appropriate technique: quantize KV, reduce context, or add GPU</p>
+<p>4. Measure: did throughput/latency improve?</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World KV Cache</h2>
+<div class="analogy-box">
+<h4>🏨 The Hotel Room Analogy</h4>
+<p><strong>Without PagedAttention:</strong> Every guest (request) gets a suite with 100 rooms reserved — even if they only use 5. The hotel is "full" at 10 guests, even though 950 rooms sit empty but reserved.</p>
+<p><strong>With PagedAttention:</strong> Guests get rooms on demand. Only occupied rooms count against capacity. The same hotel now serves 100+ guests because unneeded rooms aren't reserved. This is why vLLM serves 2-4× more concurrent users than naive serving.</p>
+</div>
+
+<div class="analogy-box">
+<h4>📚 The Library Card Catalog Analogy</h4>
+<p><strong>Prefix caching is like a shared reference section:</strong> If every student needs the same textbook chapter (system prompt), you don't photocopy it 100 times. You put one copy in the reference section and point everyone to it. Only their unique notes (user messages) need individual storage.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Production Impact Numbers</h4>
+<ul>
+<li>PagedAttention: 2-4× throughput improvement over naive serving</li>
+<li>GQA (8 KV heads vs 32): 4× less KV cache memory</li>
+<li>FP8 KV cache: 2× more context or batch size on H100</li>
+<li>Prefix caching: 2-5× TTFT reduction for repeated system prompts</li>
+<li>Combined: serve 10× more requests per GPU dollar</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">KV Cache Memory Calculator</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass
+
+@dataclass
+<span class="keyword">class</span> <span class="function">ModelConfig</span>:
+    name: str
+    num_layers: int
+    num_kv_heads: int
+    head_dim: int
+    
+    <span class="keyword">def</span> <span class="function">kv_cache_per_token_bytes</span>(self, dtype_bytes: int = 2) -> int:
+        <span class="string">"""Memory for KV cache per token in bytes."""</span>
+        <span class="comment"># 2 (K and V) × layers × kv_heads × head_dim × dtype_size</span>
+        <span class="keyword">return</span> 2 * self.num_layers * self.num_kv_heads * self.head_dim * dtype_bytes
+    
+    <span class="keyword">def</span> <span class="function">kv_cache_per_sequence_gb</span>(self, seq_len: int, dtype_bytes: int = 2) -> float:
+        <span class="string">"""Total KV cache for one sequence in GB."""</span>
+        <span class="keyword">return</span> self.kv_cache_per_token_bytes(dtype_bytes) * seq_len / (1024**3)
+    
+    <span class="keyword">def</span> <span class="function">max_batch_size</span>(self, gpu_memory_gb: float, model_size_gb: float, 
+                        seq_len: int, dtype_bytes: int = 2) -> int:
+        <span class="string">"""Maximum concurrent sequences given memory budget."""</span>
+        overhead_gb = 3  <span class="comment"># CUDA + activations</span>
+        available_gb = gpu_memory_gb - model_size_gb - overhead_gb
+        per_seq_gb = self.kv_cache_per_sequence_gb(seq_len, dtype_bytes)
+        <span class="keyword">return</span> int(available_gb / per_seq_gb)
+
+<span class="comment"># Example calculations</span>
+configs = {
+    <span class="string">"Llama-3-8B"</span>: ModelConfig(<span class="string">"Llama-3-8B"</span>, 32, 8, 128),    <span class="comment"># GQA: 8 KV heads</span>
+    <span class="string">"Llama-3-70B"</span>: ModelConfig(<span class="string">"Llama-3-70B"</span>, 80, 8, 128),   <span class="comment"># GQA: 8 KV heads</span>
+    <span class="string">"GPT-3-175B"</span>: ModelConfig(<span class="string">"GPT-3"</span>, 96, 96, 128),         <span class="comment"># MHA: all heads</span>
+}
+
+<span class="keyword">for</span> name, config <span class="keyword">in</span> configs.items():
+    per_token = config.kv_cache_per_token_bytes() / 1024  <span class="comment"># KB</span>
+    per_4k = config.kv_cache_per_sequence_gb(4096)
+    
+    <span class="comment"># INT4 model on A100 80GB</span>
+    model_gb = {<span class="string">"Llama-3-8B"</span>: 5, <span class="string">"Llama-3-70B"</span>: 35, <span class="string">"GPT-3-175B"</span>: 88}[name]
+    max_batch = config.max_batch_size(80, model_gb, 4096)
+    
+    print(f<span class="string">"{name}:"</span>)
+    print(f<span class="string">"  Per token: {per_token:.1f} KB"</span>)
+    print(f<span class="string">"  Per 4K sequence: {per_4k:.2f} GB"</span>)
+    print(f<span class="string">"  Max batch (A100 80GB, INT4 model): {max_batch}"</span>)</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">KV Cache Fundamentals</span><p class="activity-desc">Explain why KV cache exists, calculate sizes for different models. Show: "Your INT4 model is 5GB but KV cache at batch 32 is 16GB. The cache is 3× the model!" Whiteboard the memory breakdown.</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">PagedAttention Deep Dive</span><p class="activity-desc">OS virtual memory analogy → PagedAttention design. Show vLLM's memory utilization vs naive: 95% vs 55%. Demo: start vLLM, watch memory allocation as requests come and go.</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">GQA, MQA, and KV Quantization</span><p class="activity-desc">Compare MHA vs GQA memory. Show: same model with 32 KV heads vs 8 KV heads. Enable FP8 KV cache on H100 — instant 2× capacity improvement. "Architecture decisions at training time determine serving economics."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Prefix Caching Demo</span><p class="activity-desc">Enable --enable-prefix-caching in vLLM. Send 100 requests with same system prompt. Show: first request normal latency, subsequent requests → near-zero TTFT for prefix. "This is why RAG applications love prefix caching."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Capacity Planning Exercise</span><p class="activity-desc">Given: model specs, GPU memory, target batch size, context length. Calculate: can you serve this? What optimizations needed? "Tomorrow: batching strategies — the other half of throughput optimization."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Ignoring KV cache in capacity planning</h4><p>Teams calculate: "INT4 model is 5GB, we have 80GB, so 16 instances!" Wrong. At batch 32 with 4K context, KV cache adds 16GB+ per instance. Actual capacity might be 3-4 instances. Always include KV cache in memory budgets.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Setting max_seq_len too high without PagedAttention</h4><p>Without paged memory, max_seq_len memory is pre-allocated PER request slot. Setting 128K max when users send 500-token messages wastes 99.6% of allocated KV memory. Use PagedAttention or set realistic max_seq_len.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Not enabling prefix caching for RAG</h4><p>RAG applications send the same document chunks repeatedly. Without prefix caching, each request recomputes KV for identical context. Enable it: --enable-prefix-caching. Free TTFT improvement for shared prefixes.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Choosing MHA models for high-throughput serving</h4><p>Multi-Head Attention models (like original GPT-3) have 4-12× larger KV cache than GQA equivalents. When selecting models for deployment, prefer GQA models (Llama 3, Mistral) — they serve more users per GPU.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not monitoring KV cache utilization</h4><p>If your inference server's KV cache is only 40% utilized, you're leaving throughput on the table. Monitor via vLLM metrics. Low utilization means you can increase batch size or context limits.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Profile Before Optimizing</h4><p>Run nvidia-smi and check: is memory dominated by model weights or KV cache? If weights: quantize the model. If KV cache: optimize batch/context settings, enable paging, consider GQA models.</p></div>
+<div class="tip-card"><h4>⚡ Use vLLM by Default</h4><p>PagedAttention is not optional for production. If you're serving an LLM without paged KV management, you're leaving 2-4× throughput on the table. vLLM or TGI should be your starting point.</p></div>
+<div class="tip-card"><h4>📊 FP8 KV on H100</h4><p>If you have H100 GPUs, enable FP8 KV cache immediately. It's essentially free: 2× more context/batch with negligible quality impact. --kv-cache-dtype fp8 in vLLM. No calibration needed.</p></div>
+<div class="tip-card"><h4>🔄 Right-Size Context Length</h4><p>Don't set max_context = 128K if your p99 user sends 2K tokens. Set it to your actual p99 + buffer. PagedAttention helps but right-sizing avoids edge cases entirely.</p></div>
+<div class="tip-card"><h4>🛡️ Monitor Preemption Rate</h4><p>If vLLM is preempting (evicting) requests due to memory pressure, you're over-committed. Either reduce max batch size or add more GPU memory. Preemption = degraded user experience (delays).</p></div>
+<div class="tip-card"><h4>🚀 Prefix Cache for System Prompts</h4><p>If your system prompt is > 500 tokens and you have > 10 requests/minute, prefix caching pays for itself immediately. It's one flag in vLLM and gives massive TTFT improvement for returning users.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-36/day-36-teaching.html" class="nav-prev">&larr; Day 36: Quantization for Deployment</a>
+<a href="../day-38/day-38-teaching.html" class="nav-next">Day 38: Batching Strategies &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 37: KV Cache & Memory Optimization</p><p style="margin-top:.5rem;">Week 6 of 9 | <a href="../day-38/day-38-teaching.html">Next: Batching Strategies →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

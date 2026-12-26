@@ -1,0 +1,1813 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 44 — Error Handling Patterns | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <div class="header-content">
+            <span class="badge">DAY 44 OF 60</span>
+            <h1>Error Handling Patterns</h1>
+            <p>Build resilient AI applications with robust error handling, retries, circuit breakers, and graceful degradation strategies</p>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Categorize and handle different types of errors in AI applications</li>
+                <li>Implement retry logic with exponential backoff for transient failures</li>
+                <li>Build circuit breaker patterns to prevent cascading failures</li>
+                <li>Design fallback strategies for graceful degradation</li>
+                <li>Create user-friendly error messages that maintain trust</li>
+                <li>Set up error reporting and alerting for production systems</li>
+                <li>Build comprehensive error handling middleware for LLM pipelines</li>
+            </ul>
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Production Reality:</strong> In production AI systems, error handling code often exceeds the happy-path code by 3-5x. Robust error handling is what separates a prototype from a production system.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 2: Error Categories -->
+        <div class="section">
+            <h2>📋 Error Categories in AI Applications</h2>
+            <p>Understanding error types helps you choose the right handling strategy:</p>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Error Type</th>
+                        <th>Examples</th>
+                        <th>Retryable?</th>
+                        <th>Strategy</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>API Errors</strong></td>
+                        <td>500, 502, 503 from provider</td>
+                        <td>Yes</td>
+                        <td>Exponential backoff</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Validation Errors</strong></td>
+                        <td>Invalid input, malformed prompt</td>
+                        <td>No</td>
+                        <td>Fix input, return user feedback</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Timeout Errors</strong></td>
+                        <td>Request exceeded time limit</td>
+                        <td>Yes (with caution)</td>
+                        <td>Retry with shorter prompt, fallback model</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Rate Limit Errors</strong></td>
+                        <td>429 Too Many Requests</td>
+                        <td>Yes (after delay)</td>
+                        <td>Respect Retry-After header, queue</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Content Filter</strong></td>
+                        <td>Response blocked by safety</td>
+                        <td>No (same input)</td>
+                        <td>Rephrase prompt, notify user</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Auth Errors</strong></td>
+                        <td>401, 403 invalid/expired key</td>
+                        <td>No</td>
+                        <td>Refresh credentials, alert ops</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Model Errors</strong></td>
+                        <td>Context length exceeded, invalid model</td>
+                        <td>No (same input)</td>
+                        <td>Truncate input, switch model</td>
+                    </tr>
+                </tbody>
+            </table>
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content">
+                    <strong>Key Principle:</strong> Never retry non-retryable errors — you'll waste resources and hit rate limits faster. Always classify the error before deciding on a recovery strategy.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: Try/Except Patterns -->
+        <div class="section">
+            <h2>🛡️ Try/Except Patterns for LLM Calls</h2>
+            <p>Structured exception handling with specific error types enables targeted recovery:</p>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import openai
+from openai import (
+    APIError,
+    APIConnectionError,
+    RateLimitError,
+    APITimeoutError,
+    AuthenticationError,
+    BadRequestError,
+)
+import logging
+
+logger = logging.getLogger(__name__)
+
+
+class LLMError(Exception):
+    """Base exception for LLM-related errors."""
+    def __init__(self, message: str, retryable: bool = False, original_error=None):
+        super().__init__(message)
+        self.retryable = retryable
+        self.original_error = original_error
+
+
+class LLMRateLimitError(LLMError):
+    def __init__(self, retry_after: float = None, **kwargs):
+        super().__init__("Rate limit exceeded", retryable=True, **kwargs)
+        self.retry_after = retry_after
+
+
+class LLMContentFilterError(LLMError):
+    def __init__(self, **kwargs):
+        super().__init__("Content filtered by safety system", retryable=False, **kwargs)
+
+
+def call_llm(messages: list, model: str = "gpt-4o", **kwargs) -> str:
+    """Make an LLM call with comprehensive error handling."""
+    try:
+        client = openai.OpenAI()
+        response = client.chat.completions.create(
+            model=model,
+            messages=messages,
+            **kwargs
+        )
+        return response.choices[0].message.content
+
+    except AuthenticationError as e:
+        logger.critical(f"Authentication failed: {e}")
+        raise LLMError(
+            "API authentication failed — check credentials",
+            retryable=False,
+            original_error=e
+        )
+
+    except RateLimitError as e:
+        retry_after = float(e.response.headers.get("Retry-After", 60))
+        logger.warning(f"Rate limited. Retry after {retry_after}s")
+        raise LLMRateLimitError(
+            retry_after=retry_after,
+            original_error=e
+        )
+
+    except APITimeoutError as e:
+        logger.warning(f"Request timed out: {e}")
+        raise LLMError(
+            "Request timed out",
+            retryable=True,
+            original_error=e
+        )
+
+    except BadRequestError as e:
+        if "context_length_exceeded" in str(e):
+            logger.error(f"Context length exceeded: {e}")
+            raise LLMError(
+                "Input too long for model context window",
+                retryable=False,
+                original_error=e
+            )
+        if "content_filter" in str(e):
+            raise LLMContentFilterError(original_error=e)
+        logger.error(f"Bad request: {e}")
+        raise LLMError(f"Invalid request: {e}", retryable=False, original_error=e)
+
+    except APIConnectionError as e:
+        logger.error(f"Connection error: {e}")
+        raise LLMError(
+            "Cannot connect to API provider",
+            retryable=True,
+            original_error=e
+        )
+
+    except APIError as e:
+        retryable = e.status_code in (500, 502, 503, 529)
+        logger.error(f"API error {e.status_code}: {e}")
+        raise LLMError(
+            f"API error: {e.message}",
+            retryable=retryable,
+            original_error=e
+        )</code></pre>
+            </div>
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <div class="callout-content">
+                    <strong>Best Practice:</strong> Wrap provider-specific exceptions into your own exception hierarchy. This decouples your application from the API client library and makes it easier to switch providers.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Retry with Exponential Backoff -->
+        <div class="section">
+            <h2>🔄 Retry with Exponential Backoff</h2>
+            <p>Exponential backoff prevents thundering herd problems and respects API limits:</p>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import time
+import random
+from functools import wraps
+from typing import Callable, Type
+
+
+def retry_with_backoff(
+    max_retries: int = 3,
+    base_delay: float = 1.0,
+    max_delay: float = 60.0,
+    exponential_base: float = 2.0,
+    jitter: bool = True,
+    retryable_exceptions: tuple = (LLMError,),
+):
+    """Decorator for retrying functions with exponential backoff.
+    
+    Args:
+        max_retries: Maximum number of retry attempts
+        base_delay: Initial delay in seconds
+        max_delay: Maximum delay cap in seconds
+        exponential_base: Base for exponential calculation
+        jitter: Add randomness to prevent thundering herd
+        retryable_exceptions: Tuple of exception types to retry
+    """
+    def decorator(func: Callable):
+        @wraps(func)
+        def wrapper(*args, **kwargs):
+            last_exception = None
+            
+            for attempt in range(max_retries + 1):
+                try:
+                    return func(*args, **kwargs)
+                except retryable_exceptions as e:
+                    last_exception = e
+                    
+                    # Check if error is marked as non-retryable
+                    if hasattr(e, 'retryable') and not e.retryable:
+                        logger.error(f"Non-retryable error: {e}")
+                        raise
+                    
+                    # Check for rate limit with specific retry-after
+                    if isinstance(e, LLMRateLimitError) and e.retry_after:
+                        delay = e.retry_after
+                    else:
+                        # Calculate exponential backoff
+                        delay = min(
+                            base_delay * (exponential_base ** attempt),
+                            max_delay
+                        )
+                    
+                    # Add jitter to prevent synchronized retries
+                    if jitter:
+                        delay = delay * (0.5 + random.random())
+                    
+                    if attempt < max_retries:
+                        logger.warning(
+                            f"Attempt {attempt + 1}/{max_retries + 1} failed: {e}. "
+                            f"Retrying in {delay:.2f}s..."
+                        )
+                        time.sleep(delay)
+                    else:
+                        logger.error(
+                            f"All {max_retries + 1} attempts failed. "
+                            f"Last error: {e}"
+                        )
+            
+            raise last_exception
+        return wrapper
+    return decorator
+
+
+# Usage
+@retry_with_backoff(max_retries=3, base_delay=1.0)
+def get_completion(prompt: str) -> str:
+    """Get LLM completion with automatic retries."""
+    return call_llm([{"role": "user", "content": prompt}])
+
+
+# Async version
+import asyncio
+
+async def retry_async(
+    func,
+    max_retries: int = 3,
+    base_delay: float = 1.0,
+    **kwargs
+):
+    """Async retry with exponential backoff."""
+    for attempt in range(max_retries + 1):
+        try:
+            return await func(**kwargs)
+        except LLMError as e:
+            if not e.retryable or attempt == max_retries:
+                raise
+            delay = base_delay * (2 ** attempt) * (0.5 + random.random())
+            logger.warning(f"Async retry {attempt + 1}: waiting {delay:.2f}s")
+            await asyncio.sleep(delay)</code></pre>
+            </div>
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content">
+                    <strong>Jitter is critical:</strong> Without jitter, all clients retry at the same time after a service recovery, causing another overload. Full jitter (random between 0 and calculated delay) provides the best distribution.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 5: Circuit Breaker Pattern -->
+        <div class="section">
+            <h2>⚡ Circuit Breaker Pattern</h2>
+            <p>The circuit breaker prevents repeated calls to a failing service, allowing it time to recover:</p>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import time
+from enum import Enum
+from dataclasses import dataclass, field
+from threading import Lock
+
+
+class CircuitState(Enum):
+    CLOSED = "closed"        # Normal operation — requests pass through
+    OPEN = "open"            # Failure threshold hit — requests blocked
+    HALF_OPEN = "half_open"  # Testing if service recovered
+
+
+@dataclass
+class CircuitBreaker:
+    """Circuit breaker for LLM API calls.
+    
+    States:
+        CLOSED: Normal operation, counting failures
+        OPEN: Blocking all requests, waiting for recovery timeout
+        HALF_OPEN: Allowing one test request through
+    """
+    failure_threshold: int = 5
+    recovery_timeout: float = 30.0
+    half_open_max_calls: int = 1
+    
+    state: CircuitState = field(default=CircuitState.CLOSED, init=False)
+    failure_count: int = field(default=0, init=False)
+    success_count: int = field(default=0, init=False)
+    last_failure_time: float = field(default=0, init=False)
+    half_open_calls: int = field(default=0, init=False)
+    _lock: Lock = field(default_factory=Lock, init=False)
+    
+    def _should_attempt(self) -> bool:
+        """Check if a request should be allowed through."""
+        with self._lock:
+            if self.state == CircuitState.CLOSED:
+                return True
+            
+            if self.state == CircuitState.OPEN:
+                # Check if recovery timeout has elapsed
+                if time.time() - self.last_failure_time >= self.recovery_timeout:
+                    self.state = CircuitState.HALF_OPEN
+                    self.half_open_calls = 0
+                    logger.info("Circuit breaker: OPEN -> HALF_OPEN")
+                    return True
+                return False
+            
+            if self.state == CircuitState.HALF_OPEN:
+                return self.half_open_calls < self.half_open_max_calls
+            
+            return False
+    
+    def record_success(self):
+        """Record a successful call."""
+        with self._lock:
+            if self.state == CircuitState.HALF_OPEN:
+                self.success_count += 1
+                if self.success_count >= self.half_open_max_calls:
+                    self.state = CircuitState.CLOSED
+                    self.failure_count = 0
+                    self.success_count = 0
+                    logger.info("Circuit breaker: HALF_OPEN -> CLOSED")
+            elif self.state == CircuitState.CLOSED:
+                self.failure_count = 0  # Reset on success
+    
+    def record_failure(self):
+        """Record a failed call."""
+        with self._lock:
+            self.failure_count += 1
+            self.last_failure_time = time.time()
+            
+            if self.state == CircuitState.HALF_OPEN:
+                self.state = CircuitState.OPEN
+                logger.warning("Circuit breaker: HALF_OPEN -> OPEN (test failed)")
+            elif self.failure_count >= self.failure_threshold:
+                self.state = CircuitState.OPEN
+                logger.warning(
+                    f"Circuit breaker: CLOSED -> OPEN "
+                    f"(failures: {self.failure_count})"
+                )
+    
+    def call(self, func, *args, **kwargs):
+        """Execute function through circuit breaker."""
+        if not self._should_attempt():
+            raise LLMError(
+                f"Circuit breaker is OPEN. Service unavailable. "
+                f"Retry after {self.recovery_timeout}s.",
+                retryable=False
+            )
+        
+        try:
+            with self._lock:
+                if self.state == CircuitState.HALF_OPEN:
+                    self.half_open_calls += 1
+            
+            result = func(*args, **kwargs)
+            self.record_success()
+            return result
+        except LLMError as e:
+            if e.retryable:
+                self.record_failure()
+            raise
+
+
+# Usage
+openai_breaker = CircuitBreaker(failure_threshold=5, recovery_timeout=30)
+
+def safe_llm_call(messages: list) -> str:
+    return openai_breaker.call(call_llm, messages)</code></pre>
+            </div>
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>When to use:</strong> Circuit breakers are essential when calling external APIs. They prevent your system from wasting resources on a known-down service and give the service time to recover without being overwhelmed by retries.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 6: Fallback Strategies -->
+        <div class="section">
+            <h2>🔀 Fallback Strategies</h2>
+            <p>When the primary approach fails, have alternatives ready:</p>
+
+            <h3>Model Fallback Chain</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from dataclasses import dataclass
+from typing import Optional
+
+
+@dataclass
+class ModelConfig:
+    name: str
+    provider: str
+    max_tokens: int
+    cost_per_1k: float
+
+
+class ModelFallbackChain:
+    """Try multiple models in order until one succeeds."""
+    
+    def __init__(self, models: list[ModelConfig]):
+        self.models = models
+        self.circuit_breakers = {
+            m.name: CircuitBreaker(failure_threshold=3, recovery_timeout=60)
+            for m in models
+        }
+    
+    def call(self, messages: list, **kwargs) -> tuple[str, str]:
+        """Try models in priority order. Returns (response, model_used)."""
+        errors = []
+        
+        for model in self.models:
+            breaker = self.circuit_breakers[model.name]
+            
+            try:
+                response = breaker.call(
+                    call_llm, messages, model=model.name, **kwargs
+                )
+                return response, model.name
+                
+            except LLMError as e:
+                errors.append((model.name, str(e)))
+                logger.warning(f"Model {model.name} failed: {e}")
+                continue
+        
+        # All models failed
+        error_summary = "; ".join(f"{m}: {e}" for m, e in errors)
+        raise LLMError(
+            f"All models failed: {error_summary}",
+            retryable=False
+        )
+
+
+# Configure fallback chain
+fallback_chain = ModelFallbackChain([
+    ModelConfig("gpt-4o", "openai", 128000, 0.005),
+    ModelConfig("gpt-4o-mini", "openai", 128000, 0.00015),
+    ModelConfig("claude-3-haiku-20240307", "anthropic", 200000, 0.00025),
+])</code></pre>
+            </div>
+
+            <h3>Cached Response Fallback</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import hashlib
+import json
+from datetime import datetime, timedelta
+
+
+class CachedFallback:
+    """Return cached responses when live API calls fail."""
+    
+    def __init__(self, cache_ttl: timedelta = timedelta(hours=24)):
+        self.cache: dict[str, dict] = {}
+        self.cache_ttl = cache_ttl
+    
+    def _cache_key(self, messages: list) -> str:
+        content = json.dumps(messages, sort_keys=True)
+        return hashlib.sha256(content.encode()).hexdigest()
+    
+    def call_with_cache(self, messages: list, **kwargs) -> dict:
+        """Try live call, fall back to cache on failure."""
+        cache_key = self._cache_key(messages)
+        
+        try:
+            response = call_llm(messages, **kwargs)
+            # Cache successful response
+            self.cache[cache_key] = {
+                "response": response,
+                "timestamp": datetime.now().isoformat(),
+                "model": kwargs.get("model", "gpt-4o"),
+            }
+            return {"response": response, "source": "live"}
+            
+        except LLMError as e:
+            # Try cache fallback
+            cached = self.cache.get(cache_key)
+            if cached:
+                cached_time = datetime.fromisoformat(cached["timestamp"])
+                if datetime.now() - cached_time < self.cache_ttl:
+                    logger.info(f"Using cached response from {cached_time}")
+                    return {
+                        "response": cached["response"],
+                        "source": "cache",
+                        "cached_at": cached["timestamp"],
+                    }
+            raise  # No cache available, propagate error</code></pre>
+            </div>
+
+            <h3>Graceful Degradation</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class GracefulDegradation:
+    """Progressively reduce functionality on failures."""
+    
+    def summarize_with_degradation(self, text: str) -> dict:
+        """Try full summarization, degrade to simpler approaches."""
+        
+        # Level 1: Full AI summary
+        try:
+            response = call_llm([{
+                "role": "user",
+                "content": f"Provide a detailed summary:\n\n{text}"
+            }])
+            return {"summary": response, "quality": "full"}
+        except LLMError:
+            pass
+        
+        # Level 2: Shorter prompt with smaller model
+        try:
+            response = call_llm(
+                [{"role": "user", "content": f"Summarize briefly:\n\n{text[:2000]}"}],
+                model="gpt-4o-mini"
+            )
+            return {"summary": response, "quality": "reduced"}
+        except LLMError:
+            pass
+        
+        # Level 3: Simple extractive summary (no AI)
+        sentences = text.split('. ')
+        first_three = '. '.join(sentences[:3]) + '.'
+        return {
+            "summary": first_three,
+            "quality": "extractive",
+            "note": "AI unavailable — showing first sentences"
+        }</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 7: Validation Error Recovery -->
+        <div class="section">
+            <h2>✅ Validation Error Recovery</h2>
+            <p>Handle invalid inputs before they reach the API to save cost and latency:</p>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic import BaseModel, validator, ValidationError
+from typing import Optional
+import tiktoken
+
+
+class LLMRequest(BaseModel):
+    """Validated LLM request with automatic recovery."""
+    messages: list[dict]
+    model: str = "gpt-4o"
+    max_tokens: Optional[int] = None
+    temperature: float = 0.7
+    
+    @validator("messages")
+    def validate_messages(cls, v):
+        if not v:
+            raise ValueError("Messages list cannot be empty")
+        for msg in v:
+            if "role" not in msg or "content" not in msg:
+                raise ValueError(f"Invalid message format: {msg}")
+            if msg["role"] not in ("system", "user", "assistant"):
+                raise ValueError(f"Invalid role: {msg['role']}")
+        return v
+    
+    @validator("temperature")
+    def validate_temperature(cls, v):
+        if not 0 <= v <= 2:
+            raise ValueError(f"Temperature must be 0-2, got {v}")
+        return v
+
+
+class InputValidator:
+    """Validate and recover from input errors."""
+    
+    MODEL_CONTEXT_LIMITS = {
+        "gpt-4o": 128000,
+        "gpt-4o-mini": 128000,
+        "gpt-4-turbo": 128000,
+        "gpt-3.5-turbo": 16385,
+    }
+    
+    def __init__(self):
+        self.encoding = tiktoken.encoding_for_model("gpt-4o")
+    
+    def count_tokens(self, messages: list[dict]) -> int:
+        """Count tokens in message list."""
+        total = 0
+        for msg in messages:
+            total += 4  # message overhead
+            total += len(self.encoding.encode(msg["content"]))
+        total += 2  # reply priming
+        return total
+    
+    def validate_and_fix(self, request: dict) -> dict:
+        """Validate request and attempt automatic fixes."""
+        errors = []
+        
+        # Validate with Pydantic
+        try:
+            validated = LLMRequest(**request)
+            request = validated.dict()
+        except ValidationError as e:
+            for error in e.errors():
+                errors.append(f"{error['loc']}: {error['msg']}")
+            raise LLMError(
+                f"Validation failed: {'; '.join(errors)}",
+                retryable=False
+            )
+        
+        # Check token limits
+        model = request.get("model", "gpt-4o")
+        limit = self.MODEL_CONTEXT_LIMITS.get(model, 128000)
+        token_count = self.count_tokens(request["messages"])
+        
+        if token_count > limit * 0.9:  # 90% threshold
+            # Auto-truncate: keep system message + trim user content
+            logger.warning(
+                f"Token count {token_count} near limit {limit}. Truncating."
+            )
+            request["messages"] = self._truncate_messages(
+                request["messages"], int(limit * 0.8)
+            )
+        
+        return request
+    
+    def _truncate_messages(self, messages: list, target_tokens: int) -> list:
+        """Truncate messages to fit within token budget."""
+        # Always keep system message and last user message
+        system_msgs = [m for m in messages if m["role"] == "system"]
+        other_msgs = [m for m in messages if m["role"] != "system"]
+        
+        # Keep most recent messages first
+        result = system_msgs + other_msgs[-3:]
+        
+        while self.count_tokens(result) > target_tokens and len(result) > 2:
+            # Remove oldest non-system message
+            for i, msg in enumerate(result):
+                if msg["role"] != "system":
+                    result.pop(i)
+                    break
+        
+        return result</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 8: Timeout Handling -->
+        <div class="section">
+            <h2>⏱️ Timeout Handling</h2>
+            <p>Timeouts need special handling — the request may have succeeded on the server side:</p>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+import signal
+from contextlib import contextmanager
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as FuturesTimeout
+
+
+class TimeoutHandler:
+    """Multi-level timeout handling for LLM calls."""
+    
+    def __init__(
+        self,
+        request_timeout: float = 30.0,
+        total_timeout: float = 120.0,
+        streaming_chunk_timeout: float = 10.0,
+    ):
+        self.request_timeout = request_timeout
+        self.total_timeout = total_timeout
+        self.streaming_chunk_timeout = streaming_chunk_timeout
+    
+    @contextmanager
+    def timeout_context(self, seconds: float, message: str = "Operation timed out"):
+        """Context manager for timeout enforcement (Unix-like systems)."""
+        def handler(signum, frame):
+            raise TimeoutError(message)
+        
+        old_handler = signal.signal(signal.SIGALRM, handler)
+        signal.alarm(int(seconds))
+        try:
+            yield
+        finally:
+            signal.alarm(0)
+            signal.signal(signal.SIGALRM, old_handler)
+    
+    def call_with_timeout(self, func, *args, timeout: float = None, **kwargs):
+        """Execute function with timeout using thread pool."""
+        timeout = timeout or self.request_timeout
+        
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            future = executor.submit(func, *args, **kwargs)
+            try:
+                return future.result(timeout=timeout)
+            except FuturesTimeout:
+                logger.warning(f"Call timed out after {timeout}s")
+                raise LLMError(
+                    f"Request timed out after {timeout}s",
+                    retryable=True
+                )
+    
+    async def call_with_timeout_async(
+        self, coro, timeout: float = None
+    ):
+        """Async call with timeout."""
+        timeout = timeout or self.request_timeout
+        try:
+            return await asyncio.wait_for(coro, timeout=timeout)
+        except asyncio.TimeoutError:
+            raise LLMError(
+                f"Async request timed out after {timeout}s",
+                retryable=True
+            )
+    
+    def adaptive_timeout(self, input_tokens: int) -> float:
+        """Calculate timeout based on expected response time.
+        
+        Larger inputs generally need more processing time.
+        """
+        # Base: 10s + 1s per 1000 input tokens, capped at total_timeout
+        estimated = 10.0 + (input_tokens / 1000) * 1.0
+        return min(estimated, self.total_timeout)
+
+
+# Usage
+timeout_handler = TimeoutHandler(request_timeout=30, total_timeout=120)
+
+def safe_call(messages: list) -> str:
+    token_count = InputValidator().count_tokens(messages)
+    timeout = timeout_handler.adaptive_timeout(token_count)
+    
+    return timeout_handler.call_with_timeout(
+        call_llm, messages, timeout=timeout
+    )</code></pre>
+            </div>
+            <div class="callout callout-danger">
+                <span class="callout-icon">🚨</span>
+                <div class="callout-content">
+                    <strong>Idempotency Warning:</strong> If a timeout occurs, the API may still process and bill the request. Use idempotency keys where supported, and always check for duplicate responses when retrying timed-out requests.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 9: User-Friendly Error Messages -->
+        <div class="section">
+            <h2>💬 User-Friendly Error Messages</h2>
+            <p>Never expose raw errors to users — map technical failures to helpful messages:</p>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from dataclasses import dataclass
+from enum import Enum
+
+
+class ErrorSeverity(Enum):
+    INFO = "info"
+    WARNING = "warning"
+    ERROR = "error"
+    CRITICAL = "critical"
+
+
+@dataclass
+class UserFacingError:
+    """Error message designed for end users."""
+    title: str
+    message: str
+    suggestion: str
+    severity: ErrorSeverity
+    show_retry: bool = True
+    error_code: str = ""
+
+
+class ErrorMessageMapper:
+    """Map internal errors to user-friendly messages."""
+    
+    ERROR_MAP = {
+        "rate_limit": UserFacingError(
+            title="Service Busy",
+            message="We're experiencing high demand right now.",
+            suggestion="Please wait a moment and try again.",
+            severity=ErrorSeverity.WARNING,
+            show_retry=True,
+            error_code="E1001",
+        ),
+        "timeout": UserFacingError(
+            title="Taking Too Long",
+            message="Your request is taking longer than expected.",
+            suggestion="Try a shorter message or try again in a moment.",
+            severity=ErrorSeverity.WARNING,
+            show_retry=True,
+            error_code="E1002",
+        ),
+        "content_filter": UserFacingError(
+            title="Content Issue",
+            message="Your request couldn't be processed as written.",
+            suggestion="Please rephrase your message and try again.",
+            severity=ErrorSeverity.INFO,
+            show_retry=False,
+            error_code="E1003",
+        ),
+        "context_length": UserFacingError(
+            title="Message Too Long",
+            message="Your conversation has become too long to process.",
+            suggestion="Start a new conversation or shorten your message.",
+            severity=ErrorSeverity.WARNING,
+            show_retry=False,
+            error_code="E1004",
+        ),
+        "auth_error": UserFacingError(
+            title="Service Unavailable",
+            message="We're having trouble connecting to our AI service.",
+            suggestion="Our team has been notified. Please try again later.",
+            severity=ErrorSeverity.ERROR,
+            show_retry=False,
+            error_code="E1005",
+        ),
+        "unknown": UserFacingError(
+            title="Something Went Wrong",
+            message="An unexpected error occurred.",
+            suggestion="Please try again. If the problem persists, contact support.",
+            severity=ErrorSeverity.ERROR,
+            show_retry=True,
+            error_code="E9999",
+        ),
+    }
+    
+    @classmethod
+    def map_error(cls, error: LLMError) -> UserFacingError:
+        """Convert internal error to user-friendly message."""
+        error_str = str(error).lower()
+        
+        if isinstance(error, LLMRateLimitError):
+            return cls.ERROR_MAP["rate_limit"]
+        if isinstance(error, LLMContentFilterError):
+            return cls.ERROR_MAP["content_filter"]
+        if "timeout" in error_str:
+            return cls.ERROR_MAP["timeout"]
+        if "context_length" in error_str:
+            return cls.ERROR_MAP["context_length"]
+        if "auth" in error_str:
+            return cls.ERROR_MAP["auth_error"]
+        
+        return cls.ERROR_MAP["unknown"]
+    
+    @classmethod
+    def to_api_response(cls, error: LLMError) -> dict:
+        """Format error for API response."""
+        user_error = cls.map_error(error)
+        return {
+            "error": {
+                "code": user_error.error_code,
+                "title": user_error.title,
+                "message": user_error.message,
+                "suggestion": user_error.suggestion,
+                "severity": user_error.severity.value,
+                "retryable": user_error.show_retry,
+            }
+        }</code></pre>
+            </div>
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <div class="callout-content">
+                    <strong>UX Principle:</strong> Good error messages tell users (1) what happened, (2) why it happened, and (3) what they can do about it. Never expose stack traces, API keys, or internal details to end users.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 10: Error Reporting & Alerting -->
+        <div class="section">
+            <h2>📊 Error Reporting & Alerting</h2>
+            <p>Track errors systematically to identify patterns and trigger alerts:</p>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import time
+from collections import defaultdict, deque
+from dataclasses import dataclass, field
+from typing import Callable
+
+
+@dataclass
+class ErrorEvent:
+    """Structured error event for reporting."""
+    timestamp: float
+    error_type: str
+    message: str
+    model: str
+    retryable: bool
+    attempt_number: int
+    latency_ms: float
+    metadata: dict = field(default_factory=dict)
+
+
+class ErrorReporter:
+    """Collect, aggregate, and alert on error patterns."""
+    
+    def __init__(self, alert_threshold: int = 10, window_seconds: float = 60.0):
+        self.errors: deque = deque(maxlen=10000)
+        self.error_counts: defaultdict = defaultdict(int)
+        self.alert_threshold = alert_threshold
+        self.window_seconds = window_seconds
+        self.alert_callbacks: list[Callable] = []
+        self._last_alert_time: dict[str, float] = {}
+    
+    def register_alert(self, callback: Callable):
+        """Register a callback for when alert threshold is reached."""
+        self.alert_callbacks.append(callback)
+    
+    def report(self, event: ErrorEvent):
+        """Record an error event and check alert thresholds."""
+        self.errors.append(event)
+        self.error_counts[event.error_type] += 1
+        
+        # Check if we should alert
+        self._check_alerts(event.error_type)
+    
+    def _check_alerts(self, error_type: str):
+        """Check if error rate exceeds threshold in window."""
+        now = time.time()
+        window_start = now - self.window_seconds
+        
+        # Count errors of this type in the window
+        recent_count = sum(
+            1 for e in self.errors
+            if e.error_type == error_type and e.timestamp > window_start
+        )
+        
+        if recent_count >= self.alert_threshold:
+            # Avoid alert spam: minimum 5 minutes between alerts
+            last_alert = self._last_alert_time.get(error_type, 0)
+            if now - last_alert > 300:
+                self._fire_alert(error_type, recent_count)
+                self._last_alert_time[error_type] = now
+    
+    def _fire_alert(self, error_type: str, count: int):
+        """Trigger alert callbacks."""
+        alert_data = {
+            "error_type": error_type,
+            "count": count,
+            "window_seconds": self.window_seconds,
+            "message": f"ALERT: {count} '{error_type}' errors in {self.window_seconds}s",
+        }
+        logger.critical(alert_data["message"])
+        for callback in self.alert_callbacks:
+            try:
+                callback(alert_data)
+            except Exception as e:
+                logger.error(f"Alert callback failed: {e}")
+    
+    def get_summary(self) -> dict:
+        """Get error summary statistics."""
+        now = time.time()
+        last_hour = [e for e in self.errors if e.timestamp > now - 3600]
+        
+        by_type = defaultdict(int)
+        for e in last_hour:
+            by_type[e.error_type] += 1
+        
+        return {
+            "total_last_hour": len(last_hour),
+            "by_type": dict(by_type),
+            "error_rate": len(last_hour) / 3600 if last_hour else 0,
+            "most_common": max(by_type, key=by_type.get) if by_type else None,
+        }
+
+
+# Setup alerting
+reporter = ErrorReporter(alert_threshold=10, window_seconds=60)
+
+def slack_alert(alert_data: dict):
+    """Send alert to Slack (example)."""
+    # requests.post(SLACK_WEBHOOK, json={"text": alert_data["message"]})
+    logger.critical(f"[SLACK] {alert_data['message']}")
+
+reporter.register_alert(slack_alert)</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 11: Full Error Handling Middleware -->
+        <div class="section">
+            <h2>🏗️ Full Error Handling Middleware</h2>
+            <p>A complete middleware that combines all patterns into a production-ready pipeline:</p>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import time
+import uuid
+from dataclasses import dataclass, field
+from typing import Optional, Any
+
+
+@dataclass
+class LLMResponse:
+    """Structured response from the error-handling pipeline."""
+    content: str
+    model_used: str
+    source: str  # "live", "cache", "fallback", "degraded"
+    latency_ms: float
+    attempts: int
+    request_id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    warnings: list[str] = field(default_factory=list)
+
+
+class LLMMiddleware:
+    """Production error handling middleware for LLM calls.
+    
+    Pipeline:
+        1. Input validation & sanitization
+        2. Circuit breaker check
+        3. Call with timeout
+        4. Retry with backoff (if retryable)
+        5. Model fallback chain
+        6. Cache fallback
+        7. Graceful degradation
+        8. Error reporting
+        9. User-friendly error mapping
+    """
+    
+    def __init__(self):
+        self.validator = InputValidator()
+        self.timeout_handler = TimeoutHandler(request_timeout=30)
+        self.fallback_chain = ModelFallbackChain([
+            ModelConfig("gpt-4o", "openai", 128000, 0.005),
+            ModelConfig("gpt-4o-mini", "openai", 128000, 0.00015),
+        ])
+        self.cache = CachedFallback()
+        self.degradation = GracefulDegradation()
+        self.reporter = ErrorReporter(alert_threshold=10)
+        self.circuit_breakers = {
+            "openai": CircuitBreaker(failure_threshold=5, recovery_timeout=30),
+        }
+    
+    def call(
+        self,
+        messages: list[dict],
+        model: str = "gpt-4o",
+        max_retries: int = 3,
+        timeout: Optional[float] = None,
+        user_id: Optional[str] = None,
+    ) -> LLMResponse:
+        """Execute LLM call through full error handling pipeline."""
+        
+        request_id = str(uuid.uuid4())
+        start_time = time.time()
+        attempts = 0
+        warnings = []
+        
+        # Step 1: Validate input
+        try:
+            validated_request = self.validator.validate_and_fix({
+                "messages": messages,
+                "model": model,
+            })
+            messages = validated_request["messages"]
+            if validated_request.get("_truncated"):
+                warnings.append("Input was truncated to fit context window")
+        except LLMError as e:
+            self._report_error(e, model, attempts, start_time, request_id)
+            raise
+        
+        # Step 2: Calculate adaptive timeout
+        token_count = self.validator.count_tokens(messages)
+        effective_timeout = timeout or self.timeout_handler.adaptive_timeout(token_count)
+        
+        # Step 3: Try with retries and fallbacks
+        last_error = None
+        
+        for attempt in range(max_retries + 1):
+            attempts = attempt + 1
+            
+            try:
+                # Circuit breaker check
+                provider = self._get_provider(model)
+                breaker = self.circuit_breakers.get(provider)
+                
+                if breaker and breaker.state == CircuitState.OPEN:
+                    warnings.append(f"Primary provider {provider} circuit open")
+                    raise LLMError("Circuit open", retryable=True)
+                
+                # Make the call with timeout
+                response = self.timeout_handler.call_with_timeout(
+                    call_llm, messages, model=model, timeout=effective_timeout
+                )
+                
+                # Record success
+                if breaker:
+                    breaker.record_success()
+                
+                latency = (time.time() - start_time) * 1000
+                return LLMResponse(
+                    content=response,
+                    model_used=model,
+                    source="live",
+                    latency_ms=latency,
+                    attempts=attempts,
+                    request_id=request_id,
+                    warnings=warnings,
+                )
+                
+            except LLMError as e:
+                last_error = e
+                
+                if breaker and e.retryable:
+                    breaker.record_failure()
+                
+                if not e.retryable:
+                    break
+                
+                # Exponential backoff between retries
+                if attempt < max_retries:
+                    delay = min(1.0 * (2 ** attempt), 30.0)
+                    delay *= (0.5 + 0.5 * __import__('random').random())
+                    time.sleep(delay)
+        
+        # Step 4: Try fallback models
+        try:
+            response, model_used = self.fallback_chain.call(messages)
+            warnings.append(f"Used fallback model: {model_used}")
+            latency = (time.time() - start_time) * 1000
+            return LLMResponse(
+                content=response,
+                model_used=model_used,
+                source="fallback",
+                latency_ms=latency,
+                attempts=attempts,
+                request_id=request_id,
+                warnings=warnings,
+            )
+        except LLMError:
+            pass
+        
+        # Step 5: Try cache
+        try:
+            cached = self.cache.call_with_cache(messages)
+            if cached["source"] == "cache":
+                warnings.append("Serving cached response")
+                latency = (time.time() - start_time) * 1000
+                return LLMResponse(
+                    content=cached["response"],
+                    model_used="cache",
+                    source="cache",
+                    latency_ms=latency,
+                    attempts=attempts,
+                    request_id=request_id,
+                    warnings=warnings,
+                )
+        except LLMError:
+            pass
+        
+        # Step 6: Report and raise
+        self._report_error(last_error, model, attempts, start_time, request_id)
+        raise last_error
+    
+    def _get_provider(self, model: str) -> str:
+        if "gpt" in model or "o1" in model:
+            return "openai"
+        if "claude" in model:
+            return "anthropic"
+        return "unknown"
+    
+    def _report_error(
+        self, error: LLMError, model: str, attempts: int,
+        start_time: float, request_id: str
+    ):
+        """Report error to monitoring system."""
+        latency = (time.time() - start_time) * 1000
+        event = ErrorEvent(
+            timestamp=time.time(),
+            error_type=type(error).__name__,
+            message=str(error),
+            model=model,
+            retryable=error.retryable if hasattr(error, 'retryable') else False,
+            attempt_number=attempts,
+            latency_ms=latency,
+            metadata={"request_id": request_id},
+        )
+        self.reporter.report(event)
+
+
+# Usage
+middleware = LLMMiddleware()
+
+# Simple call with full protection
+try:
+    result = middleware.call(
+        messages=[{"role": "user", "content": "Explain quantum computing"}],
+        model="gpt-4o",
+        max_retries=3,
+    )
+    print(f"Response ({result.source}, {result.model_used}): {result.content[:100]}")
+    if result.warnings:
+        print(f"Warnings: {result.warnings}")
+except LLMError as e:
+    user_error = ErrorMessageMapper.to_api_response(e)
+    print(f"User message: {user_error['error']['message']}")</code></pre>
+            </div>
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <div class="callout-content">
+                    <strong>Architecture Note:</strong> This middleware is the single entry point for all LLM calls in your application. Every call gets validation, retries, fallbacks, monitoring, and user-friendly error mapping automatically.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Common Mistakes -->
+        <div class="section">
+            <h2>❌ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>🔥 Catching All Exceptions</h4>
+                    <p>Broad <code>except Exception</code> blocks hide bugs and make debugging impossible. Always catch specific exception types and let unexpected errors propagate.</p>
+                </div>
+                <div class="card">
+                    <h4>🔥 Retrying Non-Retryable Errors</h4>
+                    <p>Retrying auth failures or validation errors wastes resources and can trigger rate limits. Always check if an error is retryable before scheduling a retry.</p>
+                </div>
+                <div class="card">
+                    <h4>🔥 No Backoff Between Retries</h4>
+                    <p>Immediate retries create thundering herd problems when services recover. Always use exponential backoff with jitter to spread retry load.</p>
+                </div>
+                <div class="card">
+                    <h4>🔥 Exposing Internal Errors to Users</h4>
+                    <p>Showing stack traces or API error details confuses users and leaks information. Map all errors to user-friendly messages with clear next steps.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>📝 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>1. Classify First, Then Handle</h4>
+                    <p>Different error types require different strategies. Build an error taxonomy and route each type to the appropriate handler (retry, fallback, reject).</p>
+                </div>
+                <div class="card">
+                    <h4>2. Defense in Depth</h4>
+                    <p>Layer your defenses: validation → circuit breaker → timeout → retry → fallback → cache → degradation. Each layer catches what the previous one missed.</p>
+                </div>
+                <div class="card">
+                    <h4>3. Monitor Everything</h4>
+                    <p>Track error rates, types, and patterns. Set alerts for anomalies. Error monitoring is your early warning system for production issues.</p>
+                </div>
+                <div class="card">
+                    <h4>4. Fail Gracefully</h4>
+                    <p>Users should never see a broken experience. Always have a degraded path that provides value even when AI services are completely unavailable.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📋 Assignment</h2>
+            <p><strong>Build a resilient LLM service with comprehensive error handling:</strong></p>
+            <ol>
+                <li><strong>Error Classification:</strong> Create a custom exception hierarchy with at least 5 specific error types, each with <code>retryable</code> and <code>severity</code> attributes</li>
+                <li><strong>Retry Logic:</strong> Implement exponential backoff with full jitter that respects <code>Retry-After</code> headers and has a configurable maximum retry count</li>
+                <li><strong>Circuit Breaker:</strong> Build a circuit breaker with CLOSED/OPEN/HALF_OPEN states, configurable thresholds, and state transition logging</li>
+                <li><strong>Fallback Chain:</strong> Create a 3-model fallback chain (e.g., GPT-4o → GPT-4o-mini → local model) with independent circuit breakers per model</li>
+                <li><strong>Error Reporting:</strong> Implement an error reporter that tracks rates per error type, fires alerts at configurable thresholds, and provides summary statistics</li>
+                <li><strong>Integration Test:</strong> Write tests that simulate various failure modes (rate limits, timeouts, auth failures) and verify the middleware handles them correctly</li>
+            </ol>
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Bonus Challenge:</strong> Add a health check endpoint that reports circuit breaker states, error rates, and which fallback models are currently active. This is invaluable for operations teams monitoring production systems.
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-43/day-43-teaching.html">← Day 43: Logging & Observability</a>
+            <a href="../day-45/day-45-teaching.html">Day 45: Rate Limiting & Cost Control →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course © 2025 | Week 7: Production Readiness | Day 44 of 60</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                if (saved === 'dark') {
+                    document.querySelector('.theme-toggle').textContent = '☀️';
+                }
+            }
+        })();
+
+        function copyCode(btn) {
+            const codeBlock = btn.closest('.code-block');
+            const code = codeBlock.querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

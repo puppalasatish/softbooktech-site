@@ -1,0 +1,1562 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 40 — Pydantic AI Graph Concepts | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark/light mode">🌙</button>
+        <span class="badge">DAY 40 OF 60</span>
+        <h1>Pydantic AI Graph Concepts</h1>
+        <p>Week 6: Multi-Agent Systems — Building structured agent workflows using graph-based orchestration</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Understand what agent graphs are and why they matter for complex workflows</li>
+                <li>Define nodes, edges, and state in a Pydantic AI graph</li>
+                <li>Implement conditional edges for branching logic</li>
+                <li>Build linear and branching graphs that coordinate multiple agents</li>
+                <li>Design a complete content creation pipeline using graph orchestration</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: What Are Agent Graphs -->
+        <section>
+            <h2>🗺️ What Are Agent Graphs?</h2>
+            <p>Think of an agent graph as a <strong>flowchart that the computer follows automatically</strong>. Just like a flowchart tells a person "do this, then check this condition, then go here," an agent graph tells a system of AI agents what to do and in what order.</p>
+            <p>In everyday life, you follow graphs all the time without realizing it:</p>
+            <ul>
+                <li><strong>Making breakfast</strong> — check if eggs are available → if yes, scramble them → if no, make toast instead</li>
+                <li><strong>Customer support</strong> — greet customer → classify issue → route to specialist → resolve → follow up</li>
+                <li><strong>Writing a blog post</strong> — research → outline → draft → review → edit → publish</li>
+            </ul>
+            <p>An agent graph formalizes these workflows so that AI agents execute each step, pass results to the next step, and handle branching decisions automatically.</p>
+
+            <div class="ascii-art">
+    ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+    │   START     │────▶│  PROCESS    │────▶│    END      │
+    │   (Node)    │     │   (Node)    │     │   (Node)    │
+    └─────────────┘     └─────────────┘     └─────────────┘
+                              │
+                         [condition]
+                              │
+                              ▼
+                        ┌─────────────┐
+                        │  ALTERNATE  │
+                        │   (Node)    │
+                        └─────────────┘
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Key Insight</div>
+                Unlike simple sequential chains, graphs allow branching, looping, and parallel paths. This makes them far more powerful for real-world workflows where decisions need to be made at each step.
+            </div>
+        </section>
+
+        <!-- Section 3: Graph Components -->
+        <section>
+            <h2>🧩 Graph Components</h2>
+            <p>Every agent graph is built from four fundamental components:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Component</th>
+                        <th>Description</th>
+                        <th>Analogy</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Nodes</strong></td>
+                        <td>Individual steps or agents that perform work</td>
+                        <td>Workers at stations on an assembly line</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Edges</strong></td>
+                        <td>Connections between nodes defining flow direction</td>
+                        <td>Conveyor belts between stations</td>
+                    </tr>
+                    <tr>
+                        <td><strong>State</strong></td>
+                        <td>Shared data that flows through the graph</td>
+                        <td>The product being assembled as it moves along</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Conditions</strong></td>
+                        <td>Logic that determines which edge to follow</td>
+                        <td>Quality inspector who decides: pass or rework?</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>How They Work Together</h3>
+            <p>The <strong>state</strong> object enters the first node, gets modified, then travels along an <strong>edge</strong> to the next <strong>node</strong>. At decision points, a <strong>condition</strong> examines the state and picks the appropriate edge to follow.</p>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Think of it This Way</div>
+                A graph is like a GPS navigation system. Nodes are destinations, edges are roads, state is your car (carrying passengers and cargo), and conditions are traffic rules that determine which turn to take.
+            </div>
+        </section>
+
+        <!-- Section 4: Pydantic AI Graph Module -->
+        <section>
+            <h2>📦 Pydantic AI Graph Module</h2>
+            <p>Pydantic AI provides a dedicated <code>graph</code> module that makes it easy to define and execute agent graphs. The module gives you typed, validated graph structures with full Pydantic model support.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+# Core imports for Pydantic AI Graphs
+from pydantic_ai.graph import Graph, Node, Edge, End
+from pydantic import BaseModel
+from dataclasses import dataclass
+from typing import Optional
+
+
+# The Graph class is your main orchestrator
+# Node defines a step in the workflow
+# Edge connects nodes together
+# End signals the graph is complete
+</pre>
+            </div>
+
+            <p>Key features of the Pydantic AI Graph module:</p>
+            <ul>
+                <li><strong>Type safety</strong> — State is validated at each node using Pydantic models</li>
+                <li><strong>Automatic routing</strong> — Edges handle the flow; you just define connections</li>
+                <li><strong>Error handling</strong> — Built-in retry and fallback mechanisms</li>
+                <li><strong>Visualization</strong> — Graphs can be exported to visual diagrams</li>
+                <li><strong>Async support</strong> — Nodes can be async functions for I/O-bound tasks</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">💡 Why Not Just Use If/Else?</div>
+                For simple 2-3 step workflows, if/else is fine. But when you have 10+ steps, conditional branches, retries, and shared state, graphs keep your code organized, testable, and maintainable. They also make it trivial to visualize and debug complex flows.
+            </div>
+        </section>
+
+        <!-- Section 5: Defining Nodes -->
+        <section>
+            <h2>🔵 Defining Nodes</h2>
+            <p>Each node represents <strong>one step in your workflow</strong> — it could be an agent call, a data transformation, a validation check, or any discrete unit of work. Nodes receive state, do something, and return updated state.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+from pydantic_ai.graph import Graph, Node, End
+from pydantic_ai import Agent
+from pydantic import BaseModel
+
+
+class ArticleState(BaseModel):
+    """Shared state that flows through the graph."""
+    topic: str
+    research: str = ""
+    outline: str = ""
+    draft: str = ""
+    final: str = ""
+
+
+# Define a node as a function that takes state and returns state
+async def research_node(state: ArticleState) -> ArticleState:
+    """Node 1: Research the topic."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="You are a research assistant. Gather key facts."
+    )
+    result = await agent.run(f"Research this topic: {state.topic}")
+    state.research = result.data
+    return state
+
+
+async def outline_node(state: ArticleState) -> ArticleState:
+    """Node 2: Create an outline from research."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="You are an outline specialist. Create structured outlines."
+    )
+    result = await agent.run(
+        f"Create an outline based on this research:\n{state.research}"
+    )
+    state.outline = result.data
+    return state
+
+
+async def draft_node(state: ArticleState) -> ArticleState:
+    """Node 3: Write the first draft."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="You are a writer. Write engaging content."
+    )
+    result = await agent.run(
+        f"Write an article following this outline:\n{state.outline}"
+    )
+    state.draft = result.data
+    return state
+</pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Important</div>
+                Each node should do <strong>one thing well</strong>. If a node is doing research AND writing AND editing, break it into separate nodes. This makes your graph easier to debug, test, and modify.
+            </div>
+        </section>
+
+        <!-- Section 6: Defining Edges -->
+        <section>
+            <h2>🔗 Defining Edges</h2>
+            <p>Edges are the <strong>connections between nodes</strong> that define the flow of execution. They tell the graph "after this node finishes, go to that node next."</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+from pydantic_ai.graph import Graph, Node, Edge, End
+
+
+# Define the graph with nodes and edges
+graph = Graph(state_type=ArticleState)
+
+# Register nodes
+research = graph.add_node("research", research_node)
+outline = graph.add_node("outline", outline_node)
+draft = graph.add_node("draft", draft_node)
+
+# Define edges (connections between nodes)
+# "After research, go to outline"
+graph.add_edge(research, outline)
+
+# "After outline, go to draft"
+graph.add_edge(outline, draft)
+
+# "After draft, the graph is complete"
+graph.add_edge(draft, End)
+</pre>
+            </div>
+
+            <p>Edges are <strong>directional</strong> — they flow from source to target. You can think of them as arrows in a flowchart. The graph engine follows these arrows automatically, passing state from one node to the next.</p>
+
+            <h3>Edge Properties</h3>
+            <ul>
+                <li><strong>Source</strong> — The node where execution comes from</li>
+                <li><strong>Target</strong> — The node where execution goes next</li>
+                <li><strong>Direction</strong> — Always one-way (use multiple edges for bidirectional flow)</li>
+                <li><strong>End</strong> — A special target that signals graph completion</li>
+            </ul>
+        </section>
+
+        <!-- Section 7: Conditional Edges -->
+        <section>
+            <h2>🔀 Conditional Edges</h2>
+            <p>Conditional edges add <strong>branching logic</strong> to your graph. Instead of always going to the same next node, the graph examines a condition and picks the appropriate path — just like an if/else statement, but declarative and visual.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+from pydantic_ai.graph import Graph, Node, Edge, End
+from pydantic import BaseModel
+
+
+class ReviewState(BaseModel):
+    content: str
+    quality_score: float = 0.0
+    revision_count: int = 0
+    max_revisions: int = 3
+    feedback: str = ""
+    approved: bool = False
+
+
+async def review_node(state: ReviewState) -> ReviewState:
+    """Evaluate content quality and assign a score."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="Rate content quality 0-1. Be strict."
+    )
+    result = await agent.run(f"Rate this content:\n{state.content}")
+    state.quality_score = float(result.data)
+    state.revision_count += 1
+    return state
+
+
+async def revise_node(state: ReviewState) -> ReviewState:
+    """Revise content based on feedback."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="Improve content based on feedback."
+    )
+    result = await agent.run(
+        f"Improve this content:\n{state.content}\nFeedback: {state.feedback}"
+    )
+    state.content = result.data
+    return state
+
+
+async def approve_node(state: ReviewState) -> ReviewState:
+    """Mark content as approved."""
+    state.approved = True
+    return state
+
+
+# Condition function — determines which edge to follow
+def should_revise(state: ReviewState) -> str:
+    """Branch based on quality score and revision count."""
+    if state.quality_score >= 0.8:
+        return "approve"     # Good enough — approve it
+    elif state.revision_count >= state.max_revisions:
+        return "approve"     # Max revisions reached — accept as-is
+    else:
+        return "revise"      # Needs work — send back for revision
+
+
+# Build graph with conditional edges
+graph = Graph(state_type=ReviewState)
+
+review = graph.add_node("review", review_node)
+revise = graph.add_node("revise", revise_node)
+approve = graph.add_node("approve", approve_node)
+
+# Conditional edge: after review, check the condition
+graph.add_conditional_edge(
+    source=review,
+    condition=should_revise,
+    targets={
+        "approve": approve,
+        "revise": revise,
+    }
+)
+
+# After revision, go back to review (creates a loop!)
+graph.add_edge(revise, review)
+
+# After approve, end the graph
+graph.add_edge(approve, End)
+</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Loops in Graphs</div>
+                Notice how the revise → review edge creates a loop. The graph will keep cycling through review and revision until either the quality score is high enough OR the maximum revision count is reached. Always include an exit condition to prevent infinite loops!
+            </div>
+        </section>
+
+        <!-- Section 8: Graph State -->
+        <section>
+            <h2>📋 Graph State</h2>
+            <p>Graph state is the <strong>shared data that flows through every node</strong>. It's like a clipboard being passed from worker to worker — each one reads what's there, adds their contribution, and passes it on.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+from pydantic import BaseModel, Field
+from typing import Optional, List
+from datetime import datetime
+from enum import Enum
+
+
+class ProcessingStatus(Enum):
+    PENDING = "pending"
+    IN_PROGRESS = "in_progress"
+    REVIEW = "review"
+    COMPLETE = "complete"
+    FAILED = "failed"
+
+
+class GraphState(BaseModel):
+    """
+    State object that flows through the entire graph.
+    
+    Rules for good state design:
+    1. Include ALL data any node might need
+    2. Use Optional for fields populated later
+    3. Track metadata (timestamps, counts, status)
+    4. Keep it flat — avoid deeply nested structures
+    """
+    
+    # Input data
+    user_request: str
+    parameters: dict = Field(default_factory=dict)
+    
+    # Processing data (populated by nodes)
+    intermediate_results: List[str] = Field(default_factory=list)
+    current_step: str = "start"
+    status: ProcessingStatus = ProcessingStatus.PENDING
+    
+    # Output data
+    final_output: Optional[str] = None
+    error_message: Optional[str] = None
+    
+    # Metadata
+    started_at: datetime = Field(default_factory=datetime.now)
+    completed_at: Optional[datetime] = None
+    node_history: List[str] = Field(default_factory=list)
+    total_tokens_used: int = 0
+    
+    def add_to_history(self, node_name: str):
+        """Track which nodes have been visited."""
+        self.node_history.append(node_name)
+    
+    def mark_complete(self):
+        """Mark the state as complete with timestamp."""
+        self.status = ProcessingStatus.COMPLETE
+        self.completed_at = datetime.now()
+</pre>
+            </div>
+
+            <h3>State Design Best Practices</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Practice</th>
+                        <th>Why</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Use Pydantic BaseModel</td>
+                        <td>Automatic validation, serialization, and type checking</td>
+                    </tr>
+                    <tr>
+                        <td>Include metadata fields</td>
+                        <td>Debugging and monitoring become much easier</td>
+                    </tr>
+                    <tr>
+                        <td>Use Optional for late-populated fields</td>
+                        <td>Nodes don't need all data upfront</td>
+                    </tr>
+                    <tr>
+                        <td>Keep structure flat</td>
+                        <td>Easier to access and update in any node</td>
+                    </tr>
+                    <tr>
+                        <td>Track node history</td>
+                        <td>Know exactly which path was taken through the graph</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 9: Simple Linear Graph -->
+        <section>
+            <h2>📏 Simple Linear Graph</h2>
+            <p>Let's build the simplest possible graph: a straight line from start to finish. This is the "Hello World" of graphs — three nodes in sequence with no branching.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+import asyncio
+from pydantic_ai.graph import Graph, Node, Edge, End
+from pydantic_ai import Agent
+from pydantic import BaseModel
+
+
+class EmailState(BaseModel):
+    """State for email drafting pipeline."""
+    recipient: str
+    purpose: str
+    tone: str = "professional"
+    key_points: str = ""
+    draft: str = ""
+    polished: str = ""
+
+
+async def extract_points(state: EmailState) -> EmailState:
+    """Step 1: Extract key points from the purpose."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="Extract 3-5 bullet points from the user's request."
+    )
+    result = await agent.run(
+        f"Extract key points for an email about: {state.purpose}"
+    )
+    state.key_points = result.data
+    return state
+
+
+async def write_draft(state: EmailState) -> EmailState:
+    """Step 2: Write the email draft."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt=f"Write emails in a {state.tone} tone."
+    )
+    result = await agent.run(
+        f"Write an email to {state.recipient} covering:\n{state.key_points}"
+    )
+    state.draft = result.data
+    return state
+
+
+async def polish_email(state: EmailState) -> EmailState:
+    """Step 3: Polish and finalize."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="Polish emails for clarity and grammar."
+    )
+    result = await agent.run(
+        f"Polish this email draft:\n{state.draft}"
+    )
+    state.polished = result.data
+    return state
+
+
+# Build the linear graph
+email_graph = Graph(state_type=EmailState)
+
+step1 = email_graph.add_node("extract_points", extract_points)
+step2 = email_graph.add_node("write_draft", write_draft)
+step3 = email_graph.add_node("polish_email", polish_email)
+
+# Linear edges: step1 → step2 → step3 → End
+email_graph.add_edge(step1, step2)
+email_graph.add_edge(step2, step3)
+email_graph.add_edge(step3, End)
+
+# Set the entry point
+email_graph.set_entry(step1)
+
+
+# Run the graph
+async def main():
+    initial_state = EmailState(
+        recipient="engineering team",
+        purpose="announce new CI/CD pipeline with faster builds",
+        tone="friendly"
+    )
+    
+    final_state = await email_graph.run(initial_state)
+    print(f"Final email:\n{final_state.polished}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ What Happens When You Run This</div>
+                The graph engine: (1) starts at extract_points, (2) passes the result state to write_draft, (3) passes that state to polish_email, (4) hits End and returns the final state. Each node has access to everything previous nodes produced.
+            </div>
+        </section>
+
+        <!-- Section 10: Branching Graph -->
+        <section>
+            <h2>🌳 Branching Graph with Conditions</h2>
+            <p>Now let's add decision-making. This graph classifies incoming support tickets and routes them to different handling nodes based on severity and type.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+import asyncio
+from pydantic_ai.graph import Graph, Node, Edge, End
+from pydantic_ai import Agent
+from pydantic import BaseModel
+from enum import Enum
+
+
+class TicketPriority(Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class TicketState(BaseModel):
+    """State for support ticket processing."""
+    ticket_text: str
+    priority: TicketPriority = TicketPriority.LOW
+    category: str = ""
+    response: str = ""
+    escalated: bool = False
+    resolution_notes: str = ""
+
+
+async def classify_ticket(state: TicketState) -> TicketState:
+    """Classify the ticket priority and category."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt=(
+            "Classify support tickets. "
+            "Return priority (low/medium/high/critical) "
+            "and category (billing/technical/account)."
+        )
+    )
+    result = await agent.run(f"Classify: {state.ticket_text}")
+    # Parse result to set priority and category
+    if "critical" in result.data.lower():
+        state.priority = TicketPriority.CRITICAL
+    elif "high" in result.data.lower():
+        state.priority = TicketPriority.HIGH
+    elif "medium" in result.data.lower():
+        state.priority = TicketPriority.MEDIUM
+    state.category = result.data.split("category:")[-1].strip()
+    return state
+
+
+async def handle_standard(state: TicketState) -> TicketState:
+    """Handle low/medium priority tickets with automated response."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="Generate helpful support responses."
+    )
+    result = await agent.run(
+        f"Respond to this {state.priority.value} priority ticket:\n{state.ticket_text}"
+    )
+    state.response = result.data
+    state.resolution_notes = "Handled by automated agent"
+    return state
+
+
+async def handle_urgent(state: TicketState) -> TicketState:
+    """Handle high priority tickets with detailed response."""
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="Handle urgent issues with detailed troubleshooting."
+    )
+    result = await agent.run(
+        f"Provide detailed resolution for urgent issue:\n{state.ticket_text}"
+    )
+    state.response = result.data
+    state.resolution_notes = "Urgent: handled with priority"
+    return state
+
+
+async def escalate_ticket(state: TicketState) -> TicketState:
+    """Escalate critical tickets to human agents."""
+    state.escalated = True
+    state.response = (
+        "This ticket has been escalated to a senior support engineer. "
+        "Expected response time: 15 minutes."
+    )
+    state.resolution_notes = "ESCALATED to human agent"
+    return state
+
+
+# Routing condition
+def route_by_priority(state: TicketState) -> str:
+    if state.priority == TicketPriority.CRITICAL:
+        return "escalate"
+    elif state.priority == TicketPriority.HIGH:
+        return "urgent"
+    else:
+        return "standard"
+
+
+# Build the branching graph
+ticket_graph = Graph(state_type=TicketState)
+
+classify = ticket_graph.add_node("classify", classify_ticket)
+standard = ticket_graph.add_node("standard", handle_standard)
+urgent = ticket_graph.add_node("urgent", handle_urgent)
+escalate = ticket_graph.add_node("escalate", escalate_ticket)
+
+# Entry point
+ticket_graph.set_entry(classify)
+
+# Conditional branching after classification
+ticket_graph.add_conditional_edge(
+    source=classify,
+    condition=route_by_priority,
+    targets={
+        "standard": standard,
+        "urgent": urgent,
+        "escalate": escalate,
+    }
+)
+
+# All paths lead to End
+ticket_graph.add_edge(standard, End)
+ticket_graph.add_edge(urgent, End)
+ticket_graph.add_edge(escalate, End)
+
+
+async def main():
+    state = TicketState(
+        ticket_text="Our production database is down! All services affected!"
+    )
+    final = await ticket_graph.run(state)
+    print(f"Priority: {final.priority.value}")
+    print(f"Escalated: {final.escalated}")
+    print(f"Response: {final.response}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+</pre>
+            </div>
+
+            <div class="ascii-art">
+                      ┌───────────────┐
+                      │   CLASSIFY    │
+                      │   TICKET      │
+                      └───────┬───────┘
+                              │
+               ┌──────────────┼──────────────┐
+               │              │              │
+          [low/medium]     [high]       [critical]
+               │              │              │
+               ▼              ▼              ▼
+        ┌────────────┐ ┌────────────┐ ┌────────────┐
+        │  STANDARD  │ │   URGENT   │ │  ESCALATE  │
+        │  HANDLER   │ │  HANDLER   │ │  TO HUMAN  │
+        └─────┬──────┘ └─────┬──────┘ └─────┬──────┘
+              │              │              │
+              └──────────────┼──────────────┘
+                             ▼
+                         ┌───────┐
+                         │  END  │
+                         └───────┘
+            </div>
+        </section>
+
+        <!-- Section 11: Full Example - Content Creation Graph -->
+        <section>
+            <h2>🏗️ Full Example: Content Creation Graph</h2>
+            <p>Let's build a complete, production-style graph that takes a topic and produces a polished blog post through research, writing, review, and optional revision cycles.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+import asyncio
+from pydantic_ai.graph import Graph, Node, Edge, End
+from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+from typing import List, Optional
+from datetime import datetime
+
+
+class ContentState(BaseModel):
+    """Complete state for the content creation pipeline."""
+    # Input
+    topic: str
+    target_audience: str = "developers"
+    word_count_target: int = 800
+    
+    # Pipeline data
+    research_notes: str = ""
+    outline: List[str] = Field(default_factory=list)
+    first_draft: str = ""
+    review_feedback: str = ""
+    quality_score: float = 0.0
+    revision_count: int = 0
+    max_revisions: int = 2
+    
+    # Output
+    final_article: str = ""
+    meta_description: str = ""
+    suggested_tags: List[str] = Field(default_factory=list)
+    
+    # Tracking
+    nodes_visited: List[str] = Field(default_factory=list)
+    started_at: datetime = Field(default_factory=datetime.now)
+
+
+# ─── Node Definitions ───────────────────────────────────────
+
+async def research(state: ContentState) -> ContentState:
+    """Deep research on the topic."""
+    state.nodes_visited.append("research")
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt=(
+            f"Research topics for {state.target_audience}. "
+            "Provide facts, statistics, and key insights."
+        )
+    )
+    result = await agent.run(
+        f"Research '{state.topic}' — find 5-7 key points with examples"
+    )
+    state.research_notes = result.data
+    return state
+
+
+async def create_outline(state: ContentState) -> ContentState:
+    """Create a structured outline."""
+    state.nodes_visited.append("outline")
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="Create detailed article outlines with H2/H3 structure."
+    )
+    result = await agent.run(
+        f"Create outline for '{state.topic}' using:\n{state.research_notes}"
+    )
+    state.outline = result.data.split("\n")
+    return state
+
+
+async def write_draft(state: ContentState) -> ContentState:
+    """Write the first draft."""
+    state.nodes_visited.append("write_draft")
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt=(
+            f"Write engaging articles for {state.target_audience}. "
+            f"Target {state.word_count_target} words."
+        )
+    )
+    outline_text = "\n".join(state.outline)
+    result = await agent.run(
+        f"Write article on '{state.topic}'.\n"
+        f"Outline:\n{outline_text}\n"
+        f"Research:\n{state.research_notes}"
+    )
+    state.first_draft = result.data
+    return state
+
+
+async def review_content(state: ContentState) -> ContentState:
+    """Review and score the content."""
+    state.nodes_visited.append("review")
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt=(
+            "You are a strict editor. Score content 0.0-1.0 on: "
+            "clarity, accuracy, engagement, structure. "
+            "Provide specific feedback for improvement."
+        )
+    )
+    result = await agent.run(
+        f"Review this article:\n{state.first_draft}"
+    )
+    # Extract score (simplified parsing)
+    state.review_feedback = result.data
+    if "0.9" in result.data or "excellent" in result.data.lower():
+        state.quality_score = 0.9
+    elif "0.8" in result.data or "good" in result.data.lower():
+        state.quality_score = 0.8
+    else:
+        state.quality_score = 0.6
+    state.revision_count += 1
+    return state
+
+
+async def revise_content(state: ContentState) -> ContentState:
+    """Revise based on feedback."""
+    state.nodes_visited.append("revise")
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="Revise articles based on editor feedback."
+    )
+    result = await agent.run(
+        f"Revise this article:\n{state.first_draft}\n\n"
+        f"Editor feedback:\n{state.review_feedback}"
+    )
+    state.first_draft = result.data
+    return state
+
+
+async def finalize(state: ContentState) -> ContentState:
+    """Finalize with metadata."""
+    state.nodes_visited.append("finalize")
+    agent = Agent(
+        "openai:gpt-4o-mini",
+        system_prompt="Generate SEO metadata for articles."
+    )
+    result = await agent.run(
+        f"Generate meta description and 5 tags for:\n{state.first_draft[:500]}"
+    )
+    state.final_article = state.first_draft
+    state.meta_description = result.data.split("\n")[0]
+    state.suggested_tags = ["ai", "technology", state.topic.lower().split()[0]]
+    return state
+
+
+# ─── Condition Function ─────────────────────────────────────
+
+def review_decision(state: ContentState) -> str:
+    """Decide whether to revise or finalize."""
+    if state.quality_score >= 0.8:
+        return "finalize"
+    elif state.revision_count >= state.max_revisions:
+        return "finalize"  # Accept after max attempts
+    else:
+        return "revise"
+
+
+# ─── Build the Graph ────────────────────────────────────────
+
+content_graph = Graph(state_type=ContentState)
+
+n_research = content_graph.add_node("research", research)
+n_outline = content_graph.add_node("outline", create_outline)
+n_write = content_graph.add_node("write", write_draft)
+n_review = content_graph.add_node("review", review_content)
+n_revise = content_graph.add_node("revise", revise_content)
+n_finalize = content_graph.add_node("finalize", finalize)
+
+# Entry point
+content_graph.set_entry(n_research)
+
+# Linear flow: research → outline → write → review
+content_graph.add_edge(n_research, n_outline)
+content_graph.add_edge(n_outline, n_write)
+content_graph.add_edge(n_write, n_review)
+
+# Conditional: review → finalize OR revise
+content_graph.add_conditional_edge(
+    source=n_review,
+    condition=review_decision,
+    targets={
+        "finalize": n_finalize,
+        "revise": n_revise,
+    }
+)
+
+# Loop: revise → review (for re-evaluation)
+content_graph.add_edge(n_revise, n_review)
+
+# Terminal: finalize → End
+content_graph.add_edge(n_finalize, End)
+
+
+# ─── Execute ────────────────────────────────────────────────
+
+async def main():
+    state = ContentState(
+        topic="Getting Started with Agent Graphs",
+        target_audience="Python developers",
+        word_count_target=1000,
+    )
+    
+    final = await content_graph.run(state)
+    
+    print(f"Article completed!")
+    print(f"Nodes visited: {' → '.join(final.nodes_visited)}")
+    print(f"Quality score: {final.quality_score}")
+    print(f"Revisions: {final.revision_count}")
+    print(f"Tags: {final.suggested_tags}")
+    print(f"\n{final.final_article[:200]}...")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Graph Flow Visualization</div>
+                research → outline → write → review → [if score &lt; 0.8] → revise → review → ... → [if score ≥ 0.8 OR max revisions] → finalize → END. The revision loop ensures quality while the max_revisions cap prevents infinite cycling.
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>Infinite Loops</h4>
+                    <p>Forgetting exit conditions in cyclic graphs</p>
+                    <div class="card-detail">
+                        Every loop in your graph MUST have an exit condition. Without one, your graph will cycle forever (or until you run out of API credits). Always include a counter, timeout, or quality threshold that guarantees the loop will eventually break. Example: limit revision_count to 3 maximum iterations.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📦</div>
+                    <h4>Bloated State Objects</h4>
+                    <p>Putting everything in state instead of keeping nodes focused</p>
+                    <div class="card-detail">
+                        State should contain data that multiple nodes need to share. If a piece of data is only used within one node, keep it local to that node's function. Bloated state makes debugging harder, increases memory usage, and makes it unclear which nodes depend on which data. Use Optional fields for data that gets populated later in the pipeline.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🧱</div>
+                    <h4>Monolithic Nodes</h4>
+                    <p>Cramming too much logic into a single node</p>
+                    <div class="card-detail">
+                        Each node should have a single responsibility. If your node is doing research AND writing AND reviewing, you've lost the benefit of the graph structure. Break large nodes into smaller ones connected by edges. This makes testing easier (test each node independently), debugging clearer (pinpoint which step failed), and modification simpler (swap out one node without touching others).
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🚫</div>
+                    <h4>Missing Error Handling</h4>
+                    <p>Not handling node failures or API errors gracefully</p>
+                    <div class="card-detail">
+                        Nodes can fail — API calls timeout, models return unexpected formats, validation fails. Always wrap node logic in try/except, set an error field in state, and add a conditional edge that routes to an error-handling node. Without this, one failed node crashes your entire graph instead of gracefully degrading or retrying.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>🎓 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🗺️</div>
+                    <h4>Graphs = Automated Flowcharts</h4>
+                    <p>They formalize multi-step AI workflows into executable structures</p>
+                    <div class="card-detail">
+                        Agent graphs take the mental model you already have (flowcharts) and make it executable. Instead of manually orchestrating agent calls with nested if/else chains, you declare the structure once and let the graph engine handle execution, state passing, and routing. This separation of structure from logic makes complex workflows manageable.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔗</div>
+                    <h4>Nodes + Edges + State = Power</h4>
+                    <p>Three simple concepts compose into arbitrarily complex workflows</p>
+                    <div class="card-detail">
+                        With just nodes (workers), edges (connections), and state (shared data), you can build linear pipelines, branching decision trees, loops with exit conditions, and even parallel fan-out patterns. The simplicity of the primitives is what makes the system so flexible — complex behavior emerges from simple, composable pieces.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔀</div>
+                    <h4>Conditional Edges Enable Intelligence</h4>
+                    <p>Branching based on state makes graphs truly dynamic</p>
+                    <div class="card-detail">
+                        Static pipelines always follow the same path. Conditional edges make your graph adaptive — it can route high-priority tickets differently, loop for quality improvement, skip unnecessary steps, or escalate when confidence is low. The condition function inspects state and returns a string key that maps to the next node.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">✅</div>
+                    <h4>Pydantic Validates Everything</h4>
+                    <p>Type-safe state prevents silent data corruption between nodes</p>
+                    <div class="card-detail">
+                        Because state is a Pydantic BaseModel, every field is validated at every step. If a node tries to set a string where a float is expected, you get an immediate error — not a silent bug that propagates through 5 more nodes before manifesting. This makes debugging dramatically easier and gives you confidence that state is always well-formed.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a <strong>multi-stage document processing graph</strong> using Pydantic AI graph concepts:</p>
+            <ol>
+                <li><strong>Define a DocumentState</strong> — include fields for raw_text, language, summary, translation, sentiment, and quality_score</li>
+                <li><strong>Create 5 nodes</strong> — language detection, summarization, translation (if not English), sentiment analysis, and quality check</li>
+                <li><strong>Implement conditional routing</strong> — after language detection, if the document is in English skip translation; if not, route through translation first</li>
+                <li><strong>Add a review loop</strong> — after quality check, if score &lt; 0.7 and revisions &lt; 2, route back to summarization with feedback</li>
+                <li><strong>Track metadata</strong> — record which nodes were visited, total processing time, and any errors encountered</li>
+                <li><strong>Handle errors gracefully</strong> — if any node fails, route to an error_handler node that logs the issue and returns a partial result</li>
+            </ol>
+
+            <div class="callout success">
+                <div class="callout-title">🎯 Bonus Challenge</div>
+                Add a parallel fan-out step where sentiment analysis and keyword extraction run simultaneously (simulate with asyncio.gather inside a single node), then merge their results back into state before the quality check. Also add graph visualization — print the nodes and edges in a human-readable format showing all possible paths.
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-39/day-39-teaching.html">← Day 39: Router & Dispatcher</a>
+            <a href="../day-41/day-41-teaching.html">Day 41: Workflow Orchestration →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 40 of 60 — Pydantic AI Graph Concepts</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function initTheme() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.parentElement.querySelector('pre');
+            const text = pre.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

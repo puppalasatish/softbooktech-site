@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 6 - KV-Cache & Inference Basics | LLM Backend Engineering</title>
+<meta name="description" content="Day 6: KV-Cache fundamentals, prefill vs decode phases, memory-bandwidth bottleneck, and the inference optimization landscape">
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text);white-space:pre}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 6 of 60 — Week 1: Transformer Architecture</div>
+<h1>KV-Cache & Inference Basics</h1>
+<div class="subtitle">The Memory Trade-off That Makes LLM Generation Possible</div>
+<div class="progress-bar"><div class="progress-fill" style="width:10%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Every token generated by an LLM requires reading the ENTIRE KV-cache from GPU memory. This makes LLM inference fundamentally <strong>memory-bandwidth bound</strong>, not compute-bound. Today we understand the KV-cache mechanism, why it's the #1 bottleneck in LLM serving, the prefill/decode asymmetry, and the optimization landscape (PagedAttention, continuous batching, prefix caching) that modern serving frameworks use to work around it.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters — THE Most Important Topic for Backend Engineers</h4>
+<p>If you only learn ONE thing from this course, let it be the KV-cache. It determines:</p>
+<ul>
+<li><strong>How many users you can serve:</strong> KV-cache is typically the largest consumer of GPU memory during inference</li>
+<li><strong>Your latency profile:</strong> Memory bandwidth limits tokens/second, not compute</li>
+<li><strong>Your cost per request:</strong> Larger KV-cache = fewer concurrent requests = higher cost per user</li>
+<li><strong>Your scaling architecture:</strong> PagedAttention, continuous batching, prefix caching — all exist to manage KV-cache better</li>
+<li><strong>Your infrastructure choices:</strong> GPU selection (memory bandwidth matters more than FLOPS), model selection (GQA vs MHA), quantization strategy</li>
+</ul>
+<p><strong>Without understanding KV-cache, you cannot make a single informed decision about LLM serving infrastructure.</strong></p>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Explain WHY KV-cache exists (avoiding recomputation of past Key/Value vectors)</li>
+<li>Calculate KV-cache memory for any model configuration</li>
+<li>Understand the memory-bandwidth bottleneck during decode (arithmetic intensity analysis)</li>
+<li>Distinguish prefill (compute-bound) from decode (memory-bound) phases</li>
+<li>Explain how PagedAttention solves the memory fragmentation problem</li>
+<li>Understand continuous batching and why it's essential for throughput</li>
+<li>Know when to use prefix caching for common system prompts</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 The Big Picture: Why Cache Keys and Values?</h4>
+<p><strong>Imagine you're a teacher grading essays.</strong> Each new sentence a student writes must be evaluated in the context of EVERYTHING they wrote before. Without notes, you'd have to re-read the entire essay from scratch for every single sentence. That's what a transformer without KV-cache does — recompute K and V for ALL previous tokens every time it generates one new token.</p>
+<p><strong>Now imagine keeping running notes.</strong> For each sentence you grade, you write down a summary (that's the KV-cache). When the next sentence comes, you just check your notes instead of re-reading everything. MUCH faster — but your notes pile up and eventually you run out of desk space (GPU memory).</p>
+<p><strong>The tradeoff is clear:</strong> KV-cache trades memory for speed. Without it, generation would be quadratically slow (recompute all tokens each step). With it, generation is linear — but you need massive GPU memory to store the cache.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>What IS the KV-Cache?</h3><span class="chevron">▼</span></div>
+<p class="summary">Cached Key and Value tensors from all previous tokens, stored per-layer</p>
+<div class="details">
+<p><strong>Without KV-cache (naive generation):</strong></p>
+<p>To generate token N+1, you need attention scores between the new token and ALL previous N tokens. This requires K and V for all N tokens. Without caching, you'd project X→K and X→V for all N tokens again. That's N projections — redundant because tokens 1..N haven't changed!</p>
+<p><strong>With KV-cache:</strong></p>
+<p>After computing K and V for token 1, STORE them. After computing K and V for token 2, STORE them. When generating token N+1, you only compute K_new and V_new for the ONE new token, then concatenate with the cached K_1..K_N and V_1..V_N.</p>
+<p><strong>What's stored per layer:</strong></p>
+<p>• K_cache: [batch_size, n_kv_heads, current_seq_len, d_head]</p>
+<p>• V_cache: [batch_size, n_kv_heads, current_seq_len, d_head]</p>
+<p><strong>The growth pattern:</strong> Cache starts empty. Each generated token adds one row to K_cache and V_cache in EVERY layer. A 70B model with 80 layers generates 80 × 2 = 160 new cached vectors per token.</p>
+<p><strong>Computational savings:</strong> Without cache, generating 1000 tokens costs O(1000²) = 1M attention computations. With cache, it costs O(1000) + O(999) + ... ≈ O(500K). For 4K generation, savings are ~4000x in compute.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Prefill Phase — Processing the Prompt</h3><span class="chevron">▼</span></div>
+<p class="summary">All prompt tokens processed in parallel — compute-bound, GPU-efficient</p>
+<div class="details">
+<p><strong>What happens during prefill:</strong></p>
+<p>1. All N prompt tokens enter the model simultaneously</p>
+<p>2. Q, K, V projections computed for all N tokens in parallel</p>
+<p>3. Full N×N attention matrix computed (with causal mask)</p>
+<p>4. K and V for all N tokens stored in the KV-cache</p>
+<p>5. Final logits produced for position N (to predict token N+1)</p>
+<p><strong>Why it's compute-bound:</strong> You're doing massive matrix multiplications: [N, d_model] × [d_model, d_model] for Q/K/V projections, [N, N] attention matrix computation. The GPU cores are fully utilized. Memory reads are efficient because matrices are large and sequential.</p>
+<p><strong>Latency characteristics:</strong></p>
+<p>• Scales roughly linearly with prompt length (some quadratic component from attention)</p>
+<p>• 100 tokens: ~10ms, 1000 tokens: ~100ms, 10000 tokens: ~1-3s</p>
+<p>• This latency IS your "time to first token" (TTFT)</p>
+<p><strong>GPU utilization:</strong> 60-80% MFU (model FLOPS utilization) during prefill — similar to training. This is the EFFICIENT phase of inference.</p>
+<p><strong>Analogy:</strong> Prefill is like reading a book chapter quickly to get context. You process everything at once, take lots of notes (fill KV-cache), and you're ready to respond.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Decode Phase — Generating Tokens One by One</h3><span class="chevron">▼</span></div>
+<p class="summary">One token per forward pass — memory-bandwidth-bound, GPU-inefficient</p>
+<div class="details">
+<p><strong>What happens during decode (each step):</strong></p>
+<p>1. ONE new token enters the model</p>
+<p>2. Q, K, V computed for just this one token: [1, d_model] × [d_model, d_model]</p>
+<p>3. New K, V appended to cache</p>
+<p>4. Attention: new Q against ALL cached K: [1, d_model] × [seq_len, d_model]^T</p>
+<p>5. Weighted sum over all cached V: [1, seq_len] × [seq_len, d_model]</p>
+<p>6. Feed-forward, output logits for ONE next token</p>
+<p><strong>Why it's memory-bandwidth-bound:</strong></p>
+<p>The computation per step is TINY (one token). But you must READ the entire model weights (70B × 2 bytes = 140GB) and the entire KV-cache from GPU memory. Reading 140GB+ takes time even at 2TB/s bandwidth (A100). The GPU's compute cores finish their tiny matrix multiply before the next layer's weights are loaded from memory.</p>
+<p><strong>The arithmetic intensity problem:</strong></p>
+<p>Arithmetic intensity = FLOPs / Bytes read. During decode, you do ~d_model operations per d_model bytes read = intensity ≈ 1. But GPUs are designed for intensity >> 100. The GPU is 99% idle during decode, waiting for memory.</p>
+<p><strong>Latency:</strong> 20-50ms per token for 70B models on A100. This is your "inter-token latency" (ITL). Generating 500 tokens = 500 × 30ms = 15 seconds.</p>
+<p><strong>The fundamental insight:</strong> Decode is like reading an entire library to find one word. The work-per-byte is absurdly low. This is why batching multiple requests together is essential — you amortize the weight reads across many users.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Memory Bandwidth — The True Bottleneck</h3><span class="chevron">▼</span></div>
+<p class="summary">GPU memory speed, not compute speed, determines tokens per second</p>
+<div class="details">
+<p><strong>A100 80GB specs:</strong></p>
+<p>• Compute: 312 TFLOPS (FP16) — MASSIVELY powerful</p>
+<p>• Memory bandwidth: 2.0 TB/s — the actual bottleneck</p>
+<p><strong>Why compute doesn't matter during decode:</strong></p>
+<p>To generate one token with a 70B model (FP16):</p>
+<p>• Bytes to read: ~140GB (model weights) + KV-cache</p>
+<p>• Time at 2TB/s: 140GB / 2000 GB/s = 70ms minimum per token</p>
+<p>• Compute needed: ~140 GFLOPS (trivial for 312 TFLOPS GPU)</p>
+<p>• The GPU is waiting for memory 99% of the time</p>
+<p><strong>The roofline model:</strong></p>
+<p>• Prefill: On the "compute roof" — limited by TFLOPS</p>
+<p>• Decode (batch=1): On the "memory wall" — limited by TB/s</p>
+<p>• Decode (large batch): Approaches compute roof again (amortize weights across batch)</p>
+<p><strong>Why H100 > A100 for LLMs:</strong> H100 has 3.35TB/s bandwidth vs A100's 2.0TB/s. That's 67% more tokens/second at batch=1. The compute improvement (989 vs 312 TFLOPS) barely matters for single-request decode.</p>
+<p><strong>Why quantization helps:</strong> INT4 model = 35GB instead of 140GB. Read time: 35GB / 2000 GB/s = 17.5ms. 4x faster decode because you read 4x fewer bytes!</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>PagedAttention — Solving Memory Fragmentation</h3><span class="chevron">▼</span></div>
+<p class="summary">Manage KV-cache like virtual memory — blocks instead of contiguous allocations</p>
+<div class="details">
+<p><strong>The problem without PagedAttention:</strong></p>
+<p>You don't know how long a user's generation will be. Pre-allocate max_seq_len (e.g., 4096 tokens) of KV-cache per request? Most requests use only 200-500 tokens → 80-95% of pre-allocated memory is WASTED.</p>
+<p>Don't pre-allocate? Then when the cache grows, you might need to move it to a bigger contiguous block → memory fragmentation and copy overhead.</p>
+<p><strong>PagedAttention's solution (vLLM, 2023):</strong></p>
+<p>Divide KV-cache into fixed-size blocks (like OS memory pages). Each request's cache is stored in non-contiguous blocks. A page table tracks which blocks belong to which request.</p>
+<p><strong>Analogy — OS virtual memory:</strong> Just like your OS doesn't give each program a contiguous chunk of physical RAM (it uses page tables to map virtual→physical addresses), vLLM doesn't give each request contiguous GPU memory. Blocks can be anywhere — the page table handles the mapping.</p>
+<p><strong>Benefits:</strong></p>
+<p>• Near-zero memory waste (only the last block may be partially filled)</p>
+<p>• No memory fragmentation — blocks are all the same size</p>
+<p>• Easy sharing: two requests with the same prefix can share blocks (copy-on-write)</p>
+<p>• Memory utilization jumps from ~50% to ~95%</p>
+<p><strong>Impact:</strong> vLLM with PagedAttention serves 2-4x more concurrent requests than naive implementations. This single optimization is why vLLM became the industry standard.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Continuous Batching — Maximizing GPU Utilization</h3><span class="chevron">▼</span></div>
+<p class="summary">Don't wait for all requests to finish — add new ones as slots free up</p>
+<div class="details">
+<p><strong>The problem with static batching:</strong></p>
+<p>Batch 8 requests. Some generate 50 tokens, others generate 500. With static batching, all 8 requests must finish before you process the next batch. The GPU sits idle while waiting for the slowest request.</p>
+<p><strong>Continuous batching (also called "iteration-level batching"):</strong></p>
+<p>After each decode iteration, check if any request has finished (hit EOS or max tokens). If yes, immediately replace it with a new request from the queue. The batch is always full (or as full as possible).</p>
+<p><strong>Analogy — restaurant vs food truck:</strong></p>
+<p>Static batching = a restaurant that seats tables of 8 and doesn't seat anyone new until the entire table finishes. Continuous batching = a food truck that serves whoever's next as soon as any customer walks away.</p>
+<p><strong>Throughput improvement:</strong> 2-10x throughput increase compared to static batching, depending on variance in generation lengths.</p>
+<p><strong>The prefill/decode scheduling challenge:</strong></p>
+<p>New requests need prefill (expensive, takes a full forward pass for potentially thousands of tokens). Ongoing requests need decode (cheap per token). Modern schedulers balance: "Should I prefill a new request or decode one more token for 50 ongoing requests?"</p>
+<p><strong>vLLM's approach:</strong> Prioritize decode (keep existing requests flowing) but schedule prefill in gaps. Some systems split prefill to a separate GPU pool entirely ("disaggregated serving").</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>KV-cache is the central challenge of LLM serving.</strong> It makes generation fast (linear instead of quadratic) but consumes massive GPU memory. The decode phase is memory-bandwidth-bound, not compute-bound — meaning faster GPU memory (not more compute) speeds up generation. The optimization stack (PagedAttention, continuous batching, GQA, quantization) all attack this bottleneck from different angles. Understanding this shapes EVERY infrastructure decision you'll make.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 The Full Inference Optimization Stack</h3>
+<p>Beyond KV-cache basics, there's an entire optimization ecosystem. Understanding these helps you configure vLLM, choose hardware, and predict performance accurately.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Prefix Caching — Sharing Common Prompts</h3><span class="chevron">▼</span></div>
+<p class="summary">System prompts are identical across requests — cache them once, share forever</p>
+<div class="details">
+<p><strong>The observation:</strong> In a chat application, EVERY request includes the same system prompt ("You are a helpful assistant..."). That might be 200-500 tokens. Without prefix caching, you re-prefill these tokens for every single request — millions of redundant computations per day.</p>
+<p><strong>Prefix caching solution:</strong></p>
+<p>1. First request with system prompt → prefill, store KV-cache for prompt tokens</p>
+<p>2. All subsequent requests → skip prefill for shared prefix, start from where it ends</p>
+<p>3. Save: 200-500 tokens of prefill per request</p>
+<p><strong>With PagedAttention:</strong> The prefix KV-cache blocks are shared (read-only) across all active requests. Only the request-specific tokens (user message + generation) get unique blocks.</p>
+<p><strong>Savings at scale:</strong></p>
+<p>• 1000 requests/second × 300 shared prefix tokens × 100ms prefill → saves 100 GPU-seconds of compute per second!</p>
+<p>• Prefix caching can reduce TTFT by 50-90% for applications with consistent system prompts</p>
+<p><strong>vLLM flag:</strong> --enable-prefix-caching</p>
+<p><strong>When it helps most:</strong> Long system prompts, RAG with repeated context, multi-turn conversations (conversation history is the prefix for the latest turn).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Batching to Overcome Memory Bandwidth</h3><span class="chevron">▼</span></div>
+<p class="summary">Process multiple users simultaneously to amortize weight reads</p>
+<div class="details">
+<p><strong>The key insight:</strong> Reading model weights takes the same time whether you process 1 request or 32 requests. By batching, you amortize the weight-read cost across many users.</p>
+<p><strong>Batch=1:</strong> Read 140GB weights, do 1 token of computation. Efficiency: terrible.</p>
+<p><strong>Batch=32:</strong> Read 140GB weights, do 32 tokens of computation. Efficiency: 32x better!</p>
+<p><strong>The sweet spot:</strong> Keep increasing batch size until you hit one of:</p>
+<p>• GPU memory limit (model + batch_size × KV-cache must fit)</p>
+<p>• Compute saturation (batch large enough to fully utilize GPU cores)</p>
+<p>• Latency constraints (larger batch = slightly higher per-token latency)</p>
+<p><strong>Typical batch sizes:</strong></p>
+<p>• LLaMA-7B on A100: batch 64-128 (small model, lots of memory for cache)</p>
+<p>• LLaMA-70B on 4xA100: batch 16-64 (large model, less room for cache)</p>
+<p>• GPT-4 scale: batch 100s-1000s (custom hardware, massive memory pools)</p>
+<p><strong>Throughput formula:</strong></p>
+<p>Tokens/second ≈ min(batch_size × memory_bandwidth / model_bytes, compute_flops / flops_per_token)</p>
+<p>At small batch: limited by memory bandwidth. At large batch: limited by compute.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>The Latency Components Breakdown</h3><span class="chevron">▼</span></div>
+<p class="summary">TTFT, ITL, total latency — what users actually experience</p>
+<div class="details">
+<p><strong>Time to First Token (TTFT):</strong></p>
+<p>= Queuing time + Prefill time</p>
+<p>Prefill time ≈ prompt_tokens × time_per_prefill_token (typically 1-10ms per 100 tokens)</p>
+<p>Users feel this as "thinking time" before the stream starts. Target: < 500ms for chat.</p>
+<p><strong>Inter-Token Latency (ITL):</strong></p>
+<p>= Time between consecutive generated tokens</p>
+<p>Determined by: model_size / memory_bandwidth / batch_size (approximately)</p>
+<p>Users feel this as streaming speed. Target: < 50ms (20+ tokens/sec for smooth reading).</p>
+<p><strong>Total Latency:</strong></p>
+<p>= TTFT + ITL × output_tokens</p>
+<p>Example: 1000-token prompt, 200 output tokens</p>
+<p>= 200ms (prefill) + 30ms × 200 = 6.2 seconds total</p>
+<p><strong>Throughput (tokens/second per GPU):</strong></p>
+<p>= batch_size / ITL</p>
+<p>Example: batch=32, ITL=30ms → 32/0.03 = 1067 tokens/sec/GPU</p>
+<p><strong>The latency-throughput tradeoff:</strong></p>
+<p>Larger batch → higher throughput but higher TTFT (new requests wait longer). This is the fundamental tension in LLM serving. SLAs must balance both.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Speculative Decoding Preview</h3><span class="chevron">▼</span></div>
+<p class="summary">Use a small model to draft, large model to verify — faster generation</p>
+<div class="details">
+<p><strong>The insight:</strong> Decode is slow because you process ONE token at a time with the big model. What if a small model "guesses" the next 5 tokens, then the big model verifies all 5 at once?</p>
+<p><strong>How it works:</strong></p>
+<p>1. Small "draft" model (e.g., 7B) generates 5 candidate tokens quickly</p>
+<p>2. Large "target" model (e.g., 70B) processes all 5 candidates in parallel (like prefill!)</p>
+<p>3. If the large model agrees with tokens 1-3 but disagrees on token 4, keep tokens 1-3, reject 4-5, resample from the large model at position 4</p>
+<p><strong>Why it's faster:</strong> Instead of 5 sequential decode steps with the large model, you do 5 cheap draft steps + 1 parallel verification step. If the draft model has high acceptance rate (70%+), you get 2-3x speedup.</p>
+<p><strong>When it works best:</strong> When the output is predictable (boilerplate text, code patterns, simple completions). When the draft model often agrees with the large model.</p>
+<p><strong>When it doesn't help:</strong> Creative/unpredictable generation where the draft model frequently disagrees with the target. Each rejection wastes the draft work.</p>
+<p><strong>We'll cover this in depth during the inference optimization week.</strong></p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD SECTION ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>📚 KV-Cache = Growing Stack of Sticky Notes</h4>
+<p><strong>Imagine you're writing a novel and after every paragraph, you create summary sticky notes.</strong> One note says "key facts about this paragraph" (the K-cache) and another says "important details from this paragraph" (the V-cache). When you write the NEXT paragraph, you scan through ALL your sticky notes to remember context.</p>
+<p>Your desk can only hold so many sticky notes (GPU memory). When the pile gets too high, you have to stop writing — that's the context length limit. The more detailed your notes (bigger d_head), and the more categories of notes you keep (more layers, more heads), the faster your desk fills up.</p>
+<p><strong>PagedAttention is like using a filing cabinet with fixed-size folders</strong> instead of spreading notes across your desk. Notes are organized efficiently, no space is wasted between piles, and multiple novels-in-progress can share the same filing system.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🏭 Prefill vs Decode = Factory Setup vs Assembly Line</h4>
+<p><strong>Prefill is like setting up a factory line.</strong> You process all materials at once, calibrate all machines in parallel, prepare the workspace. It's a big upfront effort, but it's efficient because everything runs simultaneously. The factory (GPU) is fully utilized during setup.</p>
+<p><strong>Decode is like a one-person assembly line.</strong> One widget (token) at a time. Each widget requires the entire factory (reading all model weights), but the actual assembly work (compute) takes microseconds. The factory sits 99% idle between widgets, waiting for materials (data from memory) to arrive at each station.</p>
+<p><strong>Batching = hiring 32 workers.</strong> Now 32 widgets move through the factory simultaneously. Same setup cost (reading weights once), but 32x the output. The factory approaches full utilization again.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Production Numbers: LLaMA-70B on A100-80GB</h4>
+<ul>
+<li><strong>Model weights (FP16):</strong> 140GB → needs 2 A100 GPUs minimum (tensor parallelism)</li>
+<li><strong>Available for KV-cache:</strong> ~2×80GB - 140GB = ~20GB (with FP16, actually: use 4xA100 for headroom)</li>
+<li><strong>KV-cache per token (GQA, 8 KV heads):</strong> 2 × 80 layers × 8 heads × 128 dims × 2 bytes = 327KB</li>
+<li><strong>Per request at 4K context:</strong> 327KB × 4096 = 1.3GB</li>
+<li><strong>Concurrent requests in 20GB:</strong> ~15 requests</li>
+<li><strong>TTFT (1K prompt):</strong> ~150ms</li>
+<li><strong>ITL (batch=15):</strong> ~35ms/token</li>
+<li><strong>Throughput:</strong> 15 requests × (1/0.035) ≈ 430 tokens/second total</li>
+</ul>
+</div>
+
+<div class="callout callout-example">
+<h4>💰 Cost Impact of KV-Cache Optimization</h4>
+<p><strong>Scenario:</strong> Serving 1000 concurrent users with LLaMA-70B at 4K context.</p>
+<ul>
+<li><strong>Without PagedAttention (50% memory efficiency):</strong> Need 1000/7.5 ≈ 134 A100 GPUs. Cost: ~$134K/month</li>
+<li><strong>With PagedAttention (95% efficiency):</strong> Need 1000/15 ≈ 67 A100 GPUs. Cost: ~$67K/month</li>
+<li><strong>With PagedAttention + INT8 KV-cache:</strong> Cache halved → 30 tokens per GPU → 34 GPUs. Cost: ~$34K/month</li>
+<li><strong>Savings from optimizing KV-cache:</strong> $100K/month = $1.2M/year</li>
+</ul>
+<p>This is why every LLM serving company invests heavily in KV-cache optimization. The ROI is enormous.</p>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation Code</h2>
+
+<div class="key-box">
+<h3>💻 KV-Cache Implementation & Analysis</h3>
+<p>Hands-on code showing how KV-cache works, how to calculate memory, and how batching improves throughput.</p>
+</div>
+
+<h3>1. KV-Cache Implementation from Scratch</h3>
+<div class="code-block"><span class="keyword">import</span> torch
+<span class="keyword">import</span> torch.nn <span class="keyword">as</span> nn
+<span class="keyword">import</span> math
+
+<span class="keyword">class</span> <span class="function">AttentionWithKVCache</span>(nn.Module):
+    <span class="string">"""Attention layer with KV-cache for efficient generation."""</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_model=4096, n_heads=32, n_kv_heads=8):
+        <span class="keyword">super</span>().__init__()
+        self.n_heads = n_heads
+        self.n_kv_heads = n_kv_heads
+        self.d_head = d_model // n_heads
+        self.n_groups = n_heads // n_kv_heads
+        
+        self.W_q = nn.Linear(d_model, n_heads * self.d_head, bias=False)
+        self.W_k = nn.Linear(d_model, n_kv_heads * self.d_head, bias=False)
+        self.W_v = nn.Linear(d_model, n_kv_heads * self.d_head, bias=False)
+        self.W_o = nn.Linear(d_model, d_model, bias=False)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x, kv_cache=None, use_cache=False):
+        <span class="string">"""
+        x: [batch, seq_len, d_model] — during prefill, seq_len = prompt_length
+                                        during decode, seq_len = 1 (one new token)
+        kv_cache: tuple of (cached_K, cached_V) from previous steps
+        """</span>
+        batch, seq_len, _ = x.shape
+        
+        <span class="comment"># Project current input to Q, K, V</span>
+        Q = self.W_q(x).view(batch, seq_len, self.n_heads, self.d_head).transpose(1, 2)
+        K_new = self.W_k(x).view(batch, seq_len, self.n_kv_heads, self.d_head).transpose(1, 2)
+        V_new = self.W_v(x).view(batch, seq_len, self.n_kv_heads, self.d_head).transpose(1, 2)
+        
+        <span class="comment"># === THE KV-CACHE LOGIC ===</span>
+        <span class="keyword">if</span> kv_cache <span class="keyword">is not None</span>:
+            <span class="comment"># DECODE MODE: Concatenate new K,V with cached K,V</span>
+            K_cached, V_cached = kv_cache
+            K = torch.cat([K_cached, K_new], dim=2)  <span class="comment"># [batch, kv_heads, old_len+1, d_head]</span>
+            V = torch.cat([V_cached, V_new], dim=2)
+        <span class="keyword">else</span>:
+            <span class="comment"># PREFILL MODE: No cache yet, just use current K,V</span>
+            K = K_new
+            V = V_new
+        
+        <span class="comment"># Store updated cache for next step</span>
+        new_cache = (K, V) <span class="keyword">if</span> use_cache <span class="keyword">else</span> None
+        
+        <span class="comment"># Expand KV heads for GQA</span>
+        K_expanded = K.repeat_interleave(self.n_groups, dim=1)
+        V_expanded = V.repeat_interleave(self.n_groups, dim=1)
+        
+        <span class="comment"># Standard attention (Q is small during decode!)</span>
+        scores = torch.matmul(Q, K_expanded.transpose(-2, -1)) / math.sqrt(self.d_head)
+        weights = torch.softmax(scores, dim=-1)
+        output = torch.matmul(weights, V_expanded)
+        
+        output = output.transpose(1, 2).contiguous().view(batch, seq_len, -1)
+        <span class="keyword">return</span> self.W_o(output), new_cache
+
+<span class="comment"># Prefill: x shape [1, 1000, 4096] → processes 1000 tokens, fills cache
+# Decode: x shape [1, 1, 4096] → processes 1 new token, reads full cache</span></div>
+
+<h3>2. KV-Cache Memory Calculator (Production Tool)</h3>
+<div class="code-block"><span class="keyword">def</span> <span class="function">kv_cache_analysis</span>(
+    model_name: str,
+    n_layers: int,
+    n_kv_heads: int,
+    d_head: int,
+    max_seq_len: int,
+    gpu_memory_gb: float,
+    model_size_gb: float,
+    dtype_bytes: int = 2  <span class="comment"># FP16=2, INT8=1</span>
+) -> dict:
+    <span class="string">"""Complete KV-cache analysis for production deployment planning."""</span>
+    
+    <span class="comment"># Per-token KV-cache size</span>
+    per_token_bytes = 2 * n_layers * n_kv_heads * d_head * dtype_bytes
+    per_token_kb = per_token_bytes / 1024
+    
+    <span class="comment"># Per-request cache (at max context)</span>
+    per_request_bytes = per_token_bytes * max_seq_len
+    per_request_gb = per_request_bytes / (1024**3)
+    
+    <span class="comment"># Available memory for KV-cache</span>
+    overhead_gb = gpu_memory_gb * 0.1  <span class="comment"># 10% for activations/framework</span>
+    available_gb = gpu_memory_gb - model_size_gb - overhead_gb
+    
+    <span class="comment"># Max concurrent requests</span>
+    max_requests = int(available_gb / per_request_gb) <span class="keyword">if</span> per_request_gb > 0 <span class="keyword">else</span> 0
+    
+    <span class="keyword">return</span> {
+        <span class="string">"model"</span>: model_name,
+        <span class="string">"per_token_kb"</span>: round(per_token_kb, 1),
+        <span class="string">"per_request_gb"</span>: round(per_request_gb, 2),
+        <span class="string">"available_memory_gb"</span>: round(available_gb, 1),
+        <span class="string">"max_concurrent_requests"</span>: max_requests,
+        <span class="string">"memory_per_1k_tokens_mb"</span>: round(per_token_bytes * 1000 / (1024**2), 1),
+    }
+
+<span class="comment"># === Real model configurations ===</span>
+models = [
+    kv_cache_analysis(<span class="string">"LLaMA-2-7B (GQA)"</span>, 32, 32, 128, 4096, 80, 14),
+    kv_cache_analysis(<span class="string">"LLaMA-2-70B (GQA)"</span>, 80, 8, 128, 4096, 80, 35),  <span class="comment"># On 1 GPU of 4</span>
+    kv_cache_analysis(<span class="string">"Mistral-7B (GQA)"</span>, 32, 8, 128, 32768, 80, 14),
+    kv_cache_analysis(<span class="string">"LLaMA-3-8B"</span>, 32, 8, 128, 8192, 80, 16),
+]
+
+<span class="keyword">for</span> m <span class="keyword">in</span> models:
+    print(f<span class="string">"{m['model']:30s} | {m['per_token_kb']:6.1f} KB/tok | "</span>
+          f<span class="string">"{m['per_request_gb']:5.2f} GB/req | Max concurrent: {m['max_concurrent_requests']}"</span>)</div>
+
+<h3>3. Prefill vs Decode Performance Simulation</h3>
+<div class="code-block"><span class="keyword">import</span> time
+
+<span class="keyword">def</span> <span class="function">simulate_inference_latency</span>(
+    prompt_tokens: int,
+    output_tokens: int,
+    model_size_gb: float = 14.0,  <span class="comment"># FP16 model size</span>
+    memory_bandwidth_tbs: float = 2.0,  <span class="comment"># A100: 2 TB/s</span>
+    batch_size: int = 1,
+    prefill_flops_per_token: float = 0.1e9,  <span class="comment"># ~100 MFLOP per token per layer</span>
+    gpu_tflops: float = 312.0,  <span class="comment"># A100 FP16</span>
+) -> dict:
+    <span class="string">"""Estimate TTFT, ITL, and total latency."""</span>
+    
+    <span class="comment"># TTFT: Prefill is compute-bound for large prompts</span>
+    prefill_flops = prompt_tokens * prefill_flops_per_token * 32  <span class="comment"># 32 layers approx</span>
+    ttft_compute = prefill_flops / (gpu_tflops * 1e12)
+    ttft_memory = (model_size_gb * 1e9) / (memory_bandwidth_tbs * 1e12)
+    ttft = max(ttft_compute, ttft_memory) * 1000  <span class="comment"># Convert to ms</span>
+    
+    <span class="comment"># ITL: Decode is memory-bandwidth-bound</span>
+    <span class="comment"># Must read all model weights for each token</span>
+    bytes_per_decode_step = model_size_gb * 1e9  <span class="comment"># Read full model</span>
+    itl_memory = bytes_per_decode_step / (memory_bandwidth_tbs * 1e12)
+    itl = (itl_memory / batch_size) * 1000  <span class="comment"># ms, amortized over batch</span>
+    
+    total_ms = ttft + itl * output_tokens
+    
+    <span class="keyword">return</span> {
+        <span class="string">"ttft_ms"</span>: round(ttft, 1),
+        <span class="string">"itl_ms"</span>: round(itl, 1),
+        <span class="string">"total_ms"</span>: round(total_ms, 0),
+        <span class="string">"tokens_per_second"</span>: round(batch_size * 1000 / itl, 0),
+        <span class="string">"bottleneck"</span>: <span class="string">"memory_bandwidth"</span> <span class="keyword">if</span> itl_memory > (prefill_flops / (gpu_tflops * 1e12)) <span class="keyword">else</span> <span class="string">"compute"</span>
+    }
+
+<span class="comment"># Example: LLaMA-7B, 1K prompt, 500 output tokens</span>
+result = simulate_inference_latency(1000, 500, model_size_gb=14.0, batch_size=1)
+print(f<span class="string">"TTFT: {result['ttft_ms']:.0f}ms | ITL: {result['itl_ms']:.1f}ms | Total: {result['total_ms']:.0f}ms"</span>)
+print(f<span class="string">"Throughput: {result['tokens_per_second']} tok/s | Bottleneck: {result['bottleneck']}"</span>)
+
+<span class="comment"># With batching: same request but batch=32</span>
+batched = simulate_inference_latency(1000, 500, model_size_gb=14.0, batch_size=32)
+print(f<span class="string">"\nBatch=32: ITL={batched['itl_ms']:.1f}ms | Throughput: {batched['tokens_per_second']} tok/s"</span>)
+print(f<span class="string">"Throughput improvement: {batched['tokens_per_second']/result['tokens_per_second']:.1f}x"</span>)</div>
+</section>
+
+<!-- ============ TIMELINE ============ -->
+<section id="timeline" class="section">
+<h2>Study Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 - 0:10</span>
+<div class="activity">Why KV-Cache Exists</div>
+<div class="activity-desc">Demonstrate generation without cache (quadratic cost). Implement naive attention that recomputes K,V every step. Measure time. Then add caching and show the speedup. Build intuition for the memory-speed tradeoff.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:10 - 0:25</span>
+<div class="activity">Prefill vs Decode Deep Dive</div>
+<div class="activity-desc">Profile a real model during prefill (high GPU utilization) and decode (low utilization). Show nvidia-smi during each phase. Explain the arithmetic intensity difference. Draw the roofline model.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:25 - 0:35</span>
+<div class="activity">Memory Bandwidth — The Real Bottleneck</div>
+<div class="activity-desc">Calculate theoretical max tokens/second from bandwidth alone. Compare to measured performance. Show that it matches — proving bandwidth is the bottleneck. Discuss hardware implications (H100 vs A100).</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:35 - 0:45</span>
+<div class="activity">PagedAttention & vLLM</div>
+<div class="activity-desc">Explain memory fragmentation. Draw the page table analogy. Show vLLM's memory efficiency vs naive allocation. Demonstrate copy-on-write for shared prefixes.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:45 - 0:55</span>
+<div class="activity">Continuous Batching & Scheduling</div>
+<div class="activity-desc">Compare static vs continuous batching with a simulation. Show throughput improvement. Discuss the prefill/decode scheduling challenge and how vLLM handles it.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:55 - 1:00</span>
+<div class="activity">Production Deployment Planning</div>
+<div class="activity-desc">Use the KV-cache calculator on your target model. Estimate max concurrent users. Plan GPU allocation. Set vLLM parameters: max_num_seqs, gpu_memory_utilization, enable_prefix_caching.</div>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: Buying more compute when you need more memory bandwidth</h4>
+<p><strong>The error:</strong> "Our LLM inference is slow. Let's get GPUs with more TFLOPS!" Then buying a GPU with 2x compute but same memory bandwidth, and seeing zero improvement.</p>
+<p><strong>Why:</strong> Decode is memory-bandwidth-bound at typical batch sizes. More compute doesn't help if you're waiting for data from memory. It's like adding a faster engine to a car stuck in traffic — the engine speed doesn't matter.</p>
+<p><strong>The fix:</strong> For single-user latency, prioritize memory bandwidth (H100 > A100). For throughput, increase batch size to move from memory-bound to compute-bound territory. For KV-cache capacity, prioritize total memory (A100-80GB > A100-40GB).</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: Setting gpu_memory_utilization too high in vLLM</h4>
+<p><strong>The error:</strong> Setting --gpu-memory-utilization 0.99 to maximize concurrent requests. Then getting OOM crashes during inference when activations need temporary memory.</p>
+<p><strong>Why:</strong> vLLM needs headroom for temporary activation tensors, CUDA allocator overhead, and unexpected memory spikes. Going above 0.9-0.95 is risky.</p>
+<p><strong>The fix:</strong> Use 0.85-0.90 for production. Monitor actual utilization with nvidia-smi. If you're below 0.85 used, you can safely increase. If you're getting OOM, decrease to 0.80.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: Ignoring the prefill/decode asymmetry in latency SLAs</h4>
+<p><strong>The error:</strong> Setting an SLA of "< 200ms per request" without distinguishing TTFT and ITL. A request with a 10K prompt will blow this SLA on TTFT alone, even though ITL might be great.</p>
+<p><strong>The fix:</strong> Define separate SLAs: "TTFT < 500ms for prompts up to 2K tokens" and "ITL < 50ms" and "Total time < 30 seconds for prompts up to 4K generating up to 500 tokens." These capture the actual user experience.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: Not accounting for KV-cache growth during long generations</h4>
+<p><strong>The error:</strong> "We have room for 50 concurrent requests" (calculated at prompt length). Then a few users generate 4000 tokens each, KV-cache grows, and the server OOMs or starts rejecting new requests.</p>
+<p><strong>The fix:</strong> Always calculate max memory assuming WORST CASE: all concurrent requests reach max_model_len. In vLLM, set max_model_len to the actual maximum total sequence length (prompt + output) you want to support. Plan for this, not average usage.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: Comparing FLOPS between GPUs for LLM inference decisions</h4>
+<p><strong>The error:</strong> "GPU A has 400 TFLOPS and GPU B has 200 TFLOPS, so A must be 2x faster at LLM inference."</p>
+<p><strong>The reality:</strong> At batch=1, a GPU with 200 TFLOPS and 3TB/s memory bandwidth will be FASTER than one with 400 TFLOPS and 1.5TB/s bandwidth for LLM decode. The FLOPS don't matter until you're at high batch sizes.</p>
+<p><strong>The fix:</strong> For LLM inference GPU selection, rank by: (1) Memory bandwidth, (2) Total memory capacity, (3) FLOPS (only matters at high batch). Check the "bandwidth FLOPS ratio" to find where your workload sits on the roofline.</p>
+</div>
+</section>
+
+<!-- ============ TIPS ============ -->
+<section id="tips" class="section">
+<h2>Pro Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎯 The KV-Cache Budget Planning Formula</h4>
+<p>Available_KV_memory = Total_GPU_memory × 0.9 - Model_size. Max_concurrent = Available / (per_token_bytes × max_seq_len). Always round DOWN and subtract 10% for safety margin. This gives you your hardware requirement.</p>
+</div>
+
+<div class="tip-card">
+<h4>📏 INT8 KV-Cache — The Free Lunch</h4>
+<p>Quantizing ONLY the KV-cache to INT8 (while keeping model in FP16) halves cache memory with < 0.5% quality loss. vLLM supports this natively. Double your concurrent users for essentially free: --kv-cache-dtype int8</p>
+</div>
+
+<div class="tip-card">
+<h4>⚡ Prefix Caching for Production Systems</h4>
+<p>If your system prompt is > 100 tokens AND you serve > 10 requests/second, enable prefix caching. Savings are proportional to (prefix_length × requests_per_second). For a 500-token system prompt at 100 req/s, this saves enormous GPU compute.</p>
+</div>
+
+<div class="tip-card">
+<h4>🧮 Monitor gpu_cache_usage_perc in vLLM</h4>
+<p>This metric tells you KV-cache utilization. If consistently > 90%, new requests will queue. If consistently < 50%, you're over-provisioned. Target 70-85% for healthy headroom with cost efficiency.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 Disaggregated Prefill/Decode</h4>
+<p>Advanced pattern: route prefill to GPU pool A (compute-optimized, no cache storage needed) and decode to GPU pool B (memory-optimized, large KV-cache capacity). Eliminates the scheduling conflict between heavy prefills and ongoing decodes.</p>
+</div>
+
+<div class="tip-card">
+<h4>📈 The Latency Equation You Must Know</h4>
+<p>Total_latency = TTFT + (output_tokens × ITL). TTFT ≈ prompt_tokens × 0.1ms (roughly). ITL ≈ model_GB / (bandwidth_TBs × batch_size) × 1000ms. Use this to estimate before deploying. Reality is usually within 2x of this estimate.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Session Summary</h4>
+<p><strong>KV-cache enables fast generation by avoiding recomputation, but it's the #1 memory consumer in LLM serving.</strong> Decode is memory-bandwidth-bound (not compute-bound), which means: (1) bandwidth matters more than FLOPS for hardware, (2) batching is essential to amortize weight reads, (3) quantizing the KV-cache is nearly free quality-wise but doubles capacity. The optimization stack — PagedAttention, continuous batching, prefix caching, INT8 KV-cache — together can improve serving efficiency by 5-10x over naive implementations. Master these, and you can serve 10x more users on the same hardware.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-05/day-05-teaching.html" class="nav-prev">&larr; Day 5: Encoder-Decoder vs Decoder-Only</a>
+<a href="../day-07/day-07-teaching.html" class="nav-next">Day 7: Week 1 Project: Build a Transformer &rarr;</a>
+</div>
+<footer class="footer">
+<p>Day 6 of 60 — KV-Cache & Inference Basics</p>
+<p style="margin-top:.5rem;opacity:.7">Week 1: Transformer Architecture • LLM Backend Engineering Course</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,920 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Day 9: Data Cleaning & Filtering at Scale — deduplication with MinHash, perplexity scoring, distributed processing with Ray, and building production pipelines.">
+<title>Day 9 - Data Cleaning & Filtering at Scale | LLM Backend Engineering</title>
+<style>
+/* Theme Variables */
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* Header */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* Navigation */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* Cards */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* Key Box */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* Callout Boxes */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+
+/* Code blocks */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* Tips */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* Analogy Section */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* Footer */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* Responsive */
+@media(max-width:768px){
+.header h1{font-size:1.8rem}
+.container{padding:1.5rem 1rem}
+.concept-grid{grid-template-columns:1fr}
+.nav-bar{gap:.4rem}
+.nav-btn{padding:.4rem .8rem;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 9 of 60 — Week 2: Data Engineering for LLMs</div>
+<h1>Data Cleaning & Filtering at Scale</h1>
+<div class="subtitle">From Single-Machine Scripts to Petabyte-Scale Distributed Pipelines</div>
+<div class="progress-bar"><div class="progress-fill" style="width:15%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW SECTION ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Yesterday we learned what to filter. Today we learn how to filter at <strong>scale</strong>. Processing 250TB of Common Crawl can't happen on a laptop — you need distributed computing, efficient data formats, streaming processing, and smart parallelization strategies. We'll implement perplexity-based quality scoring, build distributed pipelines with Ray, handle data formats (JSONL, Parquet, Arrow), and learn the operational tricks that make petabyte-scale preprocessing feasible.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters for Backend Engineers</h4>
+<p>Scaling data pipelines from prototype to production is <strong>exactly</strong> what backend engineers do. The skills here directly transfer to:</p>
+<ul>
+<li><strong>ETL pipeline design:</strong> Same patterns whether processing web crawls or user analytics</li>
+<li><strong>Distributed systems:</strong> Ray, Spark, and MapReduce patterns you'll use for any large-scale processing</li>
+<li><strong>Data format choices:</strong> JSONL vs Parquet vs Arrow affects query speed, storage cost, and pipeline complexity</li>
+<li><strong>Cost optimization:</strong> Efficient pipeline design can reduce cloud compute costs by 5-10x</li>
+<li><strong>Production monitoring:</strong> Tracking throughput, error rates, and quality metrics across distributed workers</li>
+</ul>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Implement perplexity-based quality scoring using KenLM and small reference models</li>
+<li>Design streaming pipelines that handle data larger than memory</li>
+<li>Parallelize preprocessing with Ray for near-linear scaling across cores/machines</li>
+<li>Choose between JSONL, Parquet, and Arrow formats for different pipeline stages</li>
+<li>Monitor pipeline health: throughput, quality drift, error rates</li>
+<li>Estimate compute costs and optimize for budget constraints</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 The Big Picture: Assembly Line vs One Craftsman</h4>
+<p><strong>Yesterday we were a single craftsman</strong> — carefully cleaning one document at a time. This works for 1,000 documents. But Common Crawl has <strong>3.5 billion pages</strong>. At 1 document/second, it would take 110 YEARS to process one crawl.</p>
+<p><strong>Today we build an assembly line.</strong> Instead of one worker doing everything, we have thousands of workers in parallel, each handling different stages. Documents stream through the pipeline like cars on an assembly line: Stage 1 cleans text (1000 workers), Stage 2 filters quality (1000 workers), Stage 3 deduplicates (specialized workers with shared state). The entire crawl now takes days, not centuries.</p>
+<p>The engineering challenge shifts from "what to compute" to "how to orchestrate computation across thousands of machines efficiently." This is distributed systems engineering — and it's where backend skills shine.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Perplexity-Based Quality Scoring</h3><span class="chevron">▼</span></div>
+<p class="summary">Using language models to judge text quality — fluent text gets low perplexity, garbage gets high</p>
+<div class="details">
+<p><strong>The intuition:</strong> A well-trained language model assigns high probability to "normal" text and low probability to garbage. Perplexity measures this: lower perplexity = "this text is unsurprising to the model" = likely well-written. High perplexity = "this text is weird" = likely garbled, spam, or non-natural-language.</p>
+<p><strong>Reference models:</strong></p>
+<p>• <strong>KenLM:</strong> Super-fast n-gram language model. Can score millions of documents per hour on CPU. Lower quality than neural models but fast enough for first-pass filtering. This is what CCNet uses.</p>
+<p>• <strong>Small GPT-2 (124M):</strong> Higher quality scoring but 100x slower than KenLM. Used for second-pass filtering on already-filtered data.</p>
+<p><strong>Calibration:</strong> What perplexity threshold means "low quality"?</p>
+<p>• Wikipedia text: perplexity ~50-100 (very fluent)</p>
+<p>• Good blog posts: ~100-200</p>
+<p>• Mediocre web content: ~200-500</p>
+<p>• Spam/garbled text: ~500-5000+</p>
+<p>• Non-English text (scored by English model): ~2000+</p>
+<p><strong>The CCNet approach:</strong> Score all documents, bin them by perplexity into "head" (best), "middle," and "tail" (worst). Keep only "head" documents. This single filter often removes 60%+ of raw data while keeping all the good stuff.</p>
+<p><strong>Caveat:</strong> Perplexity-based filtering biases toward text that looks like the reference model's training data. If the reference model trained on formal text, it assigns high perplexity to valid informal text. Always sample your filtered-out data to check for false rejections.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Streaming vs Batch Processing</h3><span class="chevron">▼</span></div>
+<p class="summary">When data doesn't fit in memory, you need streaming architectures</p>
+<div class="details">
+<p><strong>The memory problem:</strong> 250TB of data doesn't fit in RAM. Even 1TB doesn't fit. You can't "load all data, then process." You must process data as it flows through — one document (or batch) at a time.</p>
+<p><strong>Streaming approach:</strong> Read one document → process it → write result → discard from memory → read next. Memory usage stays constant regardless of dataset size. Python generators are perfect for this.</p>
+<p><strong>Batch streaming:</strong> Process N documents at a time (e.g., batches of 10,000). More efficient than one-at-a-time because you amortize I/O overhead. GPU-based quality scoring (neural models) REQUIRES batching for efficiency.</p>
+<p><strong>The pipeline architecture:</strong></p>
+<p>Read (streaming) → Clean (per-doc) → Filter (per-doc or batch) → Dedup (requires global state) → Write (streaming)</p>
+<p>Most stages are embarrassingly parallel. Deduplication is the exception — it requires comparing documents against each other, which means shared state across workers.</p>
+<p><strong>Checkpoint and restart:</strong> At petabyte scale, jobs WILL fail (machine crashes, network issues, OOM). Design pipelines with checkpointing: track which files/documents have been processed, skip them on restart. Never reprocess from scratch.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Distributed Processing with Ray</h3><span class="chevron">▼</span></div>
+<p class="summary">Scaling from 1 CPU to thousands of workers with minimal code changes</p>
+<div class="details">
+<p><strong>Why Ray for data preprocessing:</strong></p>
+<p>• Ray Data: Built-in streaming dataset processing with automatic parallelization</p>
+<p>• Works on laptop (4 cores) or cluster (10,000 cores) with same code</p>
+<p>• Handles heterogeneous tasks (CPU for text cleaning, GPU for quality scoring)</p>
+<p>• Better than Spark for ML workloads (native Python, GPU support)</p>
+<p><strong>The programming model:</strong></p>
+<p>1. Define your processing function (same function you'd use locally)</p>
+<p>2. Wrap it with Ray's @ray.remote decorator</p>
+<p>3. Call .remote() instead of direct calls</p>
+<p>4. Ray handles scheduling, distribution, retries, load balancing</p>
+<p><strong>Ray Data for preprocessing:</strong> ds = ray.data.read_json("s3://crawl-data/*.jsonl").map(clean_text).filter(quality_check).write_parquet("s3://clean-data/"). That's it — full distributed pipeline in one chain.</p>
+<p><strong>Scaling considerations:</strong></p>
+<p>• Network bandwidth between workers (reading from S3 is often the bottleneck)</p>
+<p>• Object store memory (Ray's shared memory for inter-task communication)</p>
+<p>• Stragglers: some documents take 100x longer to process (very long docs, complex HTML)</p>
+<p>• Auto-scaling: dynamically add/remove workers based on queue depth</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Data Formats: JSONL vs Parquet vs Arrow</h3><span class="chevron">▼</span></div>
+<p class="summary">Choosing the right format for each pipeline stage affects performance 10x</p>
+<div class="details">
+<p><strong>JSONL (JSON Lines):</strong></p>
+<p>• One JSON object per line. Human-readable. Easy to append/stream.</p>
+<p>• Best for: intermediate pipeline stages, debugging, small-medium datasets</p>
+<p>• Weaknesses: slow to read (parse JSON per line), no compression, no column selection</p>
+<p>• When to use: anywhere you need to inspect data manually or stream line-by-line</p>
+<p><strong>Parquet:</strong></p>
+<p>• Columnar binary format. Compressed. Schema-enforced.</p>
+<p>• Best for: final processed datasets, analytics queries, storage efficiency</p>
+<p>• Strengths: 3-10x smaller than JSONL, read only needed columns, push-down filtering</p>
+<p>• When to use: final output, any dataset that will be read many times, or queried by column</p>
+<p><strong>Apache Arrow:</strong></p>
+<p>• In-memory columnar format. Zero-copy sharing between processes.</p>
+<p>• Best for: high-speed inter-process communication, Ray object store, GPU transfer</p>
+<p>• Strengths: fastest possible reads (no deserialization), cross-language compatible</p>
+<p>• When to use: between pipeline stages within a distributed system</p>
+<p><strong>The typical flow:</strong> Read JSONL (raw) → process in Arrow (fast in-memory) → write Parquet (efficient storage)</p>
+<p><strong>HuggingFace datasets:</strong> Uses Arrow under the hood. That's why HF datasets are so fast — memory-mapped Arrow files with zero-copy reads. When you load_dataset(), you're actually reading Arrow files.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Cost Estimation and Optimization</h3><span class="chevron">▼</span></div>
+<p class="summary">Processing petabytes costs real money — how to estimate and minimize costs</p>
+<div class="details">
+<p><strong>Cost breakdown for processing Common Crawl (one month, ~250TB):</strong></p>
+<p>• Downloading from S3: ~$600 (data transfer fees)</p>
+<p>• Compute for basic filtering (CPU): ~$2,000-5,000 (1000 CPU-hours at $2-5/hr)</p>
+<p>• Compute for perplexity scoring (GPU): ~$5,000-10,000 (100 GPU-hours at $50-100/hr)</p>
+<p>• Storage for intermediate results: ~$1,000/month (50TB at $0.02/GB)</p>
+<p>• Total for one complete pipeline run: $10,000-20,000</p>
+<p><strong>Optimization strategies:</strong></p>
+<p>• <strong>Filter early, filter cheap:</strong> Apply fast heuristic filters FIRST (remove 60% of data with CPU-only rules). Then run expensive perplexity scoring on the smaller remaining set.</p>
+<p>• <strong>Spot instances:</strong> Use spot/preemptible GPUs (3-5x cheaper). Design pipeline to handle interruptions (checkpointing).</p>
+<p>• <strong>Data locality:</strong> Process data in the same region as your storage. Moving 250TB across regions costs $6,000+ in bandwidth.</p>
+<p>• <strong>Incremental processing:</strong> Only process new crawl data, not the full archive. Delta processing saves 90%+ vs full reprocessing.</p>
+<p>• <strong>Compression everywhere:</strong> Compress intermediate files (zstd gives 3-5x reduction). Less data to move = faster and cheaper.</p>
+<p><strong>For fine-tuning pipelines (company data):</strong> Much cheaper. 100K documents × typical preprocessing = minutes on a laptop or ~$5-10 in cloud compute. The petabyte-scale challenges only apply to pre-training data.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Pipeline Monitoring and Quality Tracking</h3><span class="chevron">▼</span></div>
+<p class="summary">How do you know your pipeline is working correctly when processing billions of documents?</p>
+<div class="details">
+<p><strong>Key metrics to track:</strong></p>
+<p>• <strong>Throughput:</strong> Documents/second per worker. Sudden drops indicate problems (file corruption, worker crashes, I/O bottleneck).</p>
+<p>• <strong>Filter rates:</strong> What percentage is each filter rejecting? If quality filter suddenly rejects 99% (was 80%), something changed in source data or filter is broken.</p>
+<p>• <strong>Quality score distributions:</strong> Plot histograms over time. If the distribution shifts, investigate (data source changed? filter drift?).</p>
+<p>• <strong>Error rates:</strong> Parsing errors, encoding errors, timeout errors. Should be &lt;0.1%. If higher, debug immediately.</p>
+<p>• <strong>Output statistics:</strong> Total documents kept, total tokens, language distribution, average document length. Compare across runs.</p>
+<p><strong>Sampling for manual review:</strong> Every pipeline run, save 1000 random samples of: kept documents (are they actually good?), filtered documents (are we incorrectly rejecting?), and borderline cases (close to threshold). Human review catches systematic errors that metrics miss.</p>
+<p><strong>Alerting rules:</strong></p>
+<p>• Alert if filter rate changes by >10% from baseline</p>
+<p>• Alert if throughput drops below 50% of expected</p>
+<p>• Alert if error rate exceeds 1%</p>
+<p>• Alert if output volume differs >20% from expected</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>The engineering of scale is what separates "I can clean some documents" from "I can process the entire internet."</strong> The same algorithms from Day 8 apply, but orchestration, parallelization, format choices, checkpointing, and cost optimization become the primary challenges. These are core backend engineering skills that transfer directly to any large-scale data processing system.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 Advanced Scaling Techniques</h3>
+<p>This section covers the details that matter at true scale: sharded deduplication, progressive filtering, memory-mapped processing, and the specific optimizations that make petabyte-scale feasible.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Sharded Deduplication</h3><span class="chevron">▼</span></div>
+<p class="summary">Dedup requires comparing all documents — how to do this across distributed workers</p>
+<div class="details">
+<p><strong>The challenge:</strong> Deduplication needs GLOBAL state. To know if Document A is a duplicate, you must compare it against ALL other documents. But with 3 billion documents, you can't store all fingerprints on one machine.</p>
+<p><strong>Solution — hash-based sharding:</strong></p>
+<p>1. Compute MinHash signature for each document</p>
+<p>2. Hash the signature → determines which "shard" (machine) handles it</p>
+<p>3. Send document to its assigned shard</p>
+<p>4. Each shard only compares documents within its partition</p>
+<p>5. Documents with similar fingerprints hash to the same shard (locality-sensitive hashing guarantees this)</p>
+<p><strong>The math:</strong> LSH with b=20 bands and r=5 rows per band catches ~80% of pairs with Jaccard similarity >0.8. You can tune b and r to trade recall for speed.</p>
+<p><strong>Multi-round deduplication:</strong> Run with lenient threshold (0.7) first to catch obvious duplicates. Then tighter pass (0.9) on remaining data for subtle near-duplicates. Two rounds catch more than a single pass at any threshold.</p>
+<p><strong>Self-dedup vs cross-dedup:</strong> Self-dedup removes duplicates within your dataset. Cross-dedup removes text that appears in known datasets (benchmarks, licensed content you don't have rights to). Both are important but have different implementations.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Progressive Filtering (Cascade Architecture)</h3><span class="chevron">▼</span></div>
+<p class="summary">Cheap filters first, expensive filters last — optimize total compute cost</p>
+<div class="details">
+<p><strong>The principle:</strong> If 60% of data fails the cheapest filter (heuristics, 0.001ms/doc), why run the expensive filter (perplexity, 10ms/doc) on ALL data? Apply filters from cheapest to most expensive, and each stage processes less data.</p>
+<p><strong>Optimal filter ordering:</strong></p>
+<p>1. Format validation (0.0001ms): Is it valid text? Not binary? Has content?</p>
+<p>2. Length filters (0.001ms): Too short? Too long? → rejects ~20%</p>
+<p>3. Heuristic quality (0.01ms): Symbol ratio, repetition, capitalization → rejects ~30%</p>
+<p>4. Language detection (0.1ms): Is it English? → rejects ~15% (for English corpus)</p>
+<p>5. Perplexity scoring (1-10ms): Reference model quality score → rejects ~20%</p>
+<p>6. Classifier-based (10-100ms): Neural quality classifier → rejects ~10%</p>
+<p><strong>Savings calculation:</strong> Without cascade: 100% of docs go through all stages = 120ms total per doc. With cascade: only 20% of docs reach stage 6 = average ~5ms per doc. That's 24x compute savings!</p>
+<p><strong>Implementation tip:</strong> Log rejection reasons at each stage. This gives you a "filter funnel" showing where most data gets removed. If stage 2 rejects 80%, you might be able to tighten stage 1 and skip stage 2 entirely.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Memory-Mapped Files for Large Datasets</h3><span class="chevron">▼</span></div>
+<p class="summary">Access file data without loading it all into RAM — the OS handles paging</p>
+<div class="details">
+<p><strong>The problem:</strong> You have a 500GB file and 32GB of RAM. Can't load it. Reading line-by-line is slow (sequential I/O only). What if you could access ANY part of the file instantly?</p>
+<p><strong>Memory mapping:</strong> mmap() maps a file into your process's virtual address space. You access it like an array, but the OS loads only the pages you actually read from disk. No explicit I/O calls needed. Random access is efficient because the OS prefetches intelligently.</p>
+<p><strong>HuggingFace datasets uses this!</strong> When you do load_dataset(), it memory-maps the Arrow file. That's why you can "load" a 50GB dataset with only 1GB of RAM — you only pay for the rows you actually access.</p>
+<p><strong>Use cases in preprocessing:</strong></p>
+<p>• Reading large JSONL files without loading all into RAM</p>
+<p>• Random access into datasets (for sampling, deduplication lookups)</p>
+<p>• Sharing data between processes without copying (multiple workers read the same mmap'd file)</p>
+<p><strong>Limitation:</strong> Works great for READ access. For write/modify, you typically need to write to a new file (copy-on-write pattern). Also limited by virtual address space on 32-bit systems (not a problem on 64-bit).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Tokenization-Aware Filtering</h3><span class="chevron">▼</span></div>
+<p class="summary">Filter based on how the tokenizer sees the text, not just the raw characters</p>
+<div class="details">
+<p><strong>Why tokenize during filtering:</strong> Some text looks fine as characters but is terrible for training:</p>
+<p>• A URL might be 100 characters but 50+ tokens (expensive to train on, low information density)</p>
+<p>• Mathematical notation might be short in text but extremely long in tokens</p>
+<p>• Repetitive text might pass character-level dedup but be obviously repetitive at token level</p>
+<p><strong>Token-level quality metrics:</strong></p>
+<p>• <strong>Token fertility:</strong> tokens_per_word ratio. High fertility (>2) means the tokenizer is splitting every word into subwords → probably non-English or specialized vocab.</p>
+<p>• <strong>Token repetition:</strong> Fraction of token n-grams that are repeated. Catches patterns like "buy now buy now buy now" even if slightly varied at character level.</p>
+<p>• <strong>Information density:</strong> unique_tokens / total_tokens. Very low ratio = highly repetitive at semantic level.</p>
+<p><strong>The tradeoff:</strong> Tokenization is relatively expensive (requires running the tokenizer). Only apply this as a late-stage filter on data that already passed cheaper checks. But it catches issues that character-level filters miss entirely.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Exact vs Fuzzy Deduplication Tradeoffs</h3><span class="chevron">▼</span></div>
+<p class="summary">Different dedup strategies have different costs, recall rates, and false positive rates</p>
+<div class="details">
+<p><strong>Exact dedup (document-level hash):</strong></p>
+<p>• Speed: O(n) — one hash per document, one lookup</p>
+<p>• Recall: Catches only byte-identical copies (misses "nearly same" articles with different timestamps/headers)</p>
+<p>• False positives: Zero. If hashes match, documents are identical.</p>
+<p>• Use when: First pass. Remove trivially identical content.</p>
+<p><strong>Exact dedup (paragraph/sentence-level):</strong></p>
+<p>• Speed: O(n × avg_paragraphs) — more hashes but still fast</p>
+<p>• Recall: Catches documents that share large segments even if not fully identical</p>
+<p>• Use when: You want to remove articles that are 80% the same with different intros/conclusions</p>
+<p><strong>MinHash (fuzzy, document-level):</strong></p>
+<p>• Speed: O(n log n) with LSH indexing</p>
+<p>• Recall: Catches documents with >threshold Jaccard similarity (typically 0.7-0.9)</p>
+<p>• False positives: Non-zero (similar but different documents may be flagged). Rate depends on threshold.</p>
+<p>• Use when: Need comprehensive dedup. Willing to accept occasional false positives.</p>
+<p><strong>Suffix array dedup (substring-level):</strong></p>
+<p>• Speed: O(n log n) for construction, very fast queries</p>
+<p>• Recall: Catches repeated SUBSTRINGS across documents (boilerplate footers, copied paragraphs)</p>
+<p>• Use when: You want to remove specific repeated passages, not whole documents</p>
+<p><strong>Production recommendation:</strong> Exact document hash (fast first pass) → MinHash (thorough second pass) → optionally suffix array for substring-level cleaning.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Handling Pipeline Failures at Scale</h3><span class="chevron">▼</span></div>
+<p class="summary">At petabyte scale, SOMETHING will fail — design for resilience from the start</p>
+<div class="details">
+<p><strong>What fails and why:</strong></p>
+<p>• Worker OOM: One document is 500MB of HTML (yes, really). Worker runs out of memory trying to parse it.</p>
+<p>• Network timeout: Reading from S3 during a brief outage.</p>
+<p>• Corrupt data: Invalid UTF-8, truncated files, binary disguised as text.</p>
+<p>• Poison documents: Text that causes regex catastrophic backtracking (ReDoS). Parser hangs forever.</p>
+<p><strong>Defensive patterns:</strong></p>
+<p>• <strong>Timeout per document:</strong> If processing takes >30 seconds, skip it. No single document is worth hanging the pipeline.</p>
+<p>• <strong>Memory limits:</strong> Skip documents >10MB. They're almost never useful text content.</p>
+<p>• <strong>Try/except everything:</strong> Catch all exceptions per document. Log the error. Continue processing. Never let one bad document crash the entire pipeline.</p>
+<p>• <strong>Checkpointing:</strong> Save progress every N documents. On restart, skip already-processed files.</p>
+<p>• <strong>Dead letter queue:</strong> Documents that fail processing go to a separate queue for manual inspection later. Don't lose them, but don't block the pipeline.</p>
+<p><strong>Testing at scale:</strong> Your pipeline works perfectly on 1000 documents. It WILL find new edge cases at 1 million. And new ones at 1 billion. Build in monitoring and logging from day one so you can diagnose issues quickly.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD EXAMPLES ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>🏭 Distributed Processing = Amazon Warehouse</h4>
+<p><strong>An Amazon fulfillment center processes millions of packages daily.</strong> They don't have one person doing everything. Instead: receiving dock workers unpack shipments, scanners identify items, robots move items to shelves, pickers grab items for orders, packers box them, and shipping labels are applied. Each station processes its part in parallel.</p>
+<p>Your distributed data pipeline works identically: Worker Pool A reads raw files (receiving), Worker Pool B cleans text (scanning), Worker Pool C scores quality (sorting), Worker Pool D deduplicates (checking inventory), Worker Pool E writes clean output (shipping). Each pool scales independently based on which stage is the bottleneck.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🔬 Perplexity Scoring = Taste Testing</h4>
+<p><strong>Imagine you're sorting a million food samples into "edible" vs "inedible."</strong> You train a food critic (reference model) on known-good food. Then you have them taste each sample. Low perplexity = "This tastes normal, like food I know." High perplexity = "This is bizarre — plastic? chemicals? definitely not food."</p>
+<p>The food critic doesn't need to identify exactly WHAT each food is. They just need to judge "is this food-like?" That's what perplexity scoring does: it doesn't judge the content's meaning, just whether it reads like natural language the reference model has seen before.</p>
+</div>
+
+<div class="analogy-box">
+<h4>📁 Data Formats = Container Types for Shipping</h4>
+<p><strong>Think about shipping containers:</strong></p>
+<p>• <strong>JSONL = cardboard boxes:</strong> Easy to open, easy to see what's inside, anyone can pack/unpack them. But they're bulky, wasteful, and don't stack efficiently.</p>
+<p>• <strong>Parquet = standardized shipping containers:</strong> Uniform size, stackable, compressed, weather-sealed. You need equipment (crane) to load/unload, but they're incredibly efficient for transport and storage.</p>
+<p>• <strong>Arrow = conveyor belts:</strong> Nothing is packaged at all — items flow directly between workstations with zero packaging/unpackaging overhead. Fastest possible transfer but only works within a controlled environment (same factory/cluster).</p>
+<p>Use cardboard boxes (JSONL) for debugging and manual inspection. Shipping containers (Parquet) for storage and long-term datasets. Conveyor belts (Arrow) for high-speed processing within your pipeline.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Production Scenario: RefinedWeb Pipeline (Falcon)</h4>
+<p><strong>How the Falcon team processed Common Crawl to create RefinedWeb (5T tokens):</strong></p>
+<ul>
+<li><strong>Stage 1 — URL filtering:</strong> Block adult domains, spam farms, known low-quality sites (blocklist of 10M+ URLs)</li>
+<li><strong>Stage 2 — trafilatura extraction:</strong> Extract content from HTML. Reject pages where extraction fails or returns &lt;50 words</li>
+<li><strong>Stage 3 — Language detection:</strong> fastText classifier. Keep only English (&gt;0.65 confidence)</li>
+<li><strong>Stage 4 — Quality heuristics:</strong> 10+ rules (word count, symbol ratio, repetition, etc.)</li>
+<li><strong>Stage 5 — MinHash deduplication:</strong> 5-gram shingles, 128 permutations, Jaccard threshold 0.7</li>
+<li><strong>Stage 6 — Exact paragraph dedup:</strong> Remove exact-match paragraphs that appear 10+ times across corpus</li>
+</ul>
+<p><strong>Result:</strong> Started with ~100T tokens raw → kept 5T tokens (5%). That 5% trained Falcon-40B to match GPT-3.5 quality. The 95% that was removed would have DEGRADED the model.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ Backend Engineering Implication</h4>
+<p>Building data pipelines at scale is a PRODUCTION SYSTEM, not a research notebook:</p>
+<ul>
+<li><strong>Observability:</strong> Prometheus metrics for throughput, Grafana dashboards for quality drift, alerting for anomalies</li>
+<li><strong>CI/CD:</strong> Test pipeline changes on a sample before running on full data (just like testing code changes)</li>
+<li><strong>Infrastructure as code:</strong> Ray cluster configs, S3 bucket policies, IAM roles — all version controlled</li>
+<li><strong>Cost monitoring:</strong> Per-run cost tracking. Alert when a run exceeds budget. Spot instance management.</li>
+<li><strong>SLAs:</strong> "New crawl data processed within 7 days of release." Pipeline must be reliable enough to meet this.</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation: Distributed Data Pipeline</h2>
+
+<div class="callout callout-info">
+<h4>💻 Production-Grade Pipeline Code</h4>
+<p>Complete implementations showing how to scale preprocessing from a single machine to a distributed cluster. These patterns directly apply to production systems.</p>
+</div>
+
+<h3 style="margin-top:1.5rem;">1. Perplexity-Based Quality Scoring with KenLM</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> kenlm
+<span class="keyword">import</span> numpy <span class="keyword">as</span> np
+
+<span class="keyword">class</span> <span class="function">PerplexityScorer</span>:
+    <span class="string">"""Score text quality using a KenLM n-gram language model.
+    
+    Lower perplexity = more natural/fluent text = higher quality.
+    Typical thresholds:
+        - Wikipedia: 50-100
+        - Good web content: 100-300
+        - Mediocre content: 300-1000
+        - Garbage: 1000+
+    """</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, model_path: str):
+        <span class="comment"># Load pre-trained KenLM model (5-gram English model)</span>
+        self.model = kenlm.Model(model_path)
+    
+    <span class="keyword">def</span> <span class="function">score</span>(self, text: str) -> float:
+        <span class="string">"""Compute perplexity of text. Lower = better quality."""</span>
+        <span class="comment"># KenLM works on sentences — split text into lines</span>
+        lines = text.strip().split(<span class="string">"\n"</span>)
+        total_log_prob = 0.0
+        total_words = 0
+        
+        <span class="keyword">for</span> line <span class="keyword">in</span> lines:
+            <span class="keyword">if</span> <span class="keyword">not</span> line.strip():
+                <span class="keyword">continue</span>
+            <span class="comment"># Score returns log10 probability</span>
+            log_prob = self.model.score(line, bos=<span class="keyword">True</span>, eos=<span class="keyword">True</span>)
+            word_count = len(line.split()) + 1  <span class="comment"># +1 for EOS</span>
+            total_log_prob += log_prob
+            total_words += word_count
+        
+        <span class="keyword">if</span> total_words == 0:
+            <span class="keyword">return</span> float(<span class="string">"inf"</span>)
+        
+        <span class="comment"># Convert log10 probability to perplexity</span>
+        avg_log_prob = total_log_prob / total_words
+        perplexity = 10 ** (-avg_log_prob)
+        <span class="keyword">return</span> perplexity
+    
+    <span class="keyword">def</span> <span class="function">filter</span>(self, text: str, max_perplexity: float = 500) -> bool:
+        <span class="string">"""Return True if text passes quality threshold."""</span>
+        <span class="keyword">return</span> self.score(text) < max_perplexity
+
+<span class="comment"># Usage</span>
+scorer = PerplexityScorer(<span class="string">"models/english_5gram.arpa"</span>)
+good_text = <span class="string">"Natural language processing has advanced rapidly in recent years."</span>
+bad_text = <span class="string">"aslkdj xkjc skldf buy now click here asdf qwer"</span>
+print(f<span class="string">"Good text perplexity: {scorer.score(good_text):.1f}"</span>)  <span class="comment"># ~80-150</span>
+print(f<span class="string">"Bad text perplexity: {scorer.score(bad_text):.1f}"</span>)   <span class="comment"># ~5000+</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Distributed Pipeline with Ray Data</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> ray
+<span class="keyword">from</span> ray.data <span class="keyword">import</span> Dataset
+
+<span class="comment"># Initialize Ray (works on laptop or cluster)</span>
+ray.init()
+
+<span class="keyword">def</span> <span class="function">clean_and_filter</span>(batch: dict) -> dict:
+    <span class="string">"""Process a batch of documents through the pipeline.
+    
+    Applied in parallel across all available CPUs/GPUs.
+    Each worker processes independent batches.
+    """</span>
+    results = []
+    <span class="keyword">for</span> text <span class="keyword">in</span> batch[<span class="string">"text"</span>]:
+        <span class="comment"># Stage 1: Text cleaning</span>
+        cleaned = clean_text(text)
+        
+        <span class="comment"># Stage 2: Quality filter</span>
+        quality = quality_filter(cleaned)
+        <span class="keyword">if</span> <span class="keyword">not</span> quality.passed:
+            <span class="keyword">continue</span>
+        
+        <span class="comment"># Stage 3: Language check</span>
+        <span class="comment"># lang = detect_language(cleaned)</span>
+        <span class="comment"># if lang != "en": continue</span>
+        
+        results.append({
+            <span class="string">"text"</span>: cleaned,
+            <span class="string">"quality_score"</span>: quality.score
+        })
+    
+    <span class="keyword">return</span> {<span class="string">"text"</span>: [r[<span class="string">"text"</span>] <span class="keyword">for</span> r <span class="keyword">in</span> results],
+            <span class="string">"quality_score"</span>: [r[<span class="string">"quality_score"</span>] <span class="keyword">for</span> r <span class="keyword">in</span> results]}
+
+<span class="comment"># Full distributed pipeline in ~10 lines</span>
+ds = (
+    ray.data.read_json(<span class="string">"s3://raw-crawl-data/*.jsonl"</span>)
+    .map_batches(clean_and_filter, batch_size=1000)
+    .filter(<span class="keyword">lambda</span> row: row[<span class="string">"quality_score"</span>] > 0.7)
+)
+
+<span class="comment"># Write results — Ray handles parallelism automatically</span>
+ds.write_parquet(<span class="string">"s3://clean-data/output/"</span>)
+
+<span class="comment"># Check stats</span>
+print(f<span class="string">"Input rows: {ds.count()}"</span>)
+print(f<span class="string">"Estimated compute time: check Ray dashboard at localhost:8265"</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Streaming Pipeline with Checkpointing</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> json
+<span class="keyword">import</span> hashlib
+<span class="keyword">from</span> pathlib <span class="keyword">import</span> Path
+<span class="keyword">from</span> typing <span class="keyword">import</span> Iterator, Set
+
+<span class="keyword">class</span> <span class="function">CheckpointedPipeline</span>:
+    <span class="string">"""Pipeline with checkpoint/restart support.
+    
+    Tracks processed files so interrupted jobs can resume
+    without reprocessing already-handled documents.
+    """</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, checkpoint_path: str):
+        self.checkpoint_path = Path(checkpoint_path)
+        self.processed: Set[str] = self._load_checkpoint()
+    
+    <span class="keyword">def</span> <span class="function">_load_checkpoint</span>(self) -> Set[str]:
+        <span class="string">"""Load set of already-processed file hashes."""</span>
+        <span class="keyword">if</span> self.checkpoint_path.exists():
+            <span class="keyword">return</span> set(self.checkpoint_path.read_text().splitlines())
+        <span class="keyword">return</span> set()
+    
+    <span class="keyword">def</span> <span class="function">_save_checkpoint</span>(self, file_hash: str):
+        <span class="string">"""Append processed file hash to checkpoint."""</span>
+        <span class="keyword">with</span> open(self.checkpoint_path, <span class="string">"a"</span>) <span class="keyword">as</span> f:
+            f.write(file_hash + <span class="string">"\n"</span>)
+        self.processed.add(file_hash)
+    
+    <span class="keyword">def</span> <span class="function">process_file</span>(self, input_file: str, output_file: str):
+        <span class="string">"""Process a single JSONL file with checkpoint support."""</span>
+        file_hash = hashlib.md5(input_file.encode()).hexdigest()
+        
+        <span class="comment"># Skip if already processed</span>
+        <span class="keyword">if</span> file_hash <span class="keyword">in</span> self.processed:
+            print(f<span class="string">"Skipping (already done): {input_file}"</span>)
+            <span class="keyword">return</span>
+        
+        kept, total = 0, 0
+        <span class="keyword">with</span> open(input_file) <span class="keyword">as</span> fin, open(output_file, <span class="string">"a"</span>) <span class="keyword">as</span> fout:
+            <span class="keyword">for</span> line <span class="keyword">in</span> fin:
+                total += 1
+                <span class="keyword">try</span>:
+                    doc = json.loads(line)
+                    cleaned = self._process_document(doc)
+                    <span class="keyword">if</span> cleaned:
+                        fout.write(json.dumps(cleaned) + <span class="string">"\n"</span>)
+                        kept += 1
+                <span class="keyword">except</span> Exception <span class="keyword">as</span> e:
+                    <span class="comment"># Log error, continue processing (never crash on one doc)</span>
+                    print(f<span class="string">"Error on doc {total}: {e}"</span>)
+        
+        <span class="comment"># Mark file as complete</span>
+        self._save_checkpoint(file_hash)
+        print(f<span class="string">"Processed {input_file}: kept {kept}/{total}"</span>)
+    
+    <span class="keyword">def</span> <span class="function">_process_document</span>(self, doc: dict) -> dict:
+        <span class="string">"""Run full pipeline on single document."""</span>
+        text = doc.get(<span class="string">"text"</span>, <span class="string">""</span>)
+        text = clean_text(text)
+        quality = quality_filter(text)
+        <span class="keyword">if</span> <span class="keyword">not</span> quality.passed:
+            <span class="keyword">return</span> <span class="keyword">None</span>
+        doc[<span class="string">"text"</span>] = text
+        doc[<span class="string">"quality_score"</span>] = quality.score
+        <span class="keyword">return</span> doc</pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. Pipeline Metrics and Monitoring</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> time
+<span class="keyword">from</span> collections <span class="keyword">import</span> Counter
+<span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass, field
+
+@dataclass
+<span class="keyword">class</span> <span class="function">PipelineMetrics</span>:
+    <span class="string">"""Track pipeline health metrics for monitoring/alerting."""</span>
+    total_processed: int = 0
+    total_kept: int = 0
+    filter_reasons: Counter = field(default_factory=Counter)
+    errors: int = 0
+    start_time: float = field(default_factory=time.time)
+    quality_scores: list = field(default_factory=list)
+    
+    @property
+    <span class="keyword">def</span> <span class="function">keep_rate</span>(self) -> float:
+        <span class="keyword">if</span> self.total_processed == 0:
+            <span class="keyword">return</span> 0.0
+        <span class="keyword">return</span> self.total_kept / self.total_processed
+    
+    @property
+    <span class="keyword">def</span> <span class="function">throughput</span>(self) -> float:
+        <span class="string">"""Documents per second."""</span>
+        elapsed = time.time() - self.start_time
+        <span class="keyword">return</span> self.total_processed / max(elapsed, 0.001)
+    
+    <span class="keyword">def</span> <span class="function">report</span>(self) -> str:
+        <span class="keyword">return</span> (
+            f<span class="string">"Processed: {self.total_processed:,} | "</span>
+            f<span class="string">"Kept: {self.total_kept:,} ({self.keep_rate:.1%}) | "</span>
+            f<span class="string">"Errors: {self.errors} | "</span>
+            f<span class="string">"Speed: {self.throughput:.0f} docs/sec\n"</span>
+            f<span class="string">"Filter reasons: {dict(self.filter_reasons.most_common(5))}"</span>
+        )
+    
+    <span class="keyword">def</span> <span class="function">check_alerts</span>(self, baseline_keep_rate: float = 0.2):
+        <span class="string">"""Check if metrics are within expected ranges."""</span>
+        <span class="keyword">if</span> self.keep_rate < baseline_keep_rate * 0.5:
+            print(f<span class="string">"⚠️ ALERT: Keep rate {self.keep_rate:.1%} is &lt;50% of baseline!"</span>)
+        <span class="keyword">if</span> self.errors / max(self.total_processed, 1) > 0.01:
+            print(f<span class="string">"⚠️ ALERT: Error rate {self.errors/self.total_processed:.2%} exceeds 1%!"</span>)</pre>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Code Takeaway</h4>
+<p>The leap from "script that processes files" to "production pipeline" requires: checkpointing (resume after failure), monitoring (know when things go wrong), distributed execution (scale beyond one machine), and defensive coding (never crash on one bad document). These are standard backend engineering practices applied to data processing — skills you already have or are building.</p>
+</div>
+</section>
+
+<!-- ============ TIMELINE SECTION ============ -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 – 0:10</span><br>
+<span class="activity">The Scale Problem — Why Yesterday's Code Won't Work</span>
+<p class="activity-desc">Show: "Our Day 8 pipeline processes 100 docs/sec. Common Crawl has 3.5 billion documents. That's 110 years." Students feel the urgency. Introduce distributed computing as the solution.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:10 – 0:20</span><br>
+<span class="activity">Perplexity-Based Quality Scoring</span>
+<p class="activity-desc">Implement KenLM scorer. Score Wikipedia text vs spam vs garbled content. Show the clear separation in perplexity scores. Discuss threshold calibration and the CCNet approach (head/middle/tail binning).</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:20 – 0:35</span><br>
+<span class="activity">Distributed Processing with Ray</span>
+<p class="activity-desc">Live demo: take yesterday's pipeline function, wrap it with Ray. Show linear speedup: 1 core (100 docs/sec) → 8 cores (780 docs/sec) → cluster simulation. Explain Ray Data API for streaming datasets. Build the full pipeline in 10 lines.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:35 – 0:45</span><br>
+<span class="activity">Data Formats and Storage</span>
+<p class="activity-desc">Compare reading speed: JSONL (slow, readable) vs Parquet (fast, compressed) vs Arrow (fastest, zero-copy). Show HuggingFace datasets using Arrow under the hood. Demonstrate format conversion and when to use each.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:45 – 0:52</span><br>
+<span class="activity">Production Concerns: Checkpointing and Monitoring</span>
+<p class="activity-desc">Build CheckpointedPipeline class. Show what happens when you kill a pipeline mid-run and restart it (it resumes!). Add metrics tracking and alerting. Show a real monitoring dashboard layout.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:52 – 1:00</span><br>
+<span class="activity">Cost Estimation and Optimization</span>
+<p class="activity-desc">Walk through the cost breakdown for processing Common Crawl ($10-20K). Show cascade filtering optimization (24x compute savings). Discuss spot instances, data locality, incremental processing. Preview Day 10: Tokenization at Scale.</p>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES SECTION ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes & Misconceptions</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: Loading entire dataset into memory</h4>
+<p><strong>The error:</strong> <code>data = json.load(open("huge_dataset.json"))</code> — trying to load a 500GB file into 32GB RAM.</p>
+<p><strong>Why it happens:</strong> Developers prototype on small datasets that fit in memory, then try to "scale up" without changing the approach. What works for 1MB fails catastrophically at 1TB.</p>
+<p><strong>The fix:</strong> Always use streaming/generators from the start. <code>for line in open("file.jsonl")</code> processes one line at a time with constant memory. Use HuggingFace datasets (memory-mapped) or Ray Data (distributed streaming). Design for scale from day one — it costs nothing extra.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: No error handling on per-document processing</h4>
+<p><strong>The error:</strong> One malformed document crashes the entire pipeline after hours of processing.</p>
+<p><strong>The reality:</strong> In 3.5 billion web pages, EVERY possible edge case exists: 500MB HTML files, binary data disguised as text, regex-breaking patterns, invalid unicode, infinitely nested HTML. If any of these crashes your pipeline, you lose hours of work.</p>
+<p><strong>The fix:</strong> Wrap per-document processing in try/except. Log the error with document ID. Skip the document. Continue. A 0.01% error rate on 1 billion documents means 100,000 errors — you MUST handle them gracefully. Use a dead letter queue for failed documents.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: Running expensive operations on all data</h4>
+<p><strong>The error:</strong> Running GPU-based perplexity scoring on ALL documents before any cheap filtering.</p>
+<p><strong>The impact:</strong> GPU scoring costs ~$100/hour. Running it on 100% of data when 60% would have been filtered by $2/hour CPU heuristics wastes thousands of dollars per pipeline run.</p>
+<p><strong>The fix:</strong> Always cascade from cheapest to most expensive filter. Apply CPU heuristics first (removes 60%), then language detection (removes 15% of remainder), then perplexity scoring (removes 20% of what's left). Each expensive stage processes a much smaller dataset. Savings compound multiplicatively.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: Ignoring data locality in distributed processing</h4>
+<p><strong>The error:</strong> Processing data stored in us-east-1 using compute instances in eu-west-1.</p>
+<p><strong>The impact:</strong> Cross-region data transfer for 250TB costs ~$6,000+ and adds significant latency. Your workers spend more time waiting for data than processing it.</p>
+<p><strong>The fix:</strong> Always co-locate compute with storage. If data is in us-east-1 S3, run your Ray cluster in us-east-1. For repeated processing, consider copying data to a local filesystem (EBS/NVMe) first — local reads are 10-100x faster than S3.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: No checkpointing in long-running jobs</h4>
+<p><strong>The error:</strong> Running a 48-hour pipeline on spot instances without checkpointing. Instance gets reclaimed at hour 47. Start over from scratch.</p>
+<p><strong>The reality:</strong> Long-running distributed jobs WILL be interrupted. Spot instances get reclaimed. Network partitions happen. Workers OOM. Without checkpointing, you lose all progress.</p>
+<p><strong>The fix:</strong> Checkpoint every N files (or every N minutes). Track which input files have been fully processed. On restart, skip already-processed inputs. The CheckpointedPipeline pattern in our code section handles this cleanly. Overhead is minimal (&lt;1% of processing time).</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Performance Anti-Patterns to Avoid</h4>
+<ul>
+<li><strong>String concatenation in loops:</strong> Use list + join instead of += for building strings. 100x faster for large documents.</li>
+<li><strong>Regex compilation in hot loops:</strong> Compile regex patterns ONCE outside the loop, not per-document.</li>
+<li><strong>Synchronous S3 reads:</strong> Use async I/O or multi-threaded downloads. S3 latency is 50-200ms per request — you need parallelism.</li>
+<li><strong>JSON parsing for filtering:</strong> If you only need one field (e.g., "language"), scan for it with a faster method than parsing the full JSON object.</li>
+<li><strong>Logging every document:</strong> At 100K docs/sec, logging each one creates a massive I/O bottleneck. Log only errors and periodic summaries.</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ TIPS SECTION ============ -->
+<section id="tips" class="section">
+<h2>Teaching Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎯 Demo the Speedup Live</h4>
+<p>Run the same filtering function single-threaded (100 docs/sec), then with Ray on all cores (800 docs/sec). Let students SEE the linear scaling in real-time. The "wow" moment when 8 cores gives ~8x speedup makes distributed computing click instantly.</p>
+</div>
+
+<div class="tip-card">
+<h4>📊 Show the Cost Math</h4>
+<p>Walk through exact AWS costs: "Processing Common Crawl with our pipeline costs $X. Without cascade filtering it would cost $5X. On spot instances it costs $0.3X." Real dollar amounts make the engineering decisions concrete. Students remember "$15,000 savings" better than abstract principles.</p>
+</div>
+
+<div class="tip-card">
+<h4>💥 Kill a Pipeline Mid-Run</h4>
+<p>Dramatically Ctrl+C a running pipeline, then restart it. Show it resumes from the checkpoint — not from scratch. Students immediately understand WHY checkpointing matters. The "what if this crashes?" question is answered viscerally.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 Format Benchmark</h4>
+<p>Time reading 1M records from: raw JSONL (slow), compressed JSONL (medium), Parquet (fast), Arrow (fastest). Show the actual seconds. 10x performance differences are impossible to ignore. Students will never default to JSONL for large datasets again.</p>
+</div>
+
+<div class="tip-card">
+<h4>🏗️ Connect to Backend Experience</h4>
+<p>Point out: "This is the same pattern as processing user event streams, building search indices, or aggregating logs." Students with backend experience already KNOW distributed processing patterns — this is the same thing applied to ML data. Leverage their existing knowledge.</p>
+</div>
+
+<div class="tip-card">
+<h4>📈 Scale Gradually in Exercises</h4>
+<p>Homework progression: (1) Process 1000 docs locally, (2) Process 100K docs with Ray on laptop, (3) Estimate how long for 1B docs and what cluster you'd need. Each step teaches a new scaling challenge without requiring massive compute resources.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎓 End-of-Day Summary</h4>
+<p>Today you learned to scale preprocessing from "works on my laptop" to "handles the entire internet." You can now:</p>
+<ul>
+<li>✅ Implement perplexity-based quality scoring that outperforms rule-based filtering</li>
+<li>✅ Build distributed pipelines with Ray that scale linearly across cores and machines</li>
+<li>✅ Choose the right data format (JSONL/Parquet/Arrow) for each pipeline stage</li>
+<li>✅ Design checkpointed pipelines that survive failures and resume gracefully</li>
+<li>✅ Monitor pipeline health with metrics, alerting, and quality tracking</li>
+<li>✅ Estimate and optimize compute costs for large-scale data processing</li>
+</ul>
+<p><strong>Tomorrow (Day 10):</strong> Tokenization at Scale — we'll train custom tokenizers, understand BPE/WordPiece/Unigram algorithms, and learn how tokenizer choice affects model quality and inference speed.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-08/day-08-teaching.html" class="nav-prev">&larr; Day 8: LLM Training Data Landscape</a>
+<a href="../day-10/day-10-teaching.html" class="nav-next">Day 10: Tokenization Deep Dive &rarr;</a>
+</div>
+<footer class="footer">
+<p>LLM Backend Engineering Course — Day 9: Data Cleaning & Filtering at Scale</p>
+<p style="margin-top:.5rem;">Week 2 of 9 — Data Engineering for LLMs</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

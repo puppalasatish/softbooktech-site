@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 3 — Tokens, Context Windows & Prompt Anatomy | 60-Day GenAI Course</title>
+<meta name="description" content="Day 3: Understand tokens (the currency of AI), context windows (the memory limit), and how prompts are structured internally">
+<style>
+:root,[data-theme="light"]{--bg:#f8fafc;--bg-card:#ffffff;--text:#1e293b;--text-light:#64748b;--border:#e2e8f0;--code-bg:#1e293b;--code-text:#e2e8f0;--primary:#7c3aed;--primary-dark:#6d28d9;--secondary:#ec4899;--accent:#06b6d4;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:rgba(0,0,0,0.05);--radius:12px;--gradient-start:#7c3aed;--gradient-end:#ec4899}
+[data-theme="dark"]{--bg:#0f172a;--bg-card:#1e293b;--text:#e2e8f0;--text-light:#94a3b8;--border:#334155;--code-bg:#0f172a;--code-text:#e2e8f0;--primary:#a78bfa;--primary-dark:#8b5cf6;--secondary:#f472b6;--accent:#22d3ee;--success:#34d399;--warning:#fbbf24;--danger:#f87171;--info:#60a5fa;--shadow:rgba(0,0,0,0.3);--gradient-start:#8b5cf6;--gradient-end:#f472b6}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--gradient-start),var(--gradient-end));color:white;padding:2.5rem 2rem 3.5rem;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.06) 0%,transparent 70%);animation:pulse 5s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:35px;background:var(--bg);border-radius:35px 35px 0 0}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.03)}}
+.header-content{max-width:1100px;margin:0 auto;position:relative;z-index:1}
+.badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.3rem .9rem;border-radius:20px;font-size:.8rem;font-weight:600;margin-bottom:.75rem;text-transform:uppercase;letter-spacing:.5px;border:1px solid rgba(255,255,255,.15)}
+.header h1{font-size:2.4rem;font-weight:800;letter-spacing:-.5px;margin-bottom:.3rem}
+.header p{opacity:.9;margin-top:.5rem;font-size:1.05rem}
+.meta-row{display:flex;gap:1.5rem;margin-top:1.2rem;flex-wrap:wrap;font-size:.88rem;opacity:.85}
+.theme-toggle{position:fixed;top:20px;right:20px;z-index:1000;background:var(--bg-card);border:1px solid var(--border);border-radius:50px;padding:.5rem 1rem;cursor:pointer;font-size:1.2rem;box-shadow:0 2px 8px var(--shadow);transition:all .2s}
+.theme-toggle:hover{transform:scale(1.1)}
+.container{max-width:1100px;margin:0 auto;padding:2.5rem 2rem}
+.section{background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:2rem;margin-bottom:2rem;box-shadow:0 1px 4px var(--shadow);transition:all .3s}
+.section:hover{box-shadow:0 4px 12px var(--shadow);transform:translateY(-1px)}
+.section h2{font-size:1.5rem;margin-bottom:1.2rem;color:var(--primary);font-weight:700;display:flex;align-items:center;gap:.5rem}
+.section h3{font-size:1.15rem;margin:1.5rem 0 .6rem;font-weight:600;color:var(--text)}
+.section h4{font-size:1rem;margin:1rem 0 .4rem;font-weight:600;color:var(--text-light)}
+.section p{margin-bottom:.8rem;color:var(--text-light);line-height:1.8}
+.section ul,.section ol{padding-left:1.5rem;margin:.8rem 0;color:var(--text-light)}
+.section li{margin-bottom:.5rem;line-height:1.7}
+.code-block{background:var(--code-bg);border-radius:10px;margin:1.5rem 0;overflow:hidden;border:1px solid var(--border)}
+.code-header{display:flex;justify-content:space-between;align-items:center;padding:.7rem 1.2rem;background:rgba(255,255,255,.05);border-bottom:1px solid rgba(255,255,255,.1)}
+.code-filename{color:var(--accent);font-size:.85rem;font-weight:600}
+.copy-btn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);color:white;padding:.3rem .75rem;border-radius:6px;cursor:pointer;font-size:.75rem;transition:all .2s}
+.copy-btn:hover{background:rgba(255,255,255,.25)}
+.code-body{padding:1.25rem;overflow-x:auto}
+.code-body pre{color:var(--code-text);font-family:'Cascadia Code','Fira Code',monospace;font-size:.85rem;line-height:1.8;white-space:pre}
+.callout{padding:1.2rem 1.5rem;border-radius:10px;margin:1.5rem 0;border-left:4px solid}
+.callout.tip{background:color-mix(in srgb,var(--success) 8%,var(--bg-card));border-color:var(--success)}
+.callout.info{background:color-mix(in srgb,var(--info) 8%,var(--bg-card));border-color:var(--info)}
+.callout.warning{background:color-mix(in srgb,var(--warning) 8%,var(--bg-card));border-color:var(--warning)}
+.callout.danger{background:color-mix(in srgb,var(--danger) 8%,var(--bg-card));border-color:var(--danger)}
+.callout-title{font-weight:700;font-size:.9rem;margin-bottom:.3rem}
+.card-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{border:2px solid var(--border);border-radius:var(--radius);padding:1.5rem;transition:all .3s}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:0 8px 20px var(--shadow)}
+.concept-card h3{font-size:1rem;margin-bottom:.5rem;color:var(--primary-dark)}
+.concept-card p{font-size:.9rem;color:var(--text-light);line-height:1.6}
+table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem}
+th,td{padding:.75rem 1rem;border:1px solid var(--border);text-align:left}
+th{background:var(--bg);font-weight:600;color:var(--primary)}
+.comparison{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin:1.2rem 0}
+.comparison>div{padding:1.25rem;border-radius:10px;border:1px solid var(--border);background:var(--bg)}
+.comparison h4{margin-bottom:.5rem;color:var(--primary)}
+.nav-footer{display:flex;justify-content:space-between;align-items:center;margin-top:2.5rem;padding:1.5rem 0;border-top:2px solid var(--border)}
+.nav-footer a{color:var(--primary);text-decoration:none;font-weight:600;padding:.5rem 1rem;border-radius:8px;transition:all .2s}
+.nav-footer a:hover{background:color-mix(in srgb,var(--primary) 10%,var(--bg))}
+.footer{text-align:center;padding:2rem;color:var(--text-light);font-size:.85rem;border-top:1px solid var(--border);margin-top:2rem}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.card-grid{grid-template-columns:1fr}.comparison{grid-template-columns:1fr}.meta-row{gap:.8rem}}
+</style>
+</head>
+<body>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌓</button>
+
+<header class="header">
+<div class="header-content">
+<span class="badge">📅 DAY 3 OF 60</span>
+<h1>Tokens, Context Windows & Prompt Anatomy</h1>
+<p>Understand the fundamental currency of AI — how LLMs see your text, their memory limits, and how messages are structured internally</p>
+<div class="meta-row">
+<span>⏱️ 75 minutes</span>
+<span>📚 Week 1: Foundations</span>
+<span>🎯 Beginner</span>
+<span>💰 Understanding AI Costs</span>
+</div>
+</div>
+</header>
+
+<div class="container">
+
+<!-- SECTION 1: Learning Objectives -->
+<div class="section">
+<h2>🎯 What You'll Learn Today</h2>
+<p>Today is one of the most important days in this course. Every single interaction with an LLM involves tokens, context windows, and prompt structure. Understanding these concepts will help you:</p>
+<ul>
+<li><strong>Save money</strong> — You're billed per token. Knowing how tokenization works lets you optimize costs</li>
+<li><strong>Avoid silent failures</strong> — When you exceed the context window, your AI loses information without telling you</li>
+<li><strong>Write better prompts</strong> — Understanding prompt anatomy helps you communicate more effectively with LLMs</li>
+<li><strong>Choose the right model</strong> — Different models have different context windows and token costs</li>
+<li><strong>Debug issues</strong> — "Why did the AI forget what I said?" is always a token/context problem</li>
+</ul>
+</div>
+
+<!-- SECTION 2: Tokens - The Currency -->
+<div class="section">
+<h2>🪙 What Are Tokens?</h2>
+
+<h3>🌍 Real-World Analogy: LEGO Bricks</h3>
+<p>Imagine you want to build a house out of LEGO bricks. You don't think in terms of "walls" or "rooms" — you think in terms of individual bricks. Each brick is a small unit that combines with others to make something meaningful.</p>
+<p><strong>Tokens are the LEGO bricks of language for AI.</strong> When you type "Hello, how are you?", the AI doesn't see words — it sees tokens. Sometimes a token is a whole word, sometimes it's part of a word, sometimes it's just punctuation.</p>
+
+<h3>How Tokenization Actually Works</h3>
+<p>LLMs use a process called <strong>Byte-Pair Encoding (BPE)</strong> to split text into tokens. Here's the key insight:</p>
+<ul>
+<li><strong>Common words</strong> = 1 token: "hello", "the", "is", "running"</li>
+<li><strong>Uncommon words</strong> = 2-4 tokens: "tokenization" → "token" + "ization"</li>
+<li><strong>Numbers</strong> = 1 token per 1-3 digits: "123456" → "123" + "456"</li>
+<li><strong>Code</strong> = often more tokens than English (special characters split)</li>
+<li><strong>Spaces</strong> = usually attached to the next word as one token</li>
+</ul>
+
+<div class="callout info">
+<div class="callout-title">📏 Rule of Thumb</div>
+<p><strong>1 token ≈ 4 characters in English</strong> (or about ¾ of a word). So 1000 tokens ≈ 750 words. A typical page of text is ~300-400 tokens. This rule of thumb helps you estimate costs quickly without counting.</p>
+</div>
+
+<h3>See It For Yourself: Token Counting</h3>
+<div class="code-block">
+<div class="code-header"><span class="code-filename">token_counter.py</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<div class="code-body"><pre>"""
+Token Counter — See exactly how AI splits your text into tokens.
+Install: pip install tiktoken
+"""
+import tiktoken
+
+# GPT-4o uses the "o200k_base" encoding
+# GPT-3.5/GPT-4 uses "cl100k_base"
+encoder = tiktoken.encoding_for_model("gpt-4o")
+
+# Example texts to tokenize
+examples = [
+    "Hello!",
+    "Hello, how are you today?",
+    "Tokenization is fascinating",
+    "def calculate_total(items: list[dict]) -> float:",
+    "The quick brown fox jumps over the lazy dog",
+    "supercalifragilisticexpialidocious",
+    "こんにちは世界",  # Japanese: "Hello World"
+    "123456789",
+    "user@email.com",
+]
+
+print("=" * 60)
+print(f"{'Text':<45} {'Tokens':<8} {'Token IDs'}")
+print("=" * 60)
+
+for text in examples:
+    tokens = encoder.encode(text)
+    token_strings = [encoder.decode([t]) for t in tokens]
+    print(f"{text:<45} {len(tokens):<8} {token_strings}")
+
+print("\n" + "=" * 60)
+print("\n🔍 Detailed breakdown of a sentence:")
+sentence = "Pydantic AI makes building agents simple and type-safe."
+tokens = encoder.encode(sentence)
+print(f"\nOriginal: '{sentence}'")
+print(f"Total tokens: {len(tokens)}")
+print(f"\nToken-by-token breakdown:")
+for i, token_id in enumerate(tokens):
+    token_text = encoder.decode([token_id])
+    print(f"  Token {i+1}: '{token_text}' (ID: {token_id})")</pre></div>
+</div>
+
+<h3>Why Token Count Varies by Language</h3>
+<p>BPE was trained primarily on English text, so English is the most "efficient" language in terms of tokens. Other languages use more tokens for the same meaning:</p>
+<table>
+<tr><th>Language</th><th>"Hello, how are you?"</th><th>Approximate Tokens</th><th>Efficiency</th></tr>
+<tr><td>English</td><td>Hello, how are you?</td><td>6 tokens</td><td>⭐ Most efficient</td></tr>
+<tr><td>Spanish</td><td>Hola, ¿cómo estás?</td><td>8 tokens</td><td>Good</td></tr>
+<tr><td>German</td><td>Hallo, wie geht es Ihnen?</td><td>9 tokens</td><td>Good</td></tr>
+<tr><td>Japanese</td><td>こんにちは、お元気ですか？</td><td>14 tokens</td><td>Less efficient</td></tr>
+<tr><td>Arabic</td><td>مرحبا كيف حالك؟</td><td>12 tokens</td><td>Less efficient</td></tr>
+</table>
+
+<div class="callout warning">
+<div class="callout-title">💰 Cost Implication</div>
+<p>If your app serves Japanese users, expect roughly 2-3x more tokens (and cost) compared to English for the same content. Factor this into pricing and budget calculations.</p>
+</div>
+</div>
+
+<!-- SECTION 3: Token Economics -->
+<div class="section">
+<h2>💰 Token Economics — Understanding AI Costs</h2>
+
+<h3>🌍 Analogy: Taxi Meter</h3>
+<p>Using an LLM is like riding a taxi. The meter runs based on distance (tokens). Input tokens (your question) are like the ride TO a destination. Output tokens (the AI's answer) are like the ride BACK. And just like taxis, the "return trip" (output) often costs more than the "going trip" (input).</p>
+
+<h3>Current Pricing (2024-2025 Models)</h3>
+<table>
+<tr><th>Model</th><th>Input Cost (per 1M tokens)</th><th>Output Cost (per 1M tokens)</th><th>Context Window</th></tr>
+<tr><td>GPT-4o</td><td>$2.50</td><td>$10.00</td><td>128K tokens</td></tr>
+<tr><td>GPT-4o-mini</td><td>$0.15</td><td>$0.60</td><td>128K tokens</td></tr>
+<tr><td>Claude 3.5 Sonnet</td><td>$3.00</td><td>$15.00</td><td>200K tokens</td></tr>
+<tr><td>Claude 3.5 Haiku</td><td>$0.25</td><td>$1.25</td><td>200K tokens</td></tr>
+<tr><td>Gemini 1.5 Flash</td><td>$0.075</td><td>$0.30</td><td>1M tokens</td></tr>
+<tr><td>Gemini 1.5 Pro</td><td>$1.25</td><td>$5.00</td><td>2M tokens</td></tr>
+<tr><td>Llama 3.1 (local)</td><td>Free</td><td>Free</td><td>128K tokens</td></tr>
+</table>
+
+<h3>Real-World Cost Calculation</h3>
+<div class="code-block">
+<div class="code-header"><span class="code-filename">cost_calculator.py</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<div class="code-body"><pre>"""
+AI Cost Calculator — Estimate real costs for your application.
+"""
+import tiktoken
+
+encoder = tiktoken.encoding_for_model("gpt-4o")
+
+# Pricing per 1M tokens (update as prices change)
+PRICING = {
+    "gpt-4o": {"input": 2.50, "output": 10.00},
+    "gpt-4o-mini": {"input": 0.15, "output": 0.60},
+    "claude-3.5-sonnet": {"input": 3.00, "output": 15.00},
+    "claude-3.5-haiku": {"input": 0.25, "output": 1.25},
+    "gemini-1.5-flash": {"input": 0.075, "output": 0.30},
+}
+
+def estimate_cost(
+    input_text: str,
+    estimated_output_words: int,
+    model: str = "gpt-4o-mini",
+    calls_per_day: int = 1000
+) -> dict:
+    """Calculate cost for a typical API usage scenario."""
+    input_tokens = len(encoder.encode(input_text))
+    # Rough estimate: 1 word ≈ 1.3 tokens for output
+    output_tokens = int(estimated_output_words * 1.3)
+    
+    pricing = PRICING[model]
+    
+    cost_per_call = (
+        (input_tokens / 1_000_000) * pricing["input"] +
+        (output_tokens / 1_000_000) * pricing["output"]
+    )
+    
+    daily_cost = cost_per_call * calls_per_day
+    monthly_cost = daily_cost * 30
+    
+    return {
+        "model": model,
+        "input_tokens": input_tokens,
+        "output_tokens": output_tokens,
+        "cost_per_call": f"${cost_per_call:.6f}",
+        "daily_cost": f"${daily_cost:.2f}",
+        "monthly_cost": f"${monthly_cost:.2f}",
+    }
+
+# Example: Customer support chatbot
+system_prompt = """You are a helpful customer support agent for TechCorp.
+Be polite, concise, and helpful. Answer in under 100 words."""
+
+user_message = "I can't log into my account. I've tried resetting my password three times."
+
+full_input = system_prompt + "\n" + user_message
+
+print("📊 Cost Analysis for Customer Support Chatbot")
+print("=" * 50)
+print(f"System prompt + user message length: {len(encoder.encode(full_input))} tokens")
+print(f"Expected response: ~100 words (~130 tokens)")
+print()
+
+for model in PRICING:
+    result = estimate_cost(full_input, 100, model, calls_per_day=5000)
+    print(f"  {model:.<25} {result['monthly_cost']}/month ({result['cost_per_call']}/call)")
+
+print("\n💡 Insight: GPT-4o-mini handles 5000 daily support calls for ~$10/month!")
+print("   GPT-4o would cost ~$160/month for the same volume.")</pre></div>
+</div>
+
+<div class="callout tip">
+<div class="callout-title">💡 Cost Optimization Strategy</div>
+<p><strong>Use cheap models (GPT-4o-mini, Haiku, Flash) for:</strong> simple classification, FAQ answers, formatting, summarization.<br>
+<strong>Use expensive models (GPT-4o, Sonnet, Pro) for:</strong> complex reasoning, code generation, creative writing, multi-step analysis.<br>
+Most apps should use the cheap model 90% of the time and route only complex queries to expensive models.</p>
+</div>
+</div>
+
+<!-- SECTION 4: Context Windows -->
+<div class="section">
+<h2>🪟 Context Windows — The AI's Working Memory</h2>
+
+<h3>🌍 Real-World Analogy: Whiteboard in a Meeting Room</h3>
+<p>Imagine you're in a meeting room with a whiteboard. You can write notes, diagrams, and ideas — but the whiteboard has a fixed size. Once it's full, you have to erase old stuff to write new stuff. The AI loses access to the erased information permanently.</p>
+<p><strong>The context window IS the whiteboard.</strong> Everything the AI can "see" at once — your system prompt, conversation history, tools, AND its response — must fit on this whiteboard.</p>
+
+<h3>What Goes Into the Context Window?</h3>
+<div class="code-block">
+<div class="code-header"><span class="code-filename">context_window_breakdown.txt</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<div class="code-body"><pre>┌─────────────────────────────────────────────────────┐
+│              CONTEXT WINDOW (128K tokens)             │
+├─────────────────────────────────────────────────────┤
+│                                                       │
+│  📋 System Prompt           (~200-2000 tokens)       │
+│  ├─ Agent personality                                 │
+│  ├─ Rules and constraints                            │
+│  └─ Few-shot examples                                │
+│                                                       │
+│  🔧 Tool Definitions        (~100-500 tokens each)   │
+│  ├─ Function signatures                              │
+│  └─ Parameter descriptions                           │
+│                                                       │
+│  💬 Conversation History     (grows over time!)       │
+│  ├─ User message 1 + AI response 1                   │
+│  ├─ User message 2 + AI response 2                   │
+│  ├─ ...                                              │
+│  └─ User message N (current)                         │
+│                                                       │
+│  📤 AI's Response            (generated tokens)       │
+│  └─ What the model is currently writing              │
+│                                                       │
+├─────────────────────────────────────────────────────┤
+│  ⚠️ TOTAL must be ≤ context window limit!            │
+└─────────────────────────────────────────────────────┘</pre></div>
+</div>
+
+<h3>Context Window Sizes by Model</h3>
+<div class="card-grid">
+<div class="concept-card">
+<h3>📦 Standard: 128K tokens</h3>
+<p><strong>GPT-4o, GPT-4o-mini, Llama 3.1</strong><br>≈ 96,000 words ≈ 200 pages of text. Enough for most applications.</p>
+</div>
+<div class="concept-card">
+<h3>📚 Large: 200K tokens</h3>
+<p><strong>Claude 3.5 Sonnet/Haiku</strong><br>≈ 150,000 words ≈ a full novel. Great for analyzing long documents.</p>
+</div>
+<div class="concept-card">
+<h3>🏛️ Massive: 1-2M tokens</h3>
+<p><strong>Gemini 1.5 Flash/Pro</strong><br>≈ 750K-1.5M words. Can process entire codebases or book series.</p>
+</div>
+</div>
+
+<h3>The "Lost in the Middle" Problem</h3>
+<p>Here's something most tutorials don't tell you: even if information fits in the context window, the AI doesn't pay equal attention to all of it.</p>
+<ul>
+<li><strong>Beginning of context</strong> → High attention (system prompt is here — good!)</li>
+<li><strong>Middle of context</strong> → LOW attention (information gets "lost")</li>
+<li><strong>End of context</strong> → High attention (most recent messages — good!)</li>
+</ul>
+
+<div class="callout danger">
+<div class="callout-title">⚠️ Critical: The Lost-in-the-Middle Effect</div>
+<p>If you have a 50-page document in context and ask "What does page 25 say?", the AI will often give worse answers than if you ask about page 1 or page 50. This is why RAG (Retrieval Augmented Generation) exists — to put only the RELEVANT chunks near the end of context where attention is highest.</p>
+</div>
+
+<div class="code-block">
+<div class="code-header"><span class="code-filename">context_management.py</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<div class="code-body"><pre>"""
+Context Window Management — Practical strategies for real apps.
+"""
+import tiktoken
+
+encoder = tiktoken.encoding_for_model("gpt-4o")
+
+def count_tokens(text: str) -> int:
+    """Count tokens in a text string."""
+    return len(encoder.encode(text))
+
+def check_context_budget(
+    system_prompt: str,
+    conversation_history: list[dict],
+    new_message: str,
+    model_limit: int = 128_000,
+    reserve_for_response: int = 4_000
+) -> dict:
+    """
+    Check if everything fits in the context window.
+    Always reserve space for the AI's response!
+    """
+    system_tokens = count_tokens(system_prompt)
+    history_tokens = sum(
+        count_tokens(msg["content"]) for msg in conversation_history
+    )
+    message_tokens = count_tokens(new_message)
+    
+    total_used = system_tokens + history_tokens + message_tokens
+    available = model_limit - reserve_for_response
+    remaining = available - total_used
+    
+    return {
+        "system_prompt": system_tokens,
+        "conversation_history": history_tokens,
+        "new_message": message_tokens,
+        "total_used": total_used,
+        "available_limit": available,
+        "remaining_space": remaining,
+        "fits": remaining > 0,
+        "utilization": f"{(total_used / available) * 100:.1f}%"
+    }
+
+def trim_conversation_history(
+    history: list[dict],
+    max_tokens: int = 50_000
+) -> list[dict]:
+    """
+    Trim old messages when history gets too long.
+    Strategy: Keep first message (context) + most recent messages.
+    """
+    if not history:
+        return history
+    
+    # Always keep the first exchange (often sets context)
+    first_pair = history[:2] if len(history) >= 2 else history[:1]
+    remaining = history[2:]
+    
+    # Calculate tokens for first pair
+    first_tokens = sum(count_tokens(m["content"]) for m in first_pair)
+    budget = max_tokens - first_tokens
+    
+    # Add recent messages from the end until budget is full
+    trimmed = []
+    for msg in reversed(remaining):
+        msg_tokens = count_tokens(msg["content"])
+        if budget - msg_tokens < 0:
+            break
+        trimmed.insert(0, msg)
+        budget -= msg_tokens
+    
+    return first_pair + trimmed
+
+# Demo
+system_prompt = "You are a helpful assistant." * 10  # Simulated long prompt
+history = [
+    {"role": "user", "content": f"Message {i}: " + "word " * 100}
+    for i in range(50)  # 50 messages of ~100 words each
+]
+
+budget = check_context_budget(system_prompt, history, "What did we discuss?")
+print(f"📊 Context Budget Analysis:")
+print(f"   System prompt: {budget['system_prompt']:,} tokens")
+print(f"   History: {budget['conversation_history']:,} tokens")
+print(f"   New message: {budget['new_message']} tokens")
+print(f"   Total: {budget['total_used']:,} / {budget['available_limit']:,}")
+print(f"   Fits: {'✅' if budget['fits'] else '❌'}")
+print(f"   Utilization: {budget['utilization']}")</pre></div>
+</div>
+</div>
+
+<!-- SECTION 5: Prompt Anatomy -->
+<div class="section">
+<h2>🔬 Prompt Anatomy — How Messages Are Structured</h2>
+
+<h3>🌍 Analogy: A Play Script</h3>
+<p>Think of an LLM conversation like a play script. There are different characters (roles) and each has their lines (content):</p>
+<ul>
+<li><strong>Director's notes (system)</strong> — Sets the scene, tells actors how to behave</li>
+<li><strong>Audience member (user)</strong> — Asks questions, makes requests</li>
+<li><strong>Lead actor (assistant)</strong> — Responds based on director's notes</li>
+</ul>
+
+<h3>The Three Message Roles</h3>
+<div class="code-block">
+<div class="code-header"><span class="code-filename">message_roles.py</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<div class="code-body"><pre>"""
+Understanding the three message roles in LLM conversations.
+This is what Pydantic AI builds for you automatically.
+"""
+
+# This is what actually gets sent to the LLM API:
+messages = [
+    {
+        "role": "system",
+        "content": """You are a Python tutor for beginners.
+        - Explain simply
+        - Always include code examples
+        - Use analogies for complex concepts"""
+    },
+    {
+        "role": "user", 
+        "content": "What is a decorator in Python?"
+    },
+    {
+        "role": "assistant",
+        "content": "Think of a decorator like a gift wrapper..."
+    },
+    {
+        "role": "user",
+        "content": "Can you show me a real example?"
+    }
+    # The LLM generates the next "assistant" message
+]
+
+# In Pydantic AI, this is abstracted away:
+from pydantic_ai import Agent
+
+agent = Agent(
+    'openai:gpt-4o-mini',
+    # ↓ This becomes the "system" message
+    system_prompt="""You are a Python tutor for beginners.
+    - Explain simply
+    - Always include code examples  
+    - Use analogies for complex concepts"""
+)
+
+# ↓ This becomes a "user" message
+# The response is the "assistant" message
+result = agent.run_sync("What is a decorator in Python?")
+
+# For follow-ups, Pydantic AI automatically builds the full message array:
+result2 = agent.run_sync(
+    "Can you show me a real example?",  # New "user" message
+    message_history=result.new_messages()  # Previous messages included
+)</pre></div>
+</div>
+
+<h3>What Each Role Does</h3>
+<table>
+<tr><th>Role</th><th>Purpose</th><th>Visibility</th><th>Token Cost</th></tr>
+<tr><td><strong>system</strong></td><td>Sets behavior, personality, rules, constraints</td><td>Hidden from end users</td><td>Sent every single call (expensive if long!)</td></tr>
+<tr><td><strong>user</strong></td><td>The human's question or instruction</td><td>Visible to end users</td><td>Varies per message</td></tr>
+<tr><td><strong>assistant</strong></td><td>The AI's previous responses (in history)</td><td>Visible to end users</td><td>Can be very long (verbose AI = expensive)</td></tr>
+</table>
+
+<div class="callout warning">
+<div class="callout-title">💸 Hidden Cost: System Prompt Repetition</div>
+<p>Your system prompt is sent with EVERY API call. If it's 2000 tokens and you make 10,000 calls/day, that's 20 million input tokens just for the system prompt. With GPT-4o that's $50/day! Keep system prompts as concise as possible while still being effective.</p>
+</div>
+</div>
+
+<!-- SECTION 6: Temperature and Parameters -->
+<div class="section">
+<h2>🌡️ Generation Parameters</h2>
+
+<h3>🌍 Analogy: The Creativity Dial</h3>
+<p>Imagine a writer with a "creativity dial." At 0, they write exactly what you'd expect — safe, predictable, boring. At 1, they're experimental — surprising, creative, but sometimes nonsensical. LLM parameters work the same way.</p>
+
+<h3>Key Parameters Explained</h3>
+<table>
+<tr><th>Parameter</th><th>Range</th><th>Low Value Effect</th><th>High Value Effect</th><th>Best For</th></tr>
+<tr><td><strong>temperature</strong></td><td>0.0 - 2.0</td><td>Deterministic, focused</td><td>Creative, varied</td><td>0.0-0.3 for code/facts, 0.7-1.0 for creative</td></tr>
+<tr><td><strong>top_p</strong></td><td>0.0 - 1.0</td><td>Only top choices</td><td>More choices considered</td><td>Usually leave at 1.0; use temperature instead</td></tr>
+<tr><td><strong>max_tokens</strong></td><td>1 - model limit</td><td>Short responses</td><td>Long responses</td><td>Set based on expected output length</td></tr>
+<tr><td><strong>frequency_penalty</strong></td><td>-2.0 - 2.0</td><td>May repeat</td><td>Avoids repetition</td><td>0.3-0.8 for diverse outputs</td></tr>
+<tr><td><strong>presence_penalty</strong></td><td>-2.0 - 2.0</td><td>Stays on topic</td><td>Explores new topics</td><td>0.0-0.5 for most cases</td></tr>
+</table>
+
+<div class="code-block">
+<div class="code-header"><span class="code-filename">temperature_demo.py</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<div class="code-body"><pre>"""
+Temperature Demo — See how temperature affects AI responses.
+Run this multiple times to see the difference!
+"""
+from pydantic_ai import Agent
+from pydantic_ai.models.openai import OpenAIModel
+from pydantic_ai.settings import ModelSettings
+
+# Low temperature (0.0) — Deterministic, same answer every time
+precise_agent = Agent(
+    'openai:gpt-4o-mini',
+    system_prompt="Answer factual questions concisely.",
+    model_settings=ModelSettings(temperature=0.0)
+)
+
+# High temperature (1.0) — Creative, different answers each time
+creative_agent = Agent(
+    'openai:gpt-4o-mini',
+    system_prompt="Write creative, imaginative responses.",
+    model_settings=ModelSettings(temperature=1.0)
+)
+
+# Test with same prompt
+prompt = "Describe a sunset in one sentence."
+
+print("🧊 Temperature 0.0 (run 3 times — same result each time):")
+for i in range(3):
+    result = precise_agent.run_sync(prompt)
+    print(f"   {i+1}. {result.data}")
+
+print("\n🔥 Temperature 1.0 (run 3 times — different each time):")
+for i in range(3):
+    result = creative_agent.run_sync(prompt)
+    print(f"   {i+1}. {result.data}")
+
+print("\n" + "=" * 60)
+print("📋 Recommended temperature settings by task:")
+print("   Code generation:      0.0 - 0.2  (predictable, correct)")
+print("   Data extraction:      0.0         (deterministic)")
+print("   Customer support:     0.3 - 0.5  (natural but consistent)")
+print("   Creative writing:     0.7 - 1.0  (varied, interesting)")
+print("   Brainstorming:        0.9 - 1.2  (wild ideas)")
+print("   Classification:       0.0         (always same category)")</pre></div>
+</div>
+</div>
+
+<!-- SECTION 7: Practical Token Counting in Pydantic AI -->
+<div class="section">
+<h2>🛠️ Token Tracking in Pydantic AI</h2>
+<p>Pydantic AI gives you usage information after every call. Here's how to track and monitor your token usage:</p>
+
+<div class="code-block">
+<div class="code-header"><span class="code-filename">token_tracking.py</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+<div class="code-body"><pre>"""
+Token Tracking — Monitor usage and costs with Pydantic AI.
+"""
+from pydantic_ai import Agent
+from pydantic_ai.settings import ModelSettings
+
+agent = Agent(
+    'openai:gpt-4o-mini',
+    system_prompt="You are a helpful assistant. Be concise.",
+    model_settings=ModelSettings(temperature=0.0)
+)
+
+# Run a query
+result = agent.run_sync("Explain what an API is in 2 sentences.")
+
+# Access usage information
+print(f"📤 Response: {result.data}")
+print(f"\n📊 Token Usage:")
+print(f"   Input tokens:  {result.usage().request_tokens}")
+print(f"   Output tokens: {result.usage().response_tokens}")
+print(f"   Total tokens:  {result.usage().total_tokens}")
+
+# Calculate cost (GPT-4o-mini pricing)
+input_cost = (result.usage().request_tokens / 1_000_000) * 0.15
+output_cost = (result.usage().response_tokens / 1_000_000) * 0.60
+total_cost = input_cost + output_cost
+print(f"\n💰 Cost: ${total_cost:.6f} per call")
+print(f"   At 1000 calls/day: ${total_cost * 1000:.2f}/day")
+
+# ─────────────────────────────────────────────────────
+# Production pattern: Token budget tracker
+# ─────────────────────────────────────────────────────
+class TokenBudgetTracker:
+    """Track token usage against a daily budget."""
+    
+    def __init__(self, daily_budget_usd: float, model: str = "gpt-4o-mini"):
+        self.daily_budget = daily_budget_usd
+        self.model = model
+        self.total_input_tokens = 0
+        self.total_output_tokens = 0
+        self.call_count = 0
+        
+        # Pricing per 1M tokens
+        self.pricing = {
+            "gpt-4o-mini": {"input": 0.15, "output": 0.60},
+            "gpt-4o": {"input": 2.50, "output": 10.00},
+        }
+    
+    def record_usage(self, result) -> dict:
+        """Record token usage from a Pydantic AI result."""
+        usage = result.usage()
+        self.total_input_tokens += usage.request_tokens
+        self.total_output_tokens += usage.response_tokens
+        self.call_count += 1
+        
+        spent = self._calculate_cost()
+        remaining = self.daily_budget - spent
+        
+        return {
+            "call_number": self.call_count,
+            "spent_today": f"${spent:.4f}",
+            "remaining_budget": f"${remaining:.4f}",
+            "budget_used_pct": f"{(spent/self.daily_budget)*100:.1f}%",
+            "over_budget": spent > self.daily_budget
+        }
+    
+    def _calculate_cost(self) -> float:
+        p = self.pricing[self.model]
+        return (
+            (self.total_input_tokens / 1_000_000) * p["input"] +
+            (self.total_output_tokens / 1_000_000) * p["output"]
+        )
+
+# Usage
+tracker = TokenBudgetTracker(daily_budget_usd=5.00)
+
+for question in ["What is Python?", "Explain OOP", "What is async?"]:
+    result = agent.run_sync(question)
+    status = tracker.record_usage(result)
+    print(f"  Call #{status['call_number']}: {status['spent_today']} spent "
+          f"({status['budget_used_pct']} of budget)")</pre></div>
+</div>
+</div>
+
+<!-- SECTION 8: Common Mistakes -->
+<div class="section">
+<h2>❌ Common Mistakes & How to Avoid Them</h2>
+
+<div class="card-grid">
+<div class="concept-card">
+<h3>🚫 Ignoring token limits silently</h3>
+<p>When you exceed the context window, the API either truncates your input or throws an error. Always check your total token count before sending. Build budget checks into your code.</p>
+</div>
+<div class="concept-card">
+<h3>🚫 Massive system prompts</h3>
+<p>A 5000-token system prompt costs you 5000 input tokens on EVERY call. That adds up fast. Keep it under 500 tokens if possible. Move examples to few-shot in the user message instead.</p>
+</div>
+<div class="concept-card">
+<h3>🚫 Never trimming conversation history</h3>
+<p>Each message stays in context forever unless you trim it. A 100-message conversation could easily be 50K+ tokens. Implement sliding window or summarization strategies.</p>
+</div>
+<div class="concept-card">
+<h3>🚫 Using expensive models for simple tasks</h3>
+<p>GPT-4o for yes/no classification? That's like hiring a PhD to flip a coin. Match model power to task complexity.</p>
+</div>
+<div class="concept-card">
+<h3>🚫 Not setting max_tokens</h3>
+<p>Without a limit, the model might generate 4000 tokens when you only need 50. Set max_tokens to prevent runaway costs and latency.</p>
+</div>
+<div class="concept-card">
+<h3>🚫 Assuming all languages cost the same</h3>
+<p>Japanese, Chinese, Arabic use 2-3x more tokens than English. If you serve international users, budget accordingly.</p>
+</div>
+</div>
+</div>
+
+<!-- SECTION 9: Key Takeaways -->
+<div class="section">
+<h2>🧠 Key Takeaways</h2>
+<div class="card-grid">
+<div class="concept-card">
+<h3>Tokens = AI Currency</h3>
+<p>Everything is measured in tokens. 1 token ≈ 4 characters. You pay for both input AND output tokens. Output is usually 3-4x more expensive than input.</p>
+</div>
+<div class="concept-card">
+<h3>Context Window = Working Memory</h3>
+<p>Everything must fit: system prompt + history + tools + user message + response. When it's full, old information gets lost. Plan your budget.</p>
+</div>
+<div class="concept-card">
+<h3>Three Roles: System/User/Assistant</h3>
+<p>System sets behavior (hidden), User asks questions (visible), Assistant responds (visible). Pydantic AI manages these automatically.</p>
+</div>
+<div class="concept-card">
+<h3>Temperature = Creativity Control</h3>
+<p>0.0 for deterministic tasks (code, data). 0.7-1.0 for creative tasks. Most production apps use 0.0-0.3 for reliability.</p>
+</div>
+</div>
+</div>
+
+<!-- SECTION 10: Assignment -->
+<div class="section">
+<h2>📝 Today's Assignment</h2>
+<p>Build a <strong>Token Analysis Tool</strong> that does the following:</p>
+<ol>
+<li><strong>Token Counter:</strong> Takes any text input and shows: token count, estimated cost per model, and a token-by-token breakdown</li>
+<li><strong>Context Budget Planner:</strong> Given a system prompt and expected conversation length, calculate how many turns you can fit in each model's context window</li>
+<li><strong>Temperature Experiment:</strong> Run the same creative prompt 5 times at temperature 0.0, 0.5, and 1.0. Document the difference in outputs</li>
+<li><strong>Cost Projector:</strong> Estimate monthly costs for a chatbot handling 10,000 messages/day with average 200-word responses across different models</li>
+</ol>
+
+<div class="callout tip">
+<div class="callout-title">🎯 Success Criteria</div>
+<p>You should be able to answer: "If my app gets 50,000 API calls per day with an average of 300 input tokens and 500 output tokens, how much will it cost per month on each model?" Build the calculator to answer this instantly.</p>
+</div>
+</div>
+
+<!-- Navigation -->
+<div class="nav-footer">
+<a href="../day-02/day-02-teaching.html">← Day 2: Understanding LLMs</a>
+<a href="../day-04/day-04-teaching.html">Day 4: LLM API Landscape →</a>
+</div>
+</div>
+
+<footer class="footer">
+<p>Day 3 of 60 — Tokens, Context Windows & Prompt Anatomy</p>
+<p style="margin-top:.3rem;opacity:.7">Week 1: GenAI Foundations • 60-Day Generative AI Mastery Course</p>
+</footer>
+
+<script>
+function toggleTheme(){const h=document.documentElement;const current=h.getAttribute('data-theme');const next=current==='dark'?'light':'dark';h.setAttribute('data-theme',next);localStorage.setItem('genai-theme',next);document.querySelector('.theme-toggle').textContent=next==='dark'?'☀️':'🌓'}
+(function(){const s=localStorage.getItem('genai-theme');if(s){document.documentElement.setAttribute('data-theme',s);if(s==='dark')document.querySelector('.theme-toggle').textContent='☀️'}else if(window.matchMedia('(prefers-color-scheme:dark)').matches){document.documentElement.setAttribute('data-theme','dark');document.querySelector('.theme-toggle').textContent='☀️'}})();
+function copyCode(btn){const code=btn.closest('.code-block').querySelector('pre').textContent;navigator.clipboard.writeText(code).then(()=>{btn.textContent='✓ Copied!';setTimeout(()=>btn.textContent='Copy',2000)})}
+</script>
+</body>
+</html>

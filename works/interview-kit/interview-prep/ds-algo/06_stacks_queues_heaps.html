@@ -1,0 +1,323 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>stacks queues heaps</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>DS & Algo: Stacks, Queues, and Heaps</h1>
+<hr>
+<h2>Pattern 1: Monotonic Stack</h2>
+<h3>Template (Next Greater Element)</h3>
+<pre><code class="language-java">// Find next greater element for each position
+public int[] nextGreater(int[] nums) {
+    int n = nums.length;
+    int[] result = new int[n];
+    Arrays.fill(result, -1);
+    Deque&lt;Integer&gt; stack = new ArrayDeque&lt;&gt;(); // stores indices
+    
+    for (int i = 0; i &lt; n; i++) {
+        while (!stack.isEmpty() &amp;&amp; nums[stack.peek()] &lt; nums[i]) {
+            result[stack.pop()] = nums[i];
+        }
+        stack.push(i);
+    }
+    return result;
+}</code></pre>
+<p><strong>1. Daily Temperatures (Days until warmer)</strong></p>
+<pre><code class="language-java">public int[] dailyTemperatures(int[] temperatures) {
+    int n = temperatures.length;
+    int[] result = new int[n];
+    Deque&lt;Integer&gt; stack = new ArrayDeque&lt;&gt;();
+    for (int i = 0; i &lt; n; i++) {
+        while (!stack.isEmpty() &amp;&amp; temperatures[stack.peek()] &lt; temperatures[i]) {
+            int idx = stack.pop();
+            result[idx] = i - idx;
+        }
+        stack.push(i);
+    }
+    return result;
+}</code></pre>
+<p><strong>2. Largest Rectangle in Histogram</strong></p>
+<pre><code class="language-java">public int largestRectangleArea(int[] heights) {
+    Deque&lt;Integer&gt; stack = new ArrayDeque&lt;&gt;();
+    int maxArea = 0;
+    for (int i = 0; i &lt;= heights.length; i++) {
+        int h = (i == heights.length) ? 0 : heights[i];
+        while (!stack.isEmpty() &amp;&amp; h &lt; heights[stack.peek()]) {
+            int height = heights[stack.pop()];
+            int width = stack.isEmpty() ? i : i - stack.peek() - 1;
+            maxArea = Math.max(maxArea, height * width);
+        }
+        stack.push(i);
+    }
+    return maxArea;
+}</code></pre>
+<p><strong>3. Trapping Rain Water</strong></p>
+<pre><code class="language-java">// Two pointer approach (simpler than stack)
+public int trap(int[] height) {
+    int left = 0, right = height.length - 1;
+    int leftMax = 0, rightMax = 0, water = 0;
+    while (left &lt; right) {
+        if (height[left] &lt; height[right]) {
+            leftMax = Math.max(leftMax, height[left]);
+            water += leftMax - height[left];
+            left++;
+        } else {
+            rightMax = Math.max(rightMax, height[right]);
+            water += rightMax - height[right];
+            right--;
+        }
+    }
+    return water;
+}</code></pre>
+<hr>
+<h2>Pattern 2: Stack for Parsing/Matching</h2>
+<p><strong>4. Valid Parentheses</strong></p>
+<pre><code class="language-java">public boolean isValid(String s) {
+    Deque&lt;Character&gt; stack = new ArrayDeque&lt;&gt;();
+    Map&lt;Character, Character&gt; map = Map.of(&#39;)&#39;, &#39;(&#39;, &#39;}&#39;, &#39;{&#39;, &#39;]&#39;, &#39;[&#39;);
+    for (char c : s.toCharArray()) {
+        if (map.containsKey(c)) {
+            if (stack.isEmpty() || stack.pop() != map.get(c)) return false;
+        } else {
+            stack.push(c);
+        }
+    }
+    return stack.isEmpty();
+}</code></pre>
+<p><strong>5. Evaluate Reverse Polish Notation</strong></p>
+<pre><code class="language-java">public int evalRPN(String[] tokens) {
+    Deque&lt;Integer&gt; stack = new ArrayDeque&lt;&gt;();
+    for (String token : tokens) {
+        if (&quot;+-*/&quot;.contains(token)) {
+            int b = stack.pop(), a = stack.pop();
+            switch (token) {
+                case &quot;+&quot; -&gt; stack.push(a + b);
+                case &quot;-&quot; -&gt; stack.push(a - b);
+                case &quot;*&quot; -&gt; stack.push(a * b);
+                case &quot;/&quot; -&gt; stack.push(a / b);
+            }
+        } else {
+            stack.push(Integer.parseInt(token));
+        }
+    }
+    return stack.pop();
+}</code></pre>
+<p><strong>6. Decode String "3[a2[bc]]"</strong></p>
+<pre><code class="language-java">public String decodeString(String s) {
+    Deque&lt;StringBuilder&gt; strStack = new ArrayDeque&lt;&gt;();
+    Deque&lt;Integer&gt; numStack = new ArrayDeque&lt;&gt;();
+    StringBuilder curr = new StringBuilder();
+    int num = 0;
+    
+    for (char c : s.toCharArray()) {
+        if (Character.isDigit(c)) {
+            num = num * 10 + (c - &#39;0&#39;);
+        } else if (c == &#39;[&#39;) {
+            strStack.push(curr);
+            numStack.push(num);
+            curr = new StringBuilder();
+            num = 0;
+        } else if (c == &#39;]&#39;) {
+            StringBuilder prev = strStack.pop();
+            int repeat = numStack.pop();
+            prev.append(curr.toString().repeat(repeat));
+            curr = prev;
+        } else {
+            curr.append(c);
+        }
+    }
+    return curr.toString();
+}</code></pre>
+<hr>
+<h2>Pattern 3: Min Stack / Special Stack</h2>
+<p><strong>7. Min Stack (O(1) getMin)</strong></p>
+<pre><code class="language-java">class MinStack {
+    Deque&lt;long[]&gt; stack = new ArrayDeque&lt;&gt;(); // [value, min at this point]
+    
+    public void push(int val) {
+        long min = stack.isEmpty() ? val : Math.min(val, stack.peek()[1]);
+        stack.push(new long[]{val, min});
+    }
+    
+    public void pop() { stack.pop(); }
+    public int top() { return (int) stack.peek()[0]; }
+    public int getMin() { return (int) stack.peek()[1]; }
+}</code></pre>
+<hr>
+<h2>Pattern 4: Queue / Deque Problems</h2>
+<p><strong>8. Sliding Window Maximum (Monotonic Deque)</strong></p>
+<pre><code class="language-java">public int[] maxSlidingWindow(int[] nums, int k) {
+    Deque&lt;Integer&gt; deque = new ArrayDeque&lt;&gt;(); // stores indices, decreasing values
+    int[] result = new int[nums.length - k + 1];
+    
+    for (int i = 0; i &lt; nums.length; i++) {
+        // Remove indices outside window
+        while (!deque.isEmpty() &amp;&amp; deque.peekFirst() &lt; i - k + 1) deque.pollFirst();
+        // Remove smaller elements (they&#39;ll never be max)
+        while (!deque.isEmpty() &amp;&amp; nums[deque.peekLast()] &lt; nums[i]) deque.pollLast();
+        deque.offerLast(i);
+        if (i &gt;= k - 1) result[i - k + 1] = nums[deque.peekFirst()];
+    }
+    return result;
+}</code></pre>
+<hr>
+<h2>Pattern 5: Heap (Priority Queue)</h2>
+<p><strong>9. Kth Largest Element</strong></p>
+<pre><code class="language-java">// Min-heap of size k (top = kth largest)
+public int findKthLargest(int[] nums, int k) {
+    PriorityQueue&lt;Integer&gt; minHeap = new PriorityQueue&lt;&gt;();
+    for (int num : nums) {
+        minHeap.offer(num);
+        if (minHeap.size() &gt; k) minHeap.poll();
+    }
+    return minHeap.peek();
+}
+// Time: O(n log k)</code></pre>
+<p><strong>10. Find Median from Data Stream</strong></p>
+<pre><code class="language-java">class MedianFinder {
+    PriorityQueue&lt;Integer&gt; maxHeap = new PriorityQueue&lt;&gt;(Collections.reverseOrder()); // left half
+    PriorityQueue&lt;Integer&gt; minHeap = new PriorityQueue&lt;&gt;(); // right half
+    
+    public void addNum(int num) {
+        maxHeap.offer(num);
+        minHeap.offer(maxHeap.poll()); // balance: move max of left to right
+        if (minHeap.size() &gt; maxHeap.size()) maxHeap.offer(minHeap.poll());
+    }
+    
+    public double findMedian() {
+        if (maxHeap.size() &gt; minHeap.size()) return maxHeap.peek();
+        return (maxHeap.peek() + minHeap.peek()) / 2.0;
+    }
+}</code></pre>
+<p><strong>11. Task Scheduler</strong></p>
+<pre><code class="language-java">public int leastInterval(char[] tasks, int n) {
+    int[] freq = new int[26];
+    for (char t : tasks) freq[t - &#39;A&#39;]++;
+    
+    PriorityQueue&lt;Integer&gt; maxHeap = new PriorityQueue&lt;&gt;(Collections.reverseOrder());
+    for (int f : freq) if (f &gt; 0) maxHeap.offer(f);
+    
+    Queue&lt;int[]&gt; cooldown = new LinkedList&lt;&gt;(); // [remaining count, available time]
+    int time = 0;
+    
+    while (!maxHeap.isEmpty() || !cooldown.isEmpty()) {
+        time++;
+        if (!maxHeap.isEmpty()) {
+            int remaining = maxHeap.poll() - 1;
+            if (remaining &gt; 0) cooldown.offer(new int[]{remaining, time + n});
+        }
+        if (!cooldown.isEmpty() &amp;&amp; cooldown.peek()[1] == time) {
+            maxHeap.offer(cooldown.poll()[0]);
+        }
+    }
+    return time;
+}</code></pre>
+<p><strong>12. Merge K Sorted Arrays</strong></p>
+<pre><code class="language-java">public List&lt;Integer&gt; mergeKSorted(int[][] arrays) {
+    PriorityQueue&lt;int[]&gt; pq = new PriorityQueue&lt;&gt;((a, b) -&gt; a[0] - b[0]);
+    // [value, arrayIndex, elementIndex]
+    for (int i = 0; i &lt; arrays.length; i++) {
+        if (arrays[i].length &gt; 0) pq.offer(new int[]{arrays[i][0], i, 0});
+    }
+    
+    List&lt;Integer&gt; result = new ArrayList&lt;&gt;();
+    while (!pq.isEmpty()) {
+        int[] curr = pq.poll();
+        result.add(curr[0]);
+        int nextIdx = curr[2] + 1;
+        if (nextIdx &lt; arrays[curr[1]].length) {
+            pq.offer(new int[]{arrays[curr[1]][nextIdx], curr[1], nextIdx});
+        }
+    }
+    return result;
+}</code></pre>
+<hr>
+<h2>When to Use What</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Problem Signal</th>
+<th>Data Structure</th>
+</tr></thead><tbody>
+<tr>
+<td>"Next greater/smaller element"</td>
+<td>Monotonic Stack</td>
+</tr>
+<tr>
+<td>"Matching brackets/parsing"</td>
+<td>Stack</td>
+</tr>
+<tr>
+<td>"Sliding window max/min"</td>
+<td>Monotonic Deque</td>
+</tr>
+<tr>
+<td>"K largest/smallest"</td>
+<td>Heap (size k)</td>
+</tr>
+<tr>
+<td>"Median in stream"</td>
+<td>Two Heaps</td>
+</tr>
+<tr>
+<td>"Merge K sorted"</td>
+<td>Min-Heap</td>
+</tr>
+<tr>
+<td>"Schedule with cooldown"</td>
+<td>Heap + Queue</td>
+</tr>
+<tr>
+<td>"Undo/redo operations"</td>
+<td>Stack</td>
+</tr>
+<tr>
+<td>"BFS level traversal"</td>
+<td>Queue</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

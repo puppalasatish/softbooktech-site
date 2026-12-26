@@ -1,0 +1,333 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>distributed cache</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Distributed Cache (Redis-like)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Key-value storage (GET, SET, DELETE)</li>
+<li>TTL (time-to-live) expiration</li>
+<li>Support data structures: Strings, Lists, Sets, Hashes, Sorted Sets</li>
+<li>Pub/Sub messaging</li>
+<li>Atomic operations (INCR, DECR, CAS)</li>
+<li>Batch operations (MGET, MSET)</li>
+<li>LRU/LFU eviction when memory full</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Sub-millisecond latency (< 1ms P99)</li>
+<li>High throughput (100K+ ops/sec per node)</li>
+<li>Horizontal scalability (distributed cluster)</li>
+<li>High availability (survive node failures)</li>
+<li>Data partitioning across nodes</li>
+<li>Memory-efficient storage</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Cluster: 100 nodes, each 64GB RAM
+Total capacity: 6.4 TB
+Throughput: 100K ops/sec/node &#215; 100 = 10M ops/sec cluster
+Avg key size: 50 bytes, avg value: 500 bytes
+Total keys: 6.4 TB / 550 bytes ≈ 12 billion keys
+Network: 10M &#215; 550 bytes = 5.5 GB/sec aggregate bandwidth</code></pre>
+<h2>3. API Design</h2>
+<pre><code>-- Basic operations
+SET key value [EX seconds] [PX milliseconds] [NX|XX]
+GET key → value | nil
+DEL key [key ...] → count deleted
+EXISTS key → 0 | 1
+TTL key → seconds remaining | -1 (no expiry) | -2 (doesn&#39;t exist)
+
+-- Atomic operations
+INCR key → new_value
+INCRBY key amount → new_value
+SETNX key value → 1 (set) | 0 (already exists)
+
+-- Hash operations
+HSET key field value [field value ...]
+HGET key field → value
+HGETALL key → {field: value, ...}
+
+-- List operations
+LPUSH key value [value ...]
+RPOP key → value
+LRANGE key start stop → [values]
+
+-- Sorted Set
+ZADD key score member [score member ...]
+ZRANGE key start stop [WITHSCORES]
+ZRANGEBYSCORE key min max</code></pre>
+<h2>4. Architecture</h2>
+<h3>Single Node Architecture</h3>
+<pre><code>┌─────────────────────────────────────────────────────┐
+│                    Cache Server                       │
+├─────────────────────────────────────────────────────┤
+│  ┌──────────────┐  ┌──────────────┐                │
+│  │ Event Loop   │  │ Command      │                │
+│  │ (epoll/kqueue│  │ Parser       │                │
+│  │ single thread│  │              │                │
+│  └──────────────┘  └──────────────┘                │
+│                                                     │
+│  ┌──────────────────────────────────────────────┐  │
+│  │           Hash Table (Main Storage)           │  │
+│  │  ┌───────┐  ┌───────┐  ┌───────┐            │  │
+│  │  │Bucket0│  │Bucket1│  │BucketN│            │  │
+│  │  │key→val│  │key→val│  │key→val│            │  │
+│  │  └───────┘  └───────┘  └───────┘            │  │
+│  └──────────────────────────────────────────────┘  │
+│                                                     │
+│  ┌──────────────┐  ┌──────────────┐                │
+│  │ Expiry Table │  │ Eviction     │                │
+│  │ (key→TTL)    │  │ Policy (LRU) │                │
+│  └──────────────┘  └──────────────┘                │
+└─────────────────────────────────────────────────────┘</code></pre>
+<h3>Distributed Cluster Architecture</h3>
+<pre><code>┌──────────┐
+│  Client  │
+└────┬─────┘
+     │ (client-side routing using hash slots)
+     ├──────────────────┬──────────────────┐
+     ▼                  ▼                  ▼
+┌──────────┐     ┌──────────┐     ┌──────────┐
+│ Node A   │     │ Node B   │     │ Node C   │
+│Slots 0-5K│     │Slots 5-10K│    │Slots 10-16K│
+│ (Primary) │     │ (Primary) │    │ (Primary) │
+└────┬─────┘     └────┬─────┘     └────┬─────┘
+     │                 │                 │
+     ▼                 ▼                 ▼
+┌──────────┐     ┌──────────┐     ┌──────────┐
+│ Node A&#39;  │     │ Node B&#39;  │     │ Node C&#39;  │
+│ (Replica) │     │ (Replica) │    │ (Replica) │
+└──────────┘     └──────────┘     └──────────┘</code></pre>
+<h2>5. Key Design Components</h2>
+<h3>Hash Table Implementation</h3>
+<pre><code>Two-level hash table (progressive rehashing):
+- Table 1: Current (serving reads + writes)
+- Table 2: New size (during resize)
+- Rehash N keys per operation (amortized O(1))
+
+Hash function: MurmurHash3 or SipHash (fast + good distribution)
+Collision resolution: Chaining (linked list per bucket)
+Load factor threshold: Resize when &gt; 1.0 (double size)</code></pre>
+<h3>Memory Management</h3>
+<pre><code>Memory allocator: jemalloc (reduced fragmentation)
+Object encoding optimizations:
+- Small integers (0-9999): Shared objects
+- Short strings (≤ 44 bytes): Embedded in object struct
+- Small lists (&lt; 128 elements, &lt; 64 bytes each): Ziplist encoding
+- Small hashes: Ziplist encoding
+- Small sets: Intset (if all integers) or Ziplist</code></pre>
+<h3>TTL / Expiration</h3>
+<pre><code>Two strategies combined:
+1. Lazy expiration: Check TTL on access, delete if expired
+2. Active expiration: Background task samples 20 random keys with TTL
+   - Delete expired keys found
+   - If &gt; 25% expired, repeat immediately
+   - Otherwise, run again in 100ms
+
+Why both? Lazy alone → memory leak (unaccessed expired keys stay)
+Active alone → CPU overhead scanning all keys</code></pre>
+<h3>Eviction Policies</h3>
+<pre><code>When memory limit reached:
+- noeviction: Return error on write (safest)
+- allkeys-lru: Evict least recently used (most common)
+- allkeys-lfu: Evict least frequently used (better for skewed workloads)
+- volatile-lru: LRU among keys with TTL only
+- volatile-ttl: Evict keys closest to expiry
+
+LRU approximation (Redis approach):
+- Don&#39;t maintain full LRU list (too expensive)
+- Sample 5 random keys, evict the one with oldest access time
+- Store access time in 24-bit field per key</code></pre>
+<h2>6. Distributed Design</h2>
+<h3>Data Partitioning (Hash Slots)</h3>
+<pre><code>16384 hash slots distributed across nodes
+Slot assignment: CRC16(key) mod 16384
+
+Example with 3 nodes:
+- Node A: Slots 0 - 5461
+- Node B: Slots 5462 - 10922
+- Node C: Slots 10923 - 16383
+
+Hash tags for co-location:
+- {user:1}:profile and {user:1}:settings → same slot
+- CRC16 only considers text within {}</code></pre>
+<h3>Replication</h3>
+<pre><code>Asynchronous replication:
+1. Client writes to primary
+2. Primary ACKs client immediately
+3. Primary streams command to replica(s)
+4. Replica applies command
+
+WAIT command for synchronous replication when needed:
+- WAIT 1 5000 → Wait for 1 replica to ACK, timeout 5s</code></pre>
+<h3>Cluster Communication (Gossip Protocol)</h3>
+<pre><code>Every node maintains:
+- Cluster state: Which nodes own which slots
+- Node health: Heartbeat-based failure detection
+- Epoch numbers: For config conflict resolution
+
+Gossip messages:
+- PING/PONG: Health check + state propagation
+- MEET: New node joining cluster
+- FAIL: Node marked as failed</code></pre>
+<h3>Failover</h3>
+<pre><code>1. Replica detects primary failure (no heartbeat for N seconds)
+2. Replica initiates election (requests votes from other primaries)
+3. Majority vote → replica promoted to primary
+4. New primary claims failed node&#39;s slots
+5. Cluster redirects clients to new primary</code></pre>
+<h2>7. Consistency & Reliability</h2>
+<h3>Write Conflicts</h3>
+<pre><code>Split-brain scenario (network partition):
+- Partition A: Primary A (can&#39;t reach B, C)
+- Partition B: Replicas + other primaries (promote A&#39;s replica)
+
+Resolution:
+- After partition heals, old primary A becomes replica
+- Writes to old primary A during partition are LOST
+- Mitigation: MIN_REPLICAS_TO_WRITE = 1 (reject writes without quorum)</code></pre>
+<h3>Persistence Options</h3>
+<pre><code>RDB (point-in-time snapshots):
+- Fork process, write memory to disk
+- Compact file, fast restart
+- Data loss: up to snapshot interval
+
+AOF (Append-only file):
+- Log every write command
+- Replay on restart
+- Options: fsync every write (slow, safe), every second (balanced), never (OS buffer)
+- AOF rewrite: Compact log by regenerating from current state</code></pre>
+<h2>8. Performance Optimizations</h2>
+<h3>Pipeline & Batching</h3>
+<pre><code>Without pipeline: RTT per command (1ms &#215; 100 commands = 100ms)
+With pipeline: Send 100 commands, get 100 responses (1 RTT = 1ms total)</code></pre>
+<h3>Connection Pooling</h3>
+<pre><code>Client maintains pool of connections to each node
+- Min pool size: 5 (avoid cold start)
+- Max pool size: 50 (prevent resource exhaustion)
+- Connection lifetime: 5 minutes (recycle)</code></pre>
+<h3>Hot Key Mitigation</h3>
+<pre><code>Problem: Single key accessed 100K/sec → single node bottleneck
+Solutions:
+1. Client-side caching with server-assisted invalidation
+2. Read replicas for hot keys
+3. Key replication: Shard hot key across N nodes (key_1, key_2, key_N)
+4. Local caching in application layer (L1 cache)</code></pre>
+<h2>9. Monitoring</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Metric</th>
+<th>Healthy Range</th>
+</tr></thead><tbody>
+<tr>
+<td>Hit rate</td>
+<td>> 90%</td>
+</tr>
+<tr>
+<td>Memory usage</td>
+<td>< 80%</td>
+</tr>
+<tr>
+<td>Connected clients</td>
+<td>< max_clients</td>
+</tr>
+<tr>
+<td>Evicted keys/sec</td>
+<td>< 100 (normal)</td>
+</tr>
+<tr>
+<td>Replication lag</td>
+<td>< 1 second</td>
+</tr>
+<tr>
+<td>Latency P99</td>
+<td>< 1ms</td>
+</tr>
+<tr>
+<td>Keys expiring/sec</td>
+<td>Stable (no spikes)</td>
+</tr>
+<tr>
+<td>Network I/O</td>
+<td>< 80% bandwidth</td>
+</tr>
+</tbody></table></div>
+<h2>10. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Single-threaded vs multi-threaded</td>
+<td>Simplicity/no locks vs CPU utilization</td>
+</tr>
+<tr>
+<td>Async vs sync replication</td>
+<td>Performance vs consistency</td>
+</tr>
+<tr>
+<td>RDB vs AOF persistence</td>
+<td>Space/speed vs durability</td>
+</tr>
+<tr>
+<td>LRU vs LFU eviction</td>
+<td>Recency vs frequency optimization</td>
+</tr>
+<tr>
+<td>Client-side vs server-side routing</td>
+<td>Client complexity vs extra hop</td>
+</tr>
+<tr>
+<td>Memory vs disk (hybrid)</td>
+<td>Latency vs capacity</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

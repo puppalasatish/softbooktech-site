@@ -1,0 +1,153 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>task scheduler</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Distributed Task Scheduler (Cron at Scale)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Schedule tasks to run at specific times (one-time or recurring)</li>
+<li>Cron-like expressions for recurring tasks</li>
+<li>Task prioritization</li>
+<li>Task dependencies (run B after A completes)</li>
+<li>Retry on failure with configurable backoff</li>
+<li>Task status tracking and history</li>
+<li>Distributed execution across multiple workers</li>
+<li>Dead letter queue for failed tasks</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Exactly-once execution (no duplicate task runs)</li>
+<li>Scalability: 100M tasks/day</li>
+<li>Accuracy: Execute within 1 second of scheduled time</li>
+<li>Fault-tolerant: Survive worker/scheduler failures</li>
+<li>High availability: 99.99%</li>
+</ul>
+<h2>2. Architecture</h2>
+<pre><code>┌──────────────┐     ┌──────────────────────────────────────┐
+│ Client APIs  │────▶│          Scheduler Service            │
+└──────────────┘     │                                       │
+                     │  ┌────────────┐  ┌────────────────┐  │
+                     │  │ Task Store │  │ Timer Service   │  │
+                     │  │ (Postgres) │  │ (time-wheel)   │  │
+                     │  └────────────┘  └────────────────┘  │
+                     └──────────────────────────────────────┘
+                                    │
+                                    ▼
+                     ┌──────────────────────────┐
+                     │ Task Queue (Kafka/Redis) │
+                     └──────────────────────────┘
+                          │         │         │
+                          ▼         ▼         ▼
+                     ┌────────┐ ┌────────┐ ┌────────┐
+                     │Worker 1│ │Worker 2│ │Worker N│
+                     └────────┘ └────────┘ └────────┘</code></pre>
+<h3>Timer Implementation (Hierarchical Time Wheel)</h3>
+<pre><code>Minute wheel: 60 slots (1 slot = 1 second)
+Hour wheel: 60 slots (1 slot = 1 minute)
+Day wheel: 24 slots (1 slot = 1 hour)
+
+Task scheduled for 3:45:30 PM:
+- Goes into Day wheel slot 15 (3 PM)
+- When Day wheel advances to slot 15 → moves to Hour wheel slot 45
+- When Hour wheel advances to slot 45 → moves to Minute wheel slot 30
+- When Minute wheel advances to slot 30 → fires task
+
+Benefits: O(1) insert and fire, handles millions of timers</code></pre>
+<h3>Exactly-Once Execution</h3>
+<pre><code>Challenge: Multiple scheduler instances might try to fire same task
+
+Solution: Distributed locking + fencing tokens
+1. Scheduler acquires lock for task: SET task_lock:{id} {fencing_token} NX EX 60
+2. Only lock holder fires the task
+3. Worker validates fencing token before execution
+4. On completion: Update task status with token check
+
+Alternative: Database-based claiming
+UPDATE tasks SET status=&#39;running&#39;, claimed_by=&#39;worker-1&#39;, claimed_at=NOW()
+WHERE id=? AND status=&#39;scheduled&#39; AND scheduled_at &lt;= NOW();
+-- Only one worker gets rowcount = 1</code></pre>
+<h2>3. Key Design: Partition-Based Scheduling</h2>
+<pre><code>10 scheduler instances, each owns a partition of tasks:
+- Tasks assigned to partitions by hash(task_id) % N
+- Each scheduler manages its partition&#39;s timers
+- On scheduler failure: Remaining schedulers absorb orphaned partitions
+
+Rebalancing (similar to Kafka consumer groups):
+- ZooKeeper/etcd tracks scheduler membership
+- On membership change → rebalance partitions
+- New scheduler loads tasks for its assigned partitions</code></pre>
+<h2>4. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Polling vs timer wheel</td>
+<td>Simplicity vs accuracy/efficiency</td>
+</tr>
+<tr>
+<td>At-least-once vs exactly-once</td>
+<td>Simplicity vs complexity</td>
+</tr>
+<tr>
+<td>Central scheduler vs distributed</td>
+<td>Simple coordination vs scale</td>
+</tr>
+<tr>
+<td>DB-based vs queue-based dispatch</td>
+<td>Consistency vs throughput</td>
+</tr>
+<tr>
+<td>Fixed interval vs cron expressions</td>
+<td>Implementation simplicity vs flexibility</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

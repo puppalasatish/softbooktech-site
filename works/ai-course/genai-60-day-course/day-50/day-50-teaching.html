@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 50 — Capstone 1: AI Customer Support System | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <div class="header-content">
+            <span class="badge">DAY 50 OF 60</span>
+            <h1>Capstone 1: AI Customer Support System</h1>
+            <p>Week 8: Capstone Projects — Build a production-grade multi-agent customer support system from scratch</p>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Project Overview -->
+        <div class="section">
+            <h2>🏗️ Project Overview</h2>
+            <p>Today we build a <strong>production-grade AI Customer Support System</strong> — a multi-agent architecture that handles incoming support requests, triages them by urgency, answers questions from a knowledge base, escalates frustrated customers to humans, and ensures quality throughout.</p>
+            <p>This capstone integrates nearly everything you've learned: RAG, agents, tool use, guardrails, evaluations, and deployment. By the end of today, you'll have a working system ready for real-world deployment.</p>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">📌</span>
+                <div class="callout-content">
+                    <strong>What you'll build:</strong> A FastAPI-powered customer support backend with 4 specialized agents (Triage, Support, Escalation, QA), a RAG-powered knowledge base, and webhook integration for ticketing systems.
+                </div>
+            </div>
+
+            <h3>System Components</h3>
+            <ul>
+                <li><strong>Data Models</strong> — Ticket, Customer, Resolution schemas with Pydantic</li>
+                <li><strong>Knowledge Base</strong> — FAQ + product docs indexed with vector search</li>
+                <li><strong>Triage Agent</strong> — Classifies, prioritizes, and routes incoming requests</li>
+                <li><strong>Support Agent</strong> — Answers questions using RAG and creates tickets</li>
+                <li><strong>Escalation Agent</strong> — Detects frustration and hands off to humans</li>
+                <li><strong>QA Agent</strong> — Validates response quality before sending</li>
+                <li><strong>API Layer</strong> — FastAPI endpoints with webhook support</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Requirements & Architecture -->
+        <div class="section">
+            <h2>📐 Requirements &amp; Architecture</h2>
+            <p>Before writing code, let's define what our system needs to handle and how the components interact.</p>
+
+            <h3>Functional Requirements</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Requirement</th>
+                        <th>Description</th>
+                        <th>Priority</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Auto-classification</td>
+                        <td>Categorize tickets by type (billing, technical, general)</td>
+                        <td>P0</td>
+                    </tr>
+                    <tr>
+                        <td>Priority scoring</td>
+                        <td>Assign urgency (critical, high, medium, low)</td>
+                        <td>P0</td>
+                    </tr>
+                    <tr>
+                        <td>Knowledge retrieval</td>
+                        <td>Answer questions from product docs and FAQs</td>
+                        <td>P0</td>
+                    </tr>
+                    <tr>
+                        <td>Escalation detection</td>
+                        <td>Route frustrated customers to human agents</td>
+                        <td>P1</td>
+                    </tr>
+                    <tr>
+                        <td>Quality assurance</td>
+                        <td>Validate responses before delivery</td>
+                        <td>P1</td>
+                    </tr>
+                    <tr>
+                        <td>Ticket management</td>
+                        <td>Create, update, and resolve support tickets</td>
+                        <td>P0</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Architecture Flow</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Architecture</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>┌─────────────────────────────────────────────────────────────┐
+│                    Customer Input                             │
+└─────────────────────┬───────────────────────────────────────┘
+                      │
+                      ▼
+┌─────────────────────────────────────────────────────────────┐
+│              TRIAGE AGENT                                     │
+│  • Classify category (billing/technical/general)            │
+│  • Assign priority (critical/high/medium/low)               │
+│  • Route to appropriate handler                             │
+└──────┬──────────────────────┬───────────────────────────────┘
+       │                      │
+       ▼                      ▼
+┌──────────────┐    ┌──────────────────┐
+│ SUPPORT AGENT│    │ ESCALATION AGENT │
+│ • RAG lookup │    │ • Sentiment check│
+│ • FAQ answer │    │ • Human handoff  │
+│ • Create tkt │    │ • Priority boost │
+└──────┬───────┘    └──────────────────┘
+       │
+       ▼
+┌─────────────────────────────────────────────────────────────┐
+│              QA AGENT                                         │
+│  • Check accuracy   • Verify tone   • Validate completeness│
+└──────┬──────────────────────────────────────────────────────┘
+       │
+       ▼
+┌─────────────────────────────────────────────────────────────┐
+│              Response Delivered to Customer                   │
+└─────────────────────────────────────────────────────────────┘</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 3: Data Models -->
+        <div class="section">
+            <h2>📊 Step 1: Data Models</h2>
+            <p>We start by defining the core data structures. Using Pydantic ensures type safety and validation throughout the system.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic import BaseModel, Field
+from enum import Enum
+from datetime import datetime
+from typing import Optional
+import uuid
+
+
+class TicketCategory(str, Enum):
+    BILLING = "billing"
+    TECHNICAL = "technical"
+    GENERAL = "general"
+    ACCOUNT = "account"
+    FEATURE_REQUEST = "feature_request"
+
+
+class Priority(str, Enum):
+    CRITICAL = "critical"
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class TicketStatus(str, Enum):
+    OPEN = "open"
+    IN_PROGRESS = "in_progress"
+    WAITING_ON_CUSTOMER = "waiting_on_customer"
+    ESCALATED = "escalated"
+    RESOLVED = "resolved"
+    CLOSED = "closed"
+
+
+class Customer(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    name: str
+    email: str
+    plan: str = "free"  # free, pro, enterprise
+    lifetime_value: float = 0.0
+    previous_tickets: int = 0
+    sentiment_history: list[float] = Field(default_factory=list)
+
+
+class Ticket(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    customer_id: str
+    subject: str
+    body: str
+    category: Optional[TicketCategory] = None
+    priority: Optional[Priority] = None
+    status: TicketStatus = TicketStatus.OPEN
+    created_at: datetime = Field(default_factory=datetime.now)
+    updated_at: datetime = Field(default_factory=datetime.now)
+    assigned_agent: Optional[str] = None
+    resolution: Optional[str] = None
+    metadata: dict = Field(default_factory=dict)
+
+
+class Resolution(BaseModel):
+    ticket_id: str
+    response_text: str
+    confidence: float = Field(ge=0.0, le=1.0)
+    sources: list[str] = Field(default_factory=list)
+    requires_followup: bool = False
+    escalated: bool = False
+    qa_score: Optional[float] = None</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Design choice:</strong> We use string UUIDs for IDs instead of auto-incrementing integers. This makes the system distributed-friendly and avoids ID collision across microservices.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Knowledge Base -->
+        <div class="section">
+            <h2>📚 Step 2: Knowledge Base with RAG</h2>
+            <p>The knowledge base stores FAQs and product documentation, indexed for semantic search. When a customer asks a question, we retrieve the most relevant documents and use them to generate an accurate answer.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from openai import OpenAI
+import numpy as np
+from dataclasses import dataclass
+
+
+@dataclass
+class Document:
+    id: str
+    title: str
+    content: str
+    category: str
+    embedding: Optional[list[float]] = None
+
+
+class KnowledgeBase:
+    """RAG-powered knowledge base for customer support."""
+
+    def __init__(self, client: OpenAI):
+        self.client = client
+        self.documents: list[Document] = []
+        self.embeddings: np.ndarray = np.array([])
+
+    def add_documents(self, docs: list[Document]):
+        """Index documents by computing embeddings."""
+        texts = [f"{d.title}\n{d.content}" for d in docs]
+        response = self.client.embeddings.create(
+            model="text-embedding-3-small",
+            input=texts
+        )
+        for i, doc in enumerate(docs):
+            doc.embedding = response.data[i].embedding
+            self.documents.append(doc)
+
+        # Rebuild embedding matrix
+        self.embeddings = np.array(
+            [d.embedding for d in self.documents]
+        )
+
+    def search(self, query: str, top_k: int = 3) -> list[Document]:
+        """Semantic search over the knowledge base."""
+        response = self.client.embeddings.create(
+            model="text-embedding-3-small",
+            input=[query]
+        )
+        query_embedding = np.array(response.data[0].embedding)
+
+        # Cosine similarity
+        similarities = np.dot(self.embeddings, query_embedding) / (
+            np.linalg.norm(self.embeddings, axis=1)
+            * np.linalg.norm(query_embedding)
+        )
+
+        top_indices = np.argsort(similarities)[-top_k:][::-1]
+        return [self.documents[i] for i in top_indices]
+
+    def load_faqs(self):
+        """Load sample FAQ documents."""
+        faqs = [
+            Document(
+                id="faq-1",
+                title="How to reset my password",
+                content="Go to Settings > Account > Reset Password. "
+                        "Click the reset link sent to your email. "
+                        "New password must be 8+ chars with a number.",
+                category="account"
+            ),
+            Document(
+                id="faq-2",
+                title="Billing cycle and refunds",
+                content="Billing occurs on the 1st of each month. "
+                        "Refunds are processed within 5-7 business days. "
+                        "Contact support for prorated refunds on plan changes.",
+                category="billing"
+            ),
+            Document(
+                id="faq-3",
+                title="API rate limits",
+                content="Free plan: 100 req/min. Pro: 1000 req/min. "
+                        "Enterprise: custom limits. Rate limit headers: "
+                        "X-RateLimit-Remaining, X-RateLimit-Reset.",
+                category="technical"
+            ),
+            Document(
+                id="faq-4",
+                title="Integrations setup guide",
+                content="We support Slack, Teams, Jira, and GitHub. "
+                        "Navigate to Settings > Integrations > Add New. "
+                        "OAuth2 flow handles authentication automatically.",
+                category="technical"
+            ),
+        ]
+        self.add_documents(faqs)</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 5: Triage Agent -->
+        <div class="section">
+            <h2>🔀 Step 3: Triage Agent</h2>
+            <p>The Triage Agent is the first responder. It classifies incoming tickets by category, assigns a priority level, and routes them to the appropriate downstream agent. High-value enterprise customers get automatically boosted in priority.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import json
+
+
+class TriageAgent:
+    """Classifies, prioritizes, and routes support tickets."""
+
+    SYSTEM_PROMPT = """You are a support ticket triage agent.
+Analyze the ticket and return a JSON object with:
+- category: one of [billing, technical, general, account, feature_request]
+- priority: one of [critical, high, medium, low]
+- reasoning: brief explanation of your classification
+- route_to: one of [support_agent, escalation_agent]
+
+Priority guidelines:
+- critical: system down, data loss, security breach
+- high: service degraded, enterprise customer, payment failure
+- medium: feature broken, how-to question
+- low: feature request, general inquiry
+
+Route to escalation_agent if the customer sounds frustrated,
+angry, or mentions leaving/canceling."""
+
+    def __init__(self, client: OpenAI):
+        self.client = client
+
+    def triage(self, ticket: Ticket, customer: Customer) -> dict:
+        """Classify and route a support ticket."""
+        context = f"""Customer: {customer.name}
+Plan: {customer.plan}
+Lifetime Value: ${customer.lifetime_value:.2f}
+Previous Tickets: {customer.previous_tickets}
+
+Ticket Subject: {ticket.subject}
+Ticket Body: {ticket.body}"""
+
+        response = self.client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": context}
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.1
+        )
+
+        result = json.loads(response.choices[0].message.content)
+
+        # Enterprise customers get priority boost
+        if customer.plan == "enterprise" and result["priority"] == "medium":
+            result["priority"] = "high"
+            result["reasoning"] += " (boosted: enterprise customer)"
+
+        # Update ticket
+        ticket.category = TicketCategory(result["category"])
+        ticket.priority = Priority(result["priority"])
+        ticket.metadata["triage_reasoning"] = result["reasoning"]
+
+        return result</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚡</span>
+                <div class="callout-content">
+                    <strong>Performance tip:</strong> Use <code>gpt-4o-mini</code> for triage — it's fast, cheap, and accurate enough for classification. Reserve <code>gpt-4o</code> for the Support Agent where response quality matters more.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 6: Support Agent -->
+        <div class="section">
+            <h2>💬 Step 4: Support Agent</h2>
+            <p>The Support Agent is the workhorse. It retrieves relevant knowledge, generates a helpful response, and can create or update tickets. It uses RAG to ground its answers in actual product documentation.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class SupportAgent:
+    """Answers customer questions using RAG and manages tickets."""
+
+    SYSTEM_PROMPT = """You are a helpful customer support agent.
+Use the provided knowledge base context to answer accurately.
+Rules:
+1. Only answer based on the provided context
+2. If you don't know, say so honestly
+3. Be concise but thorough
+4. Include relevant links or next steps
+5. Maintain a friendly, professional tone
+
+Return JSON with:
+- response: your answer to the customer
+- confidence: 0.0-1.0 how confident you are
+- sources: list of document IDs you referenced
+- requires_followup: boolean if issue needs more info
+- suggested_actions: list of next steps"""
+
+    def __init__(self, client: OpenAI, knowledge_base: KnowledgeBase):
+        self.client = client
+        self.kb = knowledge_base
+
+    def handle(self, ticket: Ticket) -> Resolution:
+        """Generate a response using RAG."""
+        # Retrieve relevant documents
+        query = f"{ticket.subject} {ticket.body}"
+        relevant_docs = self.kb.search(query, top_k=3)
+
+        # Build context from retrieved documents
+        context = "\n\n".join([
+            f"[{doc.id}] {doc.title}\n{doc.content}"
+            for doc in relevant_docs
+        ])
+
+        messages = [
+            {"role": "system", "content": self.SYSTEM_PROMPT},
+            {"role": "user", "content": f"""
+Knowledge Base Context:
+{context}
+
+Customer Question:
+Subject: {ticket.subject}
+Body: {ticket.body}
+
+Generate a helpful response."""}
+        ]
+
+        response = self.client.chat.completions.create(
+            model="gpt-4o",
+            messages=messages,
+            response_format={"type": "json_object"},
+            temperature=0.3
+        )
+
+        result = json.loads(response.choices[0].message.content)
+
+        return Resolution(
+            ticket_id=ticket.id,
+            response_text=result["response"],
+            confidence=result["confidence"],
+            sources=result.get("sources", []),
+            requires_followup=result.get("requires_followup", False)
+        )</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 7: Escalation Agent -->
+        <div class="section">
+            <h2>🚨 Step 5: Escalation Agent</h2>
+            <p>The Escalation Agent monitors customer sentiment. If a customer is frustrated, angry, or threatening to churn, it triggers a human handoff. This is crucial for retention — catching an unhappy enterprise customer early can save millions in revenue.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class EscalationAgent:
+    """Detects frustration and escalates to human agents."""
+
+    SYSTEM_PROMPT = """You are a customer sentiment analyzer.
+Analyze the customer message for signs of frustration,
+anger, or churn risk.
+
+Return JSON with:
+- sentiment_score: -1.0 (very negative) to 1.0 (very positive)
+- frustration_level: none, mild, moderate, severe
+- churn_indicators: list of phrases suggesting they may leave
+- should_escalate: boolean
+- escalation_reason: why human intervention is needed
+- suggested_response: empathetic acknowledgment to send immediately"""
+
+    ESCALATION_THRESHOLD = -0.3
+
+    def __init__(self, client: OpenAI):
+        self.client = client
+
+    def analyze(self, ticket: Ticket, customer: Customer) -> dict:
+        """Analyze sentiment and decide whether to escalate."""
+        response = self.client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": f"""
+Customer: {customer.name} (Plan: {customer.plan})
+Previous tickets: {customer.previous_tickets}
+
+Message: {ticket.body}"""}
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.1
+        )
+
+        result = json.loads(response.choices[0].message.content)
+
+        # Auto-escalate high-value customers who are upset
+        if (customer.plan == "enterprise"
+            and result["sentiment_score"] < 0):
+            result["should_escalate"] = True
+            result["escalation_reason"] = (
+                f"Enterprise customer ({customer.name}) showing "
+                f"negative sentiment. LTV: ${customer.lifetime_value:,.0f}"
+            )
+
+        # Update ticket if escalation needed
+        if result["should_escalate"]:
+            ticket.status = TicketStatus.ESCALATED
+            ticket.priority = Priority.CRITICAL
+            ticket.metadata["escalation"] = result
+
+        return result</code></pre>
+            </div>
+
+            <div class="callout callout-danger">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content">
+                    <strong>Critical:</strong> Never let a frustrated enterprise customer receive only a bot response. The escalation agent should <em>always</em> err on the side of caution — false escalations cost time, but missed escalations cost accounts.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 8: Quality Assurance -->
+        <div class="section">
+            <h2>✅ Step 6: Quality Assurance Agent</h2>
+            <p>Before any AI-generated response reaches the customer, the QA Agent reviews it for accuracy, tone, completeness, and safety. Think of it as a guardrail layer specifically for support quality.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class QualityAssuranceAgent:
+    """Validates response quality before sending to customer."""
+
+    SYSTEM_PROMPT = """You are a QA reviewer for customer support responses.
+Evaluate the proposed response on these criteria:
+
+1. Accuracy (0-10): Is the information correct?
+2. Completeness (0-10): Does it fully address the question?
+3. Tone (0-10): Is it professional and empathetic?
+4. Clarity (0-10): Is it easy to understand?
+5. Safety (0-10): No PII leaks, no harmful content?
+
+Return JSON with:
+- scores: object with the 5 scores above
+- overall_score: weighted average (0-10)
+- pass: boolean (true if overall >= 7.0)
+- issues: list of problems found
+- suggested_improvements: list of improvements
+- revised_response: improved version if score < 7"""
+
+    PASS_THRESHOLD = 7.0
+
+    def __init__(self, client: OpenAI):
+        self.client = client
+
+    def review(self, ticket: Ticket, resolution: Resolution) -> dict:
+        """Review a proposed response for quality."""
+        response = self.client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": f"""
+Original Question:
+Subject: {ticket.subject}
+Body: {ticket.body}
+
+Proposed Response:
+{resolution.response_text}
+
+Sources Used: {resolution.sources}
+Confidence: {resolution.confidence}"""}
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.2
+        )
+
+        result = json.loads(response.choices[0].message.content)
+
+        # Update resolution with QA score
+        resolution.qa_score = result["overall_score"] / 10.0
+
+        # Use revised response if original didn't pass
+        if not result["pass"] and "revised_response" in result:
+            resolution.response_text = result["revised_response"]
+            resolution.metadata = {"qa_revised": True}
+
+        return result</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Cost optimization:</strong> In production, only run the full QA check on responses with confidence &lt; 0.8. High-confidence answers from well-known FAQ topics can skip QA to reduce latency and cost.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 9: Integration -->
+        <div class="section">
+            <h2>🔌 Step 7: FastAPI Integration</h2>
+            <p>Now we wire everything together into a FastAPI application with REST endpoints and webhook support for external integrations (Slack, email, ticketing systems).</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from fastapi import FastAPI, HTTPException, BackgroundTasks
+from pydantic import BaseModel as APIModel
+import logging
+
+app = FastAPI(title="AI Customer Support", version="1.0.0")
+logger = logging.getLogger(__name__)
+
+# Initialize agents
+client = OpenAI()
+knowledge_base = KnowledgeBase(client)
+knowledge_base.load_faqs()
+
+triage_agent = TriageAgent(client)
+support_agent = SupportAgent(client, knowledge_base)
+escalation_agent = EscalationAgent(client)
+qa_agent = QualityAssuranceAgent(client)
+
+
+class SupportRequest(APIModel):
+    customer_name: str
+    customer_email: str
+    subject: str
+    body: str
+    customer_plan: str = "free"
+
+
+class SupportResponse(APIModel):
+    ticket_id: str
+    response: str
+    category: str
+    priority: str
+    escalated: bool
+    confidence: float
+
+
+@app.post("/support", response_model=SupportResponse)
+async def handle_support_request(
+    request: SupportRequest,
+    background_tasks: BackgroundTasks
+):
+    """Main endpoint: receive and process a support request."""
+
+    # Create customer and ticket
+    customer = Customer(
+        name=request.customer_name,
+        email=request.customer_email,
+        plan=request.customer_plan
+    )
+    ticket = Ticket(
+        customer_id=customer.id,
+        subject=request.subject,
+        body=request.body
+    )
+
+    logger.info(f"New ticket: {ticket.id} from {customer.name}")
+
+    # Step 1: Triage
+    triage_result = triage_agent.triage(ticket, customer)
+    logger.info(
+        f"Triage: {triage_result['category']} / "
+        f"{triage_result['priority']} -> {triage_result['route_to']}"
+    )
+
+    # Step 2: Check for escalation
+    if triage_result["route_to"] == "escalation_agent":
+        esc_result = escalation_agent.analyze(ticket, customer)
+        if esc_result["should_escalate"]:
+            # Send webhook notification for human agent
+            background_tasks.add_task(
+                notify_escalation, ticket, customer, esc_result
+            )
+            return SupportResponse(
+                ticket_id=ticket.id,
+                response=esc_result["suggested_response"],
+                category=ticket.category.value,
+                priority="critical",
+                escalated=True,
+                confidence=0.0
+            )
+
+    # Step 3: Generate response
+    resolution = support_agent.handle(ticket)
+
+    # Step 4: Quality check
+    qa_result = qa_agent.review(ticket, resolution)
+    logger.info(f"QA score: {qa_result['overall_score']}/10")
+
+    # Step 5: Send webhook in background
+    background_tasks.add_task(
+        send_webhook, ticket, resolution
+    )
+
+    return SupportResponse(
+        ticket_id=ticket.id,
+        response=resolution.response_text,
+        category=ticket.category.value,
+        priority=ticket.priority.value,
+        escalated=False,
+        confidence=resolution.confidence
+    )
+
+
+async def notify_escalation(ticket, customer, esc_result):
+    """Send escalation notification via webhook."""
+    import httpx
+    webhook_url = "https://hooks.slack.example.com/escalation"
+    async with httpx.AsyncClient() as http_client:
+        await http_client.post(webhook_url, json={
+            "ticket_id": ticket.id,
+            "customer": customer.name,
+            "plan": customer.plan,
+            "reason": esc_result["escalation_reason"],
+            "sentiment": esc_result["sentiment_score"]
+        })
+
+
+async def send_webhook(ticket, resolution):
+    """Send resolution notification via webhook."""
+    import httpx
+    webhook_url = "https://hooks.slack.example.com/resolved"
+    async with httpx.AsyncClient() as http_client:
+        await http_client.post(webhook_url, json={
+            "ticket_id": ticket.id,
+            "category": ticket.category.value,
+            "response_preview": resolution.response_text[:200]
+        })</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 10: Testing & Evaluation -->
+        <div class="section">
+            <h2>🧪 Testing &amp; Evaluation</h2>
+            <p>A capstone project isn't complete without tests. We evaluate both individual agents and the end-to-end pipeline with realistic scenarios.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import pytest
+from unittest.mock import patch, MagicMock
+
+
+# Test data: realistic support scenarios
+TEST_SCENARIOS = [
+    {
+        "name": "Simple billing question",
+        "subject": "When am I billed?",
+        "body": "Hi, I just signed up for the Pro plan. "
+                "When does my billing cycle start?",
+        "expected_category": "billing",
+        "expected_priority": "low",
+        "expected_escalation": False,
+    },
+    {
+        "name": "Frustrated enterprise customer",
+        "subject": "THIS IS UNACCEPTABLE",
+        "body": "Your API has been down for 3 hours!! "
+                "We're losing thousands of dollars. "
+                "If this isn't fixed NOW we're switching to a competitor.",
+        "expected_category": "technical",
+        "expected_priority": "critical",
+        "expected_escalation": True,
+    },
+    {
+        "name": "Technical how-to",
+        "subject": "How to set up Slack integration?",
+        "body": "I want to connect my workspace to Slack. "
+                "Where do I find the integration settings?",
+        "expected_category": "technical",
+        "expected_priority": "medium",
+        "expected_escalation": False,
+    },
+]
+
+
+class TestTriageAgent:
+    """Test triage classification accuracy."""
+
+    def test_billing_classification(self, triage_agent):
+        ticket = Ticket(
+            customer_id="test",
+            subject="Refund request",
+            body="I was charged twice this month."
+        )
+        customer = Customer(name="Test User", email="t@example.com")
+        result = triage_agent.triage(ticket, customer)
+        assert result["category"] == "billing"
+
+    def test_enterprise_priority_boost(self, triage_agent):
+        ticket = Ticket(
+            customer_id="test",
+            subject="Minor bug",
+            body="Button color is slightly off."
+        )
+        customer = Customer(
+            name="Big Corp",
+            email="admin@example.com",
+            plan="enterprise",
+            lifetime_value=500000
+        )
+        result = triage_agent.triage(ticket, customer)
+        assert result["priority"] in ["high", "critical"]
+
+
+class TestEndToEnd:
+    """Integration tests for the full pipeline."""
+
+    @pytest.mark.asyncio
+    async def test_happy_path(self, client):
+        """Test a simple question gets answered."""
+        response = await client.post("/support", json={
+            "customer_name": "Alice",
+            "customer_email": "alice@example.com",
+            "subject": "Password reset",
+            "body": "How do I reset my password?",
+            "customer_plan": "pro"
+        })
+        assert response.status_code == 200
+        data = response.json()
+        assert data["escalated"] is False
+        assert data["confidence"] > 0.5
+        assert "password" in data["response"].lower()
+
+    @pytest.mark.asyncio
+    async def test_escalation_path(self, client):
+        """Test angry customer gets escalated."""
+        response = await client.post("/support", json={
+            "customer_name": "Bob Enterprise",
+            "customer_email": "bob@example.com",
+            "subject": "CANCEL MY ACCOUNT",
+            "body": "I'm done. Your service is terrible. Cancel now.",
+            "customer_plan": "enterprise"
+        })
+        assert response.status_code == 200
+        data = response.json()
+        assert data["escalated"] is True
+        assert data["priority"] == "critical"</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 11: Deployment Considerations -->
+        <div class="section">
+            <h2>🚀 Deployment Considerations</h2>
+            <p>Moving from local development to production requires attention to reliability, scalability, and observability.</p>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">📌</span>
+                <div class="callout-content">
+                    <strong>Production Checklist:</strong>
+                    <ul style="margin-top: 0.5rem; padding-left: 1.2rem;">
+                        <li><strong>Rate limiting</strong> — Protect OpenAI API budget with per-customer rate limits</li>
+                        <li><strong>Caching</strong> — Cache embeddings and frequent FAQ answers (Redis)</li>
+                        <li><strong>Async processing</strong> — Use Celery/RQ for long-running agent calls</li>
+                        <li><strong>Monitoring</strong> — Track latency, token usage, QA scores, escalation rates</li>
+                        <li><strong>Fallback</strong> — If any agent fails, gracefully degrade to "human will respond soon"</li>
+                        <li><strong>Secrets management</strong> — API keys in vault, never in code</li>
+                        <li><strong>Database</strong> — PostgreSQL for tickets, Pinecone/Qdrant for vectors</li>
+                        <li><strong>CI/CD</strong> — Run eval suite on every PR; block merge if accuracy drops</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚡</span>
+                <div class="callout-content">
+                    <strong>Cost estimate:</strong> At 1,000 tickets/day, expect ~$15-30/day in API costs (triage + support + QA). Enterprise deployments should negotiate volume pricing with OpenAI.
+                </div>
+            </div>
+
+            <h3>Scaling Strategy</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Scale</th>
+                        <th>Architecture</th>
+                        <th>Estimated Cost</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>0–100 tickets/day</td>
+                        <td>Single FastAPI instance, SQLite</td>
+                        <td>$2–5/day</td>
+                    </tr>
+                    <tr>
+                        <td>100–1,000 tickets/day</td>
+                        <td>Load-balanced FastAPI, PostgreSQL, Redis cache</td>
+                        <td>$15–30/day</td>
+                    </tr>
+                    <tr>
+                        <td>1,000–10,000 tickets/day</td>
+                        <td>Kubernetes, async workers, Pinecone, dedicated embedding cache</td>
+                        <td>$100–300/day</td>
+                    </tr>
+                    <tr>
+                        <td>10,000+ tickets/day</td>
+                        <td>Multi-region, fine-tuned models, hybrid (AI + human) routing</td>
+                        <td>Custom pricing</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Section 12: Key Takeaways -->
+        <div class="section">
+            <h2>🎯 Key Takeaways</h2>
+            <p>This capstone demonstrated how to combine multiple AI agents into a cohesive production system. Here are the core lessons:</p>
+
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🏗️ Multi-Agent Architecture</h4>
+                    <p>Specialized agents outperform monolithic ones</p>
+                    <div class="card-detail">
+                        Each agent has a focused responsibility: triage classifies, support answers, escalation monitors sentiment, and QA validates. This separation makes the system easier to debug, test, and improve independently. A monolithic "do everything" agent would be slower, harder to evaluate, and more prone to errors.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>📚 RAG Grounds Answers</h4>
+                    <p>Knowledge retrieval prevents hallucination</p>
+                    <div class="card-detail">
+                        By retrieving relevant documents before generating a response, the Support Agent's answers are grounded in actual product documentation. This dramatically reduces hallucination and lets you update knowledge without retraining. Always cite sources so customers (and QA) can verify accuracy.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🚨 Escalation Saves Revenue</h4>
+                    <p>Detecting frustration early prevents churn</p>
+                    <div class="card-detail">
+                        The escalation agent acts as an insurance policy. A single saved enterprise customer can justify the entire system's cost. Key signals: ALL CAPS, threatening language, mention of competitors, repeated contact. Always err on the side of escalating — a false positive costs 5 minutes of human time; a missed escalation costs the account.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>✅ QA as a Safety Net</h4>
+                    <p>Never send unreviewed AI responses to customers</p>
+                    <div class="card-detail">
+                        The QA agent catches errors that would damage trust: wrong information, inappropriate tone, missing context. In production, log every QA failure for continuous improvement. Over time, your QA pass rate becomes your primary quality metric — target 95%+ for production readiness.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <nav class="nav-footer">
+            <a href="../day-49/day-49-teaching.html">← Day 49: Guardrails</a>
+            <a href="../day-51/day-51-teaching.html">Day 51: Capstone 2 →</a>
+        </nav>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course © 2025 | Day 50 of 60 — Capstone 1: AI Customer Support System</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+    </script>
+</body>
+</html>

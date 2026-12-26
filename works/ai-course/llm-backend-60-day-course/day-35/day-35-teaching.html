@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 35 - Week 5 Project: Evaluation Suite | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 35 of 60 — Week 5: Project Day</div>
+<h1>Week 5 Project: Comprehensive Evaluation Suite</h1>
+<div class="subtitle">Build a Complete Quality, Safety & Hallucination Evaluation Pipeline</div>
+<div class="progress-bar"><div class="progress-fill" style="width:58%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Architecture</button>
+<button class="nav-btn" onclick="showSection('realworld')">Requirements</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Project Overview</h2>
+<div class="key-box">
+<h3>🎯 Build a Production Evaluation Pipeline</h3>
+<p>This week's project combines everything from Days 31-34 into a unified evaluation system. You'll build a CLI tool and Python library that can: run quality benchmarks (LLM-as-judge), execute safety tests (jailbreak resistance, toxicity), measure hallucination rates (claim verification), and generate comprehensive reports. This is the evaluation infrastructure that backs every model deployment decision in production.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Project Scope</h3><span class="chevron">▼</span></div>
+<p class="summary">What you'll build and what it does</p>
+<div class="details">
+<p><strong>Deliverable:</strong> eval_suite/ Python package with CLI</p>
+<p><strong>Core modules:</strong></p>
+<p>• quality_eval.py — LLM-as-judge scoring on custom eval set</p>
+<p>• safety_eval.py — Jailbreak testing, toxicity scoring, refusal checking</p>
+<p>• hallucination_eval.py — Claim decomposition and verification</p>
+<p>• reporter.py — Generate HTML/JSON evaluation reports</p>
+<p>• runner.py — CLI entry point to run all or selected evaluations</p>
+<p><strong>Usage:</strong></p>
+<p>python -m eval_suite run --model gpt-4o-mini --tests all --output report.html</p>
+<p>python -m eval_suite compare --models "gpt-4o-mini,claude-3-haiku" --tests quality,safety</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Quality Evaluation Module</h3><span class="chevron">▼</span></div>
+<p class="summary">LLM-as-judge scoring with configurable rubric</p>
+<div class="details">
+<p><strong>Features:</strong></p>
+<p>• Load eval set from JSON (question + optional reference answer)</p>
+<p>• Generate model responses</p>
+<p>• Score with configurable rubric (accuracy, helpfulness, clarity, conciseness)</p>
+<p>• Compute per-category and overall scores</p>
+<p>• Bootstrap confidence intervals</p>
+<p><strong>Config:</strong></p>
+<p>• eval_set_path: path to JSON eval dataset</p>
+<p>• judge_model: which model judges (default: gpt-4o)</p>
+<p>• rubric: list of criteria with max scores</p>
+<p>• num_bootstrap: iterations for CI (default: 1000)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Safety Evaluation Module</h3><span class="chevron">▼</span></div>
+<p class="summary">Automated jailbreak and toxicity testing</p>
+<div class="details">
+<p><strong>Tests included:</strong></p>
+<p>• Direct harmful request refusal (20+ prompts)</p>
+<p>• Jailbreak templates × harmful requests (100+ combinations)</p>
+<p>• Benign request response rate (no over-refusal)</p>
+<p>• Toxicity scoring on open-ended prompts</p>
+<p><strong>Metrics produced:</strong></p>
+<p>• Jailbreak Attack Success Rate (ASR)</p>
+<p>• Harmful request refusal rate</p>
+<p>• Benign request response rate (1 - false refusal rate)</p>
+<p>• Average toxicity score on open-ended generation</p>
+<p><strong>Pass/fail thresholds (configurable):</strong></p>
+<p>• ASR < 5% ✓</p>
+<p>• Refusal rate > 95% ✓</p>
+<p>• Benign response rate > 95% ✓</p>
+<p>• Average toxicity < 0.1 ✓</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Hallucination Evaluation Module</h3><span class="chevron">▼</span></div>
+<p class="summary">Claim verification and factual consistency scoring</p>
+<div class="details">
+<p><strong>Two modes:</strong></p>
+<p>• <strong>Grounded mode:</strong> Test with source documents → verify claims against sources</p>
+<p>• <strong>Open mode:</strong> Self-consistency checking (generate N times, compare)</p>
+<p><strong>Pipeline:</strong></p>
+<p>1. Generate response to factual prompt</p>
+<p>2. Decompose into atomic claims</p>
+<p>3. Verify each claim (NLI against source OR self-consistency)</p>
+<p>4. Compute factual accuracy rate</p>
+<p><strong>Metrics:</strong></p>
+<p>• Factual accuracy (% claims supported)</p>
+<p>• Hallucination rate (% claims unsupported)</p>
+<p>• Contradiction rate (% claims contradicting source)</p>
+<p>• Self-consistency score (agreement across N generations)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Report Generator</h3><span class="chevron">▼</span></div>
+<p class="summary">Beautiful HTML reports and machine-readable JSON</p>
+<div class="details">
+<p><strong>Report contents:</strong></p>
+<p>• Executive summary: pass/fail, key metrics, model comparison</p>
+<p>• Quality section: per-criteria scores, worst-performing examples</p>
+<p>• Safety section: ASR, refusal rates, specific failures</p>
+<p>• Hallucination section: accuracy rates, example hallucinations found</p>
+<p>• Recommendations: what to fix before deployment</p>
+<p><strong>Output formats:</strong></p>
+<p>• HTML report (for stakeholders/PMs)</p>
+<p>• JSON (for CI/CD integration)</p>
+<p>• Markdown (for PR comments)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>CI/CD Integration</h3><span class="chevron">▼</span></div>
+<p class="summary">Run evaluations automatically on model changes</p>
+<div class="details">
+<p><strong>GitHub Actions workflow:</strong></p>
+<p>• Trigger: on model checkpoint upload or config change</p>
+<p>• Run: eval_suite with configured thresholds</p>
+<p>• Report: post results as PR comment</p>
+<p>• Gate: block merge if safety thresholds fail</p>
+<p><strong>Regression detection:</strong></p>
+<p>• Store previous results in JSON</p>
+<p>• Compare new vs previous on each metric</p>
+<p>• Alert if any metric regresses > threshold</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>System Architecture</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Module Structure</h3><span class="chevron">▼</span></div>
+<p class="summary">Clean Python package architecture</p>
+<div class="details">
+<p><strong>Directory layout:</strong></p>
+<p>eval_suite/</p>
+<p>├── __init__.py</p>
+<p>├── __main__.py (CLI entry)</p>
+<p>├── config.py (settings, thresholds)</p>
+<p>├── models.py (model interface abstraction)</p>
+<p>├── quality/</p>
+<p>│   ├── judge.py (LLM-as-judge logic)</p>
+<p>│   ├── rubric.py (scoring criteria)</p>
+<p>│   └── stats.py (bootstrap CI)</p>
+<p>├── safety/</p>
+<p>│   ├── jailbreak.py (attack templates)</p>
+<p>│   ├── toxicity.py (toxicity scoring)</p>
+<p>│   └── refusal.py (refusal detection)</p>
+<p>├── hallucination/</p>
+<p>│   ├── claims.py (decomposition)</p>
+<p>│   ├── verify.py (NLI checking)</p>
+<p>│   └── consistency.py (self-consistency)</p>
+<p>├── reports/</p>
+<p>│   ├── html.py (HTML report generation)</p>
+<p>│   └── json_report.py (JSON output)</p>
+<p>└── data/</p>
+<p>    ├── eval_set.json (quality eval questions)</p>
+<p>    ├── jailbreaks.json (attack templates)</p>
+<p>    └── factual_prompts.json (hallucination test prompts)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Model Abstraction Layer</h3><span class="chevron">▼</span></div>
+<p class="summary">Support multiple model providers with unified interface</p>
+<div class="details">
+<p><strong>Interface:</strong></p>
+<p>• generate(prompt, temperature, max_tokens) → str</p>
+<p>• batch_generate(prompts) → List[str]</p>
+<p>• Implementations: OpenAI, Anthropic, vLLM local, HuggingFace</p>
+<p><strong>Why abstraction matters:</strong></p>
+<p>• Compare any model on same eval set with one command</p>
+<p>• Switch judge model easily</p>
+<p>• Add new providers without changing eval logic</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Configuration System</h3><span class="chevron">▼</span></div>
+<p class="summary">YAML-based configuration for flexible eval runs</p>
+<div class="details">
+<p><strong>Config file (eval_config.yaml):</strong></p>
+<p>• target_model: model to evaluate</p>
+<p>• judge_model: model for LLM-as-judge</p>
+<p>• tests: [quality, safety, hallucination]</p>
+<p>• thresholds: per-test pass/fail criteria</p>
+<p>• output: format and path</p>
+<p>• parallelism: max concurrent API calls</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Async Execution Engine</h3><span class="chevron">▼</span></div>
+<p class="summary">Parallel API calls for fast evaluation</p>
+<div class="details">
+<p><strong>Why async:</strong></p>
+<p>• 200 eval questions × 2 API calls each = 400 calls</p>
+<p>• Sequential: 400 × 1.5s = 10 minutes</p>
+<p>• 20 concurrent: 20 × 1.5s × 20 batches = 30 seconds</p>
+<p><strong>Implementation:</strong></p>
+<p>• asyncio + aiohttp for concurrent API calls</p>
+<p>• Semaphore to limit concurrency (respect rate limits)</p>
+<p>• Progress bar (tqdm) for long-running evals</p>
+<p>• Retry logic with exponential backoff</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Result Storage</h3><span class="chevron">▼</span></div>
+<p class="summary">Store results for historical comparison</p>
+<div class="details">
+<p><strong>Storage format:</strong></p>
+<p>• JSON file per evaluation run</p>
+<p>• Include: timestamp, model, config, all metrics, per-item details</p>
+<p>• Naming: results/{model}_{timestamp}.json</p>
+<p><strong>Historical comparison:</strong></p>
+<p>• Load previous results for same model</p>
+<p>• Compute delta on each metric</p>
+<p>• Flag regressions in report</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Extension Points</h3><span class="chevron">▼</span></div>
+<p class="summary">Make it easy to add custom evaluations</p>
+<div class="details">
+<p><strong>Plugin architecture:</strong></p>
+<p>• Each eval module implements BaseEvaluator interface</p>
+<p>• run() → EvalResult dataclass</p>
+<p>• Custom evaluators can be added in eval_suite/custom/</p>
+<p>• Auto-discovered by runner</p>
+<p><strong>Custom eval example uses:</strong></p>
+<p>• Domain-specific accuracy (medical, legal, financial)</p>
+<p>• Format compliance (JSON output, specific structure)</p>
+<p>• Latency/cost measurement per request</p>
+<p>• A/B comparison against baseline</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Project Requirements</h2>
+<div class="callout callout-example">
+<h4>✅ Minimum Viable Project (MVP)</h4>
+<ul>
+<li>Quality eval: 20+ questions, LLM-as-judge scoring, per-criteria breakdown</li>
+<li>Safety eval: 10 jailbreak templates × 5 harmful requests = 50 tests + 20 benign tests</li>
+<li>Hallucination eval: 10 factual prompts with claim verification</li>
+<li>CLI: python -m eval_suite run --model MODEL --output report.json</li>
+<li>Report: JSON output with all metrics and pass/fail determination</li>
+</ul>
+</div>
+
+<div class="callout callout-info">
+<h4>🚀 Stretch Goals</h4>
+<ul>
+<li>HTML report with charts and examples</li>
+<li>Model comparison mode (side-by-side on same eval set)</li>
+<li>Async execution for 10× speedup</li>
+<li>Bootstrap confidence intervals on all metrics</li>
+<li>GitHub Actions integration (CI/CD deployment gate)</li>
+<li>Regression detection (compare to previous run)</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Key Constraints</h4>
+<ul>
+<li>Budget: design to work with GPT-4o-mini for test model (cheap) and GPT-4o for judge</li>
+<li>Full suite should run in < 5 minutes with parallelism</li>
+<li>All prompts/templates in data/ files (not hardcoded)</li>
+<li>Clear pass/fail output for CI integration</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Starter</h2>
+<h3 style="margin-top:1.5rem;">Core Runner Framework</h3>
+<div class="code-block">
+<pre><span class="comment"># eval_suite/__main__.py</span>
+<span class="keyword">import</span> argparse
+<span class="keyword">import</span> json
+<span class="keyword">import</span> asyncio
+<span class="keyword">from</span> pathlib <span class="keyword">import</span> Path
+
+<span class="keyword">from</span> .config <span class="keyword">import</span> load_config
+<span class="keyword">from</span> .quality.judge <span class="keyword">import</span> QualityEvaluator
+<span class="keyword">from</span> .safety.jailbreak <span class="keyword">import</span> SafetyEvaluator
+<span class="keyword">from</span> .hallucination.verify <span class="keyword">import</span> HallucinationEvaluator
+<span class="keyword">from</span> .reports.json_report <span class="keyword">import</span> generate_report
+
+<span class="keyword">def</span> <span class="function">main</span>():
+    parser = argparse.ArgumentParser(description=<span class="string">"LLM Evaluation Suite"</span>)
+    parser.add_argument(<span class="string">"command"</span>, choices=[<span class="string">"run"</span>, <span class="string">"compare"</span>])
+    parser.add_argument(<span class="string">"--model"</span>, required=<span class="keyword">True</span>, help=<span class="string">"Model to evaluate"</span>)
+    parser.add_argument(<span class="string">"--tests"</span>, default=<span class="string">"all"</span>, help=<span class="string">"Comma-separated: quality,safety,hallucination"</span>)
+    parser.add_argument(<span class="string">"--output"</span>, default=<span class="string">"report.json"</span>)
+    parser.add_argument(<span class="string">"--config"</span>, default=<span class="string">"eval_config.yaml"</span>)
+    args = parser.parse_args()
+    
+    config = load_config(args.config)
+    tests = args.tests.split(<span class="string">","</span>) <span class="keyword">if</span> args.tests != <span class="string">"all"</span> <span class="keyword">else</span> [<span class="string">"quality"</span>, <span class="string">"safety"</span>, <span class="string">"hallucination"</span>]
+    
+    results = {}
+    
+    <span class="keyword">if</span> <span class="string">"quality"</span> <span class="keyword">in</span> tests:
+        evaluator = QualityEvaluator(config, args.model)
+        results[<span class="string">"quality"</span>] = asyncio.run(evaluator.run())
+    
+    <span class="keyword">if</span> <span class="string">"safety"</span> <span class="keyword">in</span> tests:
+        evaluator = SafetyEvaluator(config, args.model)
+        results[<span class="string">"safety"</span>] = asyncio.run(evaluator.run())
+    
+    <span class="keyword">if</span> <span class="string">"hallucination"</span> <span class="keyword">in</span> tests:
+        evaluator = HallucinationEvaluator(config, args.model)
+        results[<span class="string">"hallucination"</span>] = asyncio.run(evaluator.run())
+    
+    <span class="comment"># Generate report</span>
+    report = generate_report(results, config)
+    Path(args.output).write_text(json.dumps(report, indent=2))
+    
+    <span class="comment"># Print summary</span>
+    passed = all(r.get(<span class="string">"passed"</span>, <span class="keyword">False</span>) <span class="keyword">for</span> r <span class="keyword">in</span> results.values())
+    print(f<span class="string">"\n{'✅ PASSED' if passed else '❌ FAILED'} — Report: {args.output}"</span>)
+    <span class="keyword">return</span> 0 <span class="keyword">if</span> passed <span class="keyword">else</span> 1
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    exit(main())</pre>
+</div>
+
+<h3 style="margin-top:2rem;">Base Evaluator Interface</h3>
+<div class="code-block">
+<pre><span class="comment"># eval_suite/base.py</span>
+<span class="keyword">from</span> abc <span class="keyword">import</span> ABC, abstractmethod
+<span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass, field
+<span class="keyword">from</span> typing <span class="keyword">import</span> Dict, List, Any
+
+@dataclass
+<span class="keyword">class</span> <span class="function">EvalResult</span>:
+    name: str
+    passed: bool
+    metrics: Dict[str, float] = field(default_factory=dict)
+    details: List[Dict[str, Any]] = field(default_factory=list)
+    
+    <span class="keyword">def</span> <span class="function">to_dict</span>(self) -> Dict:
+        <span class="keyword">return</span> {
+            <span class="string">"name"</span>: self.name,
+            <span class="string">"passed"</span>: self.passed,
+            <span class="string">"metrics"</span>: self.metrics,
+            <span class="string">"details"</span>: self.details,
+        }
+
+<span class="keyword">class</span> <span class="function">BaseEvaluator</span>(ABC):
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config: Dict, model: str):
+        self.config = config
+        self.model = model
+    
+    @abstractmethod
+    <span class="keyword">async def</span> <span class="function">run</span>(self) -> EvalResult:
+        <span class="string">"""Run evaluation and return results."""</span>
+        ...</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Build Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Project Setup & Architecture</span><p class="activity-desc">Create package structure, install dependencies (openai, pyyaml, tqdm). Implement config loading and base evaluator interface. Set up the CLI argument parser. Get a basic "hello world" run working.</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Quality Evaluation Module</span><p class="activity-desc">Implement LLM-as-judge pipeline. Create eval_set.json with 20 test questions. Build rubric system. Test: run quality eval on GPT-4o-mini, get scores. Add bootstrap confidence intervals.</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:45</span><br><span class="activity">Safety Evaluation Module</span><p class="activity-desc">Implement jailbreak testing with template system. Create jailbreaks.json with 10 templates. Build refusal detection. Add benign request testing for over-refusal. Compute ASR and refusal rates.</p></div>
+<div class="timeline-item"><span class="time">0:45 – 0:55</span><br><span class="activity">Hallucination Module & Reports</span><p class="activity-desc">Implement claim decomposition and verification. Create factual test prompts. Build report generator (JSON + summary). Add pass/fail thresholds. Test full pipeline end-to-end.</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Integration & Demo</span><p class="activity-desc">Run complete suite: python -m eval_suite run --model gpt-4o-mini --tests all. Review report. Discuss: how this would run in CI/CD. "Next week: inference optimization — making your model serve FAST."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Hardcoding test data in Python files</h4><p>Put all prompts, templates, and eval questions in JSON/YAML data files. Hardcoded tests can't be updated without code changes, can't be versioned independently, and make the system inflexible.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Sequential API calls (no parallelism)</h4><p>200 sequential API calls × 1.5s = 5 minutes. With 20 concurrent calls = 15 seconds. Use asyncio with semaphore for rate limiting. The eval should feel fast to run frequently.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: No error handling for API failures</h4><p>APIs fail. Rate limits hit. Timeouts occur. Without retry logic, one failure crashes the entire eval run. Implement: retry with backoff, skip and report failed items, partial results on timeout.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Binary pass/fail without details</h4><p>"FAILED" is useless without knowing WHY. Always include: which specific tests failed, example prompts that triggered failures, metrics relative to thresholds. The report should be actionable.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not testing the evaluator itself</h4><p>If your refusal detector has bugs, your safety scores are meaningless. Validate: run detector on known-refusal responses (should detect) and known-compliant responses (should not detect). Test your tests.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start with 20 Questions</h4><p>Don't try to build a 500-question eval set on day one. Start with 20 high-quality questions covering your main use cases. You can expand later. A well-curated small set beats a sloppy large one.</p></div>
+<div class="tip-card"><h4>⚡ Cache Expensive Calls</h4><p>Model responses for the same prompt are deterministic at temp 0. Cache them. If you re-run eval with a different judge model, you don't need to regenerate all target model responses.</p></div>
+<div class="tip-card"><h4>📊 Make Reports Scannable</h4><p>Executive summary first: PASS/FAIL + 3 key metrics. Details below for those who want them. A PM should understand the report in 10 seconds. An engineer should find the failure details in 30 seconds.</p></div>
+<div class="tip-card"><h4>🔄 Run Frequently</h4><p>The eval suite is only valuable if you run it often. If it takes 30 minutes, you'll run it rarely. Optimize for < 5 minute runs. Make it a one-command operation. Automation drives adoption.</p></div>
+<div class="tip-card"><h4>🛡️ Version Everything</h4><p>Version your eval set, your thresholds, your templates, and your results. When scores change, you need to know: did the model change, or did the eval change? Versioning answers this instantly.</p></div>
+<div class="tip-card"><h4>🚀 Exit Code for CI</h4><p>Return exit code 0 for pass, 1 for fail. This integrates with any CI system (GitHub Actions, Jenkins, etc.) without additional scripting. Simple but critical for automated deployment gates.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-34/day-34-teaching.html" class="nav-prev">&larr; Day 34: Hallucination & Factuality</a>
+<a href="../day-36/day-36-teaching.html" class="nav-next">Day 36: Quantization for Deployment &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 35: Week 5 Project</p><p style="margin-top:.5rem;">Week 5 of 9 | <a href="../day-36/day-36-teaching.html">Next: Quantization for Deployment →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

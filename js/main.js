@@ -290,7 +290,7 @@ track.addEventListener('focusin', (e) => {
 /* -------------------------------- one reading system: ribbon, rail, folio */
 const ribbon = $('[data-ribbon]');
 const folio = $('[data-folio]');
-const chapters = ['prologue', 'chapter-1', 'lab', 'process', 'next-page'].map((id) => document.getElementById(id));
+const chapters = ['prologue', 'chapter-1', 'lab', 'library', 'process', 'next-page'].map((id) => document.getElementById(id)).filter(Boolean);
 const navLinks = $$('[data-nav]');
 const railLinks = $$('[data-rail]');
 const toned = $$('[data-tone]');

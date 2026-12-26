@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 42 - Week 6 Project: Inference Server | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 42 of 60 — Week 6 Project</div>
+<h1>Build a Production Inference Server</h1>
+<div class="subtitle">Deploy, Benchmark, Optimize & Monitor a Real LLM Endpoint</div>
+<div class="progress-bar"><div class="progress-fill" style="width:70%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Project Overview</h2>
+<div class="key-box">
+<h3>🎯 Week 6 Project: Production Inference Server</h3>
+<p>Apply everything from this week: deploy a quantized LLM with vLLM, configure for optimal throughput/latency, benchmark under load, set up monitoring, and document performance characteristics. Deliverable: a production-ready inference endpoint with benchmarks proving it meets SLA targets.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Project Requirements</h3><span class="chevron">▼</span></div>
+<p class="summary">What you'll build and deliver</p>
+<div class="details">
+<p><strong>Core deliverables:</strong></p>
+<p>• Deployed LLM inference endpoint (vLLM or TGI)</p>
+<p>• Quantized model (INT4 or INT8) serving efficiently</p>
+<p>• OpenAI-compatible API with streaming support</p>
+<p>• Benchmarks: throughput, TTFT, ITL at various concurrency levels</p>
+<p>• Monitoring dashboard (Prometheus + Grafana or equivalent)</p>
+<p>• Configuration documentation explaining all choices</p>
+<p><strong>SLA targets to meet:</strong></p>
+<p>• TTFT p95 < 1 second at 10 concurrent requests</p>
+<p>• ITL p95 < 80ms at 10 concurrent requests</p>
+<p>• Throughput > 500 tokens/sec sustained</p>
+<p>• Zero failed requests under normal load (< max batch)</p>
+<p>• Graceful degradation: 429 response when overloaded (not crash)</p>
+<p><strong>Stretch goals:</strong></p>
+<p>• Prefix caching enabled and benchmarked</p>
+<p>• Multiple quantization levels compared</p>
+<p>• Load testing with realistic traffic patterns</p>
+<p>• Autoscaling configuration (Kubernetes HPA)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Architecture Design</h3><span class="chevron">▼</span></div>
+<p class="summary">System components and their interactions</p>
+<div class="details">
+<p><strong>Component architecture:</strong></p>
+<p>• Load Balancer (nginx) → vLLM Server → GPU</p>
+<p>• Prometheus → scrapes /metrics from vLLM</p>
+<p>• Grafana → visualizes Prometheus data</p>
+<p>• Benchmark client → generates load</p>
+<p><strong>Docker Compose setup:</strong></p>
+<p>• Service 1: vLLM (GPU, model serving)</p>
+<p>• Service 2: Prometheus (metrics collection)</p>
+<p>• Service 3: Grafana (dashboards)</p>
+<p>• Service 4: nginx (reverse proxy, rate limiting)</p>
+<p><strong>API layer:</strong></p>
+<p>• /v1/chat/completions (OpenAI-compatible)</p>
+<p>• /v1/models (list available models)</p>
+<p>• /health (readiness probe)</p>
+<p>• /metrics (Prometheus scraping)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Model Selection & Quantization</h3><span class="chevron">▼</span></div>
+<p class="summary">Choosing and optimizing the model for deployment</p>
+<div class="details">
+<p><strong>Recommended model options:</strong></p>
+<p>• Llama 3 8B Instruct (AWQ INT4) — fits single GPU easily</p>
+<p>• Mistral 7B Instruct (GPTQ INT4) — efficient GQA model</p>
+<p>• Qwen 2.5 7B (AWQ INT4) — strong multilingual</p>
+<p><strong>Quantization comparison task:</strong></p>
+<p>• Deploy same model in: FP16, INT8, INT4</p>
+<p>• Benchmark each: throughput, latency, quality (eval subset)</p>
+<p>• Document the tradeoffs in your findings</p>
+<p><strong>Configuration decisions to make:</strong></p>
+<p>• --max-model-len: based on your use case (4K for chat, 8K for RAG)</p>
+<p>• --gpu-memory-utilization: 0.85-0.95</p>
+<p>• --enable-prefix-caching: yes for shared system prompts</p>
+<p>• --max-num-seqs: maximum concurrent sequences</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Benchmark Suite</h3><span class="chevron">▼</span></div>
+<p class="summary">Comprehensive load testing and performance measurement</p>
+<div class="details">
+<p><strong>Tests to run:</strong></p>
+<p>• <strong>Latency test:</strong> 1 request at a time, measure TTFT and ITL</p>
+<p>• <strong>Throughput test:</strong> Max concurrent requests, measure tokens/sec</p>
+<p>• <strong>Saturation test:</strong> Increase load until SLA breaks — find capacity limit</p>
+<p>• <strong>Endurance test:</strong> Sustained load for 30 min — check for memory leaks</p>
+<p>• <strong>Spike test:</strong> Sudden 10× traffic burst — verify graceful degradation</p>
+<p><strong>Metrics to collect:</strong></p>
+<p>• TTFT: p50, p95, p99</p>
+<p>• ITL: p50, p95, p99</p>
+<p>• Throughput: tokens/sec (both input and output)</p>
+<p>• GPU utilization: compute and memory</p>
+<p>• Queue depth: average and max</p>
+<p>• Error rate: 4xx and 5xx responses</p>
+<p><strong>Traffic patterns:</strong></p>
+<p>• Short prompts (50-100 tokens) with short responses (20-50 tokens)</p>
+<p>• Long prompts (1000-2000 tokens) with medium responses (100-300 tokens)</p>
+<p>• Mixed workload (realistic distribution)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Monitoring Setup</h3><span class="chevron">▼</span></div>
+<p class="summary">Observability for production deployment</p>
+<div class="details">
+<p><strong>Grafana dashboard panels:</strong></p>
+<p>• Request rate (requests/min)</p>
+<p>• Active batch size (current concurrent requests)</p>
+<p>• GPU memory utilization (%)</p>
+<p>• KV cache utilization (%)</p>
+<p>• Queue depth (waiting requests)</p>
+<p>• TTFT distribution (histogram)</p>
+<p>• Token throughput (tokens/sec)</p>
+<p>• Error rate (5xx/total)</p>
+<p><strong>Alerting rules:</strong></p>
+<p>• Queue depth > 20 for > 2 min → Warning (approaching capacity)</p>
+<p>• TTFT p95 > 2s → Critical (SLA breach)</p>
+<p>• Error rate > 1% → Critical (service degradation)</p>
+<p>• GPU memory > 95% → Warning (may OOM)</p>
+<p><strong>Prometheus scrape config:</strong></p>
+<p>• Scrape vLLM /metrics every 15s</p>
+<p>• Scrape GPU metrics (nvidia-smi exporter) every 30s</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Documentation & Findings</h3><span class="chevron">▼</span></div>
+<p class="summary">Writing up results and recommendations</p>
+<div class="details">
+<p><strong>Document should include:</strong></p>
+<p>• <strong>Architecture diagram:</strong> Component interactions</p>
+<p>• <strong>Configuration rationale:</strong> Why each parameter was chosen</p>
+<p>• <strong>Benchmark results:</strong> Tables and charts</p>
+<p>• <strong>Capacity planning:</strong> Max concurrent users per GPU</p>
+<p>• <strong>Cost analysis:</strong> Cost per 1M tokens at various loads</p>
+<p>• <strong>Recommendations:</strong> Optimal config for different scenarios</p>
+<p><strong>Key findings to highlight:</strong></p>
+<p>• What's the maximum batch size before latency SLA breaks?</p>
+<p>• How much does quantization improve throughput? Quality impact?</p>
+<p>• What's the benefit of prefix caching for your workload?</p>
+<p>• Where is the GPU utilization bottleneck?</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Implementation Steps</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Step 1: Environment Setup</h3><span class="chevron">▼</span></div>
+<p class="summary">Getting the infrastructure ready</p>
+<div class="details">
+<p><strong>Option A: Local GPU (RTX 4090/3090):</strong></p>
+<p>• Install: pip install vllm</p>
+<p>• Model: Llama 3 8B INT4 (fits in 8GB VRAM)</p>
+<p>• Docker Compose for monitoring stack</p>
+<p><strong>Option B: Cloud GPU (RunPod/Lambda/AWS):</strong></p>
+<p>• A100 40GB or 80GB instance</p>
+<p>• Docker with vLLM image</p>
+<p>• Same monitoring stack</p>
+<p><strong>Required tooling:</strong></p>
+<p>• Docker + Docker Compose</p>
+<p>• Python 3.10+ (for benchmark scripts)</p>
+<p>• Grafana + Prometheus (via Docker)</p>
+<p>• httpx/aiohttp (async HTTP client for load testing)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Step 2: Deploy vLLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Launch and configure the inference server</p>
+<div class="details">
+<p><strong>Initial launch:</strong></p>
+<p>• Start with defaults: vllm serve model-name</p>
+<p>• Verify: curl /v1/models returns model info</p>
+<p>• Test: send one request, verify response</p>
+<p><strong>Configure for production:</strong></p>
+<p>• Set --max-model-len based on use case</p>
+<p>• Set --gpu-memory-utilization 0.9</p>
+<p>• Enable --enable-prefix-caching</p>
+<p>• Note startup logs: GPU blocks, max sequences</p>
+<p><strong>Validate:</strong></p>
+<p>• Send 10 concurrent requests — all succeed</p>
+<p>• Check /metrics endpoint returns data</p>
+<p>• Streaming works (stream=True returns token-by-token)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Step 3: Build Benchmark Suite</h3><span class="chevron">▼</span></div>
+<p class="summary">Automated load testing with configurable parameters</p>
+<div class="details">
+<p><strong>Benchmark script features:</strong></p>
+<p>• Configurable concurrency (1, 5, 10, 20, 50)</p>
+<p>• Configurable request count (100-1000)</p>
+<p>• Random prompt selection (varied lengths)</p>
+<p>• TTFT measurement (time to first SSE event)</p>
+<p>• ITL measurement (time between SSE events)</p>
+<p>• Results exported as JSON/CSV</p>
+<p><strong>Run matrix:</strong></p>
+<p>• Concurrency: [1, 2, 5, 10, 20, 50]</p>
+<p>• Input lengths: [short ~50 tokens, medium ~500, long ~2000]</p>
+<p>• Output max: [50, 100, 200, 500]</p>
+<p>• Total: 72 combinations × 50 requests each</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Step 4: Optimization Iteration</h3><span class="chevron">▼</span></div>
+<p class="summary">Tuning based on benchmark results</p>
+<div class="details">
+<p><strong>Iteration 1: Baseline measurement</strong></p>
+<p>• Default config, record all metrics</p>
+<p>• Identify: what's the bottleneck? (memory, compute, or network)</p>
+<p><strong>Iteration 2: Memory optimization</strong></p>
+<p>• Reduce max-model-len if context usage is low</p>
+<p>• Enable prefix caching, re-benchmark</p>
+<p>• Try different quantization levels</p>
+<p><strong>Iteration 3: Throughput optimization</strong></p>
+<p>• Increase batch capacity (if memory allows)</p>
+<p>• Measure throughput vs latency curve</p>
+<p>• Find optimal operating point</p>
+<p><strong>Iteration 4: Latency optimization</strong></p>
+<p>• Cap max batch size for latency SLA</p>
+<p>• Configure appropriate queue limits</p>
+<p>• Verify graceful degradation under overload</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Step 5: Monitoring Dashboard</h3><span class="chevron">▼</span></div>
+<p class="summary">Build visibility into production behavior</p>
+<div class="details">
+<p><strong>Prometheus configuration:</strong></p>
+<p>• Target: vLLM /metrics endpoint</p>
+<p>• Scrape interval: 15 seconds</p>
+<p>• Retention: 24 hours for demo</p>
+<p><strong>Grafana dashboard:</strong></p>
+<p>• Row 1: Request metrics (rate, latency histogram)</p>
+<p>• Row 2: GPU metrics (memory, utilization, KV cache)</p>
+<p>• Row 3: Batch metrics (size, queue depth)</p>
+<p>• Row 4: Throughput (tokens/sec over time)</p>
+<p><strong>Alert rules (at least 3):</strong></p>
+<p>• Latency SLA breach</p>
+<p>• High queue depth</p>
+<p>• Error rate spike</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Step 6: Documentation</h3><span class="chevron">▼</span></div>
+<p class="summary">Recording findings and recommendations</p>
+<div class="details">
+<p><strong>README structure:</strong></p>
+<p>• Quick start: how to deploy (3 commands max)</p>
+<p>• Architecture: diagram + component descriptions</p>
+<p>• Configuration: all parameters with rationale</p>
+<p>• Benchmarks: charts + tables</p>
+<p>• Findings: key insights from optimization</p>
+<p>• Capacity planning: users per GPU calculation</p>
+<p><strong>Key charts to include:</strong></p>
+<p>• Throughput vs concurrency (line chart)</p>
+<p>• TTFT vs concurrency (line chart with error bars)</p>
+<p>• Quantization comparison (bar chart)</p>
+<p>• GPU utilization during load test (time series)</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Context</h2>
+<div class="analogy-box">
+<h4>🎪 This Project = Your First Production Deployment</h4>
+<p>This is exactly what you'd do in week 1 at a company deploying LLMs. The process: choose a model → quantize → deploy → benchmark → optimize → monitor → document. Every ML engineer does this. The difference between junior and senior: seniors do it systematically with evidence, not by guessing.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>📋 Project Rubric</h4>
+<ul>
+<li><strong>Basic (60%):</strong> Model deployed, serves requests, basic benchmark</li>
+<li><strong>Good (75%):</strong> + Multiple concurrency benchmarks, monitoring setup</li>
+<li><strong>Excellent (90%):</strong> + Optimization iterations, quantization comparison, documentation</li>
+<li><strong>Outstanding (100%):</strong> + Prefix caching benchmark, autoscaling config, cost analysis</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Project Starter Code</h2>
+<h3 style="margin-top:1.5rem;">Docker Compose + Benchmark Script</h3>
+<div class="code-block">
+<pre><span class="comment"># === docker-compose.yml ===</span>
+<span class="comment"># version: "3.8"</span>
+<span class="comment"># services:</span>
+<span class="comment">#   vllm:</span>
+<span class="comment">#     image: vllm/vllm-openai:latest</span>
+<span class="comment">#     deploy:</span>
+<span class="comment">#       resources:</span>
+<span class="comment">#         reservations:</span>
+<span class="comment">#           devices:</span>
+<span class="comment">#             - driver: nvidia</span>
+<span class="comment">#               count: 1</span>
+<span class="comment">#               capabilities: [gpu]</span>
+<span class="comment">#     ports:</span>
+<span class="comment">#       - "8000:8000"</span>
+<span class="comment">#     command: >-</span>
+<span class="comment">#       --model TheBloke/Llama-2-7B-Chat-AWQ</span>
+<span class="comment">#       --quantization awq</span>
+<span class="comment">#       --max-model-len 4096</span>
+<span class="comment">#       --gpu-memory-utilization 0.9</span>
+<span class="comment">#       --enable-prefix-caching</span>
+<span class="comment">#</span>
+<span class="comment">#   prometheus:</span>
+<span class="comment">#     image: prom/prometheus</span>
+<span class="comment">#     volumes:</span>
+<span class="comment">#       - ./prometheus.yml:/etc/prometheus/prometheus.yml</span>
+<span class="comment">#     ports:</span>
+<span class="comment">#       - "9090:9090"</span>
+<span class="comment">#</span>
+<span class="comment">#   grafana:</span>
+<span class="comment">#     image: grafana/grafana</span>
+<span class="comment">#     ports:</span>
+<span class="comment">#       - "3000:3000"</span>
+
+<span class="comment"># === benchmark.py ===</span>
+<span class="keyword">import</span> asyncio
+<span class="keyword">import</span> time
+<span class="keyword">import</span> json
+<span class="keyword">import</span> statistics
+<span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass, field
+<span class="keyword">import</span> httpx
+
+@dataclass
+<span class="keyword">class</span> <span class="function">BenchmarkResult</span>:
+    concurrency: int
+    num_requests: int
+    total_time: float
+    ttft_values: list = field(default_factory=list)
+    itl_values: list = field(default_factory=list)
+    total_tokens: int = 0
+    errors: int = 0
+    
+    @property
+    <span class="keyword">def</span> <span class="function">throughput</span>(self) -> float:
+        <span class="keyword">return</span> self.total_tokens / self.total_time
+    
+    @property
+    <span class="keyword">def</span> <span class="function">ttft_p95</span>(self) -> float:
+        sorted_vals = sorted(self.ttft_values)
+        idx = int(0.95 * len(sorted_vals))
+        <span class="keyword">return</span> sorted_vals[idx] <span class="keyword">if</span> sorted_vals <span class="keyword">else</span> 0
+
+<span class="keyword">async def</span> <span class="function">benchmark_streaming</span>(
+    url: str, concurrency: int, num_requests: int
+) -> BenchmarkResult:
+    <span class="string">"""Run streaming benchmark at given concurrency."""</span>
+    
+    semaphore = asyncio.Semaphore(concurrency)
+    result = BenchmarkResult(concurrency=concurrency, num_requests=num_requests, total_time=0)
+    
+    <span class="keyword">async def</span> <span class="function">single_request</span>(client, prompt):
+        <span class="keyword">async with</span> semaphore:
+            start = time.perf_counter()
+            first_token_time = <span class="keyword">None</span>
+            token_times = []
+            
+            <span class="keyword">async with</span> client.stream(
+                <span class="string">"POST"</span>, f<span class="string">"{url}/v1/chat/completions"</span>,
+                json={
+                    <span class="string">"model"</span>: <span class="string">"model"</span>,
+                    <span class="string">"messages"</span>: [{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}],
+                    <span class="string">"max_tokens"</span>: 100,
+                    <span class="string">"stream"</span>: <span class="keyword">True</span>,
+                }
+            ) <span class="keyword">as</span> resp:
+                <span class="keyword">async for</span> line <span class="keyword">in</span> resp.aiter_lines():
+                    <span class="keyword">if</span> line.startswith(<span class="string">"data: "</span>) <span class="keyword">and</span> <span class="string">"[DONE]"</span> <span class="keyword">not in</span> line:
+                        now = time.perf_counter()
+                        <span class="keyword">if</span> first_token_time <span class="keyword">is None</span>:
+                            first_token_time = now - start
+                        <span class="keyword">else</span>:
+                            token_times.append(now - start)
+            
+            <span class="keyword">if</span> first_token_time:
+                result.ttft_values.append(first_token_time)
+            result.total_tokens += len(token_times) + 1
+    
+    start = time.perf_counter()
+    <span class="keyword">async with</span> httpx.AsyncClient(timeout=60) <span class="keyword">as</span> client:
+        prompts = [<span class="string">"Explain machine learning briefly."</span>] * num_requests
+        tasks = [single_request(client, p) <span class="keyword">for</span> p <span class="keyword">in</span> prompts]
+        <span class="keyword">await</span> asyncio.gather(*tasks, return_exceptions=<span class="keyword">True</span>)
+    
+    result.total_time = time.perf_counter() - start
+    <span class="keyword">return</span> result</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Project Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">Hour 1</span><br><span class="activity">Setup & Initial Deployment</span><p class="activity-desc">Environment setup, model download, first vLLM launch. Verify API works with simple request. Set up Docker Compose with monitoring stack. First curl request succeeds.</p></div>
+<div class="timeline-item"><span class="time">Hour 2</span><br><span class="activity">Benchmark Development</span><p class="activity-desc">Write benchmark script with streaming TTFT/ITL measurement. Run initial benchmarks at concurrency 1, 5, 10. Record baseline metrics. Identify initial bottlenecks.</p></div>
+<div class="timeline-item"><span class="time">Hour 3</span><br><span class="activity">Optimization & Tuning</span><p class="activity-desc">Iterate on configuration: max-model-len, memory utilization, prefix caching. Re-benchmark after each change. Compare quantization levels if time permits. Document each configuration's impact.</p></div>
+<div class="timeline-item"><span class="time">Hour 4</span><br><span class="activity">Monitoring & Documentation</span><p class="activity-desc">Set up Grafana dashboards. Run sustained load test while monitoring. Screenshot dashboards under load. Write up findings: capacity, optimal config, recommendations.</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Benchmarking without warmup</h4><p>First few requests are always slower (model loading, CUDA initialization, JIT compilation). Always run 10-20 warmup requests before measuring. Your benchmark should discard the warmup phase.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Not testing with varied input lengths</h4><p>Benchmarking only with 10-word prompts gives unrealistic numbers. Real traffic has varied lengths. Include short (50 tokens), medium (500), and long (2000) prompts in your benchmark mix.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Measuring only throughput OR only latency</h4><p>Throughput without latency context is meaningless. You can get 10K tokens/sec if latency is 30 seconds. Always report both, and show how they trade off against each other.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Not testing graceful degradation</h4><p>Your benchmark should test what happens when load exceeds capacity. Does the server crash? Return errors? Queue gracefully? This is critical for production reliability.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Forgetting to monitor during benchmarks</h4><p>Running benchmarks without monitoring means you can't diagnose WHY performance is what it is. Was it GPU-bound? Memory-bound? Queue-bound? You need metrics to answer this.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start Simple, Iterate</h4><p>Get a working deployment first (even with defaults). Then benchmark. Then optimize ONE thing at a time. This systematic approach produces better results than trying to optimize everything at once.</p></div>
+<div class="tip-card"><h4>⚡ Automate Benchmarks</h4><p>Write your benchmark as a script that outputs structured data (JSON/CSV). You'll run it 10+ times with different configs. Manual testing is too slow for systematic optimization.</p></div>
+<div class="tip-card"><h4>📊 Chart Everything</h4><p>Visualize your results. A chart of throughput vs concurrency tells the story instantly. Include error bars (p50/p95/p99). Charts make your documentation 10× more impactful.</p></div>
+<div class="tip-card"><h4>🔄 Test Real Scenarios</h4><p>Don't just benchmark max throughput. Test your actual use case: "10 users chatting simultaneously, system prompt of 500 tokens, responses of ~200 tokens." Real scenarios reveal real issues.</p></div>
+<div class="tip-card"><h4>🛡️ Include Failure Testing</h4><p>Send requests that exceed max_tokens. Send malformed requests. Send 100× your capacity. Document how the server responds. This is what separates production-ready from demo-ready.</p></div>
+<div class="tip-card"><h4>🚀 Document for Your Future Self</h4><p>Write documentation as if explaining to someone who'll maintain this in 6 months (it's you). Include: why this config, what was tried and rejected, and what to change if requirements change.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-41/day-41-teaching.html" class="nav-prev">&larr; Day 41: ONNX & TensorRT-LLM</a>
+<a href="../day-43/day-43-teaching.html" class="nav-next">Day 43: API Design for LLM Services &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 42: Week 6 Project — Production Inference Server</p><p style="margin-top:.5rem;">Week 6 of 9 | <a href="../day-43/day-43-teaching.html">Next: API Design for LLM Services →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

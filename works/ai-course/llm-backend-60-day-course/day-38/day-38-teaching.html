@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 38 - Batching Strategies | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 38 of 60 — Week 6: Inference Optimization</div>
+<h1>Batching Strategies</h1>
+<div class="subtitle">Continuous Batching, Dynamic Batching, Throughput vs Latency Optimization</div>
+<div class="progress-bar"><div class="progress-fill" style="width:63%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>A single LLM request uses < 5% of GPU compute capacity. Batching — processing multiple requests simultaneously — is how you go from 50 tokens/second to 2000+ tokens/second per GPU. Today: static vs dynamic vs continuous batching, the tradeoff between throughput and latency, padding waste, iteration-level scheduling, and how modern frameworks (vLLM, TGI) implement batching to maximize GPU utilization.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Why Batching Matters</h3><span class="chevron">▼</span></div>
+<p class="summary">Single requests massively underutilize GPU compute capacity</p>
+<div class="details">
+<p><strong>The utilization problem:</strong></p>
+<p>• GPU has thousands of CUDA cores, massive memory bandwidth</p>
+<p>• Single request decode: compute 1 token → uses < 5% of GPU capacity</p>
+<p>• The GPU is mostly waiting, not computing</p>
+<p><strong>Batching = amortizing fixed costs:</strong></p>
+<p>• Loading model weights from memory → same cost for 1 token or 32 tokens</p>
+<p>• Matrix multiplication: batch 32 barely slower than batch 1</p>
+<p>• Throughput scales almost linearly with batch size (up to memory limits)</p>
+<p><strong>Concrete numbers (Llama 3 8B on A100):</strong></p>
+<p>• Batch 1: ~50 tokens/sec</p>
+<p>• Batch 8: ~350 tokens/sec (7× throughput)</p>
+<p>• Batch 32: ~1200 tokens/sec (24× throughput)</p>
+<p>• Batch 64: ~1800 tokens/sec (36× throughput, nearing memory limit)</p>
+<p><strong>The catch: latency increases</strong></p>
+<p>• Batch 1: each token generated immediately</p>
+<p>• Batch 32: each user waits slightly longer per token</p>
+<p>• Trade-off: throughput (cost) vs latency (user experience)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Static Batching (Naive)</h3><span class="chevron">▼</span></div>
+<p class="summary">Wait for N requests, process together, return when ALL done</p>
+<div class="details">
+<p><strong>How it works:</strong></p>
+<p>• Collect N requests (or wait timeout)</p>
+<p>• Pad all sequences to max length in batch</p>
+<p>• Process entire batch until longest sequence finishes</p>
+<p>• Return all results</p>
+<p><strong>Problems:</strong></p>
+<p>• <strong>Padding waste:</strong> Short sequences padded to match longest → wasted compute</p>
+<p>• <strong>Head-of-line blocking:</strong> Short responses wait for longest to finish</p>
+<p>• <strong>Waiting:</strong> Must wait to collect batch (increased latency for early arrivals)</p>
+<p>• <strong>Inefficiency:</strong> If one request generates 500 tokens and others generate 20, GPU mostly idle after step 20</p>
+<p><strong>Example waste:</strong></p>
+<p>• Batch of 8 requests, output lengths: [10, 15, 20, 25, 30, 50, 100, 500]</p>
+<p>• Static batch runs 500 steps for ALL 8 sequences</p>
+<p>• 7 sequences finished but still "in batch" wasting GPU slots</p>
+<p>• Average utilization: ~18% (terrible)</p>
+<p><strong>When acceptable:</strong></p>
+<p>• Offline batch processing (don't care about latency)</p>
+<p>• All sequences similar length (embedding generation)</p>
+<p>• Simple implementation (prototype/MVP)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Continuous Batching</h3><span class="chevron">▼</span></div>
+<p class="summary">The key innovation: add and remove requests from batch dynamically</p>
+<div class="details">
+<p><strong>How continuous batching works:</strong></p>
+<p>• After EACH decode step, check: any requests finished?</p>
+<p>• If yes: remove finished request, add waiting request from queue</p>
+<p>• Batch is always full (or as full as queue allows)</p>
+<p>• No waiting for batch to fill — new requests join immediately if space</p>
+<p><strong>Also called:</strong> Iteration-level scheduling, in-flight batching</p>
+<p><strong>Key benefits:</strong></p>
+<p>• No head-of-line blocking (short requests return immediately when done)</p>
+<p>• No padding waste (each sequence independently tracked)</p>
+<p>• Maximum GPU utilization (batch stays full continuously)</p>
+<p>• Lower latency (no waiting to fill batch)</p>
+<p><strong>Performance improvement over static:</strong></p>
+<p>• 2-8× higher throughput (depending on output length variance)</p>
+<p>• 50-80% lower average latency</p>
+<p>• GPU utilization: 80-95% vs 20-40% (static)</p>
+<p><strong>Implementation:</strong></p>
+<p>• vLLM: built-in continuous batching</p>
+<p>• TGI: built-in continuous batching</p>
+<p>• TensorRT-LLM: inflight batching</p>
+<p>• This is the standard — never use static batching in production</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Prefill vs Decode Scheduling</h3><span class="chevron">▼</span></div>
+<p class="summary">Handling the two distinct phases of LLM inference</p>
+<div class="details">
+<p><strong>Two phases of inference:</strong></p>
+<p>• <strong>Prefill:</strong> Process entire input prompt in one forward pass (compute-bound)</p>
+<p>• <strong>Decode:</strong> Generate one token per step (memory-bandwidth-bound)</p>
+<p><strong>The conflict:</strong></p>
+<p>• Prefill is compute-intensive (uses all GPU compute)</p>
+<p>• Decode is memory-bandwidth-intensive (reading KV cache)</p>
+<p>• Mixing prefill and decode in same iteration = neither optimal</p>
+<p><strong>Chunked prefill (vLLM approach):</strong></p>
+<p>• Break long prefills into chunks (e.g., 512 tokens)</p>
+<p>• Interleave: prefill chunk → decode step → prefill chunk → decode step</p>
+<p>• Decode requests don't starve while long prompt processes</p>
+<p>• Result: more stable latency for ongoing requests</p>
+<p><strong>Disaggregated serving (advanced):</strong></p>
+<p>• Separate prefill GPUs from decode GPUs</p>
+<p>• Prefill GPU: optimized for compute (high batch, no KV cache)</p>
+<p>• Decode GPU: optimized for memory (large KV cache, continuous batch)</p>
+<p>• Transfer KV cache from prefill → decode after processing</p>
+<p>• Used at very large scale (100+ GPUs)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Throughput vs Latency Tradeoff</h3><span class="chevron">▼</span></div>
+<p class="summary">Optimizing for cost vs user experience</p>
+<div class="details">
+<p><strong>The fundamental tradeoff:</strong></p>
+<p>• Larger batch → higher throughput (more tokens/second/GPU) → lower cost per token</p>
+<p>• Larger batch → higher per-token latency → worse user experience</p>
+<p><strong>Metrics that matter:</strong></p>
+<p>• TTFT (Time to First Token): user-perceived responsiveness</p>
+<p>• ITL (Inter-Token Latency): time between tokens (streaming smoothness)</p>
+<p>• Throughput: tokens/second across all requests (cost metric)</p>
+<p>• TBT (Time Between Tokens) × streaming experience</p>
+<p><strong>Optimization targets by use case:</strong></p>
+<p>• Interactive chat: optimize TTFT < 500ms, ITL < 50ms (latency-critical)</p>
+<p>• Batch processing: optimize throughput (don't care about latency)</p>
+<p>• Streaming API: balance (TTFT < 1s, throughput reasonable)</p>
+<p><strong>Configuration knobs:</strong></p>
+<p>• max_batch_size: cap concurrent requests (latency control)</p>
+<p>• max_waiting_time: how long to wait for batch to fill</p>
+<p>• priority levels: some requests get lower latency (paid tier)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Request Scheduling Policies</h3><span class="chevron">▼</span></div>
+<p class="summary">Deciding which requests to process when GPU is busy</p>
+<div class="details">
+<p><strong>FCFS (First Come First Serve):</strong></p>
+<p>• Simple queue ordering</p>
+<p>• Fair but not optimal (long requests block short ones)</p>
+<p><strong>Shortest Job First (SJF):</strong></p>
+<p>• Prioritize requests with shorter expected output</p>
+<p>• Lower average latency but requires output length prediction</p>
+<p>• Can be approximated: prioritize shorter prompts (correlation)</p>
+<p><strong>Priority-based:</strong></p>
+<p>• Paid tier users get priority scheduling</p>
+<p>• Interactive requests over batch requests</p>
+<p>• Can preempt: pause batch request to serve interactive one</p>
+<p><strong>vLLM scheduling:</strong></p>
+<p>• FCFS with preemption support</p>
+<p>• If memory full: can swap (evict) low-priority request KV to CPU</p>
+<p>• Reloads when space available</p>
+<p>• Prioritizes: requests closest to completion (reduce head-of-line)</p>
+<p><strong>Fairness considerations:</strong></p>
+<p>• Rate limiting per user (prevent one user from starving others)</p>
+<p>• Fair share scheduling: each user gets proportional GPU time</p>
+<p>• SLA-based: ensure p95 latency meets target for paid users</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Advanced Batching</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Token Budget Scheduling</h3><span class="chevron">▼</span></div>
+<p class="summary">Managing total tokens in batch instead of request count</p>
+<div class="details">
+<p><strong>Problem with fixed batch size:</strong></p>
+<p>• Batch of 32 requests with 10K context each = 320K tokens = OOM</p>
+<p>• Batch of 32 requests with 100 tokens each = 3.2K tokens = underutilized</p>
+<p><strong>Token budget approach:</strong></p>
+<p>• Set max_tokens_per_batch (e.g., 50K tokens)</p>
+<p>• Pack requests until token limit reached</p>
+<p>• 5 long requests (10K each) OR 500 short requests (100 each)</p>
+<p>• Adapts to request mix automatically</p>
+<p><strong>Benefits:</strong></p>
+<p>• Predictable memory usage (tied to token count, not request count)</p>
+<p>• Better utilization across varying request sizes</p>
+<p>• Natural load balancing</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Speculative Execution in Batching</h3><span class="chevron">▼</span></div>
+<p class="summary">Predicting output length to optimize batch composition</p>
+<div class="details">
+<p><strong>Why predict output length:</strong></p>
+<p>• Better memory allocation (don't over-reserve KV cache)</p>
+<p>• Smarter scheduling (group similar-length requests)</p>
+<p>• Budget planning (predict when slots will free up)</p>
+<p><strong>Prediction methods:</strong></p>
+<p>• Historical: same prompt template → similar output length</p>
+<p>• max_tokens parameter: user-specified cap</p>
+<p>• Heuristic: input length × ratio (code: ~2x, summary: ~0.3x, chat: ~1x)</p>
+<p>• ML predictor: small model predicts output length from input</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Multi-GPU Batching</h3><span class="chevron">▼</span></div>
+<p class="summary">Distributing batches across multiple GPUs</p>
+<div class="details">
+<p><strong>Tensor parallelism (within one request):</strong></p>
+<p>• Split model across N GPUs</p>
+<p>• Each GPU computes part of each layer</p>
+<p>• All GPUs work on same batch together</p>
+<p>• Used for: models too large for one GPU</p>
+<p><strong>Pipeline parallelism (across requests):</strong></p>
+<p>• Different requests at different stages on different GPUs</p>
+<p>• GPU 1 does layers 0-15, GPU 2 does layers 16-31</p>
+<p>• Pipeline fills: while GPU 2 processes batch A, GPU 1 processes batch B</p>
+<p><strong>Data parallelism (replicas):</strong></p>
+<p>• N copies of model on N GPUs</p>
+<p>• Load balancer distributes requests across replicas</p>
+<p>• Simplest scaling: each replica independent</p>
+<p>• Most common for production (easier to manage)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Padding Optimization</h3><span class="chevron">▼</span></div>
+<p class="summary">Minimizing wasted computation on pad tokens</p>
+<div class="details">
+<p><strong>The padding problem (static batching):</strong></p>
+<p>• Input lengths: [100, 200, 500, 1000]</p>
+<p>• All padded to 1000: 1700 pad tokens computed uselessly</p>
+<p>• 42.5% compute wasted on padding</p>
+<p><strong>Solutions:</strong></p>
+<p>• <strong>Continuous batching:</strong> Eliminates padding entirely (each seq independent)</p>
+<p>• <strong>Sorted batching:</strong> Group similar-length inputs (less padding needed)</p>
+<p>• <strong>Packing:</strong> Concatenate multiple short sequences into one slot</p>
+<p>• <strong>Flash Attention with variable length:</strong> No padding needed in attention computation</p>
+<p><strong>For prefill specifically:</strong></p>
+<p>• vLLM uses variable-length flash attention</p>
+<p>• No padding during prefill (each sequence processed at its natural length)</p>
+<p>• Only relevant for static batch frameworks (PyTorch default)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Queue Management</h3><span class="chevron">▼</span></div>
+<p class="summary">Handling request overflow when GPU capacity is exceeded</p>
+<div class="details">
+<p><strong>When more requests arrive than GPU can handle:</strong></p>
+<p>• Queue them (with timeout)</p>
+<p>• Set max_queue_size to prevent unbounded memory growth</p>
+<p>• Return 429 (Too Many Requests) when queue full</p>
+<p><strong>Queue strategies:</strong></p>
+<p>• FIFO queue: fair, simple, predictable</p>
+<p>• Priority queue: paid users first, then free</p>
+<p>• Multi-queue: separate queues per SLA tier</p>
+<p><strong>Timeout handling:</strong></p>
+<p>• Client timeout: if response not started within X seconds, client disconnects</p>
+<p>• Server timeout: evict queued request after max_wait_time</p>
+<p>• Return meaningful error: "Service busy, retry in X seconds"</p>
+<p><strong>Autoscaling trigger:</strong></p>
+<p>• Queue depth > threshold for > 5 minutes → scale up</p>
+<p>• Queue empty for > 10 minutes → scale down</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Measuring Batch Efficiency</h3><span class="chevron">▼</span></div>
+<p class="summary">Metrics for understanding and optimizing batching performance</p>
+<div class="details">
+<p><strong>Key metrics:</strong></p>
+<p>• <strong>Batch utilization:</strong> active_tokens / max_batch_tokens (target: > 80%)</p>
+<p>• <strong>GPU compute utilization:</strong> actual FLOPS / peak FLOPS (target: > 60%)</p>
+<p>• <strong>Queue wait time:</strong> p50, p95, p99 (impacts TTFT)</p>
+<p>• <strong>Throughput:</strong> tokens/second/GPU (cost efficiency)</p>
+<p>• <strong>Goodput:</strong> useful tokens generated / total tokens processed (excludes padding, preempted)</p>
+<p><strong>Monitoring dashboard should show:</strong></p>
+<p>• Current batch size over time</p>
+<p>• Queue depth over time</p>
+<p>• TTFT distribution (affected by queue + prefill)</p>
+<p>• ITL distribution (affected by batch size)</p>
+<p>• Throughput trend (should be stable under load)</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Batching</h2>
+<div class="analogy-box">
+<h4>🚌 The Bus vs Taxi Analogy</h4>
+<p><strong>Static batching is like a bus:</strong> Waits until full (or timeout), then departs. Everyone arrives at the same time, regardless of their stop. People going one stop wait for people going to the last stop.</p>
+<p><strong>Continuous batching is like ride-sharing:</strong> Passengers get on and off at their stops. The vehicle is always moving, always picking up and dropping off. No one waits unnecessarily. Maximum vehicle utilization.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🍳 The Restaurant Kitchen Analogy</h4>
+<p><strong>Batch cooking:</strong> Wait for 8 orders, cook all at once. Fast per dish but everyone waits for the full batch. If one dish takes 30 minutes and others take 5, 7 people wait 25 extra minutes.</p>
+<p><strong>Continuous cooking:</strong> Start each dish as ordered, serve as ready. Kitchen always busy, dishes come out in order of complexity. Nobody waits for someone else's complicated order.</p>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 Production Batching Decisions</h4>
+<ul>
+<li>Interactive API (chat): continuous batching, optimize TTFT and ITL</li>
+<li>Batch API (bulk processing): maximize throughput, latency doesn't matter</li>
+<li>Streaming API: continuous batching with token budget, balance both</li>
+<li>Always use continuous batching unless you have a specific reason not to</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">Batching Comparison Benchmark</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> time
+<span class="keyword">import</span> asyncio
+<span class="keyword">from</span> openai <span class="keyword">import</span> AsyncOpenAI
+
+client = AsyncOpenAI(base_url=<span class="string">"http://localhost:8000/v1"</span>)
+
+<span class="keyword">async def</span> <span class="function">single_request</span>(prompt: str, max_tokens: int) -> dict:
+    <span class="string">"""Time a single inference request."""</span>
+    start = time.perf_counter()
+    
+    response = <span class="keyword">await</span> client.chat.completions.create(
+        model=<span class="string">"llama3-8b"</span>,
+        messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}],
+        max_tokens=max_tokens,
+    )
+    
+    elapsed = time.perf_counter() - start
+    tokens = response.usage.completion_tokens
+    
+    <span class="keyword">return</span> {
+        <span class="string">"elapsed"</span>: elapsed,
+        <span class="string">"tokens"</span>: tokens,
+        <span class="string">"tokens_per_sec"</span>: tokens / elapsed,
+    }
+
+<span class="keyword">async def</span> <span class="function">throughput_benchmark</span>(
+    num_requests: int = 50, max_tokens: int = 100
+) -> dict:
+    <span class="string">"""Measure throughput with concurrent requests."""</span>
+    prompts = [
+        <span class="string">"Explain quantum computing in simple terms."</span>,
+        <span class="string">"Write a haiku about programming."</span>,
+        <span class="string">"What is the capital of France?"</span>,
+        <span class="string">"Describe how a car engine works."</span>,
+        <span class="string">"Write a short story opening."</span>,
+    ]
+    
+    start = time.perf_counter()
+    
+    <span class="comment"># Launch all requests concurrently (tests batching)</span>
+    tasks = [
+        single_request(prompts[i % len(prompts)], max_tokens)
+        <span class="keyword">for</span> i <span class="keyword">in</span> range(num_requests)
+    ]
+    results = <span class="keyword">await</span> asyncio.gather(*tasks)
+    
+    total_time = time.perf_counter() - start
+    total_tokens = sum(r[<span class="string">"tokens"</span>] <span class="keyword">for</span> r <span class="keyword">in</span> results)
+    
+    <span class="keyword">return</span> {
+        <span class="string">"total_time"</span>: total_time,
+        <span class="string">"total_tokens"</span>: total_tokens,
+        <span class="string">"throughput_tps"</span>: total_tokens / total_time,
+        <span class="string">"avg_latency"</span>: sum(r[<span class="string">"elapsed"</span>] <span class="keyword">for</span> r <span class="keyword">in</span> results) / len(results),
+        <span class="string">"p95_latency"</span>: sorted(r[<span class="string">"elapsed"</span>] <span class="keyword">for</span> r <span class="keyword">in</span> results)[int(0.95 * len(results))],
+    }
+
+<span class="comment"># Run benchmark</span>
+<span class="keyword">async def</span> <span class="function">main</span>():
+    print(<span class="string">"Testing throughput at different concurrency levels..."</span>)
+    <span class="keyword">for</span> concurrency <span class="keyword">in</span> [1, 5, 10, 20, 50]:
+        result = <span class="keyword">await</span> throughput_benchmark(concurrency, 100)
+        print(f<span class="string">"  Concurrency {concurrency:2d}: "</span>
+              f<span class="string">"{result['throughput_tps']:.0f} tok/s, "</span>
+              f<span class="string">"avg latency {result['avg_latency']:.2f}s, "</span>
+              f<span class="string">"p95 {result['p95_latency']:.2f}s"</span>)
+
+asyncio.run(main())</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Batching Fundamentals</span><p class="activity-desc">Explain GPU underutilization. Show: batch 1 vs batch 32 throughput. Visualize: the "empty GPU" problem. "Without batching, you're paying for a sports car but driving in first gear."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Static vs Continuous Batching</span><p class="activity-desc">Visual timeline comparison: static batch (all wait for longest) vs continuous (each finishes independently). Show throughput numbers. "Continuous batching is non-negotiable for production. End of discussion."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Prefill/Decode Scheduling</span><p class="activity-desc">Explain the two phases. Show how long prefills can starve decode requests. Demo chunked prefill in vLLM. "This is why TTFT spikes when someone sends a 10K token prompt."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Throughput Benchmark</span><p class="activity-desc">Run concurrent request benchmark at different concurrency levels. Plot: throughput and latency vs batch size. Find the knee of the curve. "Your optimal batch size is where latency starts hurting but throughput is high."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Configuration for Your Use Case</span><p class="activity-desc">Interactive chat settings vs batch processing settings. Queue management. SLA-based scheduling. "Tomorrow: vLLM deep dive — putting PagedAttention + continuous batching together."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Using static batching in production</h4><p>Any inference server without continuous batching wastes 50-80% of GPU capacity. If your serving framework doesn't support continuous batching, switch to one that does (vLLM, TGI). This is the single biggest performance win.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Not setting max_batch_size appropriately</h4><p>Unlimited batch size = OOM when traffic spikes. Too small = low throughput. Find the sweet spot: increase until p95 latency exceeds your SLA, then back off 20%. This is your optimal max_batch_size.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Optimizing throughput when latency matters</h4><p>For interactive chat, users perceive TTFT > 2s as broken. Maximizing throughput may mean TTFT = 5s under load. Cap batch size to keep TTFT < 1s even if it means lower throughput (and scale horizontally instead).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: No queue management</h4><p>Without max queue size and timeouts, traffic spikes fill memory with queued requests → eventual crash. Set max_queue = 100, timeout = 30s. Return 429 gracefully instead of crashing under load.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not monitoring batch utilization</h4><p>If your average batch utilization is 30% during peak hours, you're over-provisioned (wasting money) or your requests are too bursty (need better load balancing). Monitor and optimize continuously.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Use vLLM or TGI — Period</h4><p>Both implement continuous batching, PagedAttention, and optimized scheduling out of the box. Writing your own batching logic is a waste of engineering time. Use proven inference frameworks.</p></div>
+<div class="tip-card"><h4>⚡ Benchmark Your Specific Workload</h4><p>Generic benchmarks don't reflect your traffic. Run load tests with YOUR request distribution (prompt lengths, output lengths, arrival rate). Find YOUR optimal batch size and scaling parameters.</p></div>
+<div class="tip-card"><h4>📊 Track the Saturation Point</h4><p>As batch size increases: throughput grows linearly, then plateaus. Latency grows slowly, then explodes. The knee point is your optimal operating range. Plot throughput AND latency vs concurrency.</p></div>
+<div class="tip-card"><h4>🔄 Separate Interactive from Batch</h4><p>If you have both chat and bulk processing workloads, use separate deployment instances. Chat: optimize latency (small batch, fast response). Bulk: optimize throughput (large batch, no latency SLA).</p></div>
+<div class="tip-card"><h4>🛡️ Graceful Degradation</h4><p>When overloaded: don't crash. Queue with timeout → return 429 → let client retry with backoff. Better: return partial result or lower-quality response (smaller model fallback) than failing entirely.</p></div>
+<div class="tip-card"><h4>🚀 Autoscale on Queue Depth</h4><p>The best autoscaling signal for LLM inference is queue depth (pending requests). If queue > 10 for > 2 minutes: add replica. If queue = 0 for > 10 minutes: remove replica. Simple and effective.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-37/day-37-teaching.html" class="nav-prev">&larr; Day 37: KV Cache & Memory Optimization</a>
+<a href="../day-39/day-39-teaching.html" class="nav-next">Day 39: vLLM Deep Dive &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 38: Batching Strategies</p><p style="margin-top:.5rem;">Week 6 of 9 | <a href="../day-39/day-39-teaching.html">Next: vLLM Deep Dive →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+	<html lang="en" data-theme="bright">
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width,initial-scale=1" />
+	<title>Kids Speed Reading Tool</title>
+	<style>
+		:root {
+			--font-stack: system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif; /* Fallbacks */
+			--transition-fast: 180ms; /* Smooth but quick */
+			--transition-slow: 400ms;
+			--center-font-size: 3rem; /* default center word size */
+			--side-font-size: 1.2rem; /* default side word size */
+		}
+		/* THEME VARIABLES */
+			:root[data-theme="bright"] {
+			--bg: #e0f6ff;
+			--bg-accent: #bdeaff;
+				--card-bg: #ffffff; /* solid for readability */
+			--text: #063b66;
+			--highlight-bg: #ffd447;
+			--highlight-text: #0d3b66;
+			--button-bg: linear-gradient(90deg,#00b4d8,#48cae4);
+			--button-text: #05324f;
+			--focus: #ff8800;
+			--progress: #00b4d8;
+		}
+			:root[data-theme="dark"] {
+			--bg: #12141a;
+			--bg-accent: #1f2330;
+				--card-bg: #1f2330; /* remove transparency */
+			--text: #f1f5f9;
+			--highlight-bg: #7100ff;
+			--highlight-text: #ffffff;
+			--button-bg: linear-gradient(90deg,#3a0ca3,#7209b7);
+			--button-text: #ffffff;
+			--focus: #90e0ef;
+			--progress: #4361ee;
+		}
+			:root[data-theme="playful"] {
+			--bg: linear-gradient(135deg,#f7d1ff,#d2c9ff 40%, #ffc8dd);
+			--bg-accent: #ffe6f2aa;
+				--card-bg: #ffffff; /* solid */
+			--text: #4b007d;
+			--highlight-bg: #ff6f59;
+			--highlight-text: #ffffff;
+			--button-bg: linear-gradient(90deg,#ff8fab,#ff758f);
+			--button-text: #4b007d;
+			--focus: #ffb703;
+			--progress: #ff6f59;
+		}
+
+		* { box-sizing: border-box; }
+		body {
+			margin: 0; font-family: var(--font-stack); background: var(--bg); color: var(--text); min-height: 100dvh; display: flex; align-items: flex-start; justify-content: center; padding: clamp(0.5rem,2vw,2rem);
+			transition: background var(--transition-slow) ease, color var(--transition-fast) ease;
+		}
+		h1 { text-align: center; margin: 0 0 1rem; font-size: clamp(1.8rem,4vw,2.4rem); letter-spacing: .5px; }
+		.container { width: min(1200px,100%); }
+		.card { background: var(--card-bg); backdrop-filter: blur(6px); padding: clamp(1rem,2vw,2rem); border-radius: 1.25rem; box-shadow: 0 6px 20px -6px #00000030; border: 2px solid var(--bg-accent); animation: floatIn .6s ease; }
+		@keyframes floatIn { from { opacity:0; transform: translateY(12px);} to { opacity:1; transform: translateY(0);} }
+
+		textarea { width: 100%; min-height: 260px; resize: vertical; padding: 1rem 1.1rem; font-size: 1rem; line-height: 1.5; border-radius: 1rem; border: 2px solid #9cc9dd; outline: none; background: #ffffffd9; transition: border-color var(--transition-fast), box-shadow var(--transition-fast); }
+		textarea:focus { border-color: var(--focus); box-shadow: 0 0 0 3px color-mix(in srgb,var(--focus),transparent 65%); }
+		textarea.error { border-color: #e03131; animation: shake .4s; }
+		@keyframes shake { 10%,90% { transform: translateX(-3px);} 20%,80% { transform: translateX(3px);} 30%,50%,70% { transform: translateX(-5px);} 40%,60% { transform: translateX(5px);} }
+		.controls { display: flex; flex-wrap: wrap; gap: 1rem; margin-top: 1rem; align-items: center; }
+		.group { display:flex; flex-direction: column; gap:.35rem; font-size:.85rem; font-weight:600; letter-spacing:.5px; text-transform: uppercase; }
+		.group-inline { flex-direction: row; align-items: center; gap:.75rem; text-transform: none; }
+		label { font-size: .85rem; }
+		select, input[type=range] { accent-color: var(--focus); }
+		.wpm-slider { width: 220px; }
+		.themes { display:flex; gap:.5rem; }
+		.theme-btn { cursor:pointer; border:none; padding:.55rem .9rem; border-radius: .75rem; font-weight:600; font-size:.85rem; background: var(--button-bg); color: var(--button-text); min-width:70px; box-shadow: 0 3px 8px -2px #00000040; transition: transform var(--transition-fast), filter var(--transition-fast); position:relative; }
+		.theme-btn[aria-pressed="true"] { outline: 3px solid var(--focus); }
+		.theme-btn:focus-visible { outline: 3px solid var(--focus); outline-offset:2px; }
+		.theme-btn:hover { transform: translateY(-2px); filter: brightness(1.05); }
+
+		.primary-btn { cursor:pointer; border:none; padding: 0.9rem 1.6rem; border-radius: 1rem; font-size: 1rem; font-weight:700; letter-spacing:.5px; background: var(--button-bg); color: var(--button-text); display:inline-flex; align-items:center; gap:.6rem; box-shadow: 0 6px 14px -4px #00000050; transition: transform var(--transition-fast), box-shadow var(--transition-fast), filter var(--transition-fast); }
+		.primary-btn:hover { transform: translateY(-3px); box-shadow:0 10px 20px -6px #00000055; filter:brightness(1.07); }
+		.primary-btn:active { transform: translateY(0); }
+		.primary-btn:focus-visible { outline:3px solid var(--focus); outline-offset:3px; }
+		.error-msg { color:#e03131; font-weight:600; margin-top:.4rem; display:none; }
+		.error-msg.show { display:block; }
+
+		/* MODAL */
+		.modal-backdrop { position:fixed; inset:0; display:none; place-items:center; background: #00000070; backdrop-filter: blur(4px); z-index: 50; animation: fadeBg .5s ease; padding:1rem; }
+		.modal-backdrop.active { display:grid; }
+		@keyframes fadeBg { from { opacity:0;} to { opacity:1;} }
+		.modal { width: min(900px,100%); background: var(--card-bg); border: 3px solid var(--bg-accent); border-radius: 1.5rem; padding: clamp(1rem,2.5vw,2rem); position: relative; box-shadow: 0 6px 40px -8px #00000080; display:flex; flex-direction:column; gap:1.5rem; animation: popIn .55s cubic-bezier(.24,1.4,.42,1); }
+		@keyframes popIn { 0% { transform: scale(.8) translateY(20px); opacity:0;} 80% { transform: scale(1.02);} 100% { transform: scale(1) translateY(0); opacity:1;} }
+
+		.close-btn { position:absolute; top:.75rem; right:.75rem; background: transparent; border:none; font-size:1.9rem; line-height:1; cursor:pointer; color: var(--text); padding:.25rem .6rem; border-radius:.75rem; transition: background var(--transition-fast), transform var(--transition-fast); }
+		.close-btn:hover { background: var(--bg-accent); transform:rotate(8deg); }
+		.close-btn:focus-visible { outline:3px solid var(--focus); }
+
+		.reading-area { display:flex; justify-content:center; align-items:center; gap:clamp(.8rem,3vw,2.2rem); min-height: 160px; font-weight:600; }
+		.word { font-size: var(--side-font-size); opacity:.65; filter: blur(2px); transition: all var(--transition-fast) ease; max-width:28%; text-align:center; white-space: nowrap; overflow:hidden; text-overflow: ellipsis; }
+		.word.center { max-width:none; white-space: nowrap; overflow:visible; text-overflow: clip; font-size: var(--center-font-size); font-weight:800; background: var(--highlight-bg); color: var(--highlight-text); padding:.4rem .9rem; border-radius:.9rem; filter:none; opacity:1; box-shadow: 0 4px 14px -4px color-mix(in srgb,var(--highlight-bg), transparent 30%); animation: pulse .8s ease; display:inline-block; }
+		@keyframes pulse { 0% { transform: scale(.9); opacity:.4;} 60% { transform: scale(1.03); opacity:1;} 100% { transform: scale(1); } }
+		.reading-area.fade { opacity:0; transition: opacity var(--transition-fast) ease; }
+
+		.playback { display:flex; flex-wrap:wrap; gap:1rem; align-items:center; justify-content:space-between; }
+		.playback-left { display:flex; gap:.75rem; align-items: center; }
+		.icon-btn { background: var(--button-bg); color: var(--button-text); border:none; cursor:pointer; font-size:1.1rem; padding:.8rem 1rem; border-radius: .9rem; display:inline-flex; align-items:center; gap:.5rem; font-weight:600; box-shadow:0 4px 12px -4px #00000060; transition: transform var(--transition-fast), filter var(--transition-fast); }
+		.icon-btn:hover { transform:translateY(-2px); filter:brightness(1.07); }
+		.icon-btn:active { transform:translateY(0); }
+		.icon-btn:focus-visible { outline:3px solid var(--focus); outline-offset:2px; }
+
+		.progress-wrapper { width:100%; background: var(--bg-accent); height:14px; border-radius: 10px; overflow:hidden; position:relative; margin-top:.35rem; }
+		.progress-bar { height:100%; width:0%; background: var(--progress); transition: width 200ms linear; }
+		.progress-text { font-size:.85rem; font-weight:600; letter-spacing:.5px; display:flex; justify-content:space-between; margin-top:.25rem; }
+		.live-region { position:absolute; left:-9999px; height:1px; width:1px; overflow:hidden; }
+		footer { margin-top:2rem; text-align:center; font-size:.75rem; opacity:.7; }
+
+		/* Responsive adjustments */
+		@media (max-width: 700px) {
+			.reading-area { min-height: 120px; gap:clamp(.6rem,4vw,1.2rem); }
+			.word.center { padding:.3rem .7rem; }
+			textarea { min-height: 220px; }
+		}
+		@media (max-width: 480px) {
+			.playback { flex-direction:column; align-items:stretch; }
+			.playback-left { width:100%; justify-content: space-between; }
+			.wpm-slider { width:100%; }
+			.word.side { display:none; }
+			.reading-area { gap:.4rem; min-height: 140px; }
+			.word.center { padding:.35rem .7rem; }
+		}
+	</style>
+</head>
+<body>
+	<div class="container">
+		<div class="card" role="region" aria-labelledby="title">
+			<h1 id="title" aria-level="1">Speed Reading Trainer for Kids</h1>
+			<p style="margin-top:0;margin-bottom:1rem;font-size:1rem;line-height:1.4;font-weight:500">Enter or paste a story in English, తెలుగు (Telugu), or हिन्दी (Hindi). Choose a speed and press Start Reading. Three words will appear with the middle word highlighted to help focus.</p>
+			<label for="storyInput" class="visually-hidden" style="position:absolute;left:-9999px">Story text input</label>
+			<textarea id="storyInput" aria-describedby="inputHelp" placeholder="Enter your story or text here (supports English, తెలుగు, हिन्दी)..." spellcheck="false"></textarea>
+			<div style="margin-top:.6rem; display:flex; flex-wrap:wrap; gap:.75rem; align-items:center;">
+				<label for="fileInput" style="font-size:.8rem; font-weight:600;">Upload .txt file:</label>
+				<input type="file" id="fileInput" accept=".txt,text/plain" style="font-size:.75rem;" aria-label="Upload text file" />
+				<button type="button" id="clearTextBtn" class="theme-btn" style="padding:.4rem .8rem; font-size:.7rem;" aria-label="Clear text area">Clear</button>
+				<span id="fileStatus" style="font-size:.7rem; opacity:.75;"></span>
+			</div>
+			<div id="inputHelp" style="font-size:.8rem; opacity:.8; margin-top:.4rem;">Tip: Range 30–250 WPM. You can paste up to 5000 words. Extra spaces & new lines are cleaned automatically.</div>
+			<div class="error-msg" id="errorMsg" role="alert">Please enter some text before starting.</div>
+			<div class="controls" aria-label="Configuration controls">
+				<div class="group">
+					<label for="wpmSelect">Words / Minute</label>
+					  <input id="wpmSelect" class="wpm-slider" type="range" min="30" max="250" step="10" value="60" aria-valuemin="30" aria-valuemax="250" aria-valuenow="60" />
+					  <div style="font-size:.8rem"><span id="wpmDisplay">60</span> WPM</div>
+				</div>
+				<div class="group" aria-label="Themes">
+					<span>Theme</span>
+					<div class="themes" role="group" aria-label="Theme selection">
+						<button class="theme-btn" data-theme="bright" aria-pressed="true">Bright</button>
+						<button class="theme-btn" data-theme="dark" aria-pressed="false">Dark</button>
+						<button class="theme-btn" data-theme="playful" aria-pressed="false">Playful</button>
+					</div>
+				</div>
+				<div class="group" style="margin-left:auto; align-self:flex-end;">
+					  <button id="startBtn" class="primary-btn" aria-label="Start speed reading session">▶ Start Reading</button>
+				</div>
+			</div>
+		</div>
+		<footer>Offline & self‑contained • Unicode multilingual support • © <span id="year"></span></footer>
+	</div>
+
+	<!-- Modal -->
+	<div class="modal-backdrop" id="modalBackdrop" role="dialog" aria-modal="true" aria-labelledby="readingHeading">
+		<div class="modal" role="document">
+			<button class="close-btn" id="closeBtn" aria-label="Close reading window">×</button>
+			<h2 id="readingHeading" style="margin:0; font-size: clamp(1.3rem,3vw,1.8rem);">Reading Session</h2>
+			<div class="reading-area" id="readingArea" aria-live="off" aria-atomic="true">
+				<div class="word side" id="prevWord" aria-hidden="true"></div>
+				<div class="word center" id="currentWord"></div>
+				<div class="word side" id="nextWord" aria-hidden="true"></div>
+			</div>
+			<div class="playback" aria-label="Playback controls">
+				<div class="playback-left">
+					<button id="pausePlayBtn" class="icon-btn" aria-pressed="false" aria-label="Pause or play"><span id="ppIcon">⏸</span> <span id="ppLabel">Pause</span></button>
+					<div class="group" style="margin:0;">
+						<label for="wpmLive">WPM</label>
+						<input id="wpmLive" class="wpm-slider" type="range" min="30" max="250" step="10" value="60" aria-valuemin="30" aria-valuemax="250" aria-valuenow="60" />
+						<div style="font-size:.7rem; text-align:center"><span id="wpmLiveDisplay">60</span> WPM</div>
+					</div>
+					<div class="group" style="margin:0;">
+						<label for="fontSizeSlider">Font Size</label>
+						<input id="fontSizeSlider" class="wpm-slider" type="range" min="24" max="80" step="2" value="48" aria-valuemin="24" aria-valuemax="80" aria-valuenow="48" />
+						<div style="font-size:.7rem; text-align:center"><span id="fontSizeDisplay">48</span> px</div>
+					</div>
+				</div>
+				<div style="flex:1; min-width:200px;">
+					<div class="progress-text"><span id="progressCount">Word 0 of 0</span><span id="progressPercent">0%</span></div>
+					<div class="progress-wrapper" aria-label="Reading progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+						<div class="progress-bar" id="progressBar"></div>
+					</div>
+				</div>
+			</div>
+			<div class="live-region" aria-live="polite" id="liveRegion"></div>
+		</div>
+	</div>
+
+	<script>
+		(function(){
+			'use strict';
+			const storyInput = document.getElementById('storyInput');
+			const fileInput = document.getElementById('fileInput');
+			const fileStatus = document.getElementById('fileStatus');
+			const clearTextBtn = document.getElementById('clearTextBtn');
+			const startBtn = document.getElementById('startBtn');
+			const errorMsg = document.getElementById('errorMsg');
+			const wpmSelect = document.getElementById('wpmSelect');
+			const wpmDisplay = document.getElementById('wpmDisplay');
+			const modalBackdrop = document.getElementById('modalBackdrop');
+			const closeBtn = document.getElementById('closeBtn');
+			const pausePlayBtn = document.getElementById('pausePlayBtn');
+			const ppIcon = document.getElementById('ppIcon');
+			const ppLabel = document.getElementById('ppLabel');
+			const readingArea = document.getElementById('readingArea');
+			const prevWordEl = document.getElementById('prevWord');
+			const currentWordEl = document.getElementById('currentWord');
+			const nextWordEl = document.getElementById('nextWord');
+			const wpmLive = document.getElementById('wpmLive');
+			const wpmLiveDisplay = document.getElementById('wpmLiveDisplay');
+			const fontSizeSlider = document.getElementById('fontSizeSlider');
+			const fontSizeDisplay = document.getElementById('fontSizeDisplay');
+			const progressBar = document.getElementById('progressBar');
+			const progressCount = document.getElementById('progressCount');
+			const progressPercent = document.getElementById('progressPercent');
+			const liveRegion = document.getElementById('liveRegion');
+			const themeButtons = document.querySelectorAll('.theme-btn');
+			const yearEl = document.getElementById('year'); yearEl.textContent = new Date().getFullYear();
+
+			let words = [];
+			let index = 0; // center pointer
+			let timer = null;
+			let isRunning = false;
+			let wpm = parseInt(wpmSelect.value,10) || 60;
+			let lastTickTime = 0;
+
+			function sanitizeAndSplit(text){
+				// Replace various whitespace with single spaces, trim edges
+				const cleaned = text.replace(/[\t\n\r]+/g,' ').replace(/\s{2,}/g,' ').trim();
+				if(!cleaned) return [];
+				// Split on space boundaries (works for Unicode scripts) preserving punctuation with word.
+				return cleaned.split(/\s+/u).filter(Boolean).slice(0,5000); // enforce max 5000 words
+			}
+
+			function updateWPMDisplays(){
+				wpmDisplay.textContent = wpmSelect.value;
+				wpmLiveDisplay.textContent = wpmLive.value;
+				wpmSelect.setAttribute('aria-valuenow', wpmSelect.value);
+				wpmLive.setAttribute('aria-valuenow', wpmLive.value);
+			}
+
+			wpmSelect.addEventListener('input', () => { wpmSelect.title = wpmSelect.value + ' WPM'; wpm = parseInt(wpmSelect.value,10); wpmLive.value = wpm; updateWPMDisplays(); });
+			wpmLive.addEventListener('input', () => { wpmLive.title = wpmLive.value + ' WPM'; wpm = parseInt(wpmLive.value,10); wpmSelect.value = wpm; updateWPMDisplays(); if(isRunning){ restartTimer(); } });
+
+			// FONT SIZE CONTROL
+			function applyFontSize(px){
+				const center = Math.max(24, Math.min(120, px));
+				const side = Math.max(12, Math.min(center/2, 60));
+				document.documentElement.style.setProperty('--center-font-size', center + 'px');
+				document.documentElement.style.setProperty('--side-font-size', side + 'px');
+				fontSizeDisplay.textContent = center;
+				fontSizeSlider.setAttribute('aria-valuenow', center);
+			}
+			fontSizeSlider.addEventListener('input', ()=> { applyFontSize(parseInt(fontSizeSlider.value,10)); });
+			applyFontSize(parseInt(fontSizeSlider.value,10));
+
+			// FILE UPLOAD HANDLER
+			fileInput.addEventListener('change', () => {
+				const file = fileInput.files && fileInput.files[0];
+				if(!file){ fileStatus.textContent=''; return; }
+				if(file.size > 500000){ fileStatus.textContent = 'File too large (>500KB).'; fileInput.value=''; return; }
+				if(!file.type.match(/text.*/)) { fileStatus.textContent='Not a text file.'; fileInput.value=''; return; }
+				const reader = new FileReader();
+				reader.onload = e => {
+					storyInput.value = (storyInput.value + '\n' + e.target.result).trim();
+					fileStatus.textContent = 'Loaded: ' + file.name + ' (' + Math.round(file.size/1024) + 'KB)';
+					clearError();
+				};
+				reader.onerror = () => { fileStatus.textContent = 'Error reading file.'; };
+				reader.readAsText(file, 'UTF-8');
+			});
+			clearTextBtn.addEventListener('click', () => { storyInput.value=''; fileStatus.textContent='Cleared'; storyInput.focus(); });
+
+			function showError(){ errorMsg.classList.add('show'); storyInput.classList.add('error'); setTimeout(()=> storyInput.classList.remove('error'),600); }
+			function clearError(){ errorMsg.classList.remove('show'); }
+
+			startBtn.addEventListener('click', () => {
+				const text = storyInput.value;
+				words = sanitizeAndSplit(text);
+				if(words.length === 0){ showError(); storyInput.focus(); return; }
+				clearError();
+			index = 0; wpm = parseInt(wpmSelect.value,10) || 60; wpmLive.value = wpm; updateWPMDisplays();
+				openModal();
+				renderWords();
+				startPlayback();
+			});
+
+			storyInput.addEventListener('input', clearError);
+
+			function openModal(){
+				modalBackdrop.classList.add('active');
+				disableScroll();
+				setTimeout(()=> pausePlayBtn.focus(), 50);
+			}
+			function closeModal(){
+				modalBackdrop.classList.remove('active');
+				enableScroll();
+				stopPlayback();
+				startBtn.focus();
+			}
+			closeBtn.addEventListener('click', closeModal);
+			modalBackdrop.addEventListener('click', (e)=> { if(e.target === modalBackdrop) closeModal(); });
+			document.addEventListener('keydown', (e)=> {
+				if(!modalBackdrop.classList.contains('active')) return;
+				if(e.key === 'Escape'){ e.preventDefault(); closeModal(); }
+				if(e.key === ' '){ e.preventDefault(); togglePausePlay(); }
+			if(e.key === 'ArrowUp'){ e.preventDefault(); adjustWPM(10); }
+			if(e.key === 'ArrowDown'){ e.preventDefault(); adjustWPM(-10); }
+			});
+
+			function adjustWPM(delta){
+			let newVal = Math.min(250, Math.max(30, parseInt(wpmLive.value,10) + delta));
+				wpmLive.value = newVal; wpmSelect.value = newVal; wpm = newVal; updateWPMDisplays(); if(isRunning) restartTimer();
+			}
+
+			function disableScroll(){ document.body.style.overflow = 'hidden'; }
+			function enableScroll(){ document.body.style.overflow = ''; }
+
+			function renderWords(){
+				const prev = words[index-1] || '';
+				const current = words[index] || '';
+				const next = words[index+1] || '';
+				prevWordEl.textContent = prev; currentWordEl.textContent = current; nextWordEl.textContent = next;
+				adaptiveCenterSize();
+				updateProgress();
+			}
+
+			function adaptiveCenterSize(){
+				// If word is very long, temporarily scale down to fit viewport width minus padding
+				const word = currentWordEl.textContent;
+				currentWordEl.style.fontSize = 'var(--center-font-size)';
+				if(!word) return;
+				const maxWidth = Math.min(window.innerWidth * 0.8, 800); // max width allowed for center word
+				// Measure
+				let baseSize = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--center-font-size'));
+				if(word.length <= 15) return; // no change for normal size
+				let size = baseSize;
+				// Binary-ish decrement until fits
+				for(let i=0;i<20;i++){
+					const rect = currentWordEl.getBoundingClientRect();
+					if(rect.width <= maxWidth) break;
+					size -= 2;
+					if(size < 18) { size = 18; break; }
+					currentWordEl.style.fontSize = size + 'px';
+				}
+			}
+			window.addEventListener('resize', adaptiveCenterSize);
+
+			function updateProgress(){
+				const total = words.length; const position = Math.min(index+1, total); // 1-based
+				progressCount.textContent = 'Word ' + position + ' of ' + total;
+				const pct = total ? Math.round((position/total)*100) : 0;
+				progressPercent.textContent = pct + '%';
+				progressBar.style.width = pct + '%';
+				document.querySelector('.progress-wrapper').setAttribute('aria-valuenow', pct.toString());
+				liveRegion.textContent = 'Progress ' + pct + '%';
+			}
+
+			function startPlayback(){ if(isRunning) return; isRunning = true; pausePlayBtn.setAttribute('aria-pressed','true'); ppIcon.textContent='⏸'; ppLabel.textContent='Pause'; scheduleNextTick(); }
+			function stopPlayback(){ isRunning = false; if(timer) { clearTimeout(timer); timer = null; } pausePlayBtn.setAttribute('aria-pressed','false'); ppIcon.textContent='▶'; ppLabel.textContent='Play'; }
+			function togglePausePlay(){ if(isRunning) { stopPlayback(); } else { startPlayback(); } }
+			pausePlayBtn.addEventListener('click', togglePausePlay);
+
+			function scheduleNextTick(){
+				if(!isRunning) return;
+				const delay = 60000 / wpm; // ms per word
+				lastTickTime = performance.now();
+				timer = setTimeout(()=> { advance(); }, delay);
+			}
+			function restartTimer(){ if(timer) clearTimeout(timer); scheduleNextTick(); }
+			function advance(){
+				if(index < words.length -1){ index++; animateWords(); renderWords(); scheduleNextTick(); }
+				else { // reached end
+					stopPlayback(); ppIcon.textContent='✔'; ppLabel.textContent='Done'; liveRegion.textContent='Reading complete'; }
+			}
+			function animateWords(){ readingArea.classList.add('fade'); requestAnimationFrame(()=> { requestAnimationFrame(()=> readingArea.classList.remove('fade')); }); }
+
+			// THEME SWITCHING
+			themeButtons.forEach(btn => {
+				btn.addEventListener('click', () => {
+					themeButtons.forEach(b=> b.setAttribute('aria-pressed','false'));
+					btn.setAttribute('aria-pressed','true');
+					const theme = btn.getAttribute('data-theme');
+					document.documentElement.setAttribute('data-theme', theme);
+					// store during session
+					sessionStorage.setItem('srTheme', theme);
+				});
+			});
+			// restore theme
+			const savedTheme = sessionStorage.getItem('srTheme');
+			if(savedTheme){ document.documentElement.setAttribute('data-theme', savedTheme); themeButtons.forEach(b=> b.setAttribute('aria-pressed', b.dataset.theme===savedTheme ? 'true':'false')); }
+
+			// UTIL: If user switches tab, pause to prevent skipping unnoticed
+			document.addEventListener('visibilitychange', () => { if(document.hidden && isRunning) stopPlayback(); });
+
+			// Accessibility: ensure focus outlines visible only for keyboard nav (optional enhancement)
+			let usingMouse = false; document.addEventListener('mousedown', ()=> usingMouse = true); document.addEventListener('keydown', ()=> usingMouse = false);
+			// Not removing outlines; just example of potential usage.
+
+		})();
+	</script>
+</body>
+</html>

@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 7 - Week 1 Project: Build a Transformer | LLM Backend Engineering</title>
+<meta name="description" content="Day 7: Hands-on project building a complete decoder-only transformer from scratch with KV-cache and generation">
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600;margin-top:1.5rem;margin-bottom:.8rem}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:3000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem;margin-top:0}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul,.callout ol{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.82rem;line-height:1.7;color:var(--text);white-space:pre}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 7 of 60 — Week 1: Transformer Architecture (Project Day)</div>
+<h1>🛠️ Build a Complete Transformer</h1>
+<div class="subtitle">From Token Embedding to Text Generation — Every Layer, From Scratch</div>
+<div class="progress-bar"><div class="progress-fill" style="width:12%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Architecture</button>
+<button class="nav-btn" onclick="showSection('realworld')">Design Decisions</button>
+<button class="nav-btn" onclick="showSection('code')">Full Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Debugging</button>
+<button class="nav-btn" onclick="showSection('tips')">Extensions</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW ============ -->
+<section id="overview" class="section active">
+<h2>Project Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Week 1 Capstone Project</h3>
+<p>Today you build a complete decoder-only transformer from scratch in PyTorch — applying everything from Days 1-6. The model will include: token embeddings, RoPE positional encoding, multi-head attention with GQA, feed-forward networks with SwiGLU, RMSNorm, KV-cache for efficient generation, and a text generation loop. By the end, you'll have a working mini-LLM that can generate text.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why Build From Scratch?</h4>
+<p>Reading about transformers is theory. BUILDING one is understanding. When you manually wire every component together, you understand:</p>
+<ul>
+<li><strong>How data flows:</strong> From token IDs → embeddings → attention → FFN → logits → next token</li>
+<li><strong>Where memory goes:</strong> You'll see exactly which tensors are large and why KV-cache matters</li>
+<li><strong>How generation works:</strong> The prefill/decode distinction becomes viscerally clear when you code it</li>
+<li><strong>What can go wrong:</strong> Dimension mismatches, numerical instability, causal mask bugs — all common in production</li>
+<li><strong>How to modify:</strong> Adding GQA, changing norms, swapping activations — all trivial once you own the code</li>
+</ul>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Project Specifications</h4>
+<ul>
+<li><strong>Architecture:</strong> Decoder-only transformer (GPT/LLaMA style)</li>
+<li><strong>Config:</strong> d_model=512, n_layers=6, n_heads=8, n_kv_heads=4 (GQA), vocab=32000</li>
+<li><strong>Components:</strong> RMSNorm, RoPE, GQA attention, SwiGLU FFN, KV-cache</li>
+<li><strong>Generation:</strong> Autoregressive with temperature + top-k sampling</li>
+<li><strong>Validation:</strong> Parameter count matches expectations, shapes flow correctly, generation produces tokens</li>
+<li><strong>Total parameters:</strong> ~85M (small enough to train on a single GPU, large enough to learn patterns)</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🏗️ Building a Transformer = Building a Car</h4>
+<p><strong>You're building a car from individual parts today:</strong></p>
+<p>• <strong>Token Embedding</strong> = The fuel injection (converts raw fuel/text into usable energy/vectors)</p>
+<p>• <strong>RoPE</strong> = The GPS system (tells each component where it is in the sequence)</p>
+<p>• <strong>Attention</strong> = The steering system (decides which direction to go based on all inputs)</p>
+<p>• <strong>Feed-Forward</strong> = The engine (raw power — transforms representations through non-linear processing)</p>
+<p>• <strong>RMSNorm</strong> = The oil filter (keeps values in healthy ranges, prevents engine damage/numerical overflow)</p>
+<p>• <strong>KV-Cache</strong> = The cruise control memory (remembers previous road conditions so you don't re-scan)</p>
+<p>• <strong>Output Projection</strong> = The dashboard display (converts internal state into human-readable next-token prediction)</p>
+<p>Each part is useless alone. Together, they create something that can generate coherent text.</p>
+</div>
+</section>
+
+<!-- ============ ARCHITECTURE ============ -->
+<section id="concepts" class="section">
+<h2>Architecture Blueprint</h2>
+
+<div class="key-box">
+<h3>🧠 Component Stack (Bottom to Top)</h3>
+<p>Each layer takes a tensor of shape [batch, seq_len, d_model] and returns the same shape. The magic is in what happens inside each component.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>RMSNorm — The Modern Normalizer</h3><span class="chevron">▼</span></div>
+<p class="summary">Simpler than LayerNorm — only scales by RMS, no mean subtraction</p>
+<div class="details">
+<p><strong>Formula:</strong> RMSNorm(x) = x / RMS(x) × γ, where RMS(x) = √(mean(x²))</p>
+<p><strong>Why not LayerNorm?</strong> LayerNorm subtracts the mean AND divides by std. RMSNorm only divides by RMS (root mean square). Research showed the mean subtraction adds cost without improving quality. All modern LLMs (LLaMA, Mistral) use RMSNorm.</p>
+<p><strong>Where it's applied (Pre-Norm pattern):</strong></p>
+<p>x → RMSNorm → Attention → + residual</p>
+<p>x → RMSNorm → FFN → + residual</p>
+<p>Note: normalize BEFORE each sub-layer (pre-norm), not after (post-norm). Pre-norm training is much more stable.</p>
+<p><strong>Parameters:</strong> γ (gamma) — a learnable scale vector of shape [d_model]. Only d_model parameters per norm layer.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>SwiGLU Feed-Forward — The Power Layer</h3><span class="chevron">▼</span></div>
+<p class="summary">Gated activation that outperforms plain ReLU — used by LLaMA, PaLM</p>
+<div class="details">
+<p><strong>Classic FFN:</strong> FFN(x) = ReLU(x × W1) × W2</p>
+<p><strong>SwiGLU FFN:</strong> FFN(x) = (Swish(x × W_gate) ⊙ (x × W_up)) × W_down</p>
+<p>Where Swish(x) = x × σ(x) and ⊙ is element-wise multiplication.</p>
+<p><strong>Why gating helps:</strong> The gate (W_gate path) learns WHICH neurons should fire. The up-projection (W_up path) learns WHAT value each neuron should have. Separating "what" from "whether" gives more expressive power.</p>
+<p><strong>Dimension flow:</strong></p>
+<p>x: [batch, seq, d_model=512]</p>
+<p>→ W_gate and W_up: [512, 1365] (intermediate_size ≈ 8/3 × d_model)</p>
+<p>→ After gating: [batch, seq, 1365]</p>
+<p>→ W_down: [1365, 512] → back to d_model</p>
+<p><strong>Parameter count:</strong> 3 × d_model × intermediate_size per FFN layer (3 matrices instead of 2 for classic FFN, but smaller intermediate_size compensates).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>The Transformer Block — Putting It Together</h3><span class="chevron">▼</span></div>
+<p class="summary">One block = Norm→Attention→Residual→Norm→FFN→Residual</p>
+<div class="details">
+<p><strong>Complete block computation:</strong></p>
+<p>1. h = x + Attention(RMSNorm(x)) ← attention with residual</p>
+<p>2. out = h + FFN(RMSNorm(h)) ← FFN with residual</p>
+<p><strong>Why residual connections?</strong> Without them, gradients must flow through all transformations, which causes vanishing/exploding gradients. Residual connections create "gradient highways" — gradients can skip layers entirely via the + operation.</p>
+<p><strong>Why pre-norm (normalize before, not after)?</strong> Pre-norm keeps the residual stream "clean" — the main data flow is just additions. Each sub-layer contributes a delta. This makes training much more stable at scale. All modern LLMs use pre-norm.</p>
+<p><strong>Stack N blocks:</strong> Our model uses 6 blocks. LLaMA-7B uses 32. LLaMA-70B uses 80. Each block adds parameters but also depth for learning complex patterns.</p>
+<p><strong>Full model structure:</strong></p>
+<p>Token Embedding → [Block 1 → Block 2 → ... → Block N] → RMSNorm → Output Projection</p>
+<p>Note the final RMSNorm after all blocks and before the output logit projection.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Generation Loop with KV-Cache</h3><span class="chevron">▼</span></div>
+<p class="summary">Prefill all prompt tokens, then decode one token at a time using cache</p>
+<div class="details">
+<p><strong>Generation algorithm:</strong></p>
+<p>1. <strong>Prefill:</strong> Pass entire prompt [batch, prompt_len, d_model] through model. Store KV-cache for all layers.</p>
+<p>2. <strong>Sample first token:</strong> Take logits at position -1, apply temperature, top-k, sample.</p>
+<p>3. <strong>Decode loop:</strong></p>
+<p>   a. Pass ONLY the new token [batch, 1, d_model] through model with cached KV</p>
+<p>   b. Attention reads from FULL cache (all previous K,V) but only computes Q for new token</p>
+<p>   c. New K, V appended to cache</p>
+<p>   d. Sample next token from logits</p>
+<p>   e. If EOS or max_tokens → stop. Otherwise → repeat from (a)</p>
+<p><strong>Sampling strategies we implement:</strong></p>
+<p>• Greedy: argmax(logits) — deterministic, repetitive</p>
+<p>• Temperature: logits/T → softmax → sample. Higher T = more random</p>
+<p>• Top-k: Keep only top k logits, zero the rest, sample from remaining</p>
+<p>• Top-p (nucleus): Keep smallest set of tokens whose cumulative probability ≥ p</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ DESIGN DECISIONS ============ -->
+<section id="realworld" class="section">
+<h2>Design Decisions & Tradeoffs</h2>
+
+<div class="analogy-box">
+<h4>🎯 Our Model vs Real LLMs — Scale Comparison</h4>
+<p><strong>Our mini-transformer:</strong> d_model=512, 6 layers, 8 heads, ~85M params. Can learn basic patterns on a single GPU in hours.</p>
+<p><strong>LLaMA-7B:</strong> d_model=4096, 32 layers, 32 heads. 7 billion params. Same architecture, just bigger. Needs 1 A100 to train for weeks on trillions of tokens.</p>
+<p><strong>LLaMA-70B:</strong> d_model=8192, 80 layers, 64 heads, GQA with 8 KV heads. 70 billion params. Same architecture. Needs 2000+ GPUs for months.</p>
+<p><strong>The point:</strong> Our code IS the same code that powers billion-parameter LLMs. We just use smaller numbers. Everything scales linearly — double the layers and dimensions, get a bigger model. The architecture doesn't change.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔧 Key Design Choices (Matching Modern Practice)</h4>
+<ul>
+<li><strong>RMSNorm over LayerNorm:</strong> 15% faster, same quality. Used by LLaMA, Mistral, Qwen.</li>
+<li><strong>Pre-norm over post-norm:</strong> Stable training at any scale. All modern LLMs use pre-norm.</li>
+<li><strong>SwiGLU over ReLU/GELU:</strong> ~1% better quality on benchmarks. Standard since PaLM/LLaMA.</li>
+<li><strong>GQA over full MHA:</strong> 4x KV-cache savings. Essential for inference efficiency.</li>
+<li><strong>RoPE over learned/sinusoidal:</strong> Relative position, extensible, parameter-free. Industry standard.</li>
+<li><strong>No bias terms:</strong> Most modern LLMs remove biases from linear layers. Marginal quality difference, saves parameters.</li>
+<li><strong>Tied embeddings (optional):</strong> Input embedding = output projection transpose. Saves parameters at small scale.</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ What Makes This "Real" vs. a Toy</h4>
+<p><strong>Our implementation includes production features:</strong></p>
+<ul>
+<li>GQA (not just basic MHA) — matches LLaMA 2+ architecture</li>
+<li>KV-cache with proper concatenation — enables fast inference</li>
+<li>RoPE applied correctly (Q and K only, not V)</li>
+<li>Pre-norm residual pattern — exactly as in production models</li>
+<li>SwiGLU with proper intermediate sizing</li>
+</ul>
+<p><strong>What's missing (would add complexity without learning value):</strong></p>
+<ul>
+<li>Flash Attention kernel (CUDA implementation — covered in inference week)</li>
+<li>Tensor parallelism (multi-GPU — covered in training week)</li>
+<li>BPE tokenizer (would use sentencepiece in production)</li>
+<li>Mixed-precision training (BF16 — covered in training week)</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ FULL CODE ============ -->
+<section id="code" class="section">
+<h2>Complete Implementation</h2>
+
+<div class="key-box">
+<h3>💻 Full Transformer — Copy, Run, Learn</h3>
+<p>Every component built from scratch. ~150 lines of core model code. Run this in a Jupyter notebook or Python script to see generation in action.</p>
+</div>
+
+<h3>Part 1: Configuration & RMSNorm</h3>
+<div class="code-block"><span class="keyword">import</span> torch
+<span class="keyword">import</span> torch.nn <span class="keyword">as</span> nn
+<span class="keyword">import</span> torch.nn.functional <span class="keyword">as</span> F
+<span class="keyword">import</span> math
+<span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass
+
+@dataclass
+<span class="keyword">class</span> <span class="function">TransformerConfig</span>:
+    d_model: int = 512
+    n_layers: int = 6
+    n_heads: int = 8          <span class="comment"># Query heads</span>
+    n_kv_heads: int = 4       <span class="comment"># KV heads (GQA: 8/4 = 2 Q heads per KV head)</span>
+    vocab_size: int = 32000
+    max_seq_len: int = 2048
+    intermediate_size: int = 1365  <span class="comment"># ≈ 8/3 * d_model for SwiGLU</span>
+    rope_base: float = 10000.0
+    norm_eps: float = 1e-6
+
+<span class="keyword">class</span> <span class="function">RMSNorm</span>(nn.Module):
+    <span class="string">"""Root Mean Square Layer Normalization (LLaMA/Mistral style)"""</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_model: int, eps: float = 1e-6):
+        <span class="keyword">super</span>().__init__()
+        self.weight = nn.Parameter(torch.ones(d_model))  <span class="comment"># Learnable scale (gamma)</span>
+        self.eps = eps
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x):
+        <span class="comment"># RMS = sqrt(mean(x^2))</span>
+        rms = torch.sqrt(x.pow(2).mean(-1, keepdim=True) + self.eps)
+        <span class="keyword">return</span> x / rms * self.weight  <span class="comment"># Normalize and scale</span></div>
+
+<h3>Part 2: Rotary Position Embeddings (RoPE)</h3>
+<div class="code-block"><span class="keyword">class</span> <span class="function">RotaryEmbedding</span>(nn.Module):
+    <span class="string">"""RoPE — rotate Q and K by position-dependent angles"""</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_head: int, max_seq_len: int = 2048, base: float = 10000.0):
+        <span class="keyword">super</span>().__init__()
+        <span class="comment"># Precompute inverse frequencies for each dimension pair</span>
+        inv_freq = 1.0 / (base ** (torch.arange(0, d_head, 2).float() / d_head))
+        self.register_buffer(<span class="string">'inv_freq'</span>, inv_freq)
+        
+        <span class="comment"># Precompute cos/sin for all positions</span>
+        positions = torch.arange(max_seq_len).float()
+        angles = positions.unsqueeze(1) * inv_freq.unsqueeze(0)  <span class="comment"># [max_len, d_head/2]</span>
+        self.register_buffer(<span class="string">'cos_cached'</span>, angles.cos())  <span class="comment"># [max_len, d_head/2]</span>
+        self.register_buffer(<span class="string">'sin_cached'</span>, angles.sin())
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x, start_pos: int = 0):
+        <span class="comment"># x: [batch, n_heads, seq_len, d_head]</span>
+        seq_len = x.size(2)
+        cos = self.cos_cached[start_pos:start_pos + seq_len].unsqueeze(0).unsqueeze(0)
+        sin = self.sin_cached[start_pos:start_pos + seq_len].unsqueeze(0).unsqueeze(0)
+        
+        <span class="comment"># Split into pairs and rotate</span>
+        x1 = x[..., 0::2]  <span class="comment"># Even dims</span>
+        x2 = x[..., 1::2]  <span class="comment"># Odd dims</span>
+        rotated = torch.stack([
+            x1 * cos - x2 * sin,
+            x1 * sin + x2 * cos
+        ], dim=-1).flatten(-2)
+        <span class="keyword">return</span> rotated</div>
+
+<h3>Part 3: GQA Attention with KV-Cache</h3>
+<div class="code-block"><span class="keyword">class</span> <span class="function">GQAttention</span>(nn.Module):
+    <span class="string">"""Grouped-Query Attention with KV-Cache support"""</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config: TransformerConfig):
+        <span class="keyword">super</span>().__init__()
+        self.n_heads = config.n_heads
+        self.n_kv_heads = config.n_kv_heads
+        self.d_head = config.d_model // config.n_heads
+        self.n_groups = self.n_heads // self.n_kv_heads
+        
+        self.W_q = nn.Linear(config.d_model, self.n_heads * self.d_head, bias=False)
+        self.W_k = nn.Linear(config.d_model, self.n_kv_heads * self.d_head, bias=False)
+        self.W_v = nn.Linear(config.d_model, self.n_kv_heads * self.d_head, bias=False)
+        self.W_o = nn.Linear(self.n_heads * self.d_head, config.d_model, bias=False)
+        self.rope = RotaryEmbedding(self.d_head, config.max_seq_len, config.rope_base)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x, kv_cache=None, start_pos=0):
+        batch, seq_len, _ = x.shape
+        
+        <span class="comment"># Project to Q, K, V</span>
+        Q = self.W_q(x).view(batch, seq_len, self.n_heads, self.d_head).transpose(1, 2)
+        K = self.W_k(x).view(batch, seq_len, self.n_kv_heads, self.d_head).transpose(1, 2)
+        V = self.W_v(x).view(batch, seq_len, self.n_kv_heads, self.d_head).transpose(1, 2)
+        
+        <span class="comment"># Apply RoPE to Q and K (NOT V!)</span>
+        Q = self.rope(Q, start_pos)
+        K = self.rope(K, start_pos)
+        
+        <span class="comment"># KV-Cache: append new K,V to cached values</span>
+        <span class="keyword">if</span> kv_cache <span class="keyword">is not None</span>:
+            K_cached, V_cached = kv_cache
+            K = torch.cat([K_cached, K], dim=2)
+            V = torch.cat([V_cached, V], dim=2)
+        new_cache = (K, V)
+        
+        <span class="comment"># Expand KV heads for GQA (no memory copy with expand)</span>
+        K_expanded = K.repeat_interleave(self.n_groups, dim=1)
+        V_expanded = V.repeat_interleave(self.n_groups, dim=1)
+        
+        <span class="comment"># Scaled dot-product attention</span>
+        scores = torch.matmul(Q, K_expanded.transpose(-2, -1)) / math.sqrt(self.d_head)
+        
+        <span class="comment"># Causal mask (only needed during prefill when seq_len > 1)</span>
+        <span class="keyword">if</span> seq_len > 1:
+            mask = torch.tril(torch.ones(seq_len, K.size(2), device=x.device))
+            mask = mask[-seq_len:, :]  <span class="comment"># Handle cache offset</span>
+            scores = scores.masked_fill(mask.unsqueeze(0).unsqueeze(0) == 0, float(<span class="string">'-inf'</span>))
+        
+        weights = torch.softmax(scores, dim=-1)
+        output = torch.matmul(weights, V_expanded)
+        
+        <span class="comment"># Concat heads and project</span>
+        output = output.transpose(1, 2).contiguous().view(batch, seq_len, -1)
+        <span class="keyword">return</span> self.W_o(output), new_cache</div>
+
+<h3>Part 4: SwiGLU Feed-Forward & Transformer Block</h3>
+<div class="code-block"><span class="keyword">class</span> <span class="function">SwiGLU_FFN</span>(nn.Module):
+    <span class="string">"""SwiGLU Feed-Forward Network (LLaMA/Mistral style)"""</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config: TransformerConfig):
+        <span class="keyword">super</span>().__init__()
+        self.W_gate = nn.Linear(config.d_model, config.intermediate_size, bias=False)
+        self.W_up = nn.Linear(config.d_model, config.intermediate_size, bias=False)
+        self.W_down = nn.Linear(config.intermediate_size, config.d_model, bias=False)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x):
+        <span class="comment"># SwiGLU: swish(x @ W_gate) * (x @ W_up) then project down</span>
+        gate = F.silu(self.W_gate(x))  <span class="comment"># silu = swish = x * sigmoid(x)</span>
+        up = self.W_up(x)
+        <span class="keyword">return</span> self.W_down(gate * up)  <span class="comment"># Element-wise gate then project</span>
+
+<span class="keyword">class</span> <span class="function">TransformerBlock</span>(nn.Module):
+    <span class="string">"""One transformer layer: Norm→Attention→Residual→Norm→FFN→Residual"""</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config: TransformerConfig):
+        <span class="keyword">super</span>().__init__()
+        self.attn_norm = RMSNorm(config.d_model, config.norm_eps)
+        self.attention = GQAttention(config)
+        self.ffn_norm = RMSNorm(config.d_model, config.norm_eps)
+        self.ffn = SwiGLU_FFN(config)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x, kv_cache=None, start_pos=0):
+        <span class="comment"># Pre-norm attention with residual</span>
+        h = self.attn_norm(x)
+        attn_out, new_cache = self.attention(h, kv_cache, start_pos)
+        x = x + attn_out  <span class="comment"># Residual connection</span>
+        
+        <span class="comment"># Pre-norm FFN with residual</span>
+        x = x + self.ffn(self.ffn_norm(x))  <span class="comment"># Residual connection</span>
+        
+        <span class="keyword">return</span> x, new_cache</div>
+
+<h3>Part 5: Complete Model & Generation</h3>
+<div class="code-block"><span class="keyword">class</span> <span class="function">MiniTransformer</span>(nn.Module):
+    <span class="string">"""Complete decoder-only transformer with generation support"""</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config: TransformerConfig):
+        <span class="keyword">super</span>().__init__()
+        self.config = config
+        self.token_embedding = nn.Embedding(config.vocab_size, config.d_model)
+        self.layers = nn.ModuleList([TransformerBlock(config) <span class="keyword">for</span> _ <span class="keyword">in</span> range(config.n_layers)])
+        self.final_norm = RMSNorm(config.d_model, config.norm_eps)
+        self.output_proj = nn.Linear(config.d_model, config.vocab_size, bias=False)
+        
+        <span class="comment"># Initialize weights (simplified)</span>
+        self.apply(self._init_weights)
+    
+    <span class="keyword">def</span> <span class="function">_init_weights</span>(self, module):
+        <span class="keyword">if</span> isinstance(module, nn.Linear):
+            torch.nn.init.normal_(module.weight, mean=0.0, std=0.02)
+        <span class="keyword">elif</span> isinstance(module, nn.Embedding):
+            torch.nn.init.normal_(module.weight, mean=0.0, std=0.02)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, token_ids, kv_caches=None, start_pos=0):
+        <span class="string">"""
+        token_ids: [batch, seq_len] — token indices
+        kv_caches: list of (K, V) tuples per layer, or None for prefill
+        start_pos: current position in sequence (for RoPE offset during decode)
+        """</span>
+        batch, seq_len = token_ids.shape
+        
+        <span class="comment"># Token embeddings (no separate position embedding — RoPE handles it)</span>
+        x = self.token_embedding(token_ids)  <span class="comment"># [batch, seq_len, d_model]</span>
+        
+        <span class="comment"># Pass through all transformer blocks</span>
+        new_caches = []
+        <span class="keyword">for</span> i, layer <span class="keyword">in</span> enumerate(self.layers):
+            cache = kv_caches[i] <span class="keyword">if</span> kv_caches <span class="keyword">else</span> None
+            x, new_cache = layer(x, cache, start_pos)
+            new_caches.append(new_cache)
+        
+        <span class="comment"># Final norm and project to vocabulary</span>
+        x = self.final_norm(x)
+        logits = self.output_proj(x)  <span class="comment"># [batch, seq_len, vocab_size]</span>
+        
+        <span class="keyword">return</span> logits, new_caches
+    
+    @torch.no_grad()
+    <span class="keyword">def</span> <span class="function">generate</span>(self, prompt_ids, max_new_tokens=100, temperature=0.8, top_k=50):
+        <span class="string">"""Autoregressive generation with KV-cache"""</span>
+        self.eval()
+        
+        <span class="comment"># Phase 1: PREFILL — process entire prompt</span>
+        logits, kv_caches = self.forward(prompt_ids)
+        
+        <span class="comment"># Sample first token from last position's logits</span>
+        next_token = self._sample(logits[:, -1, :], temperature, top_k)
+        generated = [next_token]
+        
+        <span class="comment"># Phase 2: DECODE — one token at a time with cache</span>
+        <span class="keyword">for</span> step <span class="keyword">in</span> range(max_new_tokens - 1):
+            start_pos = prompt_ids.size(1) + step
+            logits, kv_caches = self.forward(
+                next_token.unsqueeze(1),  <span class="comment"># [batch, 1] — just the new token</span>
+                kv_caches=kv_caches,
+                start_pos=start_pos
+            )
+            next_token = self._sample(logits[:, -1, :], temperature, top_k)
+            generated.append(next_token)
+        
+        <span class="keyword">return</span> torch.cat(generated, dim=-1)  <span class="comment"># [batch, max_new_tokens]</span>
+    
+    <span class="keyword">def</span> <span class="function">_sample</span>(self, logits, temperature=1.0, top_k=50):
+        <span class="string">"""Sample next token with temperature and top-k"""</span>
+        <span class="keyword">if</span> temperature == 0:
+            <span class="keyword">return</span> logits.argmax(dim=-1)
+        
+        logits = logits / temperature
+        
+        <span class="comment"># Top-k filtering</span>
+        <span class="keyword">if</span> top_k > 0:
+            top_k_values, _ = torch.topk(logits, min(top_k, logits.size(-1)))
+            threshold = top_k_values[..., -1:]
+            logits = logits.masked_fill(logits < threshold, float(<span class="string">'-inf'</span>))
+        
+        probs = torch.softmax(logits, dim=-1)
+        <span class="keyword">return</span> torch.multinomial(probs, num_samples=1).squeeze(-1)
+
+<span class="comment"># === INSTANTIATE AND TEST ===</span>
+config = TransformerConfig()
+model = MiniTransformer(config)
+total_params = sum(p.numel() <span class="keyword">for</span> p <span class="keyword">in</span> model.parameters())
+print(f<span class="string">"Total parameters: {total_params:,} ({total_params/1e6:.1f}M)"</span>)
+print(f<span class="string">"Model size (FP32): {total_params * 4 / 1024**2:.0f} MB"</span>)
+
+<span class="comment"># Test forward pass</span>
+test_input = torch.randint(0, config.vocab_size, (1, 20))  <span class="comment"># batch=1, seq=20</span>
+logits, caches = model(test_input)
+print(f<span class="string">"Output logits shape: {logits.shape}"</span>)  <span class="comment"># [1, 20, 32000]</span>
+
+<span class="comment"># Test generation</span>
+prompt = torch.randint(0, config.vocab_size, (1, 10))  <span class="comment"># 10-token prompt</span>
+output = model.generate(prompt, max_new_tokens=50, temperature=1.0)
+print(f<span class="string">"Generated {output.shape[1]} tokens"</span>)
+print(f<span class="string">"Output token IDs: {output[0].tolist()}"</span>)</div>
+
+<div class="callout callout-info">
+<h4>📊 Expected Output</h4>
+<ul>
+<li>Total parameters: ~85,000,000 (85M)</li>
+<li>Output logits shape: [1, 20, 32000]</li>
+<li>Generated 50 tokens (random without training, but the architecture works!)</li>
+</ul>
+<p>The model produces random tokens before training — but the architecture is complete and correct. Training on text data would teach it to produce coherent language.</p>
+</div>
+</section>
+
+<!-- ============ TIMELINE ============ -->
+<section id="timeline" class="section">
+<h2>Project Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 - 0:10</span>
+<div class="activity">Setup & Config</div>
+<div class="activity-desc">Create the config dataclass. Calculate expected parameter counts manually. Set up the project structure. Implement RMSNorm and verify it normalizes correctly.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:10 - 0:20</span>
+<div class="activity">RoPE Implementation</div>
+<div class="activity-desc">Build the rotary embedding module. Verify that rotating a vector by position 0 returns it unchanged. Verify two tokens at the same position get identical rotations.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:20 - 0:35</span>
+<div class="activity">GQA Attention + KV-Cache</div>
+<div class="activity-desc">Implement the full GQA attention layer. Test with and without cache. Verify shapes at each step. Test that cached attention produces the same output as full recomputation.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:35 - 0:45</span>
+<div class="activity">SwiGLU FFN & Transformer Block</div>
+<div class="activity-desc">Implement SwiGLU. Assemble the full transformer block. Verify residual connections work (output ≈ input for random init). Stack 6 blocks.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:45 - 0:55</span>
+<div class="activity">Full Model & Generation Loop</div>
+<div class="activity-desc">Wire everything together. Implement the generate() method with KV-cache. Implement temperature + top-k sampling. Run generation and verify token output.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:55 - 1:00</span>
+<div class="activity">Validation & Benchmarks</div>
+<div class="activity-desc">Count parameters (should match calculated). Measure prefill time vs decode time. Verify KV-cache correctness: generation with cache should match naive recomputation. Profile memory usage.</div>
+</div>
+</div>
+</section>
+
+<!-- ============ DEBUGGING ============ -->
+<section id="mistakes" class="section">
+<h2>Common Bugs & Debugging</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Bug #1: Shape Mismatch After Head Split</h4>
+<p><strong>Symptom:</strong> RuntimeError: shape mismatch in view()</p>
+<p><strong>Cause:</strong> d_model must be exactly divisible by n_heads. If d_model=512 and n_heads=12, then 512/12 = 42.67 — not an integer!</p>
+<p><strong>Fix:</strong> Always ensure d_model % n_heads == 0 AND d_model % n_kv_heads == 0. Standard configs: 512/8, 4096/32, 8192/64.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Bug #2: Causal Mask Wrong Shape with KV-Cache</h4>
+<p><strong>Symptom:</strong> During decode, attention scores have wrong shape or model attends to future tokens.</p>
+<p><strong>Cause:</strong> During decode, Q has shape [batch, heads, 1, d_head] but K has shape [batch, heads, full_seq, d_head]. The attention matrix is [1, full_seq]. You DON'T need a causal mask during decode (single query token can attend to all cached tokens — they're all in the past).</p>
+<p><strong>Fix:</strong> Only apply causal mask when seq_len > 1 (during prefill). During decode (seq_len=1), every cached position is valid — no masking needed.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Bug #3: RoPE Applied to V (Should Only Be Q and K)</h4>
+<p><strong>Symptom:</strong> Model generates garbage even after training. Attention patterns look correct but output is wrong.</p>
+<p><strong>Cause:</strong> Rotating V embeds position into the VALUE content. This corrupts the information being aggregated. Position should only affect the ROUTING (Q·K scores), not the content (V).</p>
+<p><strong>Fix:</strong> Apply RoPE to Q and K ONLY. V stays unrotated.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Bug #4: KV-Cache Produces Different Results Than Full Recomputation</h4>
+<p><strong>Symptom:</strong> Generating with cache gives different output than running the full sequence without cache.</p>
+<p><strong>Cause:</strong> Usually a start_pos offset error in RoPE. Token at position 10 must get the SAME rotation whether it's processed during prefill (as part of a 20-token sequence) or during decode step 10 (with start_pos=10).</p>
+<p><strong>Fix:</strong> Verify: run full sequence without cache, note logits at position N. Then prefill tokens [0..N-1], decode token N with cache. Logits must match exactly.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Bug #5: NaN in Attention Scores</h4>
+<p><strong>Symptom:</strong> NaN values propagate through the network. Loss becomes NaN.</p>
+<p><strong>Cause:</strong> Usually from softmax over all -inf values (entire row masked). Or from very large attention scores before softmax causing overflow.</p>
+<p><strong>Fix:</strong> (1) Ensure causal mask leaves at least one valid position per query. (2) The /√d_head scaling prevents large scores. Verify d_head is correct — using d_model instead of d_head in the scaling is a common mistake that causes overflow.</p>
+</div>
+</section>
+
+<!-- ============ EXTENSIONS ============ -->
+<section id="tips" class="section">
+<h2>Extensions & Next Steps</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎯 Extension 1: Train on Shakespeare</h4>
+<p>Download the tiny Shakespeare dataset (~1MB). Implement a simple character-level or BPE tokenizer. Train the model with Adam optimizer for 1000 steps. Watch it go from random characters to quasi-Shakespearean prose!</p>
+</div>
+
+<div class="tip-card">
+<h4>📏 Extension 2: Measure KV-Cache Memory</h4>
+<p>Add instrumentation to track KV-cache size at each generation step. Plot cache memory vs. tokens generated. Compare your 4-KV-head GQA model with an 8-KV-head variant. Verify the 2x difference.</p>
+</div>
+
+<div class="tip-card">
+<h4>⚡ Extension 3: Add Top-p (Nucleus) Sampling</h4>
+<p>Implement nucleus sampling: sort tokens by probability, keep the smallest set whose cumulative probability ≥ p. This adapts the number of candidates to the model's confidence — fewer options when confident, more when uncertain.</p>
+</div>
+
+<div class="tip-card">
+<h4>🧮 Extension 4: Benchmark Prefill vs Decode</h4>
+<p>Time 1000 tokens of prefill vs 1000 tokens of decode. The ratio reveals how much more expensive decode is per-token. On CPU: ~10x slower per token. On GPU: ~5-20x slower per token (depending on batch size).</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 Extension 5: Load Real Weights</h4>
+<p>Match your config to a real model (e.g., GPT-2 small has d_model=768, 12 layers, 12 heads). Load the pretrained weights into your architecture. If shapes match, your model will generate coherent text immediately!</p>
+</div>
+
+<div class="tip-card">
+<h4>📈 Extension 6: Add Weight Tying</h4>
+<p>Set output_proj.weight = token_embedding.weight (shared parameters). This saves vocab_size × d_model parameters and often improves quality because the model must use consistent token representations for input and output.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Week 1 Summary</h4>
+<p>You've now built a complete, production-representative decoder-only transformer from scratch. You understand: <strong>attention</strong> (the routing mechanism), <strong>RoPE</strong> (position encoding), <strong>GQA</strong> (KV-cache efficiency), <strong>SwiGLU</strong> (the non-linear power layer), <strong>RMSNorm</strong> (training stability), <strong>KV-cache</strong> (fast generation), and <strong>the generation loop</strong> (prefill + decode). This is the foundation everything else builds on. Next week: data engineering — how to feed these models trillions of tokens.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-06/day-06-teaching.html" class="nav-prev">&larr; Day 6: KV-Cache & Inference Basics</a>
+<a href="../day-08/day-08-teaching.html" class="nav-next">Day 8: LLM Training Data Landscape &rarr;</a>
+</div>
+<footer class="footer">
+<p>Day 7 of 60 — Week 1 Project: Build a Transformer</p>
+<p style="margin-top:.5rem;opacity:.7">Week 1: Transformer Architecture (Complete!) • LLM Backend Engineering Course</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

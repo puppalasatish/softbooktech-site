@@ -1,0 +1,401 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>graphs</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>DS & Algo: Graphs</h1>
+<h2>Representations</h2>
+<pre><code class="language-java">// Adjacency List (most common)
+Map&lt;Integer, List&lt;Integer&gt;&gt; graph = new HashMap&lt;&gt;();
+// or
+List&lt;List&lt;Integer&gt;&gt; adj = new ArrayList&lt;&gt;();
+
+// Edge List (for Kruskal&#39;s)
+int[][] edges; // [[from, to, weight], ...]</code></pre>
+<hr>
+<h2>Pattern 1: BFS (Shortest Path in Unweighted Graph)</h2>
+<h3>Template</h3>
+<pre><code class="language-java">public int bfs(Map&lt;Integer, List&lt;Integer&gt;&gt; graph, int start, int target) {
+    Queue&lt;Integer&gt; queue = new LinkedList&lt;&gt;();
+    Set&lt;Integer&gt; visited = new HashSet&lt;&gt;();
+    queue.offer(start);
+    visited.add(start);
+    int level = 0;
+    
+    while (!queue.isEmpty()) {
+        int size = queue.size();
+        for (int i = 0; i &lt; size; i++) {
+            int node = queue.poll();
+            if (node == target) return level;
+            for (int neighbor : graph.getOrDefault(node, List.of())) {
+                if (!visited.contains(neighbor)) {
+                    visited.add(neighbor);
+                    queue.offer(neighbor);
+                }
+            }
+        }
+        level++;
+    }
+    return -1; // not reachable
+}</code></pre>
+<p><strong>1. Number of Islands</strong></p>
+<pre><code class="language-java">public int numIslands(char[][] grid) {
+    int count = 0;
+    for (int i = 0; i &lt; grid.length; i++) {
+        for (int j = 0; j &lt; grid[0].length; j++) {
+            if (grid[i][j] == &#39;1&#39;) {
+                count++;
+                bfs(grid, i, j); // or dfs
+            }
+        }
+    }
+    return count;
+}
+
+private void bfs(char[][] grid, int r, int c) {
+    Queue&lt;int[]&gt; queue = new LinkedList&lt;&gt;();
+    queue.offer(new int[]{r, c});
+    grid[r][c] = &#39;0&#39;;
+    int[][] dirs = {{0,1},{0,-1},{1,0},{-1,0}};
+    while (!queue.isEmpty()) {
+        int[] cell = queue.poll();
+        for (int[] d : dirs) {
+            int nr = cell[0] + d[0], nc = cell[1] + d[1];
+            if (nr &gt;= 0 &amp;&amp; nr &lt; grid.length &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; grid[0].length &amp;&amp; grid[nr][nc] == &#39;1&#39;) {
+                grid[nr][nc] = &#39;0&#39;;
+                queue.offer(new int[]{nr, nc});
+            }
+        }
+    }
+}</code></pre>
+<p><strong>2. Rotten Oranges (Multi-source BFS)</strong></p>
+<pre><code class="language-java">public int orangesRotting(int[][] grid) {
+    Queue&lt;int[]&gt; queue = new LinkedList&lt;&gt;();
+    int fresh = 0;
+    for (int i = 0; i &lt; grid.length; i++)
+        for (int j = 0; j &lt; grid[0].length; j++) {
+            if (grid[i][j] == 2) queue.offer(new int[]{i, j});
+            else if (grid[i][j] == 1) fresh++;
+        }
+    
+    if (fresh == 0) return 0;
+    int minutes = 0;
+    int[][] dirs = {{0,1},{0,-1},{1,0},{-1,0}};
+    while (!queue.isEmpty()) {
+        int size = queue.size();
+        for (int i = 0; i &lt; size; i++) {
+            int[] cell = queue.poll();
+            for (int[] d : dirs) {
+                int nr = cell[0] + d[0], nc = cell[1] + d[1];
+                if (nr &gt;= 0 &amp;&amp; nr &lt; grid.length &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; grid[0].length &amp;&amp; grid[nr][nc] == 1) {
+                    grid[nr][nc] = 2;
+                    fresh--;
+                    queue.offer(new int[]{nr, nc});
+                }
+            }
+        }
+        minutes++;
+    }
+    return fresh == 0 ? minutes - 1 : -1;
+}</code></pre>
+<hr>
+<h2>Pattern 2: DFS</h2>
+<h3>Template</h3>
+<pre><code class="language-java">private void dfs(Map&lt;Integer, List&lt;Integer&gt;&gt; graph, int node, Set&lt;Integer&gt; visited) {
+    visited.add(node);
+    for (int neighbor : graph.getOrDefault(node, List.of())) {
+        if (!visited.contains(neighbor)) {
+            dfs(graph, neighbor, visited);
+        }
+    }
+}</code></pre>
+<p><strong>3. Clone Graph</strong></p>
+<pre><code class="language-java">Map&lt;Node, Node&gt; cloned = new HashMap&lt;&gt;();
+public Node cloneGraph(Node node) {
+    if (node == null) return null;
+    if (cloned.containsKey(node)) return cloned.get(node);
+    Node copy = new Node(node.val);
+    cloned.put(node, copy);
+    for (Node neighbor : node.neighbors) {
+        copy.neighbors.add(cloneGraph(neighbor));
+    }
+    return copy;
+}</code></pre>
+<p><strong>4. Pacific Atlantic Water Flow</strong></p>
+<pre><code class="language-java">public List&lt;List&lt;Integer&gt;&gt; pacificAtlantic(int[][] heights) {
+    int m = heights.length, n = heights[0].length;
+    boolean[][] pacific = new boolean[m][n], atlantic = new boolean[m][n];
+    
+    for (int i = 0; i &lt; m; i++) {
+        dfs(heights, pacific, i, 0);
+        dfs(heights, atlantic, i, n - 1);
+    }
+    for (int j = 0; j &lt; n; j++) {
+        dfs(heights, pacific, 0, j);
+        dfs(heights, atlantic, m - 1, j);
+    }
+    
+    List&lt;List&lt;Integer&gt;&gt; result = new ArrayList&lt;&gt;();
+    for (int i = 0; i &lt; m; i++)
+        for (int j = 0; j &lt; n; j++)
+            if (pacific[i][j] &amp;&amp; atlantic[i][j])
+                result.add(List.of(i, j));
+    return result;
+}
+
+private void dfs(int[][] heights, boolean[][] visited, int r, int c) {
+    visited[r][c] = true;
+    int[][] dirs = {{0,1},{0,-1},{1,0},{-1,0}};
+    for (int[] d : dirs) {
+        int nr = r + d[0], nc = c + d[1];
+        if (nr &gt;= 0 &amp;&amp; nr &lt; heights.length &amp;&amp; nc &gt;= 0 &amp;&amp; nc &lt; heights[0].length
+            &amp;&amp; !visited[nr][nc] &amp;&amp; heights[nr][nc] &gt;= heights[r][c]) {
+            dfs(heights, visited, nr, nc);
+        }
+    }
+}</code></pre>
+<hr>
+<h2>Pattern 3: Topological Sort</h2>
+<p><strong>5. Course Schedule (Cycle Detection)</strong></p>
+<pre><code class="language-java">public boolean canFinish(int numCourses, int[][] prerequisites) {
+    List&lt;List&lt;Integer&gt;&gt; adj = new ArrayList&lt;&gt;();
+    int[] inDegree = new int[numCourses];
+    for (int i = 0; i &lt; numCourses; i++) adj.add(new ArrayList&lt;&gt;());
+    
+    for (int[] pre : prerequisites) {
+        adj.get(pre[1]).add(pre[0]);
+        inDegree[pre[0]]++;
+    }
+    
+    Queue&lt;Integer&gt; queue = new LinkedList&lt;&gt;();
+    for (int i = 0; i &lt; numCourses; i++)
+        if (inDegree[i] == 0) queue.offer(i);
+    
+    int count = 0;
+    while (!queue.isEmpty()) {
+        int course = queue.poll();
+        count++;
+        for (int next : adj.get(course)) {
+            if (--inDegree[next] == 0) queue.offer(next);
+        }
+    }
+    return count == numCourses; // if count &lt; numCourses, cycle exists
+}</code></pre>
+<p><strong>6. Course Schedule II (Ordering)</strong></p>
+<pre><code class="language-java">public int[] findOrder(int numCourses, int[][] prerequisites) {
+    // Same as above but collect results
+    int[] order = new int[numCourses];
+    int idx = 0;
+    // ... (same BFS Kahn&#39;s algorithm)
+    // order[idx++] = course; in the while loop
+    return idx == numCourses ? order : new int[0];
+}</code></pre>
+<hr>
+<h2>Pattern 4: Union-Find (Disjoint Set)</h2>
+<pre><code class="language-java">class UnionFind {
+    int[] parent, rank;
+    int components;
+    
+    UnionFind(int n) {
+        parent = new int[n];
+        rank = new int[n];
+        components = n;
+        for (int i = 0; i &lt; n; i++) parent[i] = i;
+    }
+    
+    int find(int x) {
+        if (parent[x] != x) parent[x] = find(parent[x]); // path compression
+        return parent[x];
+    }
+    
+    boolean union(int x, int y) {
+        int px = find(x), py = find(y);
+        if (px == py) return false; // already connected
+        if (rank[px] &lt; rank[py]) { parent[px] = py; }
+        else if (rank[px] &gt; rank[py]) { parent[py] = px; }
+        else { parent[py] = px; rank[px]++; }
+        components--;
+        return true;
+    }
+}</code></pre>
+<p><strong>7. Number of Connected Components</strong></p>
+<pre><code class="language-java">public int countComponents(int n, int[][] edges) {
+    UnionFind uf = new UnionFind(n);
+    for (int[] edge : edges) uf.union(edge[0], edge[1]);
+    return uf.components;
+}</code></pre>
+<p><strong>8. Redundant Connection (Find edge causing cycle)</strong></p>
+<pre><code class="language-java">public int[] findRedundantConnection(int[][] edges) {
+    UnionFind uf = new UnionFind(edges.length + 1);
+    for (int[] edge : edges) {
+        if (!uf.union(edge[0], edge[1])) return edge; // this edge creates cycle
+    }
+    return new int[0];
+}</code></pre>
+<hr>
+<h2>Pattern 5: Shortest Path (Weighted)</h2>
+<p><strong>9. Dijkstra's Algorithm</strong></p>
+<pre><code class="language-java">public int[] dijkstra(Map&lt;Integer, List&lt;int[]&gt;&gt; graph, int src, int n) {
+    int[] dist = new int[n];
+    Arrays.fill(dist, Integer.MAX_VALUE);
+    dist[src] = 0;
+    
+    PriorityQueue&lt;int[]&gt; pq = new PriorityQueue&lt;&gt;((a, b) -&gt; a[1] - b[1]); // [node, dist]
+    pq.offer(new int[]{src, 0});
+    
+    while (!pq.isEmpty()) {
+        int[] curr = pq.poll();
+        int u = curr[0], d = curr[1];
+        if (d &gt; dist[u]) continue; // stale entry
+        
+        for (int[] edge : graph.getOrDefault(u, List.of())) {
+            int v = edge[0], w = edge[1];
+            if (dist[u] + w &lt; dist[v]) {
+                dist[v] = dist[u] + w;
+                pq.offer(new int[]{v, dist[v]});
+            }
+        }
+    }
+    return dist;
+}
+// Time: O((V + E) log V) with binary heap</code></pre>
+<p><strong>10. Bellman-Ford (handles negative weights)</strong></p>
+<pre><code class="language-java">public int[] bellmanFord(int[][] edges, int n, int src) {
+    int[] dist = new int[n];
+    Arrays.fill(dist, Integer.MAX_VALUE);
+    dist[src] = 0;
+    
+    for (int i = 0; i &lt; n - 1; i++) { // relax V-1 times
+        for (int[] edge : edges) {
+            int u = edge[0], v = edge[1], w = edge[2];
+            if (dist[u] != Integer.MAX_VALUE &amp;&amp; dist[u] + w &lt; dist[v]) {
+                dist[v] = dist[u] + w;
+            }
+        }
+    }
+    // Check negative cycle (one more iteration)
+    for (int[] edge : edges) {
+        if (dist[edge[0]] != Integer.MAX_VALUE &amp;&amp; dist[edge[0]] + edge[2] &lt; dist[edge[1]]) {
+            return null; // negative cycle detected
+        }
+    }
+    return dist;
+}
+// Time: O(V * E)</code></pre>
+<hr>
+<h2>Pattern 6: Minimum Spanning Tree</h2>
+<p><strong>11. Kruskal's (Union-Find based)</strong></p>
+<pre><code class="language-java">public int kruskalMST(int n, int[][] edges) {
+    Arrays.sort(edges, (a, b) -&gt; a[2] - b[2]); // sort by weight
+    UnionFind uf = new UnionFind(n);
+    int mstWeight = 0, edgesUsed = 0;
+    
+    for (int[] edge : edges) {
+        if (uf.union(edge[0], edge[1])) {
+            mstWeight += edge[2];
+            if (++edgesUsed == n - 1) break;
+        }
+    }
+    return edgesUsed == n - 1 ? mstWeight : -1; // -1 if disconnected
+}
+// Time: O(E log E)</code></pre>
+<hr>
+<h2>Choosing the Right Algorithm</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Problem Type</th>
+<th>Algorithm</th>
+<th>Time</th>
+</tr></thead><tbody>
+<tr>
+<td>Shortest path (unweighted)</td>
+<td>BFS</td>
+<td>O(V + E)</td>
+</tr>
+<tr>
+<td>Shortest path (weighted, positive)</td>
+<td>Dijkstra</td>
+<td>O((V+E) log V)</td>
+</tr>
+<tr>
+<td>Shortest path (negative weights)</td>
+<td>Bellman-Ford</td>
+<td>O(V * E)</td>
+</tr>
+<tr>
+<td>All pairs shortest path</td>
+<td>Floyd-Warshall</td>
+<td>O(V³)</td>
+</tr>
+<tr>
+<td>Cycle detection (directed)</td>
+<td>Topological Sort / DFS coloring</td>
+<td>O(V + E)</td>
+</tr>
+<tr>
+<td>Cycle detection (undirected)</td>
+<td>Union-Find</td>
+<td>O(E * α(V))</td>
+</tr>
+<tr>
+<td>Connected components</td>
+<td>BFS/DFS/Union-Find</td>
+<td>O(V + E)</td>
+</tr>
+<tr>
+<td>MST</td>
+<td>Kruskal's / Prim's</td>
+<td>O(E log E)</td>
+</tr>
+<tr>
+<td>Ordering with dependencies</td>
+<td>Topological Sort (Kahn's)</td>
+<td>O(V + E)</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

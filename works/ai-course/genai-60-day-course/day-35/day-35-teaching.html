@@ -1,0 +1,1446 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 35 — Week 5 Mini-Project: Document Q&A Bot | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .demo-block {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin: 1.25rem 0;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+        }
+
+        .demo-block .user-msg {
+            color: var(--gradient-start);
+            font-weight: 600;
+        }
+
+        .demo-block .bot-msg {
+            color: var(--success-text);
+            margin-left: 1rem;
+        }
+
+        .demo-block .citation {
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            font-style: italic;
+            margin-left: 1rem;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 35 OF 60</span>
+        <h1>Week 5 Mini-Project: Document Q&A Bot</h1>
+        <p>Week 5: RAG & Knowledge Systems — Building a complete end-to-end system</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Project Overview -->
+        <section>
+            <h2>🎯 Project Overview</h2>
+            <p>Today we bring together everything from Week 5 — embeddings, vector stores, retrieval strategies, and RAG quality — into a <strong>complete Document Q&A system</strong> you can deploy and extend.</p>
+            <h3>What We're Building</h3>
+            <ul>
+                <li><strong>Document Ingestion Pipeline</strong> — load PDFs, split into chunks, embed, and store in a vector database</li>
+                <li><strong>Query Processing Engine</strong> — convert user questions into embeddings and retrieve relevant chunks</li>
+                <li><strong>Answer Generation</strong> — assemble context, prompt the LLM, and produce cited answers</li>
+                <li><strong>Conversation Memory</strong> — maintain follow-up context for multi-turn Q&A</li>
+                <li><strong>Quality Evaluation</strong> — measure faithfulness, relevance, and completeness</li>
+            </ul>
+            <div class="callout">
+                <div class="callout-title">💡 Mini-Project Goal</div>
+                This project synthesizes Days 29–34. You'll build a production-quality bot that can answer questions about any document corpus with proper citations and conversation context.
+            </div>
+        </section>
+
+        <!-- Section 2: Architecture Diagram -->
+        <section>
+            <h2>🏗️ Architecture Diagram</h2>
+            <p>The Document Q&A Bot follows a classic RAG pipeline with conversation memory:</p>
+            <div class="ascii-art">
+┌─────────────────────────────────────────────────────────────────┐
+│                    DOCUMENT Q&A BOT ARCHITECTURE                  │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                   │
+│  ┌─────────────┐    ┌──────────────┐    ┌─────────────────┐     │
+│  │   PDF/Docs  │───▶│  Chunking    │───▶│  Embedding      │     │
+│  │   Loader    │    │  (recursive) │    │  (OpenAI/local) │     │
+│  └─────────────┘    └──────────────┘    └────────┬────────┘     │
+│                                                   │               │
+│                                                   ▼               │
+│                                          ┌────────────────┐      │
+│                                          │  Vector Store   │      │
+│                                          │  (ChromaDB)     │      │
+│                                          └────────┬───────┘      │
+│                                                   │               │
+│  ┌─────────────┐    ┌──────────────┐             │               │
+│  │   User      │───▶│  Query       │─────────────┘               │
+│  │   Question  │    │  Embedding   │                             │
+│  └─────────────┘    └──────┬───────┘                             │
+│                            │                                      │
+│                            ▼                                      │
+│  ┌─────────────┐    ┌──────────────┐    ┌─────────────────┐     │
+│  │  Cited      │◀───│  LLM Answer  │◀───│  Context        │     │
+│  │  Answer     │    │  Generation  │    │  Assembly       │     │
+│  └─────────────┘    └──────────────┘    └─────────────────┘     │
+│                            │                                      │
+│                            ▼                                      │
+│                    ┌──────────────┐                               │
+│                    │ Conversation │                               │
+│                    │   Memory     │                               │
+│                    └──────────────┘                               │
+│                                                                   │
+└─────────────────────────────────────────────────────────────────┘</div>
+        </section>
+
+        <!-- Section 3: Step 1 — Document Ingestion -->
+        <section>
+            <h2>📥 Step 1: Document Ingestion</h2>
+            <p>The ingestion pipeline loads documents, splits them into semantically meaningful chunks, generates embeddings, and stores them in a vector database for efficient retrieval.</p>
+            <h3>Key Design Decisions</h3>
+            <ul>
+                <li><strong>Chunk size:</strong> 500 tokens with 50-token overlap for context continuity</li>
+                <li><strong>Splitting strategy:</strong> Recursive character splitting respecting paragraph boundaries</li>
+                <li><strong>Metadata:</strong> Store source filename, page number, and chunk index for citations</li>
+                <li><strong>Embedding model:</strong> OpenAI <code>text-embedding-3-small</code> (1536 dimensions)</li>
+            </ul>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import os
+from typing import List, Dict
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import fitz  # PyMuPDF for PDF loading
+import tiktoken
+from openai import OpenAI
+import chromadb
+from chromadb.config import Settings
+
+@dataclass
+class DocumentChunk:
+    """A chunk of document text with metadata."""
+    text: str
+    source: str
+    page_number: int
+    chunk_index: int
+    token_count: int = 0
+    embedding: List[float] = field(default_factory=list)
+
+
+class DocumentIngestion:
+    """Handles loading, chunking, embedding, and storing documents."""
+
+    def __init__(self, collection_name: str = "doc_qa"):
+        self.client = OpenAI()
+        self.tokenizer = tiktoken.encoding_for_model("gpt-4")
+        self.chroma = chromadb.PersistentClient(path="./chroma_db")
+        self.collection = self.chroma.get_or_create_collection(
+            name=collection_name,
+            metadata={"hnsw:space": "cosine"}
+        )
+        self.chunk_size = 500       # tokens
+        self.chunk_overlap = 50     # tokens
+
+    def load_pdf(self, pdf_path: str) -> List[Dict]:
+        """Extract text from PDF, page by page."""
+        doc = fitz.open(pdf_path)
+        pages = []
+        for page_num, page in enumerate(doc, start=1):
+            text = page.get_text("text").strip()
+            if text:
+                pages.append({
+                    "text": text,
+                    "source": Path(pdf_path).name,
+                    "page_number": page_num
+                })
+        doc.close()
+        return pages
+
+    def chunk_text(self, text: str, source: str, page: int) -> List[DocumentChunk]:
+        """Split text into overlapping chunks by token count."""
+        tokens = self.tokenizer.encode(text)
+        chunks = []
+        start = 0
+        chunk_idx = 0
+
+        while start < len(tokens):
+            end = start + self.chunk_size
+            chunk_tokens = tokens[start:end]
+            chunk_text = self.tokenizer.decode(chunk_tokens)
+
+            chunks.append(DocumentChunk(
+                text=chunk_text,
+                source=source,
+                page_number=page,
+                chunk_index=chunk_idx,
+                token_count=len(chunk_tokens)
+            ))
+            start += self.chunk_size - self.chunk_overlap
+            chunk_idx += 1
+
+        return chunks
+
+    def embed_chunks(self, chunks: List[DocumentChunk]) -> List[DocumentChunk]:
+        """Generate embeddings for all chunks in batches."""
+        batch_size = 100
+        for i in range(0, len(chunks), batch_size):
+            batch = chunks[i:i + batch_size]
+            texts = [c.text for c in batch]
+
+            response = self.client.embeddings.create(
+                model="text-embedding-3-small",
+                input=texts
+            )
+            for j, emb_data in enumerate(response.data):
+                batch[j].embedding = emb_data.embedding
+
+        return chunks
+
+    def store_chunks(self, chunks: List[DocumentChunk]):
+        """Store embedded chunks in ChromaDB."""
+        ids = [f"{c.source}_{c.page_number}_{c.chunk_index}" for c in chunks]
+        embeddings = [c.embedding for c in chunks]
+        documents = [c.text for c in chunks]
+        metadatas = [{
+            "source": c.source,
+            "page_number": c.page_number,
+            "chunk_index": c.chunk_index,
+            "token_count": c.token_count
+        } for c in chunks]
+
+        self.collection.add(
+            ids=ids,
+            embeddings=embeddings,
+            documents=documents,
+            metadatas=metadatas
+        )
+
+    def ingest_directory(self, dir_path: str) -> int:
+        """Ingest all PDFs in a directory. Returns chunk count."""
+        all_chunks = []
+        for pdf_file in Path(dir_path).glob("*.pdf"):
+            pages = self.load_pdf(str(pdf_file))
+            for page_data in pages:
+                chunks = self.chunk_text(
+                    page_data["text"],
+                    page_data["source"],
+                    page_data["page_number"]
+                )
+                all_chunks.extend(chunks)
+
+        embedded = self.embed_chunks(all_chunks)
+        self.store_chunks(embedded)
+        print(f"✅ Ingested {len(embedded)} chunks from {dir_path}")
+        return len(embedded)</code></pre>
+            </div>
+            <div class="callout success">
+                <div class="callout-title">✅ Best Practice</div>
+                Always store metadata (source, page number) with each chunk. This enables proper citation in generated answers and makes debugging retrieval issues much easier.
+            </div>
+        </section>
+
+        <!-- Section 4: Step 2 — Query Processing -->
+        <section>
+            <h2>🔍 Step 2: Query Processing</h2>
+            <p>When a user asks a question, we embed it with the same model used for documents, then perform similarity search in the vector store to retrieve the most relevant chunks.</p>
+            <h3>Retrieval Strategy</h3>
+            <ul>
+                <li>Retrieve <strong>top-k=5</strong> chunks by cosine similarity</li>
+                <li>Apply a <strong>similarity threshold</strong> (0.7) to filter low-quality matches</li>
+                <li>Include <strong>metadata filtering</strong> for scoped queries (e.g., specific document)</li>
+                <li>Return chunks with their relevance scores for transparency</li>
+            </ul>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from typing import Optional
+
+@dataclass
+class RetrievedChunk:
+    """A retrieved chunk with its relevance score."""
+    text: str
+    source: str
+    page_number: int
+    score: float
+
+
+class QueryProcessor:
+    """Handles question embedding and retrieval."""
+
+    def __init__(self, collection_name: str = "doc_qa"):
+        self.client = OpenAI()
+        self.chroma = chromadb.PersistentClient(path="./chroma_db")
+        self.collection = self.chroma.get_collection(name=collection_name)
+        self.top_k = 5
+        self.similarity_threshold = 0.7
+
+    def embed_query(self, question: str) -> List[float]:
+        """Generate embedding for a user question."""
+        response = self.client.embeddings.create(
+            model="text-embedding-3-small",
+            input=question
+        )
+        return response.data[0].embedding
+
+    def retrieve(
+        self,
+        question: str,
+        source_filter: Optional[str] = None,
+        top_k: Optional[int] = None
+    ) -> List[RetrievedChunk]:
+        """Retrieve relevant chunks for a question."""
+        k = top_k or self.top_k
+        query_embedding = self.embed_query(question)
+
+        # Build query parameters
+        query_params = {
+            "query_embeddings": [query_embedding],
+            "n_results": k,
+            "include": ["documents", "metadatas", "distances"]
+        }
+
+        # Optional source filtering
+        if source_filter:
+            query_params["where"] = {"source": source_filter}
+
+        results = self.collection.query(**query_params)
+
+        # Convert distances to similarity scores (cosine distance → similarity)
+        retrieved = []
+        for i in range(len(results["documents"][0])):
+            score = 1 - results["distances"][0][i]  # cosine distance to similarity
+
+            if score >= self.similarity_threshold:
+                retrieved.append(RetrievedChunk(
+                    text=results["documents"][0][i],
+                    source=results["metadatas"][0][i]["source"],
+                    page_number=results["metadatas"][0][i]["page_number"],
+                    score=score
+                ))
+
+        # Sort by relevance (highest first)
+        retrieved.sort(key=lambda x: x.score, reverse=True)
+        return retrieved</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 5: Step 3 — Context Assembly & Prompt -->
+        <section>
+            <h2>📋 Step 3: Context Assembly & Prompt</h2>
+            <p>Once we have relevant chunks, we assemble them into a structured context block and craft a prompt that instructs the LLM to answer based only on the provided evidence.</p>
+            <h3>Prompt Engineering Principles</h3>
+            <ul>
+                <li><strong>Grounding:</strong> Explicitly instruct the model to use only provided context</li>
+                <li><strong>Citation format:</strong> Define how sources should be referenced</li>
+                <li><strong>Uncertainty handling:</strong> Tell the model what to do when context is insufficient</li>
+                <li><strong>Tone:</strong> Specify the desired response style</li>
+            </ul>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>class ContextAssembler:
+    """Assembles retrieved chunks into a structured prompt."""
+
+    SYSTEM_PROMPT = """You are a helpful document Q&A assistant. Answer questions 
+based ONLY on the provided context. Follow these rules strictly:
+
+1. Use ONLY information from the provided context documents
+2. Cite sources using [Source: filename, Page X] format
+3. If the context doesn't contain enough information, say "I don't have enough 
+   information in the provided documents to answer this question fully."
+4. Be concise but thorough — include all relevant details from the context
+5. If multiple sources discuss the topic, synthesize them and cite each
+6. Maintain a professional, helpful tone"""
+
+    def assemble_context(self, chunks: List[RetrievedChunk]) -> str:
+        """Format retrieved chunks into a context block."""
+        if not chunks:
+            return "No relevant context found."
+
+        context_parts = []
+        for i, chunk in enumerate(chunks, 1):
+            context_parts.append(
+                f"--- Context {i} [Source: {chunk.source}, "
+                f"Page {chunk.page_number}] (relevance: {chunk.score:.2f}) ---\n"
+                f"{chunk.text}\n"
+            )
+
+        return "\n".join(context_parts)
+
+    def build_prompt(
+        self,
+        question: str,
+        chunks: List[RetrievedChunk],
+        conversation_history: List[Dict] = None
+    ) -> List[Dict]:
+        """Build the full message list for the LLM."""
+        messages = [{"role": "system", "content": self.SYSTEM_PROMPT}]
+
+        # Add conversation history for follow-up context
+        if conversation_history:
+            for msg in conversation_history[-4:]:  # Last 2 exchanges
+                messages.append(msg)
+
+        # Add current context and question
+        context_block = self.assemble_context(chunks)
+        user_message = f"""Context Documents:
+{context_block}
+
+Question: {question}
+
+Please provide a comprehensive answer based on the context above, with citations."""
+
+        messages.append({"role": "user", "content": user_message})
+        return messages</code></pre>
+            </div>
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Context Window Management</div>
+                With 5 chunks of ~500 tokens each, your context is ~2,500 tokens. Add system prompt (~150 tokens), conversation history (~500 tokens), and you're still well under the 128K limit. Monitor total token usage for cost control.
+            </div>
+        </section>
+
+        <!-- Section 6: Step 4 — Answer Generation with Citations -->
+        <section>
+            <h2>💬 Step 4: Answer Generation with Citations</h2>
+            <p>The answer generator calls the LLM with the assembled prompt and post-processes the response to extract and validate citations against the actual retrieved sources.</p>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import re
+from dataclasses import field
+
+@dataclass
+class QAResponse:
+    """A generated answer with metadata."""
+    answer: str
+    citations: List[Dict]
+    confidence: float
+    chunks_used: int
+    tokens_used: int
+
+
+class AnswerGenerator:
+    """Generates answers with citations from context."""
+
+    def __init__(self, model: str = "gpt-4o-mini"):
+        self.client = OpenAI()
+        self.model = model
+
+    def generate(
+        self,
+        messages: List[Dict],
+        chunks: List[RetrievedChunk]
+    ) -> QAResponse:
+        """Generate an answer and extract citations."""
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=messages,
+            temperature=0.1,  # Low temp for factual accuracy
+            max_tokens=1000
+        )
+
+        answer_text = response.choices[0].message.content
+        tokens_used = response.usage.total_tokens
+
+        # Extract citations from the answer
+        citations = self._extract_citations(answer_text, chunks)
+
+        # Calculate confidence based on retrieval scores
+        avg_score = sum(c.score for c in chunks) / len(chunks) if chunks else 0
+        confidence = min(avg_score * 1.1, 1.0)  # Slight boost, cap at 1.0
+
+        return QAResponse(
+            answer=answer_text,
+            citations=citations,
+            confidence=confidence,
+            chunks_used=len(chunks),
+            tokens_used=tokens_used
+        )
+
+    def _extract_citations(
+        self,
+        answer: str,
+        chunks: List[RetrievedChunk]
+    ) -> List[Dict]:
+        """Extract and validate citations from the answer text."""
+        # Pattern: [Source: filename, Page X]
+        pattern = r'\[Source:\s*([^,]+),\s*Page\s*(\d+)\]'
+        found = re.findall(pattern, answer)
+
+        citations = []
+        valid_sources = {(c.source, c.page_number) for c in chunks}
+
+        for source, page in found:
+            source = source.strip()
+            page_num = int(page)
+            is_valid = (source, page_num) in valid_sources
+
+            citations.append({
+                "source": source,
+                "page": page_num,
+                "valid": is_valid
+            })
+
+        return citations</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 7: Step 5 — Follow-Up Questions -->
+        <section>
+            <h2>🔄 Step 5: Follow-Up Questions (Conversation Context)</h2>
+            <p>A useful Q&A bot maintains conversation state so users can ask follow-up questions without repeating context. We implement a sliding window of conversation history that gets included in subsequent prompts.</p>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>class ConversationManager:
+    """Manages multi-turn conversation state."""
+
+    def __init__(self, max_history: int = 6):
+        self.history: List[Dict] = []
+        self.max_history = max_history  # Max messages to retain
+
+    def add_exchange(self, question: str, answer: str):
+        """Record a Q&A exchange."""
+        self.history.append({"role": "user", "content": question})
+        self.history.append({"role": "assistant", "content": answer})
+
+        # Trim to max history (keep most recent)
+        if len(self.history) > self.max_history:
+            self.history = self.history[-self.max_history:]
+
+    def get_history(self) -> List[Dict]:
+        """Get conversation history for prompt inclusion."""
+        return self.history.copy()
+
+    def reformulate_query(self, question: str) -> str:
+        """Use LLM to reformulate follow-up into standalone question."""
+        if not self.history:
+            return question
+
+        client = OpenAI()
+        messages = [
+            {"role": "system", "content": (
+                "Given the conversation history, rewrite the follow-up question "
+                "as a standalone question that captures the full intent. "
+                "Return ONLY the reformulated question, nothing else."
+            )},
+            {"role": "user", "content": (
+                f"Conversation history:\n"
+                f"{self._format_history()}\n\n"
+                f"Follow-up question: {question}\n\n"
+                f"Standalone question:"
+            )}
+        ]
+
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=messages,
+            temperature=0,
+            max_tokens=200
+        )
+        return response.choices[0].message.content.strip()
+
+    def _format_history(self) -> str:
+        """Format history for the reformulation prompt."""
+        formatted = []
+        for msg in self.history:
+            role = "User" if msg["role"] == "user" else "Assistant"
+            # Truncate long answers for reformulation context
+            content = msg["content"][:300]
+            formatted.append(f"{role}: {content}")
+        return "\n".join(formatted)
+
+    def clear(self):
+        """Reset conversation history."""
+        self.history = []</code></pre>
+            </div>
+            <div class="callout">
+                <div class="callout-title">💡 Query Reformulation</div>
+                When a user asks "What about the second point?", we reformulate it into a standalone question like "What details are provided about the second point regarding X?" This dramatically improves retrieval quality for follow-up questions.
+            </div>
+        </section>
+
+        <!-- Section 8: Step 6 — Evaluation & Quality Checks -->
+        <section>
+            <h2>📊 Step 6: Evaluation & Quality Checks</h2>
+            <p>Building on Day 34's RAG quality metrics, we implement automated evaluation that checks faithfulness (no hallucination), relevance (answers the question), and citation accuracy.</p>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>class QAEvaluator:
+    """Evaluates Q&A bot response quality."""
+
+    def __init__(self):
+        self.client = OpenAI()
+
+    def evaluate_response(
+        self,
+        question: str,
+        answer: str,
+        context_chunks: List[RetrievedChunk],
+        citations: List[Dict]
+    ) -> Dict:
+        """Run all quality checks on a response."""
+        return {
+            "faithfulness": self._check_faithfulness(answer, context_chunks),
+            "relevance": self._check_relevance(question, answer),
+            "citation_accuracy": self._check_citations(citations),
+            "completeness": self._check_completeness(question, answer, context_chunks)
+        }
+
+    def _check_faithfulness(
+        self, answer: str, chunks: List[RetrievedChunk]
+    ) -> Dict:
+        """Verify all claims in answer are supported by context."""
+        context = "\n".join(c.text for c in chunks)
+
+        response = self.client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{
+                "role": "system",
+                "content": (
+                    "You are a fact-checker. Given a context and an answer, "
+                    "determine if every claim in the answer is supported by the context. "
+                    "Return a JSON with 'score' (0.0-1.0) and 'unsupported_claims' (list)."
+                )
+            }, {
+                "role": "user",
+                "content": f"Context:\n{context}\n\nAnswer:\n{answer}"
+            }],
+            temperature=0,
+            response_format={"type": "json_object"}
+        )
+
+        import json
+        result = json.loads(response.choices[0].message.content)
+        return result
+
+    def _check_relevance(self, question: str, answer: str) -> float:
+        """Score how well the answer addresses the question."""
+        response = self.client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{
+                "role": "system",
+                "content": (
+                    "Score 0.0-1.0 how well the answer addresses the question. "
+                    "Return only the numeric score."
+                )
+            }, {
+                "role": "user",
+                "content": f"Question: {question}\nAnswer: {answer}"
+            }],
+            temperature=0,
+            max_tokens=10
+        )
+        try:
+            return float(response.choices[0].message.content.strip())
+        except ValueError:
+            return 0.5
+
+    def _check_citations(self, citations: List[Dict]) -> Dict:
+        """Check citation accuracy."""
+        if not citations:
+            return {"score": 0.0, "total": 0, "valid": 0}
+
+        valid = sum(1 for c in citations if c["valid"])
+        return {
+            "score": valid / len(citations),
+            "total": len(citations),
+            "valid": valid
+        }
+
+    def _check_completeness(
+        self, question: str, answer: str, chunks: List[RetrievedChunk]
+    ) -> float:
+        """Check if the answer uses all relevant information."""
+        context = "\n".join(c.text for c in chunks)
+
+        response = self.client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{
+                "role": "system",
+                "content": (
+                    "Score 0.0-1.0 how completely the answer covers relevant "
+                    "information from the context for the given question. "
+                    "Return only the numeric score."
+                )
+            }, {
+                "role": "user",
+                "content": (
+                    f"Question: {question}\n"
+                    f"Context:\n{context}\n"
+                    f"Answer:\n{answer}"
+                )
+            }],
+            temperature=0,
+            max_tokens=10
+        )
+        try:
+            return float(response.choices[0].message.content.strip())
+        except ValueError:
+            return 0.5</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 9: Full Implementation -->
+        <section>
+            <h2>🚀 Full Implementation: DocumentQABot Class</h2>
+            <p>Here's the complete orchestrator class that ties all components together into a cohesive Q&A system with a simple interface:</p>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>class DocumentQABot:
+    """Complete Document Q&A Bot combining all components."""
+
+    def __init__(
+        self,
+        collection_name: str = "doc_qa",
+        model: str = "gpt-4o-mini",
+        verbose: bool = True
+    ):
+        self.ingestion = DocumentIngestion(collection_name)
+        self.query_processor = QueryProcessor(collection_name)
+        self.context_assembler = ContextAssembler()
+        self.answer_generator = AnswerGenerator(model)
+        self.conversation = ConversationManager()
+        self.evaluator = QAEvaluator()
+        self.verbose = verbose
+
+    def ingest(self, path: str) -> int:
+        """Ingest documents from a file or directory."""
+        path_obj = Path(path)
+        if path_obj.is_dir():
+            return self.ingestion.ingest_directory(path)
+        elif path_obj.suffix == ".pdf":
+            pages = self.ingestion.load_pdf(path)
+            chunks = []
+            for page in pages:
+                chunks.extend(self.ingestion.chunk_text(
+                    page["text"], page["source"], page["page_number"]
+                ))
+            embedded = self.ingestion.embed_chunks(chunks)
+            self.ingestion.store_chunks(embedded)
+            return len(embedded)
+        else:
+            raise ValueError(f"Unsupported file type: {path_obj.suffix}")
+
+    def ask(
+        self,
+        question: str,
+        source_filter: Optional[str] = None,
+        evaluate: bool = False
+    ) -> QAResponse:
+        """Ask a question and get a cited answer."""
+        # Step 1: Reformulate if follow-up question
+        standalone_q = self.conversation.reformulate_query(question)
+        if self.verbose and standalone_q != question:
+            print(f"📝 Reformulated: {standalone_q}")
+
+        # Step 2: Retrieve relevant chunks
+        chunks = self.query_processor.retrieve(standalone_q, source_filter)
+        if self.verbose:
+            print(f"📚 Retrieved {len(chunks)} chunks "
+                  f"(avg score: {sum(c.score for c in chunks)/max(len(chunks),1):.2f})")
+
+        # Step 3: Assemble prompt with conversation history
+        messages = self.context_assembler.build_prompt(
+            question=question,
+            chunks=chunks,
+            conversation_history=self.conversation.get_history()
+        )
+
+        # Step 4: Generate answer
+        response = self.answer_generator.generate(messages, chunks)
+        if self.verbose:
+            print(f"✅ Generated ({response.tokens_used} tokens, "
+                  f"confidence: {response.confidence:.2f})")
+
+        # Step 5: Record in conversation history
+        self.conversation.add_exchange(question, response.answer)
+
+        # Step 6: Optional evaluation
+        if evaluate:
+            eval_results = self.evaluator.evaluate_response(
+                question, response.answer, chunks, response.citations
+            )
+            if self.verbose:
+                print(f"📊 Evaluation: {eval_results}")
+
+        return response
+
+    def reset_conversation(self):
+        """Clear conversation history for a new topic."""
+        self.conversation.clear()
+        if self.verbose:
+            print("🔄 Conversation reset")
+
+    def get_stats(self) -> Dict:
+        """Get bot statistics."""
+        collection_count = self.ingestion.collection.count()
+        return {
+            "total_chunks": collection_count,
+            "conversation_turns": len(self.conversation.history) // 2,
+            "model": self.answer_generator.model
+        }</code></pre>
+            </div>
+            <div class="callout success">
+                <div class="callout-title">✅ Clean Interface</div>
+                The bot exposes just three main methods: <code>ingest()</code> to add documents, <code>ask()</code> to get answers, and <code>reset_conversation()</code> to start fresh. All complexity is hidden behind this simple API.
+            </div>
+        </section>
+
+        <!-- Section 10: Demo Interaction -->
+        <section>
+            <h2>🎬 Demo Interaction</h2>
+            <p>Here's a sample session showing the bot in action with a technical documentation corpus:</p>
+            <div class="demo-block">
+                <p><span class="user-msg">User:</span> What authentication methods does the API support?</p>
+                <p><span class="bot-msg">Bot:</span> The API supports three authentication methods:</p>
+                <p><span class="bot-msg">1.</span> <strong>API Key Authentication</strong> — Pass your key via the X-API-Key header. Suitable for server-to-server communication. [Source: api-reference.pdf, Page 12]</p>
+                <p><span class="bot-msg">2.</span> <strong>OAuth 2.0</strong> — Full OAuth flow with authorization code grant. Recommended for user-facing applications. [Source: api-reference.pdf, Page 14]</p>
+                <p><span class="bot-msg">3.</span> <strong>JWT Bearer Tokens</strong> — Short-lived tokens for microservice communication with automatic refresh. [Source: architecture-guide.pdf, Page 8]</p>
+                <p><span class="citation">📎 Sources: api-reference.pdf (Pages 12, 14), architecture-guide.pdf (Page 8)</span></p>
+                <br>
+                <p><span class="user-msg">User:</span> How do I implement the second one?</p>
+                <p><span class="citation">📝 Reformulated: "How do I implement OAuth 2.0 authentication with the API?"</span></p>
+                <p><span class="bot-msg">Bot:</span> To implement OAuth 2.0 authentication:</p>
+                <p><span class="bot-msg">1.</span> Register your application at the developer portal to obtain client_id and client_secret [Source: api-reference.pdf, Page 14]</p>
+                <p><span class="bot-msg">2.</span> Redirect users to /oauth/authorize with your client_id and redirect_uri</p>
+                <p><span class="bot-msg">3.</span> Exchange the authorization code at /oauth/token for access and refresh tokens</p>
+                <p><span class="bot-msg">4.</span> Include the access token as Bearer token in the Authorization header [Source: api-reference.pdf, Page 15]</p>
+                <p><span class="citation">📎 Sources: api-reference.pdf (Pages 14-15)</span></p>
+                <br>
+                <p><span class="user-msg">User:</span> What are the rate limits for authenticated requests?</p>
+                <p><span class="bot-msg">Bot:</span> Authenticated requests have tiered rate limits based on your plan:</p>
+                <p><span class="bot-msg">•</span> Free tier: 100 requests/minute, 10,000/day</p>
+                <p><span class="bot-msg">•</span> Pro tier: 1,000 requests/minute, 100,000/day</p>
+                <p><span class="bot-msg">•</span> Enterprise: Custom limits negotiated per contract [Source: api-reference.pdf, Page 22]</p>
+                <p><span class="citation">📎 Sources: api-reference.pdf (Page 22)</span></p>
+            </div>
+
+            <table>
+                <tr>
+                    <th>Metric</th>
+                    <th>Turn 1</th>
+                    <th>Turn 2</th>
+                    <th>Turn 3</th>
+                </tr>
+                <tr>
+                    <td>Chunks Retrieved</td>
+                    <td>4</td>
+                    <td>3</td>
+                    <td>2</td>
+                </tr>
+                <tr>
+                    <td>Avg Similarity</td>
+                    <td>0.87</td>
+                    <td>0.91</td>
+                    <td>0.84</td>
+                </tr>
+                <tr>
+                    <td>Faithfulness</td>
+                    <td>1.0</td>
+                    <td>0.95</td>
+                    <td>1.0</td>
+                </tr>
+                <tr>
+                    <td>Tokens Used</td>
+                    <td>1,842</td>
+                    <td>1,567</td>
+                    <td>1,203</td>
+                </tr>
+            </table>
+        </section>
+
+        <!-- Section 11: Extension Challenges -->
+        <section>
+            <h2>🏋️ Extension Challenges</h2>
+            <p>Take your Document Q&A Bot further with these challenges, ordered by increasing complexity:</p>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📄</div>
+                    <h4>Multi-Format Support</h4>
+                    <p>Extend ingestion beyond PDFs</p>
+                    <div class="card-detail">Add support for Word documents (.docx), Markdown files, HTML pages, and plain text. Use python-docx for Word, BeautifulSoup for HTML, and implement format-specific chunking strategies that respect each format's structure (headings, lists, tables).</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔐</div>
+                    <h4>Access Control</h4>
+                    <p>Per-user document permissions</p>
+                    <div class="card-detail">Implement document-level access control where each user can only query documents they're authorized to see. Use metadata filtering in ChromaDB to restrict retrieval. Add user authentication, document ownership, and sharing permissions with a simple role-based model.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🌐</div>
+                    <h4>Web Interface</h4>
+                    <p>Build a Streamlit or FastAPI frontend</p>
+                    <div class="card-detail">Create a web UI with Streamlit for rapid prototyping or FastAPI + React for production. Include file upload, chat interface with citation links, conversation history sidebar, and document management. Add WebSocket support for streaming responses token-by-token.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📈</div>
+                    <h4>Hybrid Search</h4>
+                    <p>Combine semantic + keyword retrieval</p>
+                    <div class="card-detail">Implement hybrid search using both dense embeddings (semantic) and sparse BM25 (keyword) retrieval. Use Reciprocal Rank Fusion (RRF) to merge results from both methods. This handles exact-match queries (product codes, names) that pure semantic search misses, while keeping semantic understanding for conceptual questions.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>🎯 Key Takeaways</h2>
+            <p>Core lessons from building a production Document Q&A system:</p>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏗️</div>
+                    <h4>Modular Architecture</h4>
+                    <p>Each component is independently testable and swappable</p>
+                    <div class="card-detail">By separating ingestion, retrieval, context assembly, and generation into distinct classes, you can swap embedding models, vector stores, or LLMs without touching other components. This modularity also enables focused unit testing and easier debugging when quality issues arise.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📝</div>
+                    <h4>Citations Build Trust</h4>
+                    <p>Always trace answers back to source documents</p>
+                    <div class="card-detail">Users trust Q&A systems that show their work. Storing metadata (source, page) with every chunk and instructing the LLM to cite sources transforms a black-box answer into a verifiable response. Citation validation catches hallucinated references before they reach users.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>Conversation Context Matters</h4>
+                    <p>Query reformulation enables natural follow-ups</p>
+                    <div class="card-detail">Without reformulation, "Tell me more about the second point" retrieves irrelevant chunks. By using the LLM to rewrite follow-ups as standalone questions, retrieval quality stays high across multi-turn conversations. This small addition dramatically improves the user experience.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📊</div>
+                    <h4>Measure Everything</h4>
+                    <p>Automated evaluation catches regressions early</p>
+                    <div class="card-detail">Implement faithfulness, relevance, citation accuracy, and completeness checks from Day 1. Run them on a test suite after any change to chunking, prompts, or retrieval parameters. Without automated evaluation, quality degrades silently as you iterate on the system.</div>
+                </div>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Navigation Footer -->
+    <div class="container">
+        <div class="nav-footer">
+            <a href="../day-34/day-34-teaching.html">← Day 34: RAG Quality</a>
+            <span style="color: var(--text-muted);">Day 35 of 60</span>
+            <a href="../day-36/day-36-teaching.html">Day 36: Multi-Agent Systems →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Mastery Course © 2025 | Week 5: RAG & Knowledge Systems | Day 35 Mini-Project</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Apply saved theme on load
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                const btn = document.querySelector('.theme-toggle');
+                if (btn) btn.textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(button) {
+            const codeBlock = button.parentElement.querySelector('code');
+            const text = codeBlock.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                button.textContent = 'Copied!';
+                button.classList.add('copied');
+                setTimeout(() => {
+                    button.textContent = 'Copy';
+                    button.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

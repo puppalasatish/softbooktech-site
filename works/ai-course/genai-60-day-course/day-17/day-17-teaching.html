@@ -1,0 +1,1462 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 17 — RunContext & Runtime Information | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 17 OF 60</span>
+        <h1>RunContext &amp; Runtime Information</h1>
+        <p>Week 3: Tools &amp; Function Calling — passing dependencies and runtime state to your tools</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>1. Learning Objectives</h2>
+            <p>By the end of today, you will be able to:</p>
+            <ul>
+                <li>Explain what <code>RunContext</code> is and why agents need runtime information</li>
+                <li>Use <code>RunContext[DepsType]</code> with a generic type parameter to pass typed dependencies</li>
+                <li>Access context inside tool functions via the <code>ctx</code> parameter</li>
+                <li>Pass user information, database connections, and API keys through context</li>
+                <li>Implement logging and request tracking using context</li>
+                <li>Combine multiple dependencies into a single deps object</li>
+                <li>Inspect RunContext properties like retry count, tool name, and model info</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">🎯 Building on Day 16</div>
+                <p>Yesterday we built tools using <code>@agent.tool</code> and <code>@agent.tool_plain</code>. You noticed that <code>@agent.tool</code> functions receive a mysterious <code>ctx</code> parameter. Today we unpack that — <code>RunContext</code> is how your tools access databases, user info, API keys, and more without hardcoding them.</p>
+            </div>
+        </section>
+
+        <!-- Section 2: What is RunContext -->
+        <section>
+            <h2>2. What is RunContext?</h2>
+            <p><strong>RunContext</strong> is a container object that Pydantic AI automatically passes to every tool function decorated with <code>@agent.tool</code>. It carries everything the tool needs to do its job at runtime.</p>
+
+            <h3>The Briefcase Analogy</h3>
+            <p>Think of RunContext as <strong>a briefcase the agent carries containing everything it needs for the job</strong>. When you send an employee (the agent) to complete a task, you don't tell them to figure out the database password themselves — you hand them a briefcase with:</p>
+            <ul>
+                <li>Database credentials (connections)</li>
+                <li>The employee badge (user info / auth context)</li>
+                <li>Company directory (API keys, service URLs)</li>
+                <li>A notepad (logging / tracking)</li>
+            </ul>
+            <p>The agent opens the briefcase (accesses <code>ctx.deps</code>) whenever a tool needs any of these resources.</p>
+
+            <div class="callout">
+                <div class="callout-title">💡 Why Not Just Use Global Variables?</div>
+                <p>Global state makes testing impossible, creates race conditions in async code, and tightly couples your tools to specific environments. RunContext gives you <strong>dependency injection</strong> — each agent run can have different deps (test DB vs production DB, different users, mock services), and tools remain pure and testable.</p>
+            </div>
+
+            <h3>Two Types of Tool Decorators</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Decorator</th>
+                        <th>Receives Context?</th>
+                        <th>Use When</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>@agent.tool</code></td>
+                        <td>Yes — first param is <code>ctx: RunContext[Deps]</code></td>
+                        <td>Tool needs database, user info, API keys, logging</td>
+                    </tr>
+                    <tr>
+                        <td><code>@agent.tool_plain</code></td>
+                        <td>No — pure function, no context</td>
+                        <td>Tool is self-contained (math, string formatting)</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 3: RunContext[DepsType] Generic -->
+        <section>
+            <h2>3. RunContext[DepsType] Generic</h2>
+            <p><code>RunContext</code> is a <strong>generic class</strong> — you parameterize it with the type of your dependencies. This gives you full type safety: your IDE knows exactly what's inside <code>ctx.deps</code>.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+
+# Step 1: Define your dependencies type
+@dataclass
+class MyDeps:
+    user_name: str
+    api_key: str
+    is_premium: bool
+
+# Step 2: Create agent with deps_type parameter
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=MyDeps,  # Tell the agent what type of deps to expect
+    system_prompt='You are a helpful assistant.'
+)
+
+# Step 3: Tools receive RunContext[MyDeps] — fully typed!
+@agent.tool
+async def greet_user(ctx: RunContext[MyDeps]) -&gt; str:
+    """Greet the current user by name."""
+    # ctx.deps is typed as MyDeps — IDE autocomplete works!
+    name = ctx.deps.user_name
+    tier = "Premium" if ctx.deps.is_premium else "Free"
+    return f"Hello {name}! You're on the {tier} plan."
+
+# Step 4: Pass deps when running the agent
+async def main():
+    deps = MyDeps(user_name="Alice", api_key="sk-123", is_premium=True)
+    result = await agent.run("Say hello to me", deps=deps)
+    print(result.data)
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Type Safety Chain</div>
+                <p>The generic flows through the entire system: <code>Agent[..., MyDeps]</code> → <code>RunContext[MyDeps]</code> → <code>ctx.deps: MyDeps</code>. If you try to access <code>ctx.deps.nonexistent_field</code>, your type checker (mypy/pyright) catches it before runtime. This is one of Pydantic AI's biggest advantages over other frameworks.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Accessing Context in Tools -->
+        <section>
+            <h2>4. Accessing Context in Tools</h2>
+            <p>The <code>ctx</code> parameter is always the <strong>first argument</strong> in an <code>@agent.tool</code> function. The LLM never sees it — it's injected by the framework. Any additional parameters are what the LLM provides.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+
+@dataclass
+class SupportDeps:
+    customer_id: str
+    db_connection: object  # Database connection
+    support_tier: str      # "basic", "premium", "enterprise"
+
+agent = Agent('openai:gpt-4o', deps_type=SupportDeps)
+
+@agent.tool
+async def get_order_history(
+    ctx: RunContext[SupportDeps],   # Injected by framework
+    limit: int = 10                  # Provided by LLM
+) -&gt; str:
+    """Get the customer's recent order history.
+
+    Args:
+        limit: Number of recent orders to retrieve (default 10).
+    """
+    # ctx.deps gives us the customer_id and db_connection
+    customer_id = ctx.deps.customer_id
+    db = ctx.deps.db_connection
+
+    orders = await db.fetch_orders(customer_id, limit=limit)
+    return f"Found {len(orders)} orders for customer {customer_id}."
+
+@agent.tool
+async def escalate_ticket(
+    ctx: RunContext[SupportDeps],
+    reason: str
+) -&gt; str:
+    """Escalate the current support ticket to a human agent.
+
+    Args:
+        reason: Why this ticket needs human attention.
+    """
+    tier = ctx.deps.support_tier
+    if tier == "enterprise":
+        return f"Priority escalation created: {reason} (Enterprise customer)"
+    return f"Escalation queued: {reason} (Standard queue)"</pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Important: ctx Must Be First</div>
+                <p>The <code>ctx: RunContext[...]</code> parameter must always be the <strong>first parameter</strong> of an <code>@agent.tool</code> function. If you put it second or name it something else, Pydantic AI will still inject it as the first arg — but your type hints will be wrong and confusing.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: Passing User Info Through Context -->
+        <section>
+            <h2>5. Passing User Info Through Context</h2>
+            <p>One of the most common patterns: passing the current user's identity so tools can personalize responses and enforce permissions.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+
+@dataclass
+class UserContext:
+    user_id: str
+    user_name: str
+    email: str
+    role: str           # "admin", "editor", "viewer"
+    timezone: str       # "America/New_York"
+
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=UserContext,
+    system_prompt='You are a project management assistant.'
+)
+
+@agent.tool
+async def create_task(
+    ctx: RunContext[UserContext],
+    title: str,
+    assignee: str,
+    priority: str = "medium"
+) -&gt; str:
+    """Create a new task in the project board.
+
+    Args:
+        title: The task title/description.
+        assignee: Username to assign the task to.
+        priority: Task priority — low, medium, or high.
+    """
+    user = ctx.deps
+
+    # Permission check using context
+    if user.role == "viewer":
+        return "Permission denied: Viewers cannot create tasks."
+
+    # Use timezone from context for scheduling
+    return (
+        f"Task created by {user.user_name}:\n"
+        f"  Title: {title}\n"
+        f"  Assigned to: {assignee}\n"
+        f"  Priority: {priority}\n"
+        f"  Timezone: {user.timezone}"
+    )
+
+@agent.tool
+async def list_my_tasks(ctx: RunContext[UserContext]) -&gt; str:
+    """List all tasks assigned to the current user."""
+    user_id = ctx.deps.user_id
+    # In real code, query database filtered by user_id
+    return f"Fetching tasks for user {user_id} ({ctx.deps.user_name})..."
+
+
+# Different users get different behavior from the same agent
+async def main():
+    admin = UserContext(
+        user_id="u-001", user_name="Alice",
+        email="alice@example.com", role="admin", timezone="US/Pacific"
+    )
+    viewer = UserContext(
+        user_id="u-099", user_name="Bob",
+        email="bob@example.com", role="viewer", timezone="Europe/London"
+    )
+
+    # Admin can create tasks
+    r1 = await agent.run("Create a task: Fix login bug, assign to Charlie", deps=admin)
+    print(r1.data)
+
+    # Viewer gets permission denied
+    r2 = await agent.run("Create a task: Add dark mode", deps=viewer)
+    print(r2.data)
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Key Pattern</div>
+                <p>The same agent definition serves all users. The <code>deps</code> parameter at runtime determines who the user is and what they can do. This is far better than creating separate agents per user or embedding user info in system prompts.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Database Connections in Context -->
+        <section>
+            <h2>6. Database Connections in Context</h2>
+            <p>Passing database connections through context is the recommended pattern for production agents. It keeps tools testable (swap in a mock DB) and avoids global connection pools.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+import asyncpg  # Async PostgreSQL driver
+
+@dataclass
+class DbDeps:
+    pool: asyncpg.Pool  # Connection pool — shared across tools
+
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=DbDeps,
+    system_prompt="""You are a data assistant. Use tools to query the database.
+Tables: users(id, name, email, plan), invoices(id, user_id, amount, status, date)."""
+)
+
+@agent.tool
+async def count_users(ctx: RunContext[DbDeps], plan: str = "all") -&gt; str:
+    """Count users, optionally filtered by plan type.
+
+    Args:
+        plan: Filter by plan ('free', 'pro', 'enterprise') or 'all' for total.
+    """
+    pool = ctx.deps.pool
+    if plan == "all":
+        row = await pool.fetchrow("SELECT COUNT(*) as cnt FROM users")
+    else:
+        row = await pool.fetchrow(
+            "SELECT COUNT(*) as cnt FROM users WHERE plan = $1", plan
+        )
+    return f"User count ({plan}): {row['cnt']}"
+
+@agent.tool
+async def get_revenue(
+    ctx: RunContext[DbDeps],
+    status: str = "paid",
+    days: int = 30
+) -&gt; str:
+    """Get total invoice revenue for a time period.
+
+    Args:
+        status: Invoice status filter — 'paid', 'pending', or 'all'.
+        days: Number of days to look back (default 30).
+    """
+    pool = ctx.deps.pool
+    query = """
+        SELECT COALESCE(SUM(amount), 0) as total
+        FROM invoices
+        WHERE date &gt;= NOW() - INTERVAL '$1 days'
+    """
+    params = [days]
+    if status != "all":
+        query += " AND status = $2"
+        params.append(status)
+
+    row = await pool.fetchrow(query, *params)
+    return f"Revenue (last {days} days, status={status}): ${row['total']:,.2f}"
+
+
+async def main():
+    # Create connection pool once at startup
+    pool = await asyncpg.create_pool('postgresql://user:pass@localhost/mydb')
+
+    try:
+        deps = DbDeps(pool=pool)
+        result = await agent.run("How many pro users do we have?", deps=deps)
+        print(result.data)
+    finally:
+        await pool.close()
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Connection Pool Lifecycle</div>
+                <p>Create the pool once at application startup, pass it through deps for each request, and close it at shutdown. Never create a new connection inside each tool call — that's extremely slow and can exhaust your database's connection limit.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: API Keys & Config in Context -->
+        <section>
+            <h2>7. API Keys &amp; Config in Context</h2>
+            <p>Tools that call external APIs need credentials. RunContext keeps these out of your tool code, making it easy to rotate keys or switch environments.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+import httpx
+
+@dataclass
+class ApiConfig:
+    weather_api_key: str
+    geocoding_api_key: str
+    base_url: str = "https://api.weatherservice.com/v2"
+    timeout: float = 10.0
+
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=ApiConfig,
+    system_prompt='You are a weather assistant. Use tools to get forecasts.'
+)
+
+@agent.tool
+async def get_weather(
+    ctx: RunContext[ApiConfig],
+    city: str
+) -&gt; str:
+    """Get the current weather for a city.
+
+    Args:
+        city: City name (e.g., 'London', 'New York', 'Tokyo').
+    """
+    config = ctx.deps
+
+    async with httpx.AsyncClient(timeout=config.timeout) as client:
+        try:
+            response = await client.get(
+                f"{config.base_url}/current",
+                params={"q": city, "key": config.weather_api_key},
+            )
+            response.raise_for_status()
+            data = response.json()
+            return (
+                f"Weather in {city}: {data['condition']}, "
+                f"{data['temp_c']}°C, humidity {data['humidity']}%"
+            )
+        except httpx.HTTPStatusError as e:
+            return f"Weather API error: {e.response.status_code}"
+        except httpx.TimeoutException:
+            return "Weather API timed out. Try again."
+
+@agent.tool
+async def get_coordinates(
+    ctx: RunContext[ApiConfig],
+    location: str
+) -&gt; str:
+    """Get latitude/longitude for a location.
+
+    Args:
+        location: Place name to geocode.
+    """
+    config = ctx.deps
+
+    async with httpx.AsyncClient(timeout=config.timeout) as client:
+        response = await client.get(
+            "https://api.geocoding.com/search",
+            params={"q": location, "key": config.geocoding_api_key},
+        )
+        data = response.json()
+        if data.get("results"):
+            r = data["results"][0]
+            return f"{location}: lat={r['lat']}, lon={r['lon']}"
+        return f"Could not find coordinates for '{location}'."
+
+
+async def main():
+    import os
+    config = ApiConfig(
+        weather_api_key=os.environ["WEATHER_API_KEY"],
+        geocoding_api_key=os.environ["GEO_API_KEY"],
+    )
+    result = await agent.run("What's the weather in Tokyo?", deps=config)
+    print(result.data)
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout danger">
+                <div class="callout-title">🔒 Never Hardcode Secrets</div>
+                <p>Load API keys from environment variables or a secrets manager, then pass them through deps. Never put keys directly in source code. The context pattern makes this natural — keys flow in from the environment at runtime, not at import time.</p>
+            </div>
+        </section>
+
+        <!-- Section 8: Context for Logging & Tracking -->
+        <section>
+            <h2>8. Context for Logging &amp; Tracking</h2>
+            <p>RunContext is perfect for passing request-scoped loggers and trace IDs. Every tool call in a single agent run shares the same context, so you get correlated logs automatically.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass, field
+from pydantic_ai import Agent, RunContext
+import logging
+import uuid
+from datetime import datetime
+
+@dataclass
+class TrackedDeps:
+    request_id: str = field(default_factory=lambda: str(uuid.uuid4())[:8])
+    user_id: str = ""
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("agent"))
+    started_at: datetime = field(default_factory=datetime.now)
+    tool_calls: list = field(default_factory=list)
+
+    def log(self, tool_name: str, message: str):
+        """Log with request context automatically included."""
+        self.logger.info(
+            f"[req={self.request_id}] [user={self.user_id}] "
+            f"[tool={tool_name}] {message}"
+        )
+        self.tool_calls.append({
+            "tool": tool_name,
+            "message": message,
+            "timestamp": datetime.now().isoformat()
+        })
+
+agent = Agent('openai:gpt-4o', deps_type=TrackedDeps)
+
+@agent.tool
+async def search_products(
+    ctx: RunContext[TrackedDeps],
+    query: str,
+    category: str = "all"
+) -&gt; str:
+    """Search the product catalog.
+
+    Args:
+        query: Search terms.
+        category: Product category filter.
+    """
+    ctx.deps.log("search_products", f"query='{query}', category='{category}'")
+
+    # ... actual search logic ...
+    results = [f"Product matching '{query}'"]
+
+    ctx.deps.log("search_products", f"Found {len(results)} results")
+    return f"Found {len(results)} products matching '{query}' in {category}."
+
+@agent.tool
+async def add_to_cart(
+    ctx: RunContext[TrackedDeps],
+    product_id: str,
+    quantity: int = 1
+) -&gt; str:
+    """Add a product to the user's shopping cart.
+
+    Args:
+        product_id: The product ID to add.
+        quantity: Number of items (default 1).
+    """
+    ctx.deps.log("add_to_cart", f"product={product_id}, qty={quantity}")
+
+    # ... actual cart logic ...
+    return f"Added {quantity}x {product_id} to cart for user {ctx.deps.user_id}."
+
+
+async def main():
+    deps = TrackedDeps(user_id="user-42")
+    result = await agent.run("Find me wireless headphones and add the best one to cart", deps=deps)
+    print(result.data)
+
+    # After the run, inspect all tool calls made
+    print(f"\n--- Request {deps.request_id} Summary ---")
+    print(f"Duration: {(datetime.now() - deps.started_at).total_seconds():.2f}s")
+    print(f"Tool calls: {len(deps.tool_calls)}")
+    for call in deps.tool_calls:
+        print(f"  [{call['tool']}] {call['message']}")
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Observability Built In</div>
+                <p>By tracking tool calls through deps, you get a complete audit trail of what the agent did, in what order, and how long it took. This is essential for debugging, billing, and compliance in production systems.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: Multiple Dependencies Pattern -->
+        <section>
+            <h2>9. Multiple Dependencies Pattern</h2>
+            <p>Real applications need <em>all</em> of the above: database + user info + config + logging. Combine them into a single deps dataclass.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass, field
+from pydantic_ai import Agent, RunContext
+import logging
+
+# Simulated service classes
+class DatabaseService:
+    async def get_user_profile(self, user_id: str) -&gt; dict:
+        return {"name": "Alice", "plan": "pro", "credits": 150}
+
+    async def save_preference(self, user_id: str, key: str, value: str):
+        pass  # saves to DB
+
+class NotificationService:
+    async def send_email(self, to: str, subject: str, body: str):
+        pass  # sends email
+
+    async def send_sms(self, phone: str, message: str):
+        pass  # sends SMS
+
+@dataclass
+class AppDeps:
+    """All application dependencies bundled together."""
+    # User context
+    user_id: str
+    user_email: str
+    user_role: str
+
+    # Services
+    db: DatabaseService
+    notifications: NotificationService
+
+    # Config
+    api_base_url: str = "https://api.myapp.com"
+    max_results: int = 50
+
+    # Observability
+    request_id: str = ""
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("app"))
+
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=AppDeps,
+    system_prompt="""You are a personal account assistant.
+You can look up user profiles, update preferences, and send notifications."""
+)
+
+@agent.tool
+async def get_my_profile(ctx: RunContext[AppDeps]) -&gt; str:
+    """Get the current user's profile information."""
+    profile = await ctx.deps.db.get_user_profile(ctx.deps.user_id)
+    return (
+        f"Name: {profile['name']}\n"
+        f"Plan: {profile['plan']}\n"
+        f"Credits: {profile['credits']}"
+    )
+
+@agent.tool
+async def update_preference(
+    ctx: RunContext[AppDeps],
+    setting: str,
+    value: str
+) -&gt; str:
+    """Update a user preference/setting.
+
+    Args:
+        setting: The preference key (e.g., 'theme', 'language', 'notifications').
+        value: The new value for the setting.
+    """
+    await ctx.deps.db.save_preference(ctx.deps.user_id, setting, value)
+    ctx.deps.logger.info(
+        f"[{ctx.deps.request_id}] User {ctx.deps.user_id} updated {setting}={value}"
+    )
+    return f"Preference '{setting}' updated to '{value}'."
+
+@agent.tool
+async def send_notification(
+    ctx: RunContext[AppDeps],
+    message: str,
+    method: str = "email"
+) -&gt; str:
+    """Send a notification to the current user.
+
+    Args:
+        message: The notification message content.
+        method: Delivery method — 'email' or 'sms'.
+    """
+    if method == "email":
+        await ctx.deps.notifications.send_email(
+            to=ctx.deps.user_email,
+            subject="Notification from your assistant",
+            body=message
+        )
+        return f"Email sent to {ctx.deps.user_email}."
+    elif method == "sms":
+        return "SMS sending requires phone number in profile."
+    return f"Unknown notification method: {method}"
+
+
+async def main():
+    deps = AppDeps(
+        user_id="u-001",
+        user_email="alice@example.com",
+        user_role="admin",
+        db=DatabaseService(),
+        notifications=NotificationService(),
+        request_id="req-abc123",
+    )
+
+    result = await agent.run(
+        "Show my profile, then change my theme to dark mode",
+        deps=deps
+    )
+    print(result.data)
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Composition Over Inheritance</div>
+                <p>Keep your deps dataclass flat — just compose services as fields. Don't create complex inheritance hierarchies. Each tool picks the fields it needs from <code>ctx.deps</code>. If your deps class grows too large, it might be a sign your agent is doing too much and should be split into multiple specialized agents.</p>
+            </div>
+        </section>
+
+        <!-- Section 10: RunContext Properties -->
+        <section>
+            <h2>10. RunContext Properties</h2>
+            <p>Beyond <code>ctx.deps</code>, RunContext exposes several useful runtime properties that tell your tool about the current execution state.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Property</th>
+                        <th>Type</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>ctx.deps</code></td>
+                        <td><code>DepsType</code></td>
+                        <td>Your custom dependencies object</td>
+                    </tr>
+                    <tr>
+                        <td><code>ctx.retry</code></td>
+                        <td><code>int</code></td>
+                        <td>Current retry attempt (0 = first call, 1 = first retry, etc.)</td>
+                    </tr>
+                    <tr>
+                        <td><code>ctx.tool_name</code></td>
+                        <td><code>str</code></td>
+                        <td>Name of the current tool being executed</td>
+                    </tr>
+                    <tr>
+                        <td><code>ctx.model</code></td>
+                        <td><code>Model</code></td>
+                        <td>The model being used for this run</td>
+                    </tr>
+                    <tr>
+                        <td><code>ctx.usage</code></td>
+                        <td><code>Usage</code></td>
+                        <td>Token usage information for the current run</td>
+                    </tr>
+                    <tr>
+                        <td><code>ctx.prompt</code></td>
+                        <td><code>str</code></td>
+                        <td>The original user prompt that triggered this run</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Using Runtime Properties</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from pydantic_ai import Agent, RunContext, ModelRetry
+from dataclasses import dataclass
+
+@dataclass
+class Deps:
+    max_retries: int = 3
+
+agent = Agent('openai:gpt-4o', deps_type=Deps)
+
+@agent.tool
+async def fetch_data(
+    ctx: RunContext[Deps],
+    query: str
+) -&gt; str:
+    """Fetch data from the external service.
+
+    Args:
+        query: The data query to execute.
+    """
+    # Use retry count to implement backoff or give up
+    if ctx.retry &gt; 0:
+        print(f"  Retry attempt {ctx.retry} for tool '{ctx.tool_name}'")
+
+    if ctx.retry &gt;= ctx.deps.max_retries:
+        return f"Failed after {ctx.retry} retries. Please try a different query."
+
+    # Simulate a flaky API
+    import random
+    if random.random() &lt; 0.3:
+        raise ModelRetry(
+            f"Service temporarily unavailable (attempt {ctx.retry + 1}). "
+            "Retrying with the same query..."
+        )
+
+    return f"Data for '{query}': [results here]"
+
+@agent.tool
+async def debug_info(ctx: RunContext[Deps]) -&gt; str:
+    """Get debug information about the current agent run."""
+    return (
+        f"Tool: {ctx.tool_name}\n"
+        f"Retry: {ctx.retry}\n"
+        f"Model: {ctx.model.name() if hasattr(ctx.model, 'name') else str(ctx.model)}\n"
+        f"Prompt: {ctx.prompt[:100]}..."
+    )</pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Retry Awareness</div>
+                <p>When a tool raises <code>ModelRetry</code>, Pydantic AI calls it again with an incremented <code>ctx.retry</code>. Always check retry count to avoid infinite loops. Set a maximum and return a graceful failure message when exceeded.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Common Mistakes -->
+        <section>
+            <h2>11. Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🚫</div>
+                    <h4>Forgetting deps= at Runtime</h4>
+                    <p>Agent runs without passing deps raises an error</p>
+                    <div class="card-detail">
+                        If your agent has <code>deps_type=MyDeps</code> but you call <code>agent.run("hi")</code> without <code>deps=...</code>, you'll get a runtime error. Always pass the deps object when running an agent that declares a deps type. The error message is clear: "deps must be provided when deps_type is set."
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔀</div>
+                    <h4>Wrong ctx Position</h4>
+                    <p>Putting ctx as second parameter confuses types</p>
+                    <div class="card-detail">
+                        The <code>ctx: RunContext[Deps]</code> parameter must be the first argument in <code>@agent.tool</code> functions. If you accidentally put it second — like <code>async def my_tool(query: str, ctx: RunContext[Deps])</code> — Pydantic AI will still inject context as first arg, but the LLM's argument will land in <code>ctx</code> and your actual ctx will be in <code>query</code>. Always: ctx first, LLM params after.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏗️</div>
+                    <h4>Creating Resources Inside Tools</h4>
+                    <p>Opening DB connections per tool call wastes resources</p>
+                    <div class="card-detail">
+                        Never do <code>conn = await asyncpg.connect(...)</code> inside a tool function. Database connections, HTTP clients, and other expensive resources should be created once and passed through deps. Each agent run might call a tool multiple times — you'd be opening and closing connections repeatedly. Create pools at startup, inject via deps.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔓</div>
+                    <h4>Mutable Deps Without Care</h4>
+                    <p>Sharing deps across concurrent runs causes race conditions</p>
+                    <div class="card-detail">
+                        If you reuse the same deps object across concurrent <code>agent.run()</code> calls, and your deps has mutable state (like a list of tool calls), you'll get race conditions. Either create a fresh deps per request, or make shared state thread-safe. Immutable config fields (API keys, URLs) are fine to share; mutable tracking fields are not.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>12. Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">💼</div>
+                    <h4>RunContext = Agent's Briefcase</h4>
+                    <p>Carries everything tools need without globals</p>
+                    <div class="card-detail">
+                        RunContext is Pydantic AI's dependency injection mechanism. It replaces global variables, module-level singletons, and environment lookups inside tools. Every resource a tool needs — database, user info, API keys, logger — arrives through <code>ctx.deps</code>, making tools pure, testable, and environment-agnostic.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔒</div>
+                    <h4>Type-Safe Dependencies</h4>
+                    <p>Generic[DepsType] gives full IDE support</p>
+                    <div class="card-detail">
+                        By using <code>RunContext[MyDeps]</code>, you get compile-time type checking on all dependency access. Your IDE autocompletes <code>ctx.deps.</code> with the correct fields, and mypy/pyright catches errors before runtime. This is dramatically better than untyped context dictionaries used by other frameworks.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🧪</div>
+                    <h4>Testability by Design</h4>
+                    <p>Swap real deps for mocks in tests</p>
+                    <div class="card-detail">
+                        Because tools receive deps through their parameter, testing is trivial: create a mock deps object with fake services, pass it to the tool directly. No monkeypatching, no environment variable tricks. You can test tools in isolation without running the full agent, and test the agent with mock services that return predictable responses.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📊</div>
+                    <h4>Runtime Introspection</h4>
+                    <p>retry, tool_name, model — know your execution state</p>
+                    <div class="card-detail">
+                        RunContext gives tools awareness of their execution environment: which retry attempt this is, what tool name was invoked, which model is running. Use this for adaptive behavior — implement backoff on retries, conditional logic based on model capabilities, and detailed logging that includes execution context automatically.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Assignment -->
+        <section>
+            <h2>13. Assignment</h2>
+            <p>Build a <strong>multi-service agent</strong> that uses RunContext to manage dependencies for a customer support system.</p>
+
+            <h3>Requirements</h3>
+            <ol>
+                <li>Create an <code>AppDeps</code> dataclass with: database connection, user context (id, name, role), API config (base URL, key), and a request logger</li>
+                <li>Build at least 4 tools that use different aspects of the deps:
+                    <ul>
+                        <li><code>lookup_customer</code> — uses DB to find customer info</li>
+                        <li><code>check_subscription</code> — uses DB + user role for permission</li>
+                        <li><code>send_notification</code> — uses API config to call external service</li>
+                        <li><code>log_interaction</code> — uses logger + request context</li>
+                    </ul>
+                </li>
+                <li>Demonstrate running the agent with two different user contexts (admin vs regular user) showing different behaviors</li>
+                <li>Add retry awareness to at least one tool using <code>ctx.retry</code></li>
+                <li>Write a simple test that calls a tool directly with mock deps (no agent needed)</li>
+            </ol>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+# Starter template for the assignment
+
+from dataclasses import dataclass, field
+from pydantic_ai import Agent, RunContext, ModelRetry
+import logging
+
+# TODO: Define your AppDeps dataclass
+@dataclass
+class AppDeps:
+    user_id: str
+    user_name: str
+    user_role: str  # "admin" or "support_agent"
+    db: object      # Your database service
+    api_key: str
+    api_base_url: str
+    logger: logging.Logger = field(default_factory=lambda: logging.getLogger("support"))
+    request_id: str = ""
+
+# TODO: Create agent with deps_type=AppDeps
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=AppDeps,
+    system_prompt="You are a customer support agent..."
+)
+
+# TODO: Implement 4 tools using ctx: RunContext[AppDeps]
+
+# TODO: Run with admin deps and regular user deps
+
+# TODO: Write a test function that calls a tool with mock deps</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Bonus Challenge</div>
+                <p>Add a <code>tool_calls</code> tracker to your deps that records every tool invocation with timestamps. After the agent run completes, print a summary showing: total tool calls, unique tools used, total duration, and whether any retries occurred. This simulates production observability.</p>
+            </div>
+
+            <h3>Expected Output</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+# Running as admin:
+result = await agent.run("Look up customer C-100 and check their subscription", deps=admin_deps)
+# → "Customer C-100 (Alice Smith): Pro plan, active since 2024-01.
+#    Subscription: Pro ($49/mo), renews Feb 1. All features unlocked."
+
+# Running as support_agent (limited permissions):
+result = await agent.run("Cancel customer C-100's subscription", deps=agent_deps)
+# → "I can see the subscription details, but cancellation requires admin
+#    privileges. I've logged this request for an admin to review."
+
+# Request summary:
+# --- Request req-abc123 Summary ---
+# Tool calls: 3
+# Tools used: lookup_customer, check_subscription, log_interaction
+# Duration: 2.4s
+# Retries: 0</pre>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-16/day-16-teaching.html">← Day 16: Building Tools</a>
+            <a href="../day-18/day-18-teaching.html">Day 18: Dependency Injection →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 17 of 60 | Week 3: Tools &amp; Function Calling</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            updateToggleButton(next);
+        }
+
+        function updateToggleButton(theme) {
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+        }
+
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const text = pre.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        // Initialize theme from localStorage
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                updateToggleButton(saved);
+            }
+        })();
+    </script>
+</body>
+</html>

@@ -1,0 +1,222 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>tic tac toe</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Tic-Tac-Toe (Scalable N×N)</h1>
+<h2>Problem Statement</h2>
+<p>Design an N×N Tic-Tac-Toe game:</p>
+<ul>
+<li>Two players take turns</li>
+<li>Win by completing a row, column, or diagonal</li>
+<li>O(1) win detection per move</li>
+</ul>
+<h2>Key Insight</h2>
+<p>Don't scan entire board after each move. Track row/column/diagonal sums. Player X adds +1, Player O adds -1. If any sum reaches +N or -N, that player wins.</p>
+<h2>Implementation</h2>
+<pre><code class="language-java">public class TicTacToe {
+    private final int n;
+    private final int[] rows, cols;
+    private int diagonal, antiDiagonal;
+    
+    public TicTacToe(int n) {
+        this.n = n;
+        rows = new int[n];
+        cols = new int[n];
+    }
+    
+    /**
+     * @param row    row index
+     * @param col    column index
+     * @param player 1 (X) or 2 (O)
+     * @return 0 if no winner, 1 or 2 if that player wins
+     */
+    public int move(int row, int col, int player) {
+        int val = (player == 1) ? 1 : -1;
+        
+        rows[row] += val;
+        cols[col] += val;
+        if (row == col) diagonal += val;
+        if (row + col == n - 1) antiDiagonal += val;
+        
+        if (Math.abs(rows[row]) == n || Math.abs(cols[col]) == n ||
+            Math.abs(diagonal) == n || Math.abs(antiDiagonal) == n) {
+            return player;
+        }
+        return 0;
+    }
+}
+// Time: O(1) per move, Space: O(n)</code></pre>
+<h2>Full Game with Board Display</h2>
+<pre><code class="language-java">public class TicTacToeGame {
+    private final int n;
+    private final TicTacToe logic;
+    private final char[][] board;
+    private int currentPlayer = 1;
+    private int winner = 0;
+    private int moveCount = 0;
+    
+    public TicTacToeGame(int n) {
+        this.n = n;
+        this.logic = new TicTacToe(n);
+        this.board = new char[n][n];
+        for (char[] row : board) Arrays.fill(row, &#39;.&#39;);
+    }
+    
+    public boolean makeMove(int row, int col) {
+        if (winner != 0) throw new GameOverException(&quot;Game already ended&quot;);
+        if (row &lt; 0 || row &gt;= n || col &lt; 0 || col &gt;= n) throw new InvalidMoveException(&quot;Out of bounds&quot;);
+        if (board[row][col] != &#39;.&#39;) throw new InvalidMoveException(&quot;Cell occupied&quot;);
+        
+        board[row][col] = (currentPlayer == 1) ? &#39;X&#39; : &#39;O&#39;;
+        moveCount++;
+        
+        winner = logic.move(row, col, currentPlayer);
+        if (winner != 0) return true; // game won
+        
+        if (moveCount == n * n) {
+            // Draw
+            return true; // game ended
+        }
+        
+        currentPlayer = 3 - currentPlayer; // toggle 1↔2
+        return false; // game continues
+    }
+    
+    public String getStatus() {
+        if (winner != 0) return &quot;Player &quot; + winner + &quot; wins!&quot;;
+        if (moveCount == n * n) return &quot;Draw!&quot;;
+        return &quot;Player &quot; + currentPlayer + &quot;&#39;s turn&quot;;
+    }
+    
+    public void printBoard() {
+        for (char[] row : board) {
+            System.out.println(Arrays.toString(row));
+        }
+    }
+}</code></pre>
+<h2>Extended: Multiplayer with K-in-a-row</h2>
+<pre><code class="language-java">public class GeneralizedTicTacToe {
+    private final int n; // board size
+    private final int k; // consecutive needed to win
+    private final int numPlayers;
+    private final char[][] board;
+    private int currentPlayer = 0;
+    
+    public GeneralizedTicTacToe(int n, int k, int numPlayers) {
+        this.n = n;
+        this.k = k;
+        this.numPlayers = numPlayers;
+        this.board = new char[n][n];
+        for (char[] row : board) Arrays.fill(row, &#39;.&#39;);
+    }
+    
+    public int makeMove(int row, int col) {
+        char symbol = (char) (&#39;A&#39; + currentPlayer);
+        board[row][col] = symbol;
+        
+        if (checkWin(row, col, symbol)) return currentPlayer;
+        
+        currentPlayer = (currentPlayer + 1) % numPlayers;
+        return -1; // no winner yet
+    }
+    
+    private boolean checkWin(int row, int col, char symbol) {
+        int[][] directions = {{0,1}, {1,0}, {1,1}, {1,-1}};
+        for (int[] dir : directions) {
+            int count = 1;
+            count += countDirection(row, col, dir[0], dir[1], symbol);
+            count += countDirection(row, col, -dir[0], -dir[1], symbol);
+            if (count &gt;= k) return true;
+        }
+        return false;
+    }
+    
+    private int countDirection(int row, int col, int dr, int dc, char symbol) {
+        int count = 0;
+        int r = row + dr, c = col + dc;
+        while (r &gt;= 0 &amp;&amp; r &lt; n &amp;&amp; c &gt;= 0 &amp;&amp; c &lt; n &amp;&amp; board[r][c] == symbol) {
+            count++;
+            r += dr;
+            c += dc;
+        }
+        return count;
+    }
+}</code></pre>
+<h2>Key Interview Points</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Aspect</th>
+<th>Approach</th>
+</tr></thead><tbody>
+<tr>
+<td>O(1) win detection</td>
+<td>Row/col/diagonal counters (±1 trick)</td>
+</tr>
+<tr>
+<td>Scalability to N×N</td>
+<td>Counter arrays grow linearly</td>
+</tr>
+<tr>
+<td>K-in-a-row variant</td>
+<td>Direction counting from placed piece</td>
+</tr>
+<tr>
+<td>Multiplayer</td>
+<td>Modular player counter</td>
+</tr>
+<tr>
+<td>Input validation</td>
+<td>Bounds check + occupancy check</td>
+</tr>
+<tr>
+<td>Separation of concerns</td>
+<td>Logic (win detection) separate from Game (state, turns, display)</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

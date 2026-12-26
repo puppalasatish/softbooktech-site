@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interview Prep Portal - Santhosh Puppala</title>
+    <style>
+        :root {
+            --bg: #ffffff;
+            --bg-secondary: #f6f8fa;
+            --bg-card: #ffffff;
+            --text: #24292f;
+            --text-secondary: #57606a;
+            --border: #d0d7de;
+            --accent: #0969da;
+            --accent-hover: #0550ae;
+            --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.06);
+            --shadow-hover: 0 10px 15px rgba(0,0,0,0.1), 0 4px 6px rgba(0,0,0,0.08);
+            --cat-genai: #8b5cf6;
+            --cat-hld: #0891b2;
+            --cat-lld: #059669;
+            --cat-dsalgo: #d97706;
+            --cat-resume: #dc2626;
+            --cat-cheatsheet: #7c3aed;
+            --cat-arch: #2563eb;
+            --cat-other: #6b7280;
+        }
+        [data-theme="dark"] {
+            --bg: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-card: #161b22;
+            --text: #c9d1d9;
+            --text-secondary: #8b949e;
+            --border: #30363d;
+            --accent: #58a6ff;
+            --accent-hover: #79c0ff;
+            --shadow: 0 1px 3px rgba(0,0,0,0.3);
+            --shadow-hover: 0 10px 15px rgba(0,0,0,0.4);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.6;
+            transition: background 0.3s, color 0.3s;
+        }
+        .header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 24px;
+            text-align: center;
+            z-index: 100;
+            box-shadow: var(--shadow);
+        }
+        .header h1 {
+            font-size: 1.8rem;
+            margin-bottom: 8px;
+            background: linear-gradient(135deg, var(--cat-genai), var(--accent));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header p { color: var(--text-secondary); font-size: 0.95rem; }
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 12px;
+            margin-top: 16px;
+            flex-wrap: wrap;
+        }
+        .search-box {
+            padding: 10px 16px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            font-size: 0.9rem;
+            width: 300px;
+            max-width: 90vw;
+            background: var(--bg);
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-box:focus { border-color: var(--accent); }
+        .theme-btn, .filter-btn {
+            padding: 8px 14px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            background: var(--bg);
+            color: var(--text);
+            transition: all 0.2s;
+        }
+        .filter-btn:hover, .filter-btn.active {
+            background: var(--accent);
+            color: white;
+            border-color: var(--accent);
+        }
+        .theme-btn:hover { border-color: var(--accent); }
+        .stats {
+            display: flex;
+            justify-content: center;
+            gap: 24px;
+            padding: 16px 24px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+        .stat { text-align: center; }
+        .stat-num { font-size: 1.5rem; font-weight: 700; color: var(--accent); }
+        .stat-label { font-size: 0.75rem; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.5px; }
+        .main { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+        .category {
+            margin-bottom: 40px;
+        }
+        .category-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid var(--border);
+        }
+        .category-badge {
+            padding: 4px 10px;
+            border-radius: 12px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: white;
+        }
+        .category-header h2 { font-size: 1.3rem; }
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 14px;
+        }
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 16px;
+            text-decoration: none;
+            color: var(--text);
+            transition: all 0.2s;
+            box-shadow: var(--shadow);
+            display: block;
+        }
+        .card:hover {
+            box-shadow: var(--shadow-hover);
+            transform: translateY(-2px);
+            border-color: var(--accent);
+        }
+        .card-title {
+            font-weight: 600;
+            font-size: 0.95rem;
+            margin-bottom: 4px;
+        }
+        .card-path {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-family: monospace;
+        }
+        .hidden { display: none !important; }
+        .no-results {
+            text-align: center;
+            padding: 60px 24px;
+            color: var(--text-secondary);
+            font-size: 1.1rem;
+        }
+        @media (max-width: 768px) {
+            .cards { grid-template-columns: 1fr; }
+            .controls { flex-direction: column; }
+            .search-box { width: 100%; }
+        }
+        @media print {
+            .header, .stats { position: static; }
+            .card { break-inside: avoid; box-shadow: none; border: 1px solid #ddd; }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>&#128218; Interview Prep Portal</h1>
+        <p>Comprehensive preparation kit for AI Architect / Engineering Manager roles</p>
+        <div class="controls">
+            <input type="text" class="search-box" id="searchBox" placeholder="Search topics..." oninput="filterCards()">
+            <button class="filter-btn active" data-filter="all" onclick="setFilter('all')">All</button>
+            <button class="filter-btn" data-filter="gen-ai" onclick="setFilter('gen-ai')">Gen AI</button>
+            <button class="filter-btn" data-filter="hld" onclick="setFilter('hld')">HLD</button>
+            <button class="filter-btn" data-filter="lld" onclick="setFilter('lld')">LLD</button>
+            <button class="filter-btn" data-filter="ds-algo" onclick="setFilter('ds-algo')">DS Algo</button>
+            <button class="filter-btn" data-filter="resume" onclick="setFilter('resume')">Resumes</button>
+            <button class="filter-btn" data-filter="cheatsheet" onclick="setFilter('cheatsheet')">Cheatsheets</button>
+            <button class="theme-btn" onclick="toggleTheme()">&#9790; Theme</button>
+        </div>
+    </div>
+    <div class="stats">
+        <div class="stat"><div class="stat-num">69</div><div class="stat-label">HTML Pages</div></div>
+        <div class="stat"><div class="stat-num">8</div><div class="stat-label">Categories</div></div>
+        <div class="stat"><div class="stat-num">25</div><div class="stat-label">HLD Designs</div></div>
+        <div class="stat"><div class="stat-num">14</div><div class="stat-label">LLD Problems</div></div>
+    </div>
+
+    <div class="main" id="mainContent">
+
+        <!-- Gen AI Interview Prep -->
+        <div class="category" data-category="gen-ai">
+            <div class="category-header">
+                <span class="category-badge" style="background:var(--cat-genai)">Gen AI</span>
+                <h2>Generative AI Interview Prep</h2>
+            </div>
+            <div class="cards">
+                <a class="card" href="interview-prep/gen-ai/01_llm_basics.html"><div class="card-title">01 - LLM Basics</div><div class="card-path">gen-ai/01_llm_basics</div></a>
+                <a class="card" href="interview-prep/gen-ai/02_rag_questions.html"><div class="card-title">02 - RAG Questions</div><div class="card-path">gen-ai/02_rag_questions</div></a>
+                <a class="card" href="interview-prep/gen-ai/03_agentic_ai_questions.html"><div class="card-title">03 - Agentic AI Questions</div><div class="card-path">gen-ai/03_agentic_ai_questions</div></a>
+                <a class="card" href="interview-prep/gen-ai/04_llm_backend_questions.html"><div class="card-title">04 - LLM Backend Questions</div><div class="card-path">gen-ai/04_llm_backend_questions</div></a>
+                <a class="card" href="interview-prep/gen-ai/05_ai_architecture_questions.html"><div class="card-title">05 - AI Architecture Questions</div><div class="card-path">gen-ai/05_ai_architecture_questions</div></a>
+                <a class="card" href="interview-prep/gen-ai/06_scenario_based_questions.html"><div class="card-title">06 - Scenario-Based Questions</div><div class="card-path">gen-ai/06_scenario_based_questions</div></a>
+                <a class="card" href="interview-prep/gen-ai/07_manager_round_questions.html"><div class="card-title">07 - Manager Round Questions</div><div class="card-path">gen-ai/07_manager_round_questions</div></a>
+                <a class="card" href="interview-prep/gen-ai/08_cheatsheet.html"><div class="card-title">08 - Gen AI Cheatsheet</div><div class="card-path">gen-ai/08_cheatsheet</div></a>
+            </div>
+        </div>
+
+        <!-- HLD System Design -->
+        <div class="category" data-category="hld">
+            <div class="category-header">
+                <span class="category-badge" style="background:var(--cat-hld)">HLD</span>
+                <h2>High-Level Design (System Design)</h2>
+            </div>
+            <div class="cards">
+                <a class="card" href="interview-prep/hld/01_url_shortener.html"><div class="card-title">01 - URL Shortener</div><div class="card-path">hld/01_url_shortener</div></a>
+                <a class="card" href="interview-prep/hld/02_rate_limiter.html"><div class="card-title">02 - Rate Limiter</div><div class="card-path">hld/02_rate_limiter</div></a>
+                <a class="card" href="interview-prep/hld/03_notification_system.html"><div class="card-title">03 - Notification System</div><div class="card-path">hld/03_notification_system</div></a>
+                <a class="card" href="interview-prep/hld/04_chat_system.html"><div class="card-title">04 - Chat System</div><div class="card-path">hld/04_chat_system</div></a>
+                <a class="card" href="interview-prep/hld/05_news_feed.html"><div class="card-title">05 - News Feed</div><div class="card-path">hld/05_news_feed</div></a>
+                <a class="card" href="interview-prep/hld/06_distributed_cache.html"><div class="card-title">06 - Distributed Cache</div><div class="card-path">hld/06_distributed_cache</div></a>
+                <a class="card" href="interview-prep/hld/07_video_streaming.html"><div class="card-title">07 - Video Streaming</div><div class="card-path">hld/07_video_streaming</div></a>
+                <a class="card" href="interview-prep/hld/08_ecommerce.html"><div class="card-title">08 - E-Commerce</div><div class="card-path">hld/08_ecommerce</div></a>
+                <a class="card" href="interview-prep/hld/09_ride_sharing.html"><div class="card-title">09 - Ride Sharing</div><div class="card-path">hld/09_ride_sharing</div></a>
+                <a class="card" href="interview-prep/hld/10_search_engine.html"><div class="card-title">10 - Search Engine</div><div class="card-path">hld/10_search_engine</div></a>
+                <a class="card" href="interview-prep/hld/11_message_queue.html"><div class="card-title">11 - Message Queue</div><div class="card-path">hld/11_message_queue</div></a>
+                <a class="card" href="interview-prep/hld/12_payment_system.html"><div class="card-title">12 - Payment System</div><div class="card-path">hld/12_payment_system</div></a>
+                <a class="card" href="interview-prep/hld/13_task_scheduler.html"><div class="card-title">13 - Task Scheduler</div><div class="card-path">hld/13_task_scheduler</div></a>
+                <a class="card" href="interview-prep/hld/14_typeahead.html"><div class="card-title">14 - Typeahead</div><div class="card-path">hld/14_typeahead</div></a>
+                <a class="card" href="interview-prep/hld/15_cdn.html"><div class="card-title">15 - CDN</div><div class="card-path">hld/15_cdn</div></a>
+                <a class="card" href="interview-prep/hld/16_photo_sharing.html"><div class="card-title">16 - Photo Sharing</div><div class="card-path">hld/16_photo_sharing</div></a>
+                <a class="card" href="interview-prep/hld/17_web_crawler.html"><div class="card-title">17 - Web Crawler</div><div class="card-path">hld/17_web_crawler</div></a>
+                <a class="card" href="interview-prep/hld/18_ticket_booking.html"><div class="card-title">18 - Ticket Booking</div><div class="card-path">hld/18_ticket_booking</div></a>
+                <a class="card" href="interview-prep/hld/19_file_storage.html"><div class="card-title">19 - File Storage</div><div class="card-path">hld/19_file_storage</div></a>
+                <a class="card" href="interview-prep/hld/20_api_gateway.html"><div class="card-title">20 - API Gateway</div><div class="card-path">hld/20_api_gateway</div></a>
+                <a class="card" href="interview-prep/hld/21_monitoring_system.html"><div class="card-title">21 - Monitoring System</div><div class="card-path">hld/21_monitoring_system</div></a>
+                <a class="card" href="interview-prep/hld/22_distributed_lock.html"><div class="card-title">22 - Distributed Lock</div><div class="card-path">hld/22_distributed_lock</div></a>
+                <a class="card" href="interview-prep/hld/23_social_graph.html"><div class="card-title">23 - Social Graph</div><div class="card-path">hld/23_social_graph</div></a>
+                <a class="card" href="interview-prep/hld/24_location_service.html"><div class="card-title">24 - Location Service</div><div class="card-path">hld/24_location_service</div></a>
+                <a class="card" href="interview-prep/hld/25_unique_id_generator.html"><div class="card-title">25 - Unique ID Generator</div><div class="card-path">hld/25_unique_id_generator</div></a>
+            </div>
+        </div>
+
+        <!-- LLD Machine Coding -->
+        <div class="category" data-category="lld">
+            <div class="category-header">
+                <span class="category-badge" style="background:var(--cat-lld)">LLD</span>
+                <h2>Low-Level Design &amp; Machine Coding</h2>
+            </div>
+            <div class="cards">
+                <a class="card" href="lld-machine-coding/01_parking_lot.html"><div class="card-title">01 - Parking Lot</div><div class="card-path">lld/01_parking_lot</div></a>
+                <a class="card" href="lld-machine-coding/02_elevator_system.html"><div class="card-title">02 - Elevator System</div><div class="card-path">lld/02_elevator_system</div></a>
+                <a class="card" href="lld-machine-coding/03_splitwise.html"><div class="card-title">03 - Splitwise</div><div class="card-path">lld/03_splitwise</div></a>
+                <a class="card" href="lld-machine-coding/04_lru_cache.html"><div class="card-title">04 - LRU Cache</div><div class="card-path">lld/04_lru_cache</div></a>
+                <a class="card" href="lld-machine-coding/05_snake_and_ladder.html"><div class="card-title">05 - Snake and Ladder</div><div class="card-path">lld/05_snake_and_ladder</div></a>
+                <a class="card" href="lld-machine-coding/06_rate_limiter.html"><div class="card-title">06 - Rate Limiter</div><div class="card-path">lld/06_rate_limiter</div></a>
+                <a class="card" href="lld-machine-coding/07_pub_sub.html"><div class="card-title">07 - Pub/Sub System</div><div class="card-path">lld/07_pub_sub</div></a>
+                <a class="card" href="lld-machine-coding/08_design_patterns.html"><div class="card-title">08 - Design Patterns</div><div class="card-path">lld/08_design_patterns</div></a>
+                <a class="card" href="lld-machine-coding/09_chess_game.html"><div class="card-title">09 - Chess Game</div><div class="card-path">lld/09_chess_game</div></a>
+                <a class="card" href="lld-machine-coding/10_tic_tac_toe.html"><div class="card-title">10 - Tic Tac Toe</div><div class="card-path">lld/10_tic_tac_toe</div></a>
+                <a class="card" href="lld-machine-coding/11_hotel_booking.html"><div class="card-title">11 - Hotel Booking</div><div class="card-path">lld/11_hotel_booking</div></a>
+                <a class="card" href="lld-machine-coding/12_vending_machine.html"><div class="card-title">12 - Vending Machine</div><div class="card-path">lld/12_vending_machine</div></a>
+                <a class="card" href="lld-machine-coding/13_logger.html"><div class="card-title">13 - Logger System</div><div class="card-path">lld/13_logger</div></a>
+                <a class="card" href="lld-machine-coding/14_file_system.html"><div class="card-title">14 - File System</div><div class="card-path">lld/14_file_system</div></a>
+                <a class="card" href="interview-prep/lld/README.html"><div class="card-title">LLD Overview &amp; Index</div><div class="card-path">interview-prep/lld/README</div></a>
+            </div>
+        </div>
+
+        <!-- DS & Algo -->
+        <div class="category" data-category="ds-algo">
+            <div class="category-header">
+                <span class="category-badge" style="background:var(--cat-dsalgo)">DS Algo</span>
+                <h2>Data Structures &amp; Algorithms</h2>
+            </div>
+            <div class="cards">
+                <a class="card" href="interview-prep/ds-algo/01_arrays_strings.html"><div class="card-title">01 - Arrays &amp; Strings</div><div class="card-path">ds-algo/01_arrays_strings</div></a>
+                <a class="card" href="interview-prep/ds-algo/02_linked_lists.html"><div class="card-title">02 - Linked Lists</div><div class="card-path">ds-algo/02_linked_lists</div></a>
+                <a class="card" href="interview-prep/ds-algo/03_trees_bst.html"><div class="card-title">03 - Trees &amp; BST</div><div class="card-path">ds-algo/03_trees_bst</div></a>
+                <a class="card" href="interview-prep/ds-algo/04_graphs.html"><div class="card-title">04 - Graphs</div><div class="card-path">ds-algo/04_graphs</div></a>
+                <a class="card" href="interview-prep/ds-algo/05_dynamic_programming.html"><div class="card-title">05 - Dynamic Programming</div><div class="card-path">ds-algo/05_dynamic_programming</div></a>
+                <a class="card" href="interview-prep/ds-algo/06_stacks_queues_heaps.html"><div class="card-title">06 - Stacks, Queues &amp; Heaps</div><div class="card-path">ds-algo/06_stacks_queues_heaps</div></a>
+                <a class="card" href="interview-prep/ds-algo/07_backtracking.html"><div class="card-title">07 - Backtracking</div><div class="card-path">ds-algo/07_backtracking</div></a>
+                <a class="card" href="interview-prep/ds-algo/08_binary_search.html"><div class="card-title">08 - Binary Search</div><div class="card-path">ds-algo/08_binary_search</div></a>
+                <a class="card" href="interview-prep/ds-algo/09_tries_advanced_ds.html"><div class="card-title">09 - Tries &amp; Advanced DS</div><div class="card-path">ds-algo/09_tries_advanced_ds</div></a>
+                <a class="card" href="interview-prep/ds-algo/10_sorting_math.html"><div class="card-title">10 - Sorting &amp; Math</div><div class="card-path">ds-algo/10_sorting_math</div></a>
+            </div>
+        </div>
+
+        <!-- Cheatsheets -->
+        <div class="category" data-category="cheatsheet">
+            <div class="category-header">
+                <span class="category-badge" style="background:var(--cat-cheatsheet)">Cheatsheets</span>
+                <h2>Quick Reference Cheatsheets</h2>
+            </div>
+            <div class="cards">
+                <a class="card" href="interview-prep/cheatsheets/system_design_cheatsheet.html"><div class="card-title">System Design Cheatsheet</div><div class="card-path">cheatsheets/system_design_cheatsheet</div></a>
+                <a class="card" href="interview-prep/cheatsheets/ds_algo_cheatsheet.html"><div class="card-title">DS &amp; Algo Cheatsheet</div><div class="card-path">cheatsheets/ds_algo_cheatsheet</div></a>
+                <a class="card" href="interview-prep/cheatsheets/behavioral_em_cheatsheet.html"><div class="card-title">Behavioral / EM Cheatsheet</div><div class="card-path">cheatsheets/behavioral_em_cheatsheet</div></a>
+            </div>
+        </div>
+
+        <!-- Resumes -->
+        <div class="category" data-category="resume">
+            <div class="category-header">
+                <span class="category-badge" style="background:var(--cat-resume)">Resumes</span>
+                <h2>Resume Variants</h2>
+            </div>
+            <div class="cards">
+                </div>
+        </div>
+
+        <!-- Architecture & Diagrams -->
+        <div class="category" data-category="arch">
+            <div class="category-header">
+                <span class="category-badge" style="background:var(--cat-arch)">Architecture</span>
+                <h2>Architecture Diagrams &amp; Tools</h2>
+            </div>
+            <div class="cards">
+                <a class="card" href="architecture-diagrams/ai_and_system_diagrams.html"><div class="card-title">AI &amp; System Architecture Diagrams</div><div class="card-path">architecture-diagrams/ai_and_system_diagrams</div></a>
+                <a class="card" href="ai-learning-portal/README.html"><div class="card-title">AI Learning Portal &amp; Resources</div><div class="card-path">ai-learning-portal/README</div></a>
+            </div>
+        </div>
+
+        <div class="no-results hidden" id="noResults">
+            No matching topics found. Try a different search term.
+        </div>
+    </div>
+
+    <footer style="text-align:center; padding:24px; color:var(--text-secondary); font-size:0.8rem; border-top:1px solid var(--border);">
+        Interview Prep Portal &bull; 69 Topics &bull; Last updated: <span id="lastUpdated"></span>
+    </footer>
+
+    <script>
+        let currentFilter = 'all';
+
+        function toggleTheme() {
+            if (document.body.getAttribute('data-theme') === 'dark') {
+                document.body.removeAttribute('data-theme');
+                localStorage.setItem('theme', 'light');
+            } else {
+                document.body.setAttribute('data-theme', 'dark');
+                localStorage.setItem('theme', 'dark');
+            }
+        }
+
+        function setFilter(filter) {
+            currentFilter = filter;
+            document.querySelectorAll('.filter-btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === filter);
+            });
+            filterCards();
+        }
+
+        function filterCards() {
+            const query = document.getElementById('searchBox').value.toLowerCase();
+            const categories = document.querySelectorAll('.category');
+            let anyVisible = false;
+
+            categories.forEach(cat => {
+                const catType = cat.dataset.category;
+                const matchesFilter = currentFilter === 'all' || catType === currentFilter;
+                
+                if (!matchesFilter) {
+                    cat.classList.add('hidden');
+                    return;
+                }
+
+                const cards = cat.querySelectorAll('.card');
+                let catHasVisible = false;
+
+                cards.forEach(card => {
+                    const text = card.textContent.toLowerCase();
+                    const matches = !query || text.includes(query);
+                    card.classList.toggle('hidden', !matches);
+                    if (matches) catHasVisible = true;
+                });
+
+                cat.classList.toggle('hidden', !catHasVisible);
+                if (catHasVisible) anyVisible = true;
+            });
+
+            document.getElementById('noResults').classList.toggle('hidden', anyVisible);
+        }
+
+        // Load theme
+        if (localStorage.getItem('theme') === 'dark' || 
+            (!localStorage.getItem('theme') && window.matchMedia('(prefers-color-scheme: dark)').matches)) {
+            document.body.setAttribute('data-theme', 'dark');
+        }
+
+        // Set last updated date
+        document.getElementById('lastUpdated').textContent = new Date().toLocaleDateString('en-US', {
+            year: 'numeric', month: 'long', day: 'numeric'
+        });
+
+        // Keyboard shortcut: Ctrl+K to focus search
+        document.addEventListener('keydown', e => {
+            if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                e.preventDefault();
+                document.getElementById('searchBox').focus();
+            }
+        });
+    </script>
+</body>
+</html>

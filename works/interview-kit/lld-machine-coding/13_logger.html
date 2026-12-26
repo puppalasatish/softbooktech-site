@@ -1,0 +1,341 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>logger</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Logger / Logging Framework</h1>
+<h2>Problem Statement</h2>
+<p>Design a logging framework (like Log4j/SLF4J):</p>
+<ul>
+<li>Multiple log levels (DEBUG, INFO, WARN, ERROR, FATAL)</li>
+<li>Multiple output sinks (Console, File, Database, Remote)</li>
+<li>Configurable formatting</li>
+<li>Thread-safe, non-blocking</li>
+<li>Singleton logger with named instances</li>
+</ul>
+<h2>Key Patterns: Chain of Responsibility + Strategy + Singleton</h2>
+<h2>Implementation</h2>
+<pre><code class="language-java">public enum LogLevel {
+    DEBUG(0), INFO(1), WARN(2), ERROR(3), FATAL(4);
+    private final int priority;
+    LogLevel(int p) { this.priority = p; }
+    public int getPriority() { return priority; }
+}
+
+public class LogMessage {
+    private final LogLevel level;
+    private final String message;
+    private final String loggerName;
+    private final long timestamp;
+    private final String threadName;
+    private final Throwable throwable;
+    
+    public LogMessage(LogLevel level, String message, String loggerName, Throwable throwable) {
+        this.level = level;
+        this.message = message;
+        this.loggerName = loggerName;
+        this.timestamp = System.currentTimeMillis();
+        this.threadName = Thread.currentThread().getName();
+        this.throwable = throwable;
+    }
+}
+
+// ─── Formatter (Strategy Pattern) ───
+
+public interface LogFormatter {
+    String format(LogMessage message);
+}
+
+public class SimpleFormatter implements LogFormatter {
+    @Override
+    public String format(LogMessage msg) {
+        return String.format(&quot;[%s] %s [%s] %s - %s&quot;,
+            new SimpleDateFormat(&quot;yyyy-MM-dd HH:mm:ss.SSS&quot;).format(new Date(msg.getTimestamp())),
+            msg.getLevel(),
+            msg.getThreadName(),
+            msg.getLoggerName(),
+            msg.getMessage());
+    }
+}
+
+public class JsonFormatter implements LogFormatter {
+    @Override
+    public String format(LogMessage msg) {
+        return String.format(&quot;{\&quot;timestamp\&quot;:\&quot;%d\&quot;,\&quot;level\&quot;:\&quot;%s\&quot;,\&quot;logger\&quot;:\&quot;%s\&quot;,\&quot;message\&quot;:\&quot;%s\&quot;,\&quot;thread\&quot;:\&quot;%s\&quot;}&quot;,
+            msg.getTimestamp(), msg.getLevel(), msg.getLoggerName(), 
+            msg.getMessage(), msg.getThreadName());
+    }
+}
+
+// ─── Appender (Strategy for Output Destination) ───
+
+public interface LogAppender {
+    void append(String formattedMessage);
+    void close();
+}
+
+public class ConsoleAppender implements LogAppender {
+    @Override
+    public void append(String message) {
+        System.out.println(message);
+    }
+    @Override
+    public void close() {}
+}
+
+public class FileAppender implements LogAppender {
+    private final BufferedWriter writer;
+    
+    public FileAppender(String filePath) throws IOException {
+        this.writer = new BufferedWriter(new FileWriter(filePath, true)); // append mode
+    }
+    
+    @Override
+    public synchronized void append(String message) {
+        try {
+            writer.write(message);
+            writer.newLine();
+            writer.flush();
+        } catch (IOException e) {
+            System.err.println(&quot;Failed to write log: &quot; + e.getMessage());
+        }
+    }
+    
+    @Override
+    public void close() {
+        try { writer.close(); } catch (IOException ignored) {}
+    }
+}
+
+public class RollingFileAppender implements LogAppender {
+    private final String baseFilePath;
+    private final long maxFileSize;
+    private BufferedWriter writer;
+    private long currentSize;
+    private int fileIndex = 0;
+    
+    public RollingFileAppender(String path, long maxSize) throws IOException {
+        this.baseFilePath = path;
+        this.maxFileSize = maxSize;
+        this.writer = new BufferedWriter(new FileWriter(path, true));
+    }
+    
+    @Override
+    public synchronized void append(String message) {
+        try {
+            if (currentSize + message.length() &gt; maxFileSize) {
+                rollOver();
+            }
+            writer.write(message);
+            writer.newLine();
+            writer.flush();
+            currentSize += message.length();
+        } catch (IOException e) {
+            System.err.println(&quot;Log write failed: &quot; + e.getMessage());
+        }
+    }
+    
+    private void rollOver() throws IOException {
+        writer.close();
+        fileIndex++;
+        String newPath = baseFilePath + &quot;.&quot; + fileIndex;
+        // In production: rename, compress old files, delete beyond retention
+        writer = new BufferedWriter(new FileWriter(newPath));
+        currentSize = 0;
+    }
+}
+
+// ─── Async Appender (Decorator for non-blocking) ───
+
+public class AsyncAppender implements LogAppender {
+    private final LogAppender delegate;
+    private final BlockingQueue&lt;String&gt; queue;
+    private final Thread worker;
+    private volatile boolean running = true;
+    
+    public AsyncAppender(LogAppender delegate, int queueSize) {
+        this.delegate = delegate;
+        this.queue = new LinkedBlockingQueue&lt;&gt;(queueSize);
+        this.worker = new Thread(this::processQueue, &quot;async-log-writer&quot;);
+        this.worker.setDaemon(true);
+        this.worker.start();
+    }
+    
+    @Override
+    public void append(String message) {
+        if (!queue.offer(message)) {
+            // Queue full — drop message or fallback to sync
+            System.err.println(&quot;Log queue full, dropping message&quot;);
+        }
+    }
+    
+    private void processQueue() {
+        while (running || !queue.isEmpty()) {
+            try {
+                String msg = queue.poll(100, TimeUnit.MILLISECONDS);
+                if (msg != null) delegate.append(msg);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+    }
+    
+    @Override
+    public void close() {
+        running = false;
+        try { worker.join(5000); } catch (InterruptedException ignored) {}
+        delegate.close();
+    }
+}
+
+// ─── Logger ───
+
+public class Logger {
+    private final String name;
+    private LogLevel level;
+    private final List&lt;LogAppender&gt; appenders;
+    private LogFormatter formatter;
+    
+    Logger(String name, LogLevel level, LogFormatter formatter) {
+        this.name = name;
+        this.level = level;
+        this.formatter = formatter;
+        this.appenders = new CopyOnWriteArrayList&lt;&gt;();
+    }
+    
+    public void log(LogLevel msgLevel, String message, Throwable throwable) {
+        if (msgLevel.getPriority() &lt; level.getPriority()) return; // filter by level
+        
+        LogMessage logMsg = new LogMessage(msgLevel, message, name, throwable);
+        String formatted = formatter.format(logMsg);
+        
+        for (LogAppender appender : appenders) {
+            appender.append(formatted);
+        }
+    }
+    
+    // Convenience methods
+    public void debug(String msg) { log(LogLevel.DEBUG, msg, null); }
+    public void info(String msg) { log(LogLevel.INFO, msg, null); }
+    public void warn(String msg) { log(LogLevel.WARN, msg, null); }
+    public void error(String msg, Throwable t) { log(LogLevel.ERROR, msg, t); }
+    public void fatal(String msg, Throwable t) { log(LogLevel.FATAL, msg, t); }
+    
+    public void addAppender(LogAppender appender) { appenders.add(appender); }
+    public void setLevel(LogLevel level) { this.level = level; }
+}
+
+// ─── LoggerFactory (Singleton + Registry) ───
+
+public class LoggerFactory {
+    private static final LoggerFactory INSTANCE = new LoggerFactory();
+    private final ConcurrentHashMap&lt;String, Logger&gt; loggers = new ConcurrentHashMap&lt;&gt;();
+    private LogLevel defaultLevel = LogLevel.INFO;
+    private LogFormatter defaultFormatter = new SimpleFormatter();
+    private final List&lt;LogAppender&gt; defaultAppenders = new CopyOnWriteArrayList&lt;&gt;();
+    
+    private LoggerFactory() {
+        defaultAppenders.add(new ConsoleAppender());
+    }
+    
+    public static LoggerFactory getInstance() { return INSTANCE; }
+    
+    public Logger getLogger(String name) {
+        return loggers.computeIfAbsent(name, n -&gt; {
+            Logger logger = new Logger(n, defaultLevel, defaultFormatter);
+            defaultAppenders.forEach(logger::addAppender);
+            return logger;
+        });
+    }
+    
+    public Logger getLogger(Class&lt;?&gt; clazz) {
+        return getLogger(clazz.getName());
+    }
+    
+    // Configuration
+    public void setDefaultLevel(LogLevel level) { this.defaultLevel = level; }
+    public void setDefaultFormatter(LogFormatter formatter) { this.defaultFormatter = formatter; }
+    public void addDefaultAppender(LogAppender appender) { defaultAppenders.add(appender); }
+}</code></pre>
+<h2>Usage</h2>
+<pre><code class="language-java">Logger logger = LoggerFactory.getInstance().getLogger(MyService.class);
+logger.info(&quot;Processing order &quot; + orderId);
+logger.error(&quot;Payment failed&quot;, exception);</code></pre>
+<h2>Key Interview Points</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Aspect</th>
+<th>Design Choice</th>
+</tr></thead><tbody>
+<tr>
+<td>Thread safety</td>
+<td>ConcurrentHashMap for logger registry, CopyOnWriteArrayList for appenders</td>
+</tr>
+<tr>
+<td>Non-blocking</td>
+<td>AsyncAppender wraps any appender with a queue</td>
+</tr>
+<tr>
+<td>Extensibility</td>
+<td>New appenders/formatters without changing Logger class (Open/Closed)</td>
+</tr>
+<tr>
+<td>Performance</td>
+<td>Level check before formatting (avoid string concatenation when filtered)</td>
+</tr>
+<tr>
+<td>File rotation</td>
+<td>RollingFileAppender handles size-based rotation</td>
+</tr>
+<tr>
+<td>Patterns used</td>
+<td>Singleton (factory), Strategy (formatter, appender), Decorator (async wrapper)</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

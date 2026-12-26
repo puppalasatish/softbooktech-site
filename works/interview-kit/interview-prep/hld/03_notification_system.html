@@ -1,0 +1,293 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>notification system</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Notification System (Push, Email, SMS)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Send push notifications (iOS, Android, Web)</li>
+<li>Send emails (transactional, marketing)</li>
+<li>Send SMS messages</li>
+<li>Priority levels (critical, high, normal, low)</li>
+<li>Template management with personalization</li>
+<li>User preferences (opt-in/out per channel, quiet hours)</li>
+<li>Delivery tracking and analytics</li>
+<li>Retry on failure with backoff</li>
+<li>Scheduling (send later)</li>
+<li>Rate limiting per user (no spam)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>High throughput: 10M notifications/day, spikes to 100K/min</li>
+<li>Low latency for critical notifications (< 1 second)</li>
+<li>At-least-once delivery guarantee</li>
+<li>99.9% availability</li>
+<li>Handle vendor failures gracefully</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Daily: 10M notifications
+Peak: 100K/min = 1700/sec
+Breakdown: 60% push, 30% email, 10% SMS
+
+Storage (30-day retention):
+- 10M &#215; 30 = 300M notification records
+- Each record: ~500 bytes
+- Total: 150 GB
+
+Vendor API calls:
+- Push: FCM/APNs batch support (1000/request)
+- Email: SES (100/sec)
+- SMS: Twilio (100/sec)</code></pre>
+<h2>3. API Design</h2>
+<pre><code>POST /api/v1/notifications/send
+Body: {
+  &quot;user_ids&quot;: [&quot;user1&quot;, &quot;user2&quot;],
+  &quot;template_id&quot;: &quot;order_shipped&quot;,
+  &quot;channels&quot;: [&quot;push&quot;, &quot;email&quot;],
+  &quot;priority&quot;: &quot;high&quot;,
+  &quot;data&quot;: { &quot;order_id&quot;: &quot;12345&quot;, &quot;tracking_url&quot;: &quot;...&quot; },
+  &quot;schedule_at&quot;: &quot;2025-01-15T10:00:00Z&quot;  // optional
+}
+
+GET /api/v1/notifications/{user_id}
+Response: { &quot;notifications&quot;: [...], &quot;unread_count&quot;: 5 }
+
+PUT /api/v1/preferences/{user_id}
+Body: { &quot;push&quot;: true, &quot;email&quot;: true, &quot;sms&quot;: false, &quot;quiet_hours&quot;: &quot;22:00-08:00&quot; }
+
+GET /api/v1/notifications/{id}/status
+Response: { &quot;channel&quot;: &quot;push&quot;, &quot;status&quot;: &quot;delivered&quot;, &quot;delivered_at&quot;: &quot;...&quot; }</code></pre>
+<h2>4. Data Model</h2>
+<pre><code class="language-sql">notifications:
+  id: uuid (PK)
+  user_id: bigint (INDEX)
+  template_id: varchar(50)
+  channel: enum(&#39;push&#39;, &#39;email&#39;, &#39;sms&#39;)
+  priority: enum(&#39;critical&#39;, &#39;high&#39;, &#39;normal&#39;, &#39;low&#39;)
+  status: enum(&#39;pending&#39;, &#39;sent&#39;, &#39;delivered&#39;, &#39;failed&#39;, &#39;cancelled&#39;)
+  data: jsonb
+  scheduled_at: timestamp
+  sent_at: timestamp
+  delivered_at: timestamp
+  retry_count: int
+  created_at: timestamp
+
+templates:
+  id: varchar(50) (PK)
+  channel: enum(&#39;push&#39;, &#39;email&#39;, &#39;sms&#39;)
+  subject: text
+  body: text (with {{variables}})
+  version: int
+
+user_preferences:
+  user_id: bigint (PK)
+  push_enabled: boolean
+  email_enabled: boolean
+  sms_enabled: boolean
+  quiet_start: time
+  quiet_end: time
+  timezone: varchar(50)
+
+device_tokens:
+  id: bigint (PK)
+  user_id: bigint (INDEX)
+  platform: enum(&#39;ios&#39;, &#39;android&#39;, &#39;web&#39;)
+  token: text
+  last_active: timestamp</code></pre>
+<h2>5. High-Level Architecture</h2>
+<pre><code>┌──────────┐     ┌──────────────┐     ┌────────────────────┐
+│ Services │────▶│ Notification │────▶│ Message Queue      │
+│ (callers)│     │ API          │     │ (Kafka/SQS)        │
+└──────────┘     └──────────────┘     └────────────────────┘
+                                              │
+                       ┌──────────────────────┼──────────────────┐
+                       ▼                      ▼                  ▼
+               ┌──────────────┐     ┌──────────────┐   ┌──────────────┐
+               │ Push Worker  │     │ Email Worker │   │ SMS Worker   │
+               └──────────────┘     └──────────────┘   └──────────────┘
+                       │                      │                  │
+                       ▼                      ▼                  ▼
+               ┌──────────────┐     ┌──────────────┐   ┌──────────────┐
+               │ FCM / APNs  │     │ SES/Sendgrid │   │ Twilio/Vonage│
+               └──────────────┘     └──────────────┘   └──────────────┘</code></pre>
+<h3>Detailed Flow</h3>
+<pre><code>1. Service calls Notification API
+2. API validates, checks user preferences, applies rate limits
+3. API renders template with user data
+4. Message published to channel-specific Kafka topic
+5. Workers consume messages, batch where possible
+6. Workers call vendor APIs
+7. Delivery callbacks update notification status
+8. Failed deliveries → DLQ → retry with exponential backoff</code></pre>
+<h2>6. Key Design Decisions</h2>
+<h3>Priority Queue Implementation</h3>
+<pre><code>Kafka Topics by priority:
+- notifications.critical  (consumed first, no batching)
+- notifications.high      (low latency, small batches)
+- notifications.normal    (standard processing)
+- notifications.low       (large batches, off-peak)
+
+Workers prioritize consumption:
+- Always drain critical first
+- Then high, then normal, then low</code></pre>
+<h3>Deduplication</h3>
+<ul>
+<li>Problem: At-least-once semantics may send duplicates</li>
+<li>Solution: Idempotency key (hash of user_id + template_id + data + time_window)</li>
+<li>Redis SET with TTL for dedup window (1 hour)</li>
+</ul>
+<h3>Fan-out Strategy</h3>
+<pre><code>&quot;Send to all users&quot; scenario (10M users):
+- Don&#39;t create 10M individual messages upfront
+- Use segment-based fan-out:
+  1. Create &quot;broadcast&quot; record
+  2. Workers pull user segments (batches of 10K)
+  3. Each worker batch-processes its segment
+  4. Progress tracked per segment</code></pre>
+<h2>7. Scaling</h2>
+<h3>Horizontal Scaling</h3>
+<ul>
+<li>Workers: Auto-scale based on queue depth</li>
+<li>Kafka partitions: Partition by user_id (ordering guarantee per user)</li>
+<li>Database: Shard notifications table by user_id</li>
+</ul>
+<h3>Batch Processing</h3>
+<ul>
+<li>FCM supports 500 messages per batch</li>
+<li>SES supports 100 emails per batch</li>
+<li>Batch accumulation: 100ms window or batch full (whichever first)</li>
+</ul>
+<h3>Rate Limiting (per vendor)</h3>
+<ul>
+<li>FCM: 1000 requests/sec (per project)</li>
+<li>APNs: No hard limit but throttles</li>
+<li>SES: Account-specific limits</li>
+<li>Implementation: Token bucket per vendor connection</li>
+</ul>
+<h2>8. Reliability</h2>
+<h3>Retry Strategy</h3>
+<pre><code>Attempt 1: Immediate
+Attempt 2: 30 seconds
+Attempt 3: 2 minutes
+Attempt 4: 15 minutes
+Attempt 5: 1 hour
+After 5 failures: Move to DLQ, alert</code></pre>
+<h3>Vendor Failover</h3>
+<pre><code>Primary email vendor (SES) fails →
+  Circuit breaker opens →
+    Switch to secondary (SendGrid) →
+      Alert ops team
+      
+Recovery: Close circuit breaker after 5 successful health checks</code></pre>
+<h3>Delivery Guarantees</h3>
+<ul>
+<li>Push: Fire-and-forget from our side, FCM/APNs handle delivery</li>
+<li>Email: Track open/click via pixel and links</li>
+<li>SMS: Delivery receipt from carrier (can take minutes)</li>
+</ul>
+<h2>9. Monitoring</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Metric</th>
+<th>Alert Threshold</th>
+</tr></thead><tbody>
+<tr>
+<td>Queue depth</td>
+<td>> 100K messages (processing lag)</td>
+</tr>
+<tr>
+<td>Delivery rate</td>
+<td>< 95% (vendor issues)</td>
+</tr>
+<tr>
+<td>Latency P99</td>
+<td>> 5 sec for high priority</td>
+</tr>
+<tr>
+<td>Error rate</td>
+<td>> 1% per channel</td>
+</tr>
+<tr>
+<td>Invalid tokens</td>
+<td>> 10% (token cleanup needed)</td>
+</tr>
+<tr>
+<td>Vendor API errors</td>
+<td>> 0.5% (switch vendor)</td>
+</tr>
+</tbody></table></div>
+<h2>10. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>At-least-once vs exactly-once</td>
+<td>Simplicity vs duplicate risk</td>
+</tr>
+<tr>
+<td>Push vs pull for workers</td>
+<td>Latency vs resource efficiency</td>
+</tr>
+<tr>
+<td>Template rendering at API vs worker</td>
+<td>Early validation vs flexibility</td>
+</tr>
+<tr>
+<td>Immediate vs batched sending</td>
+<td>Latency vs throughput</td>
+</tr>
+<tr>
+<td>Single vendor vs multi-vendor</td>
+<td>Simplicity vs reliability</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

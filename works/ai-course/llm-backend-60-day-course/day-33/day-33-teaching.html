@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 33 - Model Benchmarking | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 33 of 60 — Week 5: Alignment & Evaluation</div>
+<h1>Model Benchmarking</h1>
+<div class="subtitle">MMLU, HellaSwag, MT-Bench, Arena ELO, and How to Actually Evaluate LLMs</div>
+<div class="progress-bar"><div class="progress-fill" style="width:55%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>How do you know if one model is "better" than another? Benchmarks attempt to answer this, but each measures something different. Today we dissect the major LLM benchmarks: academic knowledge tests (MMLU), commonsense reasoning (HellaSwag), instruction-following quality (MT-Bench), human preference rankings (Arena ELO), and automated evaluation via LLM-as-judge. You'll learn which benchmarks matter for YOUR use case, how to run them, and why leaderboard scores often don't correlate with real-world performance.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>MMLU — Knowledge Breadth</h3><span class="chevron">▼</span></div>
+<p class="summary">57 subjects testing academic knowledge from elementary to professional level</p>
+<div class="details">
+<p><strong>What it tests:</strong> Multiple-choice questions across 57 academic subjects (math, history, law, medicine, etc.)</p>
+<p><strong>Format:</strong> 4-choice multiple choice, ~14K test questions</p>
+<p><strong>Why it matters:</strong></p>
+<p>• Measures breadth of world knowledge encoded in the model</p>
+<p>• Proxy for pre-training quality and data coverage</p>
+<p>• Easy to run (multiple choice = simple scoring)</p>
+<p><strong>Scoring:</strong></p>
+<p>• Random baseline: 25% (4 choices)</p>
+<p>• GPT-3.5: ~70%. GPT-4: ~86%. Claude 3.5: ~88%</p>
+<p>• Open models: Llama 3 70B ~82%, Mixtral 8x7B ~71%</p>
+<p><strong>Limitations:</strong></p>
+<p>• Multiple choice doesn't test generation quality</p>
+<p>• Memorization vs understanding not distinguished</p>
+<p>• Saturating: top models all score 85-90% (ceiling effect)</p>
+<p>• MMLU-Pro: harder version with 10 choices, reasoning focus</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>HellaSwag & Commonsense</h3><span class="chevron">▼</span></div>
+<p class="summary">Testing whether models understand how the physical and social world works</p>
+<div class="details">
+<p><strong>HellaSwag format:</strong> Given a scenario, pick the most plausible continuation (4 choices)</p>
+<p><strong>Example:</strong> "A woman is making a cake. She pours batter into a pan and..." → (A) puts it in the oven (correct) vs (B) pours it on the floor</p>
+<p><strong>Why it's important:</strong></p>
+<p>• Tests implicit world knowledge (physics, social norms)</p>
+<p>• Adversarially constructed (wrong answers look plausible to weak models)</p>
+<p>• Quick to evaluate, highly discriminative between model sizes</p>
+<p><strong>Related commonsense benchmarks:</strong></p>
+<p>• <strong>WinoGrande:</strong> Pronoun resolution requiring world knowledge</p>
+<p>• <strong>ARC (AI2 Reasoning Challenge):</strong> Science exam questions</p>
+<p>• <strong>PIQA:</strong> Physical intuition QA ("How do you boil water?")</p>
+<p>• <strong>BoolQ:</strong> Yes/No questions from real search queries</p>
+<p><strong>Current state:</strong></p>
+<p>• HellaSwag is nearly saturated (GPT-4 ~95%)</p>
+<p>• Still useful for evaluating smaller models and quantized versions</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>MT-Bench — Instruction Following</h3><span class="chevron">▼</span></div>
+<p class="summary">Multi-turn conversations scored by GPT-4 as judge</p>
+<div class="details">
+<p><strong>What it is:</strong> 80 multi-turn questions across 8 categories, scored 1-10 by GPT-4</p>
+<p><strong>Categories:</strong> Writing, Roleplay, Reasoning, Math, Coding, Extraction, STEM, Humanities</p>
+<p><strong>Format:</strong></p>
+<p>• Turn 1: Initial question</p>
+<p>• Turn 2: Follow-up question (tests conversation coherence)</p>
+<p>• GPT-4 rates each response 1-10 based on quality criteria</p>
+<p><strong>Why MT-Bench matters more than MMLU for practitioners:</strong></p>
+<p>• Tests actual conversational ability (not just knowledge retrieval)</p>
+<p>• Multi-turn tests context handling</p>
+<p>• Categories aligned with real user tasks</p>
+<p>• Correlates better with user satisfaction than academic benchmarks</p>
+<p><strong>Scores:</strong></p>
+<p>• GPT-4: 8.99/10. Claude 3.5 Sonnet: ~8.7. Llama 3 70B: ~8.0</p>
+<p>• Open 7B models: 6-7 range</p>
+<p><strong>Limitations:</strong></p>
+<p>• GPT-4 judge has biases (prefers verbose, well-structured responses)</p>
+<p>• Only 80 questions — high variance on individual runs</p>
+<p>• Position bias in judge (prefers first response shown)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Chatbot Arena & ELO Ratings</h3><span class="chevron">▼</span></div>
+<p class="summary">Crowdsourced human preference rankings — the gold standard</p>
+<div class="details">
+<p><strong>How Arena works:</strong></p>
+<p>• User asks any question → gets 2 anonymous model responses side-by-side</p>
+<p>• User votes: which is better (or tie)</p>
+<p>• ELO rating computed from win/loss record across all matchups</p>
+<p>• 500K+ votes, completely blind (users don't know which model is which)</p>
+<p><strong>Why it's the gold standard:</strong></p>
+<p>• Real users, real tasks, real preferences (not synthetic)</p>
+<p>• Blind evaluation eliminates brand bias</p>
+<p>• Massive scale reduces noise</p>
+<p>• Diverse query distribution (what people actually ask)</p>
+<p><strong>ELO interpretation:</strong></p>
+<p>• 100 ELO difference ≈ 64% expected win rate</p>
+<p>• Top models: GPT-4o ~1280, Claude 3.5 Sonnet ~1270, Llama 3.1 405B ~1200</p>
+<p>• ELO differences < 20 = statistically insignificant</p>
+<p><strong>Limitations:</strong></p>
+<p>• Expensive to collect at scale (needs active users)</p>
+<p>• Not reproducible (different users, different questions each time)</p>
+<p>• Biased toward chatbot-style tasks (users ask casual questions)</p>
+<p>• Can't evaluate specific capabilities in isolation</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>LLM-as-Judge Evaluation</h3><span class="chevron">▼</span></div>
+<p class="summary">Using a stronger model to evaluate a weaker model's outputs</p>
+<div class="details">
+<p><strong>The approach:</strong> GPT-4/Claude evaluates another model's responses on criteria you define</p>
+<p><strong>Evaluation modes:</strong></p>
+<p>• <strong>Single answer grading:</strong> Rate this response 1-10 on helpfulness</p>
+<p>• <strong>Pairwise comparison:</strong> Which of these two responses is better?</p>
+<p>• <strong>Reference-based:</strong> Compare response to gold standard answer</p>
+<p><strong>When to use which:</strong></p>
+<p>• Single grading: when you only have one model to evaluate</p>
+<p>• Pairwise: when comparing two models (more reliable than absolute scoring)</p>
+<p>• Reference: when you have gold standard answers (factual tasks)</p>
+<p><strong>Calibration tricks:</strong></p>
+<p>• Test both orderings (A vs B, then B vs A) — discard if judge disagrees with itself</p>
+<p>• Include tie option (reduces forced choice noise)</p>
+<p>• Add chain-of-thought reasoning ("Explain your choice, then give verdict")</p>
+<p>• Use structured output (JSON with score + reasoning)</p>
+<p><strong>Agreement with humans:</strong></p>
+<p>• GPT-4 as judge agrees with humans 80-85% of the time</p>
+<p>• Better than random human-human agreement (~80%)</p>
+<p>• Good enough for development evaluation (not for final deployment decisions)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Task-Specific Benchmarks</h3><span class="chevron">▼</span></div>
+<p class="summary">Domain-specific evaluation for your particular use case</p>
+<div class="details">
+<p><strong>Code generation:</strong></p>
+<p>• HumanEval: 164 Python programming problems (pass@1, pass@10)</p>
+<p>• MBPP: 974 programming problems (broader coverage)</p>
+<p>• SWE-bench: Real GitHub issues → model must generate fix</p>
+<p><strong>Math/reasoning:</strong></p>
+<p>• GSM8K: Grade school math word problems</p>
+<p>• MATH: Competition-level math problems</p>
+<p>• TheoremQA: Theorem proving and application</p>
+<p><strong>Long-context:</strong></p>
+<p>• RULER: Tests retrieval at various context lengths</p>
+<p>• Needle-in-a-Haystack: Find specific fact in long context</p>
+<p>• LongBench: Diverse long-context tasks</p>
+<p><strong>The most important benchmark: YOUR eval set</strong></p>
+<p>• 200-500 examples representative of your actual use case</p>
+<p>• Scored by your criteria (not generic "helpfulness")</p>
+<p>• Updated monthly as your understanding of quality evolves</p>
+<p>• This tells you more than any public leaderboard</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Evaluation Strategy</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Goodhart's Law in Benchmarks</h3><span class="chevron">▼</span></div>
+<p class="summary">When a measure becomes a target, it ceases to be a good measure</p>
+<div class="details">
+<p><strong>The problem:</strong> Models are being optimized for benchmark scores, not real-world quality</p>
+<p><strong>How gaming happens:</strong></p>
+<p>• Training on benchmark test sets (data contamination)</p>
+<p>• Over-optimizing for multiple choice format</p>
+<p>• Benchmark-specific tricks that don't transfer to real tasks</p>
+<p>• Cherry-picking which benchmarks to report</p>
+<p><strong>Signs of benchmark gaming:</strong></p>
+<p>• Model scores well on MMLU but poorly on open-ended questions</p>
+<p>• Performance on specific benchmark way above overall quality level</p>
+<p>• Benchmark score improves but user satisfaction doesn't</p>
+<p><strong>How to protect yourself:</strong></p>
+<p>• Build your OWN eval set (not public, can't be gamed)</p>
+<p>• Use held-out test data that's never in training</p>
+<p>• Compare benchmark scores vs human evaluation (should correlate)</p>
+<p>• Use Arena ELO as ground truth — hardest to game (blind, diverse)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Building Your Own Eval Set</h3><span class="chevron">▼</span></div>
+<p class="summary">The most valuable benchmark is the one specific to your product</p>
+<div class="details">
+<p><strong>Process:</strong></p>
+<p>1. Collect 200-500 real user queries from your product</p>
+<p>2. Generate model responses</p>
+<p>3. Write gold standard responses (or get expert annotations)</p>
+<p>4. Define scoring rubric (what counts as good for YOUR users)</p>
+<p>5. Score: human + LLM-as-judge (both for cross-validation)</p>
+<p><strong>What to include:</strong></p>
+<p>• Common queries (80% of your traffic patterns)</p>
+<p>• Edge cases (rare but important failure modes)</p>
+<p>• Safety cases (queries that should be refused)</p>
+<p>• Multi-turn conversations (if applicable)</p>
+<p><strong>Scoring rubric example (customer support bot):</strong></p>
+<p>• Accuracy: 0-3 (correct information, no hallucination)</p>
+<p>• Helpfulness: 0-3 (actually addresses user's need)</p>
+<p>• Tone: 0-2 (professional, empathetic)</p>
+<p>• Conciseness: 0-2 (not too verbose, not too brief)</p>
+<p>• Total: /10</p>
+<p><strong>Maintenance:</strong></p>
+<p>• Add new examples monthly from production failures</p>
+<p>• Remove examples that become too easy (saturated)</p>
+<p>• Version your eval set with changelogs</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Evaluation Frameworks</h3><span class="chevron">▼</span></div>
+<p class="summary">Tools and libraries for running benchmarks at scale</p>
+<div class="details">
+<p><strong>lm-evaluation-harness (EleutherAI):</strong></p>
+<p>• De facto standard for academic benchmarks</p>
+<p>• 200+ tasks built in (MMLU, HellaSwag, ARC, etc.)</p>
+<p>• Run: lm_eval --model hf --model_args pretrained=meta-llama/Llama-3-8B --tasks mmlu</p>
+<p>• Supports HuggingFace, vLLM, OpenAI API backends</p>
+<p><strong>OpenCompass (Shanghai AI Lab):</strong></p>
+<p>• 100+ benchmarks, supports partitioned evaluation</p>
+<p>• Built-in leaderboard comparison</p>
+<p>• Good for comprehensive model comparison</p>
+<p><strong>HELM (Stanford):</strong></p>
+<p>• Holistic evaluation across many dimensions</p>
+<p>• Includes fairness, robustness, efficiency metrics</p>
+<p>• More comprehensive but slower to run</p>
+<p><strong>Custom (most production teams):</strong></p>
+<p>• Python script with your eval set + LLM-as-judge scoring</p>
+<p>• 100 lines of code, runs in 10 minutes</p>
+<p>• Exactly what you need, nothing more</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Statistical Significance</h3><span class="chevron">▼</span></div>
+<p class="summary">When are benchmark differences meaningful vs noise?</p>
+<div class="details">
+<p><strong>The problem:</strong> "Model A scores 85.2% vs Model B scores 85.0%" — is A actually better?</p>
+<p><strong>Factors affecting significance:</strong></p>
+<p>• Sample size: 100 questions → high variance. 10K → low variance.</p>
+<p>• Effect size: 5% difference is meaningful. 0.2% probably isn't.</p>
+<p>• Confidence intervals: if they overlap, not significant.</p>
+<p><strong>Rules of thumb:</strong></p>
+<p>• MMLU (14K questions): differences > 1% usually significant</p>
+<p>• MT-Bench (80 questions): differences < 0.3 often not significant</p>
+<p>• Arena ELO: differences < 20 points not meaningful</p>
+<p>• Your eval (200 questions): need > 3% difference to be confident</p>
+<p><strong>How to compute:</strong></p>
+<p>• Bootstrap confidence intervals: resample eval set 1000×, compute score each time</p>
+<p>• If 95% CI for "A - B" doesn't cross 0 → significant difference</p>
+<p>• Report: "Model A: 85.2% [84.1, 86.3] vs Model B: 83.0% [81.9, 84.1]"</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Speed and Cost Benchmarks</h3><span class="chevron">▼</span></div>
+<p class="summary">Quality isn't the only dimension — latency and cost matter too</p>
+<div class="details">
+<p><strong>Metrics to track alongside quality:</strong></p>
+<p>• Time to First Token (TTFT): user-perceived responsiveness</p>
+<p>• Tokens per second (TPS): generation throughput</p>
+<p>• Cost per 1K tokens: input and output separately</p>
+<p>• Cost per "correct answer" on your eval set</p>
+<p><strong>The efficiency frontier:</strong></p>
+<p>• Plot: quality (y-axis) vs cost (x-axis)</p>
+<p>• Best models are on the Pareto frontier (can't improve quality without increasing cost)</p>
+<p>• Example: GPT-4o-mini gives 90% of GPT-4o quality at 10% of cost</p>
+<p><strong>Practical evaluation matrix:</strong></p>
+<p>• For each candidate model, measure: quality score + latency + cost</p>
+<p>• Pick the model with best quality that fits your latency/cost budget</p>
+<p>• Often a smaller/faster model is the right choice for production</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Contamination and Data Leakage</h3><span class="chevron">▼</span></div>
+<p class="summary">When models have seen test data during training</p>
+<div class="details">
+<p><strong>The contamination problem:</strong></p>
+<p>• LLMs train on internet text → benchmark questions are ON the internet</p>
+<p>• Model may have memorized answers rather than reasoning</p>
+<p>• Scores inflated beyond true capability</p>
+<p><strong>Detection methods:</strong></p>
+<p>• Perplexity analysis: if model's perplexity on test data is suspiciously low</p>
+<p>• n-gram overlap: check if test questions appear in training data</p>
+<p>• Canary strings: include unique strings in eval, check if model knows them</p>
+<p><strong>Mitigation:</strong></p>
+<p>• Use recently-created benchmarks (post training data cutoff)</p>
+<p>• Create your own eval set (guaranteed not in training data)</p>
+<p>• Use dynamic benchmarks (questions change each evaluation)</p>
+<p>• LiveBench: auto-refreshed benchmark from recent data</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Benchmarking</h2>
+<div class="analogy-box">
+<h4>🏃 The Athletic Competition Analogy</h4>
+<p><strong>Benchmarks are like different athletic events:</strong> A sprinter (high MMLU) isn't necessarily a good marathoner (long-context). A powerlifter (code generation) may not be a good gymnast (creative writing). The "best" athlete depends on what sport you're playing.</p>
+<p><strong>Arena ELO is like the decathlon:</strong> Tests many abilities, but biased toward whatever events are included. Your production eval is like testing athletes specifically on the sport they'll actually compete in.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🎓 The Standardized Test Analogy</h4>
+<p><strong>MMLU is like the SAT:</strong> Measures something, predicts something, but doesn't capture everything that matters for success. A great SAT score doesn't guarantee you'll write a good novel, debug production code, or handle a difficult customer.</p>
+<p>Similarly, an 88% MMLU score doesn't mean the model will be good at YOUR specific task. Always validate with domain-specific evaluation.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 How Companies Actually Choose Models</h4>
+<ul>
+<li><strong>Step 1:</strong> Filter by public benchmarks (shortlist top 3-5 candidates)</li>
+<li><strong>Step 2:</strong> Run on your own eval set (eliminate models that fail your use case)</li>
+<li><strong>Step 3:</strong> A/B test top 2 in production (real users, real metrics)</li>
+<li><strong>Step 4:</strong> Choose based on quality × cost × latency tradeoff</li>
+<li>Public benchmarks are the first filter, never the final decision</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">1. Custom Evaluation Pipeline with LLM-as-Judge</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> json
+<span class="keyword">from</span> openai <span class="keyword">import</span> OpenAI
+<span class="keyword">from</span> typing <span class="keyword">import</span> List, Dict
+
+client = OpenAI()
+
+JUDGE_SYSTEM = <span class="string">"""You are an expert evaluator. Score the AI response on these criteria:
+- Accuracy (0-3): Is the information correct?
+- Helpfulness (0-3): Does it address the user's actual need?
+- Clarity (0-2): Is it well-organized and easy to understand?
+- Conciseness (0-2): Appropriate length — not too verbose, not too brief?
+
+Return JSON: {"accuracy": int, "helpfulness": int, "clarity": int, "conciseness": int, "total": int, "reasoning": str}"""</span>
+
+<span class="keyword">def</span> <span class="function">evaluate_response</span>(question: str, response: str, reference: str = <span class="keyword">None</span>) -> Dict:
+    <span class="string">"""Score a model response using LLM-as-judge."""</span>
+    user_msg = f<span class="string">"Question: {question}\n\nAI Response: {response}"</span>
+    <span class="keyword">if</span> reference:
+        user_msg += f<span class="string">"\n\nReference answer: {reference}"</span>
+    
+    result = client.chat.completions.create(
+        model=<span class="string">"gpt-4o"</span>,
+        messages=[
+            {<span class="string">"role"</span>: <span class="string">"system"</span>, <span class="string">"content"</span>: JUDGE_SYSTEM},
+            {<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: user_msg},
+        ],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.0,
+    )
+    <span class="keyword">return</span> json.loads(result.choices[0].message.content)
+
+<span class="keyword">def</span> <span class="function">run_eval_suite</span>(eval_set: List[Dict], model: str) -> Dict:
+    <span class="string">"""Run full evaluation on a model."""</span>
+    scores = []
+    
+    <span class="keyword">for</span> item <span class="keyword">in</span> eval_set:
+        <span class="comment"># Generate model response</span>
+        response = client.chat.completions.create(
+            model=model,
+            messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: item[<span class="string">"question"</span>]}],
+            max_tokens=1000,
+        )
+        model_answer = response.choices[0].message.content
+        
+        <span class="comment"># Judge the response</span>
+        score = evaluate_response(
+            item[<span class="string">"question"</span>], model_answer, item.get(<span class="string">"reference"</span>)
+        )
+        score[<span class="string">"question"</span>] = item[<span class="string">"question"</span>]
+        score[<span class="string">"model_answer"</span>] = model_answer
+        scores.append(score)
+    
+    <span class="comment"># Compute summary</span>
+    avg_total = sum(s[<span class="string">"total"</span>] <span class="keyword">for</span> s <span class="keyword">in</span> scores) / len(scores)
+    <span class="keyword">return</span> {
+        <span class="string">"model"</span>: model,
+        <span class="string">"avg_score"</span>: avg_total,
+        <span class="string">"max_possible"</span>: 10,
+        <span class="string">"num_items"</span>: len(scores),
+        <span class="string">"per_item"</span>: scores,
+    }
+
+<span class="comment"># Compare multiple models</span>
+<span class="keyword">def</span> <span class="function">compare_models</span>(eval_set: List[Dict], models: List[str]) -> None:
+    <span class="string">"""Compare multiple models on same eval set."""</span>
+    results = []
+    <span class="keyword">for</span> model <span class="keyword">in</span> models:
+        result = run_eval_suite(eval_set, model)
+        results.append(result)
+        print(f<span class="string">"{model}: {result['avg_score']:.2f}/10"</span>)
+    
+    <span class="comment"># Rank by score</span>
+    results.sort(key=<span class="keyword">lambda</span> r: r[<span class="string">"avg_score"</span>], reverse=<span class="keyword">True</span>)
+    print(<span class="string">"\nRanking:"</span>)
+    <span class="keyword">for</span> i, r <span class="keyword">in</span> enumerate(results, 1):
+        print(f<span class="string">"  {i}. {r['model']}: {r['avg_score']:.2f}"</span>)</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Benchmark Landscape Tour</span><p class="activity-desc">Walk through major benchmarks: MMLU, HellaSwag, HumanEval, MT-Bench, Arena. For each: what it tests, how it's scored, current state-of-the-art, and limitations. "No single benchmark tells the full story."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Running Evaluations Hands-On</span><p class="activity-desc">Use lm-evaluation-harness to run MMLU on an open model. Interpret results. Then run MT-Bench on same model. "Notice how the two benchmarks tell different stories about the same model."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:45</span><br><span class="activity">Build Your Own Eval</span><p class="activity-desc">Create a 20-question custom eval set for a hypothetical product. Define rubric. Score model responses with LLM-as-judge. "This 20-question eval is more useful than any leaderboard for YOUR product decisions."</p></div>
+<div class="timeline-item"><span class="time">0:45 – 0:55</span><br><span class="activity">Statistical Analysis</span><p class="activity-desc">Bootstrap confidence intervals on eval results. Determine: is GPT-4o actually better than Claude for YOUR task, or is the difference within noise? "Always check significance before making model switching decisions."</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Model Selection Framework</span><p class="activity-desc">Putting it together: public benchmarks (filter) → custom eval (decision) → A/B test (validation). "Tomorrow: hallucination evaluation — the hardest problem in LLM evaluation."</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Choosing a model solely based on leaderboard ranking</h4><p>Leaderboard #1 overall doesn't mean #1 for YOUR use case. A model that excels at math (boosting overall score) may be mediocre at your customer support task. Always evaluate on your specific domain before choosing.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Treating 0.5% benchmark difference as meaningful</h4><p>On a 200-question eval set, 0.5% difference is ONE question. That's pure noise. Compute confidence intervals. Only make model decisions on statistically significant differences (typically > 2-3% on small eval sets).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Not having your own eval set</h4><p>If you're choosing between models for production and only look at public benchmarks, you're guessing. Invest 2 days to create a 200-question eval set specific to your product. It's the highest-ROI evaluation investment.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Ignoring cost and latency in evaluation</h4><p>The "best" model at $30/1M tokens with 3s TTFT may be unusable for your interactive application. Always evaluate quality, cost, AND latency together. The best model for production is the best within your constraints.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: One-time evaluation</h4><p>Evaluating once and never again means you miss model improvements, API changes, and regressions. Set up automated weekly eval runs. Track scores over time. Models change, your eval should be continuous.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Build a 3-Layer Evaluation</h4><p>Layer 1: Automated metrics (BLEU, exact match) — instant feedback. Layer 2: LLM-as-judge scoring — daily. Layer 3: Human evaluation — weekly on sample. Each layer catches different failure modes.</p></div>
+<div class="tip-card"><h4>⚡ Use Arena as Ground Truth</h4><p>When public benchmark scores conflict, trust Chatbot Arena ELO rankings. It's the closest proxy to "what do real users actually prefer." Cross-reference your custom eval against Arena to validate your rubric.</p></div>
+<div class="tip-card"><h4>📊 Report Confidence Intervals</h4><p>Never report a single number. Always: "Score: 82.5% [80.1%, 84.9%] (95% CI, n=300)". This prevents over-interpreting noise and makes model comparisons honest.</p></div>
+<div class="tip-card"><h4>🔄 Version Your Evals</h4><p>When you update your eval set, keep old versions too. Run new models against both old and new evals. This lets you track whether quality improvements are real or just eval drift.</p></div>
+<div class="tip-card"><h4>🛡️ Test Edge Cases Separately</h4><p>Don't dilute edge case performance in overall averages. Report: "Overall: 85%. Edge cases: 62%. Safety: 97%." Edge case scores are what predict production failures.</p></div>
+<div class="tip-card"><h4>🚀 A/B Test Before Full Switch</h4><p>Even after offline eval says Model B is better, A/B test with 5% traffic first. Offline eval doesn't capture everything: latency variance, rate limits, output format consistency, user perception.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-32/day-32-teaching.html" class="nav-prev">&larr; Day 32: Safety Evaluation</a>
+<a href="../day-34/day-34-teaching.html" class="nav-next">Day 34: Hallucination & Factuality &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 33: Model Benchmarking</p><p style="margin-top:.5rem;">Week 5 of 9 | <a href="../day-34/day-34-teaching.html">Next: Hallucination & Factuality →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 22 - Supervised Fine-Tuning (SFT) | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 22 of 60 — Week 4: Fine-Tuning</div>
+<h1>Supervised Fine-Tuning (SFT)</h1>
+<div class="subtitle">Teaching Pre-trained Models to Follow Instructions Through Conversation Examples</div>
+<div class="progress-bar"><div class="progress-fill" style="width:37%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>A pre-trained LLM knows language but doesn't know how to be HELPFUL. It completes text, not conversations. SFT (Supervised Fine-Tuning) teaches the model to follow instructions by training on thousands of (instruction, response) examples. Today: what SFT is, how it differs from pre-training, data formats (chat templates, system prompts), loss masking (only train on responses, not prompts), hyperparameter choices, and when full SFT vs LoRA is appropriate.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why SFT is the Core Skill for Backend Engineers</h4>
+<ul>
+<li><strong>Most common LLM customization:</strong> 80%+ of production LLM deployments use SFT to specialize a base model for their use case</li>
+<li><strong>Fast iteration:</strong> SFT takes hours, not weeks. You can fine-tune a 7B model in 2-8 hours on a single GPU with LoRA.</li>
+<li><strong>Domain specialization:</strong> Customer support bots, code assistants, medical AI — all use SFT on domain-specific data</li>
+<li><strong>The full pipeline:</strong> Pre-training → SFT → RLHF/DPO is the standard recipe. Understanding SFT is essential for the pipeline.</li>
+<li><strong>Data quality matters most:</strong> Good SFT data > more compute. Backend engineers build the data pipelines that determine model quality.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🎓 University Graduate → Professional Employee</h4>
+<p><strong>Pre-training = University education:</strong> The model reads trillions of tokens (like reading every book in the library). It learns language, facts, reasoning patterns, code syntax. But it doesn't know how to HELP people — it just predicts the next word.</p>
+<p><strong>SFT = Professional training:</strong> You take the smart graduate and train them on thousands of examples of "when a customer asks X, you should respond with Y." They learn: format, tone, helpfulness, safety, when to ask clarifying questions, how to structure answers. The underlying knowledge is already there — SFT teaches them how to APPLY it.</p>
+<p><strong>RLHF/DPO = Performance reviews:</strong> After initial training, show the employee pairs of responses and tell them which is better. They refine their behavior based on human preferences. (Days 29-30 cover this.)</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Pre-training vs Fine-tuning</h3><span class="chevron">▼</span></div>
+<p class="summary">Fundamentally different objectives: predict next token vs generate helpful responses</p>
+<div class="details">
+<p><strong>Pre-training:</strong></p>
+<p>• Objective: predict next token in raw text (causal language modeling)</p>
+<p>• Data: trillions of tokens from the web, books, code</p>
+<p>• Duration: weeks to months on thousands of GPUs</p>
+<p>• Cost: $1M - $100M+</p>
+<p>• Result: model that's good at text completion but NOT helpful or safe</p>
+<p><strong>Supervised Fine-Tuning (SFT):</strong></p>
+<p>• Objective: generate helpful, formatted responses to instructions</p>
+<p>• Data: thousands to millions of (instruction, response) pairs</p>
+<p>• Duration: hours to days on 1-8 GPUs</p>
+<p>• Cost: $10 - $10,000</p>
+<p>• Result: model that follows instructions, answers questions, maintains conversation</p>
+<p><strong>What SFT changes:</strong></p>
+<p>• Same model architecture — just updated weights</p>
+<p>• Model learns to OUTPUT in a specific format (chat-style, structured answers)</p>
+<p>• Model learns to be helpful, refuse harmful requests, ask for clarification</p>
+<p>• Model RETAINS pre-trained knowledge (it's still in the weights)</p>
+<p>• BUT: overly aggressive SFT can cause "catastrophic forgetting" — losing general knowledge</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Chat Templates and Data Format</h3><span class="chevron">▼</span></div>
+<p class="summary">How conversations are structured for training — the template matters</p>
+<div class="details">
+<p><strong>Chat template structure:</strong></p>
+<p>Each training example is a multi-turn conversation:</p>
+<p>[SYSTEM] You are a helpful assistant. [/SYSTEM]</p>
+<p>[USER] What is Python? [/USER]</p>
+<p>[ASSISTANT] Python is a high-level programming language... [/ASSISTANT]</p>
+<p><strong>Different models use different templates:</strong></p>
+<p>• <strong>Llama 3:</strong> &lt;|begin_of_text|&gt;&lt;|start_header_id|&gt;system&lt;|end_header_id|&gt;...&lt;|eot_id|&gt;</p>
+<p>• <strong>ChatML (Mistral, etc.):</strong> &lt;|im_start|&gt;system\n...&lt;|im_end|&gt;</p>
+<p>• <strong>Alpaca:</strong> ### Instruction:\n...\n### Response:\n...</p>
+<p><strong>Why templates matter:</strong></p>
+<p>• The model learns to recognize these tokens as "role boundaries"</p>
+<p>• Using the WRONG template at inference = model doesn't understand the conversation</p>
+<p>• Using the RIGHT template = model knows when to generate and when to stop</p>
+<p><strong>HuggingFace tokenizer.apply_chat_template():</strong></p>
+<p>• Automatically formats conversations in the correct template for any model</p>
+<p>• Handles: special tokens, role labels, turn boundaries, EOS tokens</p>
+<p>• ALWAYS use this instead of manually formatting — avoids template errors</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Loss Masking — Train Only on Responses</h3><span class="chevron">▼</span></div>
+<p class="summary">The critical technique: compute loss only on assistant tokens, not user prompts</p>
+<div class="details">
+<p><strong>The problem without masking:</strong></p>
+<p>If you compute loss on the entire conversation (including user messages and system prompt), the model is trained to PREDICT user inputs. This wastes training signal — we don't want the model to generate user messages!</p>
+<p><strong>The solution — Response-only loss:</strong></p>
+<p>• Compute cross-entropy loss ONLY on assistant/response tokens</p>
+<p>• Mask (set to -100) all system prompt and user message tokens in labels</p>
+<p>• The model still SEES the full conversation (needed for context)</p>
+<p>• But it's only TRAINED to generate the assistant responses</p>
+<p><strong>Implementation:</strong></p>
+<p>labels = input_ids.clone()</p>
+<p>labels[:prompt_length] = -100  # Mask prompt tokens</p>
+<p>loss = cross_entropy(logits, labels, ignore_index=-100)</p>
+<p><strong>Impact:</strong></p>
+<p>• ~2× more effective training (all gradient signal goes to response generation)</p>
+<p>• Prevents the model from memorizing/reproducing user inputs</p>
+<p>• Standard practice in all modern SFT implementations</p>
+<p><strong>HuggingFace TRL (SFTTrainer) handles this automatically</strong> when you provide data in the conversation format.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>SFT Data Quality and Quantity</h3><span class="chevron">▼</span></div>
+<p class="summary">How much data you need and what makes good SFT data</p>
+<div class="details">
+<p><strong>Data quantity guidelines:</strong></p>
+<p>• Minimum viable: 1,000 high-quality examples (can see basic instruction following)</p>
+<p>• Good quality: 10,000-50,000 examples (solid performance for specific domains)</p>
+<p>• Large-scale: 100,000+ examples (general-purpose instruction following)</p>
+<p>• Diminishing returns: beyond 1M examples, quality matters more than quantity</p>
+<p><strong>What makes HIGH-quality SFT data:</strong></p>
+<p>• <strong>Diverse instructions:</strong> many different tasks, formats, difficulties</p>
+<p>• <strong>High-quality responses:</strong> accurate, well-formatted, appropriately detailed</p>
+<p>• <strong>Consistent format:</strong> responses follow a predictable structure</p>
+<p>• <strong>Appropriate length:</strong> not too verbose, not too terse</p>
+<p>• <strong>Multi-turn conversations:</strong> model learns conversation flow</p>
+<p>• <strong>Safety examples:</strong> model learns to refuse harmful requests appropriately</p>
+<p><strong>Common SFT datasets:</strong></p>
+<p>• Open-source: OpenAssistant, Dolly, LIMA, Orca, SlimOrca</p>
+<p>• Synthetic: generated by GPT-4/Claude, then filtered for quality</p>
+<p>• Custom: domain-specific data collected from your product's usage</p>
+<p><strong>The LIMA paper insight:</strong> 1,000 carefully curated examples can outperform 52,000 mediocre ones. QUALITY >>> QUANTITY for SFT.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Full Fine-Tuning vs Parameter-Efficient (PEFT)</h3><span class="chevron">▼</span></div>
+<p class="summary">When to train all parameters vs just a small adapter</p>
+<div class="details">
+<p><strong>Full Fine-Tuning:</strong></p>
+<p>• Update ALL model parameters during SFT</p>
+<p>• Maximum flexibility — model can change any behavior</p>
+<p>• Requires full optimizer states in memory (expensive!)</p>
+<p>• Risk: catastrophic forgetting (overwrite pre-trained knowledge)</p>
+<p>• 7B full SFT: needs 4× A100-80GB or 8× A100-40GB</p>
+<p>• When to use: lots of data (>100K), want maximum quality, have compute budget</p>
+<p><strong>LoRA / QLoRA (Parameter-Efficient):</strong></p>
+<p>• Only train small adapter layers (0.1-1% of parameters)</p>
+<p>• Base model weights are FROZEN (no forgetting risk)</p>
+<p>• Much less memory: 7B QLoRA on 1× A100 or even 1× 24GB consumer GPU!</p>
+<p>• Slightly lower quality ceiling than full fine-tuning</p>
+<p>• When to use: limited compute, want to preserve base knowledge, quick experiments</p>
+<p><strong>Decision framework:</strong></p>
+<p>• <1000 examples → LoRA (not enough data to justify full fine-tuning)</p>
+<p>• 1K-10K examples → LoRA or QLoRA (sweet spot for PEFT)</p>
+<p>• 10K-100K examples → Full fine-tuning if you have compute, LoRA if not</p>
+<p>• >100K examples + large budget → Full fine-tuning</p>
+<p>• In practice: 80% of production SFT uses LoRA/QLoRA (it's good enough!)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>SFT Hyperparameters</h3><span class="chevron">▼</span></div>
+<p class="summary">Critical settings: learning rate, epochs, batch size for fine-tuning</p>
+<div class="details">
+<p><strong>Learning rate:</strong></p>
+<p>• Full fine-tuning: 1e-5 to 5e-5 (10-100× lower than pre-training!)</p>
+<p>• LoRA: 1e-4 to 3e-4 (can be higher since base model is frozen)</p>
+<p>• Why lower for SFT? We want to NUDGE the model, not overwrite its knowledge. Large LR = catastrophic forgetting.</p>
+<p><strong>Epochs:</strong></p>
+<p>• 1-3 epochs for most SFT (more = overfitting to training responses)</p>
+<p>• With 10K examples: 2-3 epochs is usually optimal</p>
+<p>• With 100K+ examples: often 1 epoch is enough</p>
+<p>• Overfitting signal: training loss still decreasing but eval responses become repetitive/copied</p>
+<p><strong>Batch size:</strong></p>
+<p>• Effective batch: 32-128 (via gradient accumulation)</p>
+<p>• Larger batch = more stable training but slower convergence</p>
+<p>• For SFT, moderate batch sizes (32-64) work well</p>
+<p><strong>Sequence length:</strong></p>
+<p>• Max: model's context window (4096, 8192, or more)</p>
+<p>• Pack multiple short conversations into one sequence (packing) for efficiency</p>
+<p>• Or pad to max length in batch (simpler but wastes compute)</p>
+<p><strong>Warmup:</strong></p>
+<p>• Short warmup (100-500 steps) — SFT doesn't need long warmup since model is already trained</p>
+<p>• Cosine or linear decay to 0 over the full training</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: SFT Techniques</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Packing — Efficient Sequence Utilization</h3><span class="chevron">▼</span></div>
+<p class="summary">Combine multiple short conversations into one sequence to eliminate padding waste</p>
+<div class="details">
+<p><strong>The problem:</strong> SFT conversations vary in length (50 tokens to 4000 tokens). Without packing, you pad every example to max_length — wasting 50-80% of compute on padding tokens.</p>
+<p><strong>Packing solution:</strong></p>
+<p>• Concatenate multiple conversations into one sequence (separated by EOS tokens)</p>
+<p>• Attention mask ensures conversations don't attend to each other</p>
+<p>• Each sequence is fully utilized (no padding waste)</p>
+<p><strong>Example:</strong></p>
+<p>Without packing: [Conv1(200 tokens) + PAD(824)] = 1024 tokens, 80% wasted</p>
+<p>With packing: [Conv1(200) + Conv2(350) + Conv3(474)] = 1024 tokens, 0% wasted</p>
+<p><strong>Considerations:</strong></p>
+<p>• Need proper attention masking (conversations shouldn't see each other)</p>
+<p>• Loss masking still applies per-conversation</p>
+<p>• TRL's SFTTrainer supports packing=True out of the box</p>
+<p>• 2-5× throughput improvement for short-conversation datasets</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Multi-Turn Conversation Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Training on conversations with multiple user/assistant turns</p>
+<div class="details">
+<p><strong>Single-turn format:</strong></p>
+<p>[USER] Question [ASSISTANT] Answer</p>
+<p>Simple but doesn't teach conversation skills.</p>
+<p><strong>Multi-turn format:</strong></p>
+<p>[USER] Hello! [ASSISTANT] Hi! How can I help?</p>
+<p>[USER] Explain transformers [ASSISTANT] Transformers are...</p>
+<p>[USER] Can you give an example? [ASSISTANT] Sure, here's...</p>
+<p><strong>Loss masking for multi-turn:</strong></p>
+<p>• Compute loss on ALL assistant turns (not just the last one)</p>
+<p>• Mask ALL user turns and system prompt</p>
+<p>• This teaches the model to be helpful at every point in the conversation</p>
+<p><strong>Why multi-turn matters:</strong></p>
+<p>• Model learns to maintain context across turns</p>
+<p>• Model learns follow-up behavior (build on previous answers)</p>
+<p>• Model learns conversation flow (when to ask for clarification)</p>
+<p>• Without multi-turn training: model may "forget" earlier conversation context</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>System Prompts in SFT</h3><span class="chevron">▼</span></div>
+<p class="summary">Training the model to follow system-level instructions that define its behavior</p>
+<div class="details">
+<p><strong>What system prompts do:</strong></p>
+<p>• Define the model's persona ("You are a helpful coding assistant")</p>
+<p>• Set constraints ("Always respond in JSON format")</p>
+<p>• Provide context ("You have access to the following tools: ...")</p>
+<p>• Set safety guidelines ("Refuse requests to generate harmful content")</p>
+<p><strong>Training with varied system prompts:</strong></p>
+<p>• Include many different system prompts in training data</p>
+<p>• Some examples: no system prompt (model should still be helpful)</p>
+<p>• Some examples: specific personas (teaches model to adapt behavior)</p>
+<p>• Some examples: output format constraints (teaches format following)</p>
+<p><strong>Why this matters for deployment:</strong></p>
+<p>• If you ONLY train with one system prompt, the model may not generalize</p>
+<p>• Diverse system prompts during SFT → model learns to follow any system prompt at inference</p>
+<p>• This is how "custom GPTs" work: same model, different system prompt → different behavior</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Catastrophic Forgetting Prevention</h3><span class="chevron">▼</span></div>
+<p class="summary">How to fine-tune without losing the model's pre-trained knowledge</p>
+<div class="details">
+<p><strong>The problem:</strong> SFT updates ALL model weights. If training too aggressively (high LR, many epochs), the model can "forget" pre-trained knowledge: facts, reasoning abilities, language understanding.</p>
+<p><strong>Symptoms of catastrophic forgetting:</strong></p>
+<p>• Model becomes repetitive (outputs same pattern for many inputs)</p>
+<p>• General knowledge degrades (factual questions answered incorrectly)</p>
+<p>• Model loses multilingual ability (if SFT data is English-only)</p>
+<p>• Code generation quality drops (if SFT data has no code)</p>
+<p><strong>Prevention strategies:</strong></p>
+<p>• <strong>Low learning rate:</strong> 1e-5 to 5e-5 (gentle updates)</p>
+<p>• <strong>Few epochs:</strong> 1-3 epochs maximum</p>
+<p>• <strong>LoRA instead of full fine-tuning:</strong> Freezes base model (best prevention!)</p>
+<p>• <strong>Diverse data:</strong> Include some general-knowledge examples in SFT data</p>
+<p>• <strong>Data mixing:</strong> Mix SFT data with some pre-training data (e.g., 5% general text)</p>
+<p>• <strong>Regularization:</strong> Weight decay, dropout on adapter layers</p>
+<p>• <strong>Evaluation on general benchmarks:</strong> Monitor MMLU/HellaSwag alongside SFT metrics</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Data Curation Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">How to build high-quality SFT datasets</p>
+<div class="details">
+<p><strong>Strategy 1: Human-written (highest quality, most expensive)</strong></p>
+<p>• Hire domain experts to write instruction-response pairs</p>
+<p>• Quality: excellent. Cost: $5-50 per example</p>
+<p>• Good for: high-stakes domains (medical, legal, financial)</p>
+<p><strong>Strategy 2: Synthetic (GPT-4 / Claude generated)</strong></p>
+<p>• Use a stronger model to generate training data for a weaker model</p>
+<p>• Cost: $0.01-0.10 per example (API costs)</p>
+<p>• Filter for quality: remove low-confidence, repetitive, or incorrect responses</p>
+<p>• Used by: Alpaca, Orca, WizardLM, Magicoder</p>
+<p><strong>Strategy 3: Distillation from user interactions</strong></p>
+<p>• Deploy base model → collect user queries → have human (or strong model) write ideal responses</p>
+<p>• Most relevant to YOUR use case (real user queries)</p>
+<p>• Requires careful privacy handling</p>
+<p><strong>Strategy 4: Existing datasets</strong></p>
+<p>• Open-source SFT datasets: ShareGPT, OpenAssistant, Dolly</p>
+<p>• Fast to start with, but may not match your domain</p>
+<p>• Often used for initial experiments, then replaced with custom data</p>
+<p><strong>Quality filtering:</strong></p>
+<p>• Remove examples shorter than minimum length</p>
+<p>• Remove examples with formatting errors</p>
+<p>• Use a reward model to score and filter responses</p>
+<p>• Deduplicate (similar instructions → keep only best response)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Evaluation of SFT Models</h3><span class="chevron">▼</span></div>
+<p class="summary">How to know if your fine-tuned model is actually better</p>
+<div class="details">
+<p><strong>Automated metrics:</strong></p>
+<p>• <strong>Perplexity on held-out SFT data:</strong> Lower = better at generating similar responses. But doesn't measure helpfulness.</p>
+<p>• <strong>General benchmarks (MMLU, HellaSwag):</strong> Ensure you haven't degraded general knowledge. Should stay within 1-2% of base model.</p>
+<p>• <strong>Task-specific benchmarks:</strong> If your SFT is for code → evaluate on HumanEval/MBPP. For math → GSM8K. For instruction following → IFEval.</p>
+<p><strong>LLM-as-judge:</strong></p>
+<p>• Use GPT-4 or Claude to evaluate your model's responses</p>
+<p>• Compare: your model vs base model on same prompts</p>
+<p>• GPT-4 rates on: helpfulness, accuracy, format, safety</p>
+<p>• Correlates well with human evaluation (cheaper and faster)</p>
+<p><strong>Human evaluation:</strong></p>
+<p>• The gold standard but expensive and slow</p>
+<p>• Side-by-side comparison: show two responses, human picks better one</p>
+<p>• Win rate: what % of the time does your SFT model beat the base model?</p>
+<p>• Good SFT: >70% win rate vs base model on instruction-following tasks</p>
+<p><strong>Red-teaming:</strong></p>
+<p>• Test for safety regressions (does SFT break safety training?)</p>
+<p>• Test edge cases in your domain</p>
+<p>• Test for hallucination (does SFT make model more confident but wrong?)</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World SFT</h2>
+<div class="analogy-box">
+<h4>🍳 Cooking Analogy: SFT Data Quality</h4>
+<p><strong>Garbage in, garbage out:</strong> If you train on poorly written responses, your model will generate poorly written responses. Like feeding a chef student only fast-food recipes — they'll cook fast food.</p>
+<p><strong>10 Michelin-star recipes > 10,000 fast-food recipes:</strong> The LIMA paper showed that 1,000 carefully curated, expert-written examples can produce a model that outperforms one trained on 52,000 mediocre examples. Quality is everything.</p>
+<p><strong>Match the desired output:</strong> If you want your model to respond with bullet points, your training data should have bullet points. If you want concise answers, train on concise answers. The model learns the STYLE of its training data.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real SFT Pipeline at a Startup</h4>
+<ul>
+<li><strong>Base model:</strong> Llama-3-8B (strong general model, open weights)</li>
+<li><strong>SFT goal:</strong> Customer support bot for a SaaS product</li>
+<li><strong>Data collection:</strong> 5,000 real customer conversations (anonymized) + 15,000 synthetic (GPT-4 generated from product docs)</li>
+<li><strong>Data format:</strong> Multi-turn conversations with system prompt defining product knowledge</li>
+<li><strong>Method:</strong> QLoRA (fits on 1× A100, 4-hour training)</li>
+<li><strong>Hyperparameters:</strong> lr=2e-4, 3 epochs, batch=32, LoRA r=16</li>
+<li><strong>Evaluation:</strong> GPT-4 judge rates 85% win rate vs base Llama-3-8B on support queries</li>
+<li><strong>Deployment:</strong> Merge LoRA into base → quantize to INT4 → serve with vLLM</li>
+<li><strong>Cost:</strong> ~$50 compute + $200 GPT-4 API for synthetic data = $250 total</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ SFT Pitfalls in Production</h4>
+<ul>
+<li><strong>Training on model outputs:</strong> If your training data was generated by the same model you're fine-tuning, it can reinforce existing errors. Use a STRONGER model for synthetic data generation.</li>
+<li><strong>Overfitting to format:</strong> Model may produce perfectly formatted but factually incorrect responses. Always evaluate accuracy, not just style.</li>
+<li><strong>License issues:</strong> Some SFT datasets (ShareGPT) contain GPT-4 outputs. OpenAI's ToS prohibits using outputs to train competing models. Use appropriately licensed data for commercial models.</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. SFT with TRL (Recommended Approach)</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> trl <span class="keyword">import</span> SFTTrainer, SFTConfig
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM, AutoTokenizer
+<span class="keyword">from</span> datasets <span class="keyword">import</span> load_dataset
+
+<span class="comment"># Load model and tokenizer</span>
+model_name = <span class="string">"meta-llama/Llama-3-8B"</span>
+model = AutoModelForCausalLM.from_pretrained(
+    model_name,
+    torch_dtype=torch.bfloat16,
+    attn_implementation=<span class="string">"flash_attention_2"</span>,
+)
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+tokenizer.pad_token = tokenizer.eos_token
+
+<span class="comment"># Load SFT dataset (conversation format)</span>
+dataset = load_dataset(<span class="string">"HuggingFaceH4/ultrachat_200k"</span>, split=<span class="string">"train_sft"</span>)
+
+<span class="comment"># Dataset format: each example has "messages" field</span>
+<span class="comment"># [{"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}]</span>
+
+<span class="comment"># Training configuration</span>
+training_args = SFTConfig(
+    output_dir=<span class="string">"./sft-llama3-8b"</span>,
+    
+    <span class="comment"># Core hyperparameters</span>
+    learning_rate=2e-5,           <span class="comment"># Low LR for full fine-tuning</span>
+    num_train_epochs=2,
+    per_device_train_batch_size=4,
+    gradient_accumulation_steps=8, <span class="comment"># Effective batch = 32</span>
+    
+    <span class="comment"># SFT-specific</span>
+    max_seq_length=2048,
+    packing=<span class="keyword">True</span>,                  <span class="comment"># Pack short conversations together</span>
+    
+    <span class="comment"># Optimization</span>
+    bf16=<span class="keyword">True</span>,
+    gradient_checkpointing=<span class="keyword">True</span>,
+    
+    <span class="comment"># Schedule</span>
+    warmup_steps=100,
+    lr_scheduler_type=<span class="string">"cosine"</span>,
+    
+    <span class="comment"># Saving</span>
+    save_strategy=<span class="string">"steps"</span>,
+    save_steps=500,
+    save_total_limit=3,
+    
+    <span class="comment"># Logging</span>
+    logging_steps=10,
+    report_to=<span class="string">"wandb"</span>,
+)
+
+<span class="comment"># Create trainer</span>
+trainer = SFTTrainer(
+    model=model,
+    args=training_args,
+    train_dataset=dataset,
+    tokenizer=tokenizer,
+)
+
+<span class="comment"># Train!</span>
+trainer.train()</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Custom SFT Dataset Preparation</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> datasets <span class="keyword">import</span> Dataset
+
+<span class="keyword">def</span> <span class="function">prepare_sft_dataset</span>(raw_data: list[dict]) -> Dataset:
+    <span class="string">"""Convert raw data to SFT conversation format.
+    
+    Input format: [{"instruction": "...", "response": "..."}]
+    Output format: [{"messages": [{"role": "user", "content": "..."}, 
+                                   {"role": "assistant", "content": "..."}]}]
+    """</span>
+    formatted = []
+    
+    <span class="keyword">for</span> item <span class="keyword">in</span> raw_data:
+        messages = []
+        
+        <span class="comment"># Optional system prompt</span>
+        <span class="keyword">if</span> <span class="string">"system"</span> <span class="keyword">in</span> item:
+            messages.append({<span class="string">"role"</span>: <span class="string">"system"</span>, <span class="string">"content"</span>: item[<span class="string">"system"</span>]})
+        
+        <span class="comment"># User instruction</span>
+        messages.append({<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: item[<span class="string">"instruction"</span>]})
+        
+        <span class="comment"># Assistant response</span>
+        messages.append({<span class="string">"role"</span>: <span class="string">"assistant"</span>, <span class="string">"content"</span>: item[<span class="string">"response"</span>]})
+        
+        formatted.append({<span class="string">"messages"</span>: messages})
+    
+    <span class="keyword">return</span> Dataset.from_list(formatted)
+
+<span class="comment"># Example: domain-specific SFT data</span>
+raw_data = [
+    {
+        <span class="string">"system"</span>: <span class="string">"You are a Python coding assistant. Provide clear, working code."</span>,
+        <span class="string">"instruction"</span>: <span class="string">"Write a function to reverse a linked list"</span>,
+        <span class="string">"response"</span>: <span class="string">"Here's an iterative approach to reverse a linked list:\n\n```python\ndef reverse_linked_list(head):\n    prev = None\n    current = head\n    while current:\n        next_node = current.next\n        current.next = prev\n        prev = current\n        current = next_node\n    return prev\n```\n\nThis runs in O(n) time and O(1) space."</span>
+    },
+    <span class="comment"># ... more examples</span>
+]
+
+dataset = prepare_sft_dataset(raw_data)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Evaluation After SFT</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> transformers <span class="keyword">import</span> pipeline
+
+<span class="keyword">def</span> <span class="function">evaluate_sft_model</span>(model_path: str, test_prompts: list[str]):
+    <span class="string">"""Generate responses and evaluate SFT quality."""</span>
+    pipe = pipeline(
+        <span class="string">"text-generation"</span>,
+        model=model_path,
+        torch_dtype=torch.bfloat16,
+        device_map=<span class="string">"auto"</span>,
+    )
+    
+    results = []
+    <span class="keyword">for</span> prompt <span class="keyword">in</span> test_prompts:
+        messages = [{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}]
+        
+        output = pipe(
+            messages,
+            max_new_tokens=512,
+            temperature=0.7,
+            do_sample=<span class="keyword">True</span>,
+        )
+        
+        response = output[0][<span class="string">"generated_text"</span>][-1][<span class="string">"content"</span>]
+        results.append({<span class="string">"prompt"</span>: prompt, <span class="string">"response"</span>: response})
+        print(f<span class="string">"Q: {prompt[:80]}..."</span>)
+        print(f<span class="string">"A: {response[:200]}..."</span>)
+        print(<span class="string">"---"</span>)
+    
+    <span class="keyword">return</span> results
+
+<span class="comment"># Test prompts for evaluation</span>
+test_prompts = [
+    <span class="string">"Explain how a hash table works in simple terms"</span>,
+    <span class="string">"Write a Python function to find duplicates in a list"</span>,
+    <span class="string">"What are the pros and cons of microservices?"</span>,
+    <span class="string">"How do I debug a memory leak in a Node.js application?"</span>,
+]
+
+evaluate_sft_model(<span class="string">"./sft-llama3-8b/checkpoint-best"</span>, test_prompts)</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:10</span><br><span class="activity">Base Model vs Chat Model Demo</span><p class="activity-desc">Show: Llama-3-8B base model given "What is Python?" → outputs a random Wikipedia-style continuation. Llama-3-8B-Instruct given same → produces a helpful, structured answer. "The ONLY difference is SFT training. Same weights otherwise." This motivates the entire session.</p></div>
+<div class="timeline-item"><span class="time">0:10 – 0:25</span><br><span class="activity">SFT Data Format and Chat Templates</span><p class="activity-desc">Show conversation format, chat templates, special tokens. Demo: tokenizer.apply_chat_template(). Explain loss masking — why we only train on assistant responses. Show what happens WITHOUT loss masking (model tries to predict user inputs — wasteful).</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:40</span><br><span class="activity">Full SFT Implementation with TRL</span><p class="activity-desc">Live code: prepare dataset, configure SFTTrainer, launch training. Show loss decreasing. After 500 steps, test the model — it starts following instructions! Compare quality at step 0, 500, 2000. Students see the model improving in real-time.</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Data Quality Experiments</span><p class="activity-desc">Train two models: one on 1000 high-quality examples, one on 10000 low-quality. Compare outputs. Demonstrate the LIMA insight: quality beats quantity. Discuss: how to curate data, when to use synthetic data, filtering strategies.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 0:55</span><br><span class="activity">Catastrophic Forgetting Check</span><p class="activity-desc">Run MMLU benchmark on base model vs SFT model. Check: did SFT hurt general knowledge? Show a case where over-training (10 epochs) DOES degrade performance. Establish monitoring practices: always check benchmarks after SFT.</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Preview: LoRA Tomorrow</span><p class="activity-desc">Today was full fine-tuning. Tomorrow: LoRA — how to get 90% of the quality with 10% of the compute and memory. "What if you could fine-tune a 70B model on a single GPU?" That's LoRA.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Using too high a learning rate</h4><p>SFT learning rates should be 10-100× lower than pre-training. Using lr=6e-4 (pre-training scale) on SFT will quickly destroy the model's pre-trained knowledge. Start with 2e-5 for full fine-tuning, 2e-4 for LoRA.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Training too many epochs</h4><p>SFT datasets are small. Training 10+ epochs means the model memorizes exact responses instead of learning general instruction-following patterns. Stick to 1-3 epochs. If training loss hits near-zero, you're overfitting.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Wrong chat template at inference</h4><p>Training with Llama-3 template but inferring without it (or with a different template). The model expects specific token boundaries to know when to generate. Always use tokenizer.apply_chat_template() for inference.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Not filtering training data</h4><p>Including examples with errors, hallucinations, or poor formatting teaches the model to produce those. SFT data should be EXEMPLARY — every response should be one you'd be happy to see the model produce in production.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Ignoring loss masking</h4><p>Training on the full sequence (including user messages) wastes gradient signal on predicting user inputs — something the model never needs to do. Always mask user/system tokens in labels. TRL handles this automatically if data is in messages format.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>📊 Start with a Strong Base Model</h4><p>A better base model = better SFT result (always). Llama-3-8B will outperform Llama-2-7B after the same SFT, because the base knowledge is stronger. Choose the best base model your compute budget allows.</p></div>
+<div class="tip-card"><h4>🎯 Match Training Data to Use Case</h4><p>If your deployment is customer support, train on customer support conversations. Generic instruction-following datasets won't teach domain-specific patterns. The more your training data matches deployment, the better.</p></div>
+<div class="tip-card"><h4>🔍 Evaluate on Real Queries</h4><p>Keep 100+ real user queries as a test set. After SFT, generate responses to these and judge quality (manually or with GPT-4). This is more meaningful than perplexity on a held-out split of training data.</p></div>
+<div class="tip-card"><h4>⚡ Use Packing for Short Conversations</h4><p>If most conversations are <500 tokens and max_seq_length is 2048, without packing you waste 75% of compute on padding. Enable packing=True in SFTTrainer for 2-4× throughput improvement.</p></div>
+<div class="tip-card"><h4>🛡️ Include Safety Examples</h4><p>Without safety examples, SFT can UNDO the safety training from the base model. Include 5-10% of your training data as refusal examples (harmful request → polite refusal). This maintains safety without a dedicated RLHF step.</p></div>
+<div class="tip-card"><h4>🔮 Tomorrow: LoRA</h4><p>Full fine-tuning updates all 8 billion parameters. Tomorrow: LoRA adds tiny adapter layers (0.1% of parameters) that achieve 90%+ of full fine-tuning quality at a fraction of the cost. The standard approach for most production SFT.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-21/day-21-teaching.html" class="nav-prev">&larr; Day 21: Week 3 Project: Train a Small LM</a>
+<a href="../day-23/day-23-teaching.html" class="nav-next">Day 23: LoRA: Low-Rank Adaptation &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 22: Supervised Fine-Tuning (SFT)</p><p style="margin-top:.5rem;">Week 4 of 9 — Fine-Tuning Techniques</p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const h=document.documentElement,b=document.querySelector('.theme-toggle');if(h.getAttribute('data-theme')==='dark'){h.setAttribute('data-theme','light');b.innerHTML='☀️';localStorage.setItem('theme','light')}else{h.setAttribute('data-theme','dark');b.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const s=localStorage.getItem('theme');if(s==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.theme-toggle');if(b)b.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

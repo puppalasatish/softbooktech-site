@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 20 - Checkpointing and Recovery | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 20 of 60 — Week 3: Training Fundamentals</div>
+<h1>Checkpointing and Recovery</h1>
+<div class="subtitle">Saving Training State, Resuming from Failures, and Managing Model Artifacts at Scale</div>
+<div class="progress-bar"><div class="progress-fill" style="width:33%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Training a 7B model for 3 days costs $10,000+. If it crashes on day 2 without checkpoints — you lose everything. Checkpointing saves the complete training state (model weights, optimizer states, learning rate schedule, data position) so you can resume exactly where you left off. Today: checkpoint formats, sharded checkpointing for FSDP/DeepSpeed, efficient saving strategies, activation checkpointing (the OTHER kind of checkpointing for memory savings), and model artifact management.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why Checkpointing is Critical for Backend Engineers</h4>
+<ul>
+<li><strong>Fault tolerance:</strong> GPU hardware fails. Preemptible/spot instances get killed. Networks glitch. Without checkpoints, any failure = start over from scratch.</li>
+<li><strong>Cost protection:</strong> A 7B model fine-tuning run costs $500-5000. Losing progress to a crash without checkpoints is literally burning money.</li>
+<li><strong>Experiment management:</strong> Save at key milestones to compare different training stages. Rollback if quality degrades. Branch from a checkpoint to try different hyperparameters.</li>
+<li><strong>Model deployment:</strong> The checkpoint IS the model artifact you deploy. Understanding formats (safetensors, bin, sharded) matters for serving infrastructure.</li>
+<li><strong>Distributed complexity:</strong> With FSDP/DeepSpeed, each GPU has a SHARD of the model. Saving and loading correctly is non-trivial.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>💾 Video Game Save System</h4>
+<p><strong>Quick Save (Training Checkpoint):</strong> Saves your ENTIRE game state — position, inventory, quest progress, NPC states. You can reload and continue EXACTLY where you were. For training: saves weights, optimizer states, scheduler state, step count, data position.</p>
+<p><strong>Save Slots (Checkpoint History):</strong> Keep multiple saves at different points. If you made a bad decision at save #5, reload from save #3. For training: keep checkpoints at steps 1000, 2000, 3000. If loss spikes at step 2500, resume from step 2000.</p>
+<p><strong>Export Save (Model Export):</strong> Convert your save to a format another game/system can use. For training: convert training checkpoint (with optimizer state) to inference format (just weights, in safetensors).</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>What Gets Checkpointed</h3><span class="chevron">▼</span></div>
+<p class="summary">The complete training state — everything needed to resume training identically</p>
+<div class="details">
+<p><strong>Full training checkpoint contains:</strong></p>
+<p>• <strong>Model parameters:</strong> All weights and biases (14 GB for 7B in BF16)</p>
+<p>• <strong>Optimizer states:</strong> Adam m (first moment) and v (second moment) — 56 GB for 7B in FP32! Often the largest component.</p>
+<p>• <strong>Learning rate scheduler state:</strong> Current step, warmup progress, decay curve position</p>
+<p>• <strong>Gradient scaler state:</strong> Current loss scale (if using FP16)</p>
+<p>• <strong>RNG states:</strong> Random number generator states for all devices (reproducibility)</p>
+<p>• <strong>Step count / epoch number:</strong> Where you are in training</p>
+<p>• <strong>Data loader state:</strong> Which examples you've seen (avoids repeating data)</p>
+<p><strong>Checkpoint sizes (7B model, full):</strong></p>
+<p>• Model only (for inference): 14 GB (BF16) or 28 GB (FP32)</p>
+<p>• Full training checkpoint: 14 + 56 + ~2 = ~72 GB</p>
+<p>• Saving every 1000 steps × 10 checkpoints = 720 GB of storage!</p>
+<p><strong>Model-only checkpoint (for deployment):</strong></p>
+<p>• Just the parameters — no optimizer, no scheduler</p>
+<p>• Sufficient for inference/deployment</p>
+<p>• Cannot resume training from model-only checkpoint (optimizer state lost)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Checkpoint Formats</h3><span class="chevron">▼</span></div>
+<p class="summary">PyTorch .bin, Safetensors, sharded formats — which to use and why</p>
+<div class="details">
+<p><strong>PyTorch .bin (pickle-based):</strong></p>
+<p>• Default torch.save() format</p>
+<p>• Uses Python pickle — can execute arbitrary code on load (security risk!)</p>
+<p>• Single file for entire model (monolithic)</p>
+<p>• Legacy format, still widely used</p>
+<p><strong>Safetensors (.safetensors):</strong></p>
+<p>• Created by HuggingFace as a secure alternative</p>
+<p>• No code execution on load (safe to load untrusted models)</p>
+<p>• Memory-mapped loading (can load specific tensors without reading entire file)</p>
+<p>• Faster saving and loading than pickle</p>
+<p>• NOW THE STANDARD — use this for all new work</p>
+<p><strong>Sharded format:</strong></p>
+<p>• Split model across multiple files (e.g., model-00001-of-00004.safetensors)</p>
+<p>• Each shard ≈ 5-10 GB (manageable file sizes)</p>
+<p>• model.safetensors.index.json maps tensor names → shard files</p>
+<p>• Enables partial loading (load only the layers you need)</p>
+<p>• Required for models > ~10 GB (file system limitations, download resumability)</p>
+<p><strong>FSDP/DeepSpeed sharded checkpoints:</strong></p>
+<p>• Each GPU saves its OWN shard (fastest to save)</p>
+<p>• Requires same number of GPUs to load (or consolidation step)</p>
+<p>• Can be consolidated into a single model file for deployment</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Activation Checkpointing (Gradient Checkpointing)</h3><span class="chevron">▼</span></div>
+<p class="summary">Trade compute for memory by recomputing activations during backward pass</p>
+<div class="details">
+<p><strong>Not the same as training checkpoints!</strong> This is a memory optimization technique, confusingly named.</p>
+<p><strong>The problem:</strong> During forward pass, activations for EVERY layer must be kept in memory for the backward pass. For a 70B model with batch=4, seq_len=4096: activations use 50-100 GB of memory!</p>
+<p><strong>The solution:</strong></p>
+<p>1. During forward pass: DON'T save intermediate activations for checkpointed layers</p>
+<p>2. During backward pass: RECOMPUTE the activations on-the-fly when needed</p>
+<p>3. Result: memory for activations drops from O(N layers) to O(√N) or O(1)</p>
+<p><strong>Trade-off:</strong></p>
+<p>• Memory savings: 50-70% reduction in activation memory</p>
+<p>• Compute cost: ~30% more computation (recomputing forward pass during backward)</p>
+<p>• Net effect: can use 2× larger batch size, which often more than compensates for the 30% overhead</p>
+<p><strong>In practice:</strong></p>
+<p>• HuggingFace: gradient_checkpointing=True in TrainingArguments</p>
+<p>• PyTorch: torch.utils.checkpoint.checkpoint(layer, input)</p>
+<p>• Usually applied per-transformer-layer (each layer's activations are recomputed)</p>
+<p><strong>When to use:</strong> Almost always! The memory savings let you increase batch size, which improves throughput enough to offset the recomputation cost. Only skip if you have abundant GPU memory.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Checkpoint Saving Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">When and how often to save — balancing safety vs speed vs storage</p>
+<div class="details">
+<p><strong>Time-based saving:</strong></p>
+<p>• Save every N minutes (e.g., every 30 minutes)</p>
+<p>• Best for: long training runs where step duration varies</p>
+<p>• Guarantees maximum loss of 30 minutes of training on crash</p>
+<p><strong>Step-based saving:</strong></p>
+<p>• Save every N steps (e.g., every 500 steps)</p>
+<p>• Most common approach</p>
+<p>• HuggingFace: save_steps=500 in TrainingArguments</p>
+<p><strong>Epoch-based saving:</strong></p>
+<p>• Save at end of each epoch</p>
+<p>• Good for small datasets with multiple epochs</p>
+<p>• HuggingFace: save_strategy="epoch"</p>
+<p><strong>Best checkpoint saving:</strong></p>
+<p>• Save based on eval metric (keep only the best N checkpoints by eval loss)</p>
+<p>• HuggingFace: load_best_model_at_end=True, metric_for_best_model="eval_loss"</p>
+<p><strong>Checkpoint rotation (save_total_limit):</strong></p>
+<p>• Keep only the last N checkpoints, delete older ones</p>
+<p>• Essential for storage management (72 GB × unlimited checkpoints = disaster)</p>
+<p>• HuggingFace: save_total_limit=3 keeps only 3 most recent</p>
+<p><strong>Async checkpointing:</strong></p>
+<p>• Save checkpoint in a background thread while training continues</p>
+<p>• Eliminates checkpoint-time training stall (which can be 30s-2min for large models)</p>
+<p>• PyTorch 2.4+ supports async checkpoint saving</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>FSDP Checkpointing</h3><span class="chevron">▼</span></div>
+<p class="summary">Saving and loading when model is sharded across GPUs — the distributed challenge</p>
+<div class="details">
+<p><strong>The challenge:</strong> With FSDP, each GPU only has 1/N of the model parameters. How do you save a usable checkpoint?</p>
+<p><strong>Option 1: FULL_STATE_DICT (gather to rank 0):</strong></p>
+<p>• All shards gathered to GPU 0, saved as single file</p>
+<p>• Pro: produces standard checkpoint (load on any number of GPUs)</p>
+<p>• Con: GPU 0 needs enough memory for the FULL model (may OOM!)</p>
+<p>• Con: all GPUs idle while rank 0 saves (slow for large models)</p>
+<p><strong>Option 2: SHARDED_STATE_DICT (save per-rank):</strong></p>
+<p>• Each GPU saves its own shard independently (parallel save!)</p>
+<p>• Pro: fastest saving, no memory overhead</p>
+<p>• Con: must load with same GPU count (or consolidate offline)</p>
+<p>• Con: produces many small files (8 GPUs = 8 shard files)</p>
+<p>• Best for: frequent checkpoints during training (speed matters)</p>
+<p><strong>Option 3: LOCAL_STATE_DICT:</strong></p>
+<p>• Each rank saves only its local shard with FSDP metadata</p>
+<p>• Can be resharded to different GPU counts during load</p>
+<p>• The most flexible option in PyTorch 2.2+</p>
+<p><strong>Recommended workflow:</strong></p>
+<p>1. During training: use SHARDED_STATE_DICT (fast saves, no memory issues)</p>
+<p>2. After training: consolidate to FULL_STATE_DICT for deployment</p>
+<p>3. For deployment: export to safetensors (inference-only format)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Resuming Training Correctly</h3><span class="chevron">▼</span></div>
+<p class="summary">Loading a checkpoint and continuing training — all the gotchas</p>
+<div class="details">
+<p><strong>What must be restored for identical training:</strong></p>
+<p>1. Model parameters (obviously)</p>
+<p>2. Optimizer state (Adam moments — without these, training quality degrades)</p>
+<p>3. LR scheduler position (otherwise LR restarts from beginning)</p>
+<p>4. Step count (for logging, eval schedules, save schedules)</p>
+<p>5. Data loader position (otherwise you repeat earlier data)</p>
+<p>6. RNG states (for exact reproducibility — optional but useful for debugging)</p>
+<p><strong>Common resume failures:</strong></p>
+<p>• Loading model weights but NOT optimizer → Adam loses momentum history → training quality drops or diverges</p>
+<p>• Not restoring LR scheduler → LR jumps back to initial value (if using warmup + decay)</p>
+<p>• Not skipping seen data → model sees same examples twice (biases training)</p>
+<p><strong>HuggingFace resume:</strong></p>
+<p>trainer.train(resume_from_checkpoint="path/to/checkpoint")</p>
+<p>• Automatically restores: model, optimizer, scheduler, step count</p>
+<p>• Data loader position: requires passing skip_first_batches (or use dataset shuffling with seed)</p>
+<p><strong>Changing GPU count on resume:</strong></p>
+<p>• FSDP FULL_STATE_DICT: works with any GPU count (model is full)</p>
+<p>• FSDP SHARDED: must match original GPU count OR use reshard utilities</p>
+<p>• DeepSpeed ZeRO: has universal_checkpoint support for different GPU counts</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Advanced Checkpointing</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Async Checkpoint Saving</h3><span class="chevron">▼</span></div>
+<p class="summary">Save checkpoints without stopping training — eliminating the save-time pause</p>
+<div class="details">
+<p><strong>The problem:</strong> Saving a 72 GB checkpoint to disk takes 30-120 seconds. During that time, GPUs are idle = wasted compute money.</p>
+<p><strong>Solution: Async saving</strong></p>
+<p>1. Copy model state to CPU memory (fast: ~2-5 seconds via pinned memory)</p>
+<p>2. Resume training immediately on GPU</p>
+<p>3. Background thread writes CPU copy to disk (takes 30-120s but doesn't block training)</p>
+<p><strong>Implementation consideration:</strong></p>
+<p>• Need enough CPU RAM to hold the checkpoint while writing</p>
+<p>• Must ensure the CPU copy is consistent (snapshot at one point in time)</p>
+<p>• Can't save too frequently (overlap of async saves = memory pressure)</p>
+<p><strong>PyTorch 2.4+ DCP (Distributed Checkpoint):</strong></p>
+<p>• torch.distributed.checkpoint.async_save()</p>
+<p>• Handles all the complexity: pinned memory copy, background writing, consistency</p>
+<p>• Reduces checkpoint overhead from minutes to seconds</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Model Artifact Management</h3><span class="chevron">▼</span></div>
+<p class="summary">Organizing, versioning, and deploying model checkpoints in production</p>
+<div class="details">
+<p><strong>The lifecycle of a model artifact:</strong></p>
+<p>1. Training produces checkpoints (full training state)</p>
+<p>2. Best checkpoint selected (by eval metric)</p>
+<p>3. Converted to inference format (strip optimizer, convert to safetensors)</p>
+<p>4. Uploaded to model registry (HuggingFace Hub, MLflow, S3)</p>
+<p>5. Deployed to serving infrastructure (vLLM, TGI, TensorRT-LLM)</p>
+<p><strong>Model registries:</strong></p>
+<p>• <strong>HuggingFace Hub:</strong> De facto standard for LLMs. Versioning, model cards, automatic downloads.</p>
+<p>• <strong>MLflow:</strong> Enterprise model tracking. Experiment comparison, deployment staging.</p>
+<p>• <strong>Weights & Biases (W&B):</strong> Artifact tracking tied to experiment logs.</p>
+<p>• <strong>S3/GCS:</strong> Simple blob storage with custom versioning logic.</p>
+<p><strong>Versioning best practices:</strong></p>
+<p>• Tag checkpoints with: training config hash, dataset version, base model version</p>
+<p>• Keep metadata: training loss curve, eval metrics, hardware used, cost</p>
+<p>• Maintain lineage: "this model was fine-tuned from checkpoint X of model Y on dataset Z"</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Checkpoint Conversion for Deployment</h3><span class="chevron">▼</span></div>
+<p class="summary">Converting training checkpoints to optimized inference formats</p>
+<div class="details">
+<p><strong>Training checkpoint → Inference model:</strong></p>
+<p>1. Remove optimizer states (50-60% of checkpoint size!)</p>
+<p>2. Remove gradient buffers</p>
+<p>3. Optionally quantize (BF16 → INT8 → INT4)</p>
+<p>4. Convert to safetensors format</p>
+<p>5. Shard into manageable file sizes</p>
+<p><strong>Format conversions:</strong></p>
+<p>• PyTorch .bin → Safetensors: HuggingFace convert utility</p>
+<p>• DeepSpeed checkpoint → HuggingFace format: zero_to_fp32.py script</p>
+<p>• FSDP sharded → Full model: FSDP consolidation utilities</p>
+<p>• HuggingFace → GGUF (for llama.cpp): conversion scripts</p>
+<p>• HuggingFace → TensorRT-LLM: trtllm-build conversion</p>
+<p><strong>Size reduction during conversion (7B model):</strong></p>
+<p>• Full training checkpoint: ~72 GB</p>
+<p>• Inference model (BF16): 14 GB</p>
+<p>• Inference model (INT8): 7 GB</p>
+<p>• Inference model (INT4): 3.5 GB</p>
+<p>• That's 95% reduction from training to quantized inference!</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Checkpoint Storage Optimization</h3><span class="chevron">▼</span></div>
+<p class="summary">Managing terabytes of checkpoints without breaking the bank</p>
+<div class="details">
+<p><strong>Storage math:</strong></p>
+<p>• 7B model full checkpoint: ~72 GB</p>
+<p>• Save every 500 steps, 10,000 total steps: 20 checkpoints × 72 GB = 1.44 TB!</p>
+<p>• 70B model: 10× larger → 14.4 TB of checkpoints for one training run</p>
+<p><strong>Storage strategies:</strong></p>
+<p>• <strong>Rotation:</strong> Keep only last N checkpoints (save_total_limit=5)</p>
+<p>• <strong>Best-only:</strong> Keep only the checkpoint with best eval metric</p>
+<p>• <strong>Tiered storage:</strong> Recent checkpoints on fast SSD, older on cheap HDD/S3</p>
+<p>• <strong>Incremental/delta checkpoints:</strong> Save only the DIFF from previous checkpoint (if most weights unchanged, like LoRA)</p>
+<p><strong>Cloud storage costs:</strong></p>
+<p>• S3 Standard: $0.023/GB/month → 1.44 TB = $33/month</p>
+<p>• S3 Glacier: $0.004/GB/month → 1.44 TB = $5.76/month (for old checkpoints)</p>
+<p>• Local NVMe: one-time cost but limited by disk size</p>
+<p><strong>LoRA checkpoint advantage:</strong></p>
+<p>• Full model checkpoint: 72 GB</p>
+<p>• LoRA adapter: 100-500 MB (1000× smaller!)</p>
+<p>• Keep base model once + many tiny LoRA adapters = massive storage savings</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Elastic Training and Preemption</h3><span class="chevron">▼</span></div>
+<p class="summary">Training on spot/preemptible instances — auto-saving before termination</p>
+<div class="details">
+<p><strong>Spot instances:</strong> 70-90% cheaper than on-demand, but can be terminated with 30-120 seconds notice. Perfect for training IF you checkpoint properly.</p>
+<p><strong>Preemption handling workflow:</strong></p>
+<p>1. Register a signal handler for SIGTERM (termination notice)</p>
+<p>2. On SIGTERM: immediately save checkpoint</p>
+<p>3. Instance terminates</p>
+<p>4. New instance starts, loads checkpoint, continues training</p>
+<p><strong>torch.distributed.elastic (torchrun):</strong></p>
+<p>• Automatically handles worker failures</p>
+<p>• Restarts failed workers without killing the entire job</p>
+<p>• Supports dynamic scaling (add/remove GPUs during training)</p>
+<p>• launch: torchrun --nproc_per_node=8 --rdzv_backend=c10d train.py</p>
+<p><strong>Cloud-specific tooling:</strong></p>
+<p>• AWS: SageMaker managed spot training (auto checkpoint to S3)</p>
+<p>• GCP: Vertex AI managed spot (similar)</p>
+<p>• Azure: AzureML spot with checkpoint to blob storage</p>
+<p><strong>Cost savings math:</strong></p>
+<p>• On-demand H100: $3.50/hr × 72 hours = $252 for a fine-tuning run</p>
+<p>• Spot H100: $1.00/hr × 80 hours (some restarts) = $80 (68% savings!)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Checkpoint Debugging and Validation</h3><span class="chevron">▼</span></div>
+<p class="summary">Verifying checkpoint integrity and debugging load failures</p>
+<div class="details">
+<p><strong>Common checkpoint corruption:</strong></p>
+<p>• Crash during save (incomplete file) → always save to temp, then rename atomically</p>
+<p>• Disk full during save (truncated file) → check free space before saving</p>
+<p>• NaN in model weights (training diverged) → validate checkpoint after save</p>
+<p><strong>Validation checks:</strong></p>
+<p>• File size matches expected (known model size)</p>
+<p>• No NaN or Inf in parameters</p>
+<p>• Checkpoint loads without errors</p>
+<p>• Model produces reasonable output on test input</p>
+<p>• Optimizer states have expected shapes</p>
+<p><strong>Common load errors:</strong></p>
+<p>• "Missing keys": model architecture changed since checkpoint was saved</p>
+<p>• "Unexpected keys": checkpoint has extra parameters (e.g., loading LoRA into base model)</p>
+<p>• "Size mismatch": layer dimensions changed (e.g., vocabulary resized)</p>
+<p>• "CUDA out of memory": loading full checkpoint on smaller GPU (use device_map="auto")</p>
+<p><strong>Fixing load errors:</strong></p>
+<p>• strict=False in load_state_dict to skip mismatched keys</p>
+<p>• Resize embeddings if vocabulary changed</p>
+<p>• Use device_map="auto" for large models to auto-distribute across GPUs</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Checkpointing</h2>
+<div class="analogy-box">
+<h4>🎮 Checkpoint Strategy = Auto-Save in a Hard Game</h4>
+<p><strong>Save too rarely:</strong> Boss kills you, you replay 3 hours. (Training crashes, you lose days of compute.)</p>
+<p><strong>Save too often:</strong> Game stutters every 10 seconds for auto-save. (Training pauses constantly for checkpointing, reducing throughput.)</p>
+<p><strong>The sweet spot:</strong> Auto-save every 5 minutes + manual save before boss fights. (Checkpoint every 30-60 minutes + extra save before risky learning rate changes or data transitions.)</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Production Checkpointing Setup: Fine-tuning 70B on 8× H100</h4>
+<ul>
+<li><strong>Checkpoint format:</strong> FSDP SHARDED_STATE_DICT (fastest save, 8 parallel writes)</li>
+<li><strong>Save frequency:</strong> Every 200 steps (~30 minutes of training)</li>
+<li><strong>Save total limit:</strong> 3 (keep last 3 + best by eval metric = 4 total)</li>
+<li><strong>Storage:</strong> Local NVMe (fast) with async upload to S3 (backup)</li>
+<li><strong>Checkpoint size:</strong> ~450 GB per checkpoint (70B × 6.4 bytes avg per param with optimizer)</li>
+<li><strong>Save time:</strong> ~60 seconds (parallel write to NVMe, with async save)</li>
+<li><strong>Recovery time:</strong> ~90 seconds to load checkpoint and resume</li>
+<li><strong>Final export:</strong> Consolidate best checkpoint to safetensors BF16 → 140 GB inference model</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Checkpoint Disaster Stories</h4>
+<ul>
+<li><strong>No checkpoints + 3-day training crash:</strong> Team lost $15K in compute. Now they checkpoint every 500 steps.</li>
+<li><strong>Checkpoint saved during NaN spike:</strong> ALL checkpoints had corrupted weights (saved_total_limit=2, both bad). Now they validate checkpoints and keep more history.</li>
+<li><strong>Wrong optimizer loaded on resume:</strong> Loaded model weights but fresh optimizer. Training quality degraded silently for 2 days before someone noticed eval metrics stopped improving.</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. HuggingFace Checkpoint Configuration</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> transformers <span class="keyword">import</span> TrainingArguments, Trainer
+
+training_args = TrainingArguments(
+    output_dir=<span class="string">"./checkpoints"</span>,
+    
+    <span class="comment"># === Checkpoint Saving ===</span>
+    save_strategy=<span class="string">"steps"</span>,       <span class="comment"># "steps", "epoch", or "no"</span>
+    save_steps=500,              <span class="comment"># Save every 500 steps</span>
+    save_total_limit=3,          <span class="comment"># Keep only 3 most recent</span>
+    
+    <span class="comment"># === Best Model Selection ===</span>
+    load_best_model_at_end=<span class="keyword">True</span>,
+    metric_for_best_model=<span class="string">"eval_loss"</span>,
+    greater_is_better=<span class="keyword">False</span>,     <span class="comment"># Lower eval_loss = better</span>
+    
+    <span class="comment"># === Evaluation (for best model) ===</span>
+    eval_strategy=<span class="string">"steps"</span>,
+    eval_steps=500,
+    
+    <span class="comment"># === Gradient Checkpointing (memory optimization) ===</span>
+    gradient_checkpointing=<span class="keyword">True</span>,  <span class="comment"># Recompute activations in backward</span>
+    gradient_checkpointing_kwargs={<span class="string">"use_reentrant"</span>: <span class="keyword">False</span>},
+    
+    <span class="comment"># === Other settings ===</span>
+    bf16=<span class="keyword">True</span>,
+    per_device_train_batch_size=4,
+    gradient_accumulation_steps=4,
+    num_train_epochs=3,
+)
+
+<span class="comment"># Resume from checkpoint</span>
+trainer = Trainer(model=model, args=training_args, ...)
+
+<span class="comment"># Start fresh OR resume from last checkpoint</span>
+last_checkpoint = <span class="keyword">None</span>
+<span class="keyword">import</span> os
+<span class="keyword">if</span> os.path.isdir(training_args.output_dir):
+    checkpoints = [d <span class="keyword">for</span> d <span class="keyword">in</span> os.listdir(training_args.output_dir) 
+                   <span class="keyword">if</span> d.startswith(<span class="string">"checkpoint-"</span>)]
+    <span class="keyword">if</span> checkpoints:
+        last_checkpoint = os.path.join(
+            training_args.output_dir, 
+            sorted(checkpoints, key=<span class="keyword">lambda</span> x: int(x.split(<span class="string">"-"</span>)[1]))[-1]
+        )
+
+trainer.train(resume_from_checkpoint=last_checkpoint)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Manual Checkpoint Save/Load (PyTorch)</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">import</span> os
+<span class="keyword">from</span> pathlib <span class="keyword">import</span> Path
+
+<span class="keyword">def</span> <span class="function">save_checkpoint</span>(model, optimizer, scheduler, step, path):
+    <span class="string">"""Save complete training state for resume."""</span>
+    checkpoint = {
+        <span class="string">"model_state_dict"</span>: model.state_dict(),
+        <span class="string">"optimizer_state_dict"</span>: optimizer.state_dict(),
+        <span class="string">"scheduler_state_dict"</span>: scheduler.state_dict(),
+        <span class="string">"step"</span>: step,
+        <span class="string">"rng_state"</span>: torch.random.get_rng_state(),
+        <span class="string">"cuda_rng_state"</span>: torch.cuda.get_rng_state_all(),
+    }
+    
+    <span class="comment"># Atomic save: write to temp, then rename</span>
+    temp_path = f<span class="string">"{path}.tmp"</span>
+    torch.save(checkpoint, temp_path)
+    os.rename(temp_path, path)  <span class="comment"># Atomic on most filesystems</span>
+    print(f<span class="string">"Checkpoint saved: step {step} → {path}"</span>)
+
+<span class="keyword">def</span> <span class="function">load_checkpoint</span>(path, model, optimizer, scheduler):
+    <span class="string">"""Load training state and resume."""</span>
+    checkpoint = torch.load(path, map_location=<span class="string">"cuda"</span>, weights_only=<span class="keyword">True</span>)
+    
+    model.load_state_dict(checkpoint[<span class="string">"model_state_dict"</span>])
+    optimizer.load_state_dict(checkpoint[<span class="string">"optimizer_state_dict"</span>])
+    scheduler.load_state_dict(checkpoint[<span class="string">"scheduler_state_dict"</span>])
+    
+    <span class="comment"># Restore RNG states for reproducibility</span>
+    torch.random.set_rng_state(checkpoint[<span class="string">"rng_state"</span>])
+    torch.cuda.set_rng_state_all(checkpoint[<span class="string">"cuda_rng_state"</span>])
+    
+    step = checkpoint[<span class="string">"step"</span>]
+    print(f<span class="string">"Resumed from step {step}"</span>)
+    <span class="keyword">return</span> step
+
+<span class="keyword">def</span> <span class="function">validate_checkpoint</span>(path):
+    <span class="string">"""Check checkpoint integrity."""</span>
+    <span class="keyword">try</span>:
+        ckpt = torch.load(path, map_location=<span class="string">"cpu"</span>, weights_only=<span class="keyword">True</span>)
+        <span class="keyword">for</span> name, tensor <span class="keyword">in</span> ckpt[<span class="string">"model_state_dict"</span>].items():
+            <span class="keyword">if</span> torch.isnan(tensor).any() <span class="keyword">or</span> torch.isinf(tensor).any():
+                print(f<span class="string">"⚠️ Corrupted: NaN/Inf in {name}"</span>)
+                <span class="keyword">return False</span>
+        print(f<span class="string">"✅ Checkpoint valid: {path}"</span>)
+        <span class="keyword">return True</span>
+    <span class="keyword">except</span> Exception <span class="keyword">as</span> e:
+        print(f<span class="string">"❌ Checkpoint corrupted: {e}"</span>)
+        <span class="keyword">return False</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Spot Instance Preemption Handler</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> signal
+<span class="keyword">import</span> sys
+
+<span class="keyword">class</span> <span class="function">PreemptionHandler</span>:
+    <span class="string">"""Handle spot instance preemption gracefully."""</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, save_fn):
+        self.save_fn = save_fn
+        self.preempted = <span class="keyword">False</span>
+        
+        <span class="comment"># Register handlers for termination signals</span>
+        signal.signal(signal.SIGTERM, self._handle_preemption)
+        signal.signal(signal.SIGINT, self._handle_preemption)
+    
+    <span class="keyword">def</span> <span class="function">_handle_preemption</span>(self, signum, frame):
+        <span class="string">"""Called when instance is being terminated."""</span>
+        print(f<span class="string">"⚠️ Preemption signal received! Saving checkpoint..."</span>)
+        self.preempted = <span class="keyword">True</span>
+        self.save_fn()  <span class="comment"># Save immediately</span>
+        print(<span class="string">"✅ Emergency checkpoint saved. Exiting gracefully."</span>)
+        sys.exit(0)
+
+<span class="comment"># Usage in training loop:</span>
+<span class="comment"># handler = PreemptionHandler(save_fn=lambda: save_checkpoint(model, opt, sched, step, "emergency.pt"))</span>
+<span class="comment"># for step, batch in enumerate(dataloader):</span>
+<span class="comment">#     if handler.preempted:</span>
+<span class="comment">#         break</span>
+<span class="comment">#     ... training step ...</span></pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:10</span><br><span class="activity">The Cost of Not Checkpointing</span><p class="activity-desc">Show real scenarios: 3-day training crash without checkpoints = $15K lost. Calculate checkpoint storage cost vs lost compute cost. "Checkpoints cost pennies; lost training costs thousands." Motivate the topic.</p></div>
+<div class="timeline-item"><span class="time">0:10 – 0:20</span><br><span class="activity">Checkpoint Contents and Formats</span><p class="activity-desc">Break down what's inside a checkpoint. Show sizes of each component. Demo: load a checkpoint, inspect contents. Show safetensors vs .bin formats. Explain sharded format with index.json. Students understand the anatomy.</p></div>
+<div class="timeline-item"><span class="time">0:20 – 0:35</span><br><span class="activity">HuggingFace Checkpointing in Practice</span><p class="activity-desc">Configure TrainingArguments for optimal checkpointing. Train a model, show checkpoints appearing. Kill the process mid-training. Resume from checkpoint — verify training continues smoothly. Show metrics continuity.</p></div>
+<div class="timeline-item"><span class="time">0:35 – 0:45</span><br><span class="activity">FSDP and Distributed Checkpointing</span><p class="activity-desc">Demo FSDP sharded checkpoint saving. Show the per-rank files. Consolidate to single model. Discuss: when to use FULL_STATE_DICT vs SHARDED. Show that loading with wrong GPU count fails without consolidation.</p></div>
+<div class="timeline-item"><span class="time">0:45 – 0:55</span><br><span class="activity">Activation Checkpointing Demo</span><p class="activity-desc">Show memory usage with and without gradient_checkpointing=True. See the 40-50% memory savings. Measure speed impact (~30% slower per step, but can use 2× batch → net faster). This is not about saving files — it's about saving memory.</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Model Export and Week 3 Project Preview</span><p class="activity-desc">Convert a training checkpoint to inference format (safetensors, model-only). Push to HuggingFace Hub. Preview: tomorrow's Week 3 Project brings together GPU knowledge, mixed precision, distributed training, and checkpointing to train a small language model.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Not saving optimizer state</h4><p>Saving only model weights and thinking you can "resume" training. Without Adam's momentum (m) and variance (v) estimates, the optimizer effectively restarts cold. Training quality degrades significantly — often looks like a learning rate reset. Always save the full training state.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: save_total_limit=1</h4><p>Keeping only one checkpoint means if that checkpoint is corrupted (NaN weights from a loss spike), you have NO fallback. Always keep at least 2-3 checkpoints so you can roll back to a known-good state.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Saving during a loss spike</h4><p>If your training hits a loss spike (common with LLMs), the checkpoint saved during the spike may have degraded weights. Solution: validate checkpoints (check for NaN) and keep history. Some teams only save if eval_loss improved.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Not testing checkpoint resume before long runs</h4><p>Starting a 3-day training run without verifying that your checkpoint loading works. Run 100 steps, save, kill, resume, verify loss continuity BEFORE committing to a long run. This 2-minute test prevents days of wasted work.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Confusing activation checkpointing with model checkpointing</h4><p>"gradient_checkpointing=True" doesn't save files — it's a memory optimization that recomputes activations. "save_steps=500" saves model checkpoints to disk. These are completely different features with confusingly similar names.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>💾 Atomic Saves Prevent Corruption</h4><p>Always save to a temporary file, then rename. If the process crashes during save, the temp file is incomplete but the previous checkpoint remains intact. os.rename() is atomic on most filesystems.</p></div>
+<div class="tip-card"><h4>📊 Validate After Save</h4><p>After saving a checkpoint, quickly verify: file size is expected, no NaN in weights, file is loadable. A 2-second validation prevents hours of wasted training from a corrupted checkpoint.</p></div>
+<div class="tip-card"><h4>🔧 Use Gradient Checkpointing by Default</h4><p>gradient_checkpointing=True saves 40-60% activation memory at 25-30% speed cost. The memory savings let you increase batch size 1.5-2×, usually more than offsetting the speed cost. Enable it unless you have excess GPU memory.</p></div>
+<div class="tip-card"><h4>⚡ Keep Best + Recent</h4><p>Save the best checkpoint (by eval metric) separately from your rotating recent checkpoints. This way you always have the best model for deployment AND the recent ones for resuming if training quality degrades.</p></div>
+<div class="tip-card"><h4>☁️ Upload to Cloud Async</h4><p>Save to local NVMe (fast), then upload to S3/GCS in a background thread. Local saves are quick (seconds), cloud uploads are slow (minutes) but protect against machine failure. Don't block training for cloud uploads.</p></div>
+<div class="tip-card"><h4>🔮 Tomorrow: Week 3 Project</h4><p>Tomorrow brings together Days 17-20: you'll train a small language model using mixed precision on multiple GPUs with proper checkpointing. All the concepts from this week in one hands-on project.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-19/day-19-teaching.html" class="nav-prev">&larr; Day 19: Distributed Training</a>
+<a href="../day-21/day-21-teaching.html" class="nav-next">Day 21: Week 3 Project: Train a Small LM &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 20: Checkpointing and Recovery</p><p style="margin-top:.5rem;">Week 3 of 9 — Training Fundamentals</p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const h=document.documentElement,b=document.querySelector('.theme-toggle');if(h.getAttribute('data-theme')==='dark'){h.setAttribute('data-theme','light');b.innerHTML='☀️';localStorage.setItem('theme','light')}else{h.setAttribute('data-theme','dark');b.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const s=localStorage.getItem('theme');if(s==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.theme-toggle');if(b)b.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 41 - ONNX & TensorRT-LLM | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 41 of 60 — Week 6: Inference Optimization</div>
+<h1>ONNX & TensorRT-LLM</h1>
+<div class="subtitle">Model Export, Kernel Fusion, Graph Optimization & Maximum Performance</div>
+<div class="progress-bar"><div class="progress-fill" style="width:68%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>When you need absolute maximum performance from NVIDIA GPUs, TensorRT-LLM (TRT-LLM) delivers 20-40% better throughput than PyTorch-based solutions. ONNX provides framework-agnostic model interchange. Today: the compilation pipeline from PyTorch → ONNX → TensorRT, kernel fusion, graph optimization, and deploying with TRT-LLM + Triton Inference Server.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>ONNX: The Model Interchange Format</h3><span class="chevron">▼</span></div>
+<p class="summary">Framework-agnostic model representation for optimization</p>
+<div class="details">
+<p><strong>What is ONNX:</strong></p>
+<p>• Open Neural Network Exchange — universal model format</p>
+<p>• Represents computation graph as nodes + edges</p>
+<p>• Framework-agnostic: PyTorch, TensorFlow, JAX → ONNX → any runtime</p>
+<p><strong>Why export to ONNX:</strong></p>
+<p>• Optimization: ONNX Runtime applies graph optimizations</p>
+<p>• Portability: run on different hardware (CPU, GPU, NPU)</p>
+<p>• Compilation: TensorRT can ingest ONNX for GPU optimization</p>
+<p>• Deployment: ONNX Runtime is often faster than raw PyTorch</p>
+<p><strong>PyTorch → ONNX export:</strong></p>
+<p>• torch.onnx.export(model, dummy_input, "model.onnx")</p>
+<p>• Traces the computation graph with dummy input</p>
+<p>• Dynamic axes: specify which dimensions can vary (batch, seq_len)</p>
+<p><strong>Limitations for LLMs:</strong></p>
+<p>• KV cache management: complex to express in static graph</p>
+<p>• Dynamic shapes: LLMs have varying sequence lengths</p>
+<p>• Control flow: autoregressive loop not easily captured</p>
+<p>• This is why TensorRT-LLM exists (handles LLM specifics)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>TensorRT-LLM Overview</h3><span class="chevron">▼</span></div>
+<p class="summary">NVIDIA's purpose-built LLM inference acceleration library</p>
+<div class="details">
+<p><strong>What TRT-LLM provides:</strong></p>
+<p>• Purpose-built compiler for transformer/LLM architectures</p>
+<p>• Combines: TensorRT engine + LLM-specific optimizations</p>
+<p>• Result: fastest possible inference on NVIDIA GPUs</p>
+<p><strong>Key optimizations:</strong></p>
+<p>• Kernel fusion: combine multiple operations into single GPU kernel</p>
+<p>• FP8/INT8/INT4 quantization with hardware acceleration</p>
+<p>• Custom attention kernels (FlashAttention + fused softmax)</p>
+<p>• Optimized memory layout for GPU architecture</p>
+<p>• In-flight batching (continuous batching)</p>
+<p>• Paged KV cache management</p>
+<p><strong>The compilation process:</strong></p>
+<p>1. Define model in TRT-LLM Python API (or convert from HuggingFace)</p>
+<p>2. Build TensorRT engine (compile + optimize for specific GPU)</p>
+<p>3. Deploy engine with Triton Inference Server</p>
+<p><strong>Performance advantage:</strong></p>
+<p>• 20-40% faster than vLLM/TGI on same hardware</p>
+<p>• Especially significant on H100 (FP8 tensor cores)</p>
+<p>• Trade-off: more complex setup, less flexible</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Kernel Fusion</h3><span class="chevron">▼</span></div>
+<p class="summary">Combining multiple GPU operations for fewer memory accesses</p>
+<div class="details">
+<p><strong>The problem without fusion:</strong></p>
+<p>• Each operation: read from GPU memory → compute → write to GPU memory</p>
+<p>• Layer norm + bias + activation = 3 reads + 3 writes</p>
+<p>• Memory bandwidth is the bottleneck (not compute)</p>
+<p><strong>With kernel fusion:</strong></p>
+<p>• Combine operations into single kernel</p>
+<p>• Data stays in GPU registers/shared memory between operations</p>
+<p>• Layer norm + bias + activation = 1 read + 1 write</p>
+<p>• 3× less memory traffic for fused operations</p>
+<p><strong>Common fusions in TRT-LLM:</strong></p>
+<p>• QKV projection + bias → single GEMM</p>
+<p>• Attention softmax + mask → fused attention kernel</p>
+<p>• LayerNorm + linear → fused kernel</p>
+<p>• GeLU/SiLU activation + linear → fused kernel</p>
+<p>• MLP up-projection + activation + down-projection → fused MLP</p>
+<p><strong>Impact:</strong></p>
+<p>• 15-30% latency reduction from fusion alone</p>
+<p>• More significant for memory-bound operations (most of LLM decode)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Graph Optimization</h3><span class="chevron">▼</span></div>
+<p class="summary">Compiler-level transformations that improve execution</p>
+<div class="details">
+<p><strong>Constant folding:</strong></p>
+<p>• Pre-compute operations on constant tensors at compile time</p>
+<p>• Example: bias addition where bias never changes</p>
+<p>• Removes runtime computation entirely</p>
+<p><strong>Dead code elimination:</strong></p>
+<p>• Remove nodes whose outputs aren't used</p>
+<p>• PyTorch models often have unused branches (training-only code)</p>
+<p><strong>Operator replacement:</strong></p>
+<p>• Replace generic operations with hardware-specific implementations</p>
+<p>• Example: replace torch.matmul with cuBLAS GEMM</p>
+<p>• Choose optimal algorithm for specific matrix dimensions</p>
+<p><strong>Memory planning:</strong></p>
+<p>• Optimize tensor allocation to minimize peak memory</p>
+<p>• Reuse memory buffers when tensors don't overlap in lifetime</p>
+<p>• Can reduce memory footprint by 20-40%</p>
+<p><strong>Precision selection:</strong></p>
+<p>• Per-layer precision: some layers FP16, others INT8</p>
+<p>• Sensitive layers (attention) keep higher precision</p>
+<p>• Less sensitive layers (FFN) can use lower precision</p>
+<p>• Automated by calibration process</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Triton Inference Server</h3><span class="chevron">▼</span></div>
+<p class="summary">NVIDIA's production serving framework for TRT-LLM engines</p>
+<div class="details">
+<p><strong>What Triton provides:</strong></p>
+<p>• HTTP/gRPC inference endpoints</p>
+<p>• Model management (load/unload, versioning)</p>
+<p>• Dynamic batching and scheduling</p>
+<p>• Multi-model serving on same GPU</p>
+<p>• Metrics and health endpoints</p>
+<p><strong>TRT-LLM + Triton integration:</strong></p>
+<p>• TRT-LLM provides the "backend" for Triton</p>
+<p>• Triton handles: HTTP, batching, concurrency, monitoring</p>
+<p>• TRT-LLM handles: model execution, KV cache, token generation</p>
+<p><strong>Deployment structure:</strong></p>
+<p>• model_repository/</p>
+<p>  ├── my_llm/</p>
+<p>  │   ├── config.pbtxt (model config)</p>
+<p>  │   └── 1/ (version directory)</p>
+<p>  │       └── (TRT engine files)</p>
+<p><strong>Advantages over vLLM/TGI:</strong></p>
+<p>• Multi-model: serve embedding model + LLM + reranker on same GPUs</p>
+<p>• Ensemble models: chain models together (preprocessing → LLM → postprocessing)</p>
+<p>• Enterprise support from NVIDIA</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>When to Use TRT-LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Cost-benefit analysis of the compilation approach</p>
+<div class="details">
+<p><strong>Use TRT-LLM when:</strong></p>
+<p>• Maximum absolute performance is critical (every millisecond matters)</p>
+<p>• Running at scale where 20% improvement saves significant cost</p>
+<p>• NVIDIA GPUs only (no AMD, no CPU fallback needed)</p>
+<p>• Model is stable (not changing frequently)</p>
+<p>• Team has engineering capacity for more complex setup</p>
+<p>• Using H100 and want FP8 tensor core acceleration</p>
+<p><strong>Don't use TRT-LLM when:</strong></p>
+<p>• Rapid iteration (engine must be rebuilt for any model change)</p>
+<p>• Wide model variety (each model needs separate compilation)</p>
+<p>• Small scale (complexity not justified for 1-2 GPUs)</p>
+<p>• Need multi-LoRA (vLLM better here)</p>
+<p>• Need to run on non-NVIDIA hardware</p>
+<p><strong>Typical adopters:</strong></p>
+<p>• Large tech companies with dedicated ML infra teams</p>
+<p>• Companies spending $100K+/month on inference GPUs</p>
+<p>• Applications where latency SLA is extremely tight</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Compilation Pipeline</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>HuggingFace → TRT-LLM Conversion</h3><span class="chevron">▼</span></div>
+<p class="summary">Step-by-step process to convert models</p>
+<div class="details">
+<p><strong>Step 1: Convert checkpoint</strong></p>
+<p>• python convert_checkpoint.py --model_dir ./llama-3-8b --output_dir ./trt_ckpt</p>
+<p>• Converts HuggingFace weights to TRT-LLM format</p>
+<p>• Can apply quantization during conversion (INT8, FP8, INT4)</p>
+<p><strong>Step 2: Build TensorRT engine</strong></p>
+<p>• trtllm-build --checkpoint_dir ./trt_ckpt --output_dir ./trt_engine</p>
+<p>• Compiles model + optimizations for specific GPU</p>
+<p>• Takes 5-30 minutes (depending on model size)</p>
+<p>• Engine is GPU-specific (A100 engine won't run on H100)</p>
+<p><strong>Step 3: Deploy with Triton</strong></p>
+<p>• Copy engine to model_repository</p>
+<p>• Configure config.pbtxt (max batch, max seq len)</p>
+<p>• Launch Triton server</p>
+<p><strong>Important: engine is GPU-specific</strong></p>
+<p>• Must rebuild for different GPU models</p>
+<p>• Must rebuild for different max_batch_size or max_seq_len</p>
+<p>• This is why it's less flexible than PyTorch-based solutions</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>FP8 on H100</h3><span class="chevron">▼</span></div>
+<p class="summary">H100's native FP8 support for 2× throughput</p>
+<div class="details">
+<p><strong>What FP8 means:</strong></p>
+<p>• 8-bit floating point (E4M3 or E5M2 format)</p>
+<p>• H100 tensor cores natively compute in FP8</p>
+<p>• Double the throughput of FP16 (1979 vs 989 TFLOPS)</p>
+<p><strong>TRT-LLM FP8 quantization:</strong></p>
+<p>• Weights quantized to FP8 at conversion time</p>
+<p>• Activations scaled dynamically per-tensor</p>
+<p>• KV cache can also be FP8</p>
+<p>• Quality loss: < 1% on most benchmarks</p>
+<p><strong>Calibration process:</strong></p>
+<p>• Run model on calibration dataset</p>
+<p>• Determine optimal scaling factors per tensor</p>
+<p>• Store scales alongside quantized weights</p>
+<p>• One-time cost (few hours)</p>
+<p><strong>Impact:</strong></p>
+<p>• 1.5-2× throughput improvement over FP16</p>
+<p>• 2× less memory for model weights</p>
+<p>• Combined: serve 3-4× more requests per H100</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>ONNX Runtime for Inference</h3><span class="chevron">▼</span></div>
+<p class="summary">Lighter-weight optimization without full TensorRT compilation</p>
+<div class="details">
+<p><strong>ONNX Runtime (ORT) optimizations:</strong></p>
+<p>• Graph optimization (fusion, constant folding)</p>
+<p>• Execution provider selection (CUDA, TensorRT, CPU)</p>
+<p>• Memory optimization</p>
+<p>• Less aggressive than TensorRT but easier to use</p>
+<p><strong>For LLMs specifically:</strong></p>
+<p>• ONNX Runtime GenAI: specialized for generative models</p>
+<p>• Handles KV cache management in ONNX graph</p>
+<p>• Supports quantization (INT4, INT8)</p>
+<p>• Good middle ground between PyTorch and TRT-LLM</p>
+<p><strong>Performance comparison:</strong></p>
+<p>• PyTorch: baseline (1×)</p>
+<p>• ONNX Runtime: 1.2-1.5× faster</p>
+<p>• TensorRT-LLM: 1.5-2× faster</p>
+<p>• Trade-off: complexity increases with performance</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Quantization in TRT-LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Hardware-accelerated quantization for maximum speed</p>
+<div class="details">
+<p><strong>Supported quantization modes:</strong></p>
+<p>• FP8 (H100 only): best quality-speed tradeoff</p>
+<p>• INT8 SmoothQuant: weight + activation quantization</p>
+<p>• INT4 AWQ: weight-only, good quality</p>
+<p>• INT4 GPTQ: weight-only, calibration-based</p>
+<p>• W4A16: 4-bit weights, 16-bit activations</p>
+<p><strong>Why TRT-LLM quantization is faster than generic:</strong></p>
+<p>• Custom CUDA kernels for dequantize-multiply fusion</p>
+<p>• Tensor core utilization at INT8/FP8 precision</p>
+<p>• Quantized KV cache support</p>
+<p>• Per-channel, per-group, per-tensor scale selection</p>
+<p><strong>Best practices:</strong></p>
+<p>• H100: always use FP8 (best quality/speed)</p>
+<p>• A100: INT8 SmoothQuant or INT4 AWQ</p>
+<p>• Evaluate quality on YOUR task (not just generic benchmarks)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Multi-GPU with TRT-LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Tensor and pipeline parallelism in compiled engines</p>
+<div class="details">
+<p><strong>Tensor parallelism:</strong></p>
+<p>• Specified at engine build time: --tp_size 2</p>
+<p>• Cannot be changed after compilation</p>
+<p>• Must rebuild engine for different GPU count</p>
+<p><strong>Pipeline parallelism:</strong></p>
+<p>• --pp_size 2: split layers across GPUs</p>
+<p>• Lower bandwidth requirement than TP</p>
+<p>• Good for cross-node deployment</p>
+<p><strong>Combined (TP + PP):</strong></p>
+<p>• 405B model: TP=4 × PP=2 = 8 GPUs</p>
+<p>• TP within node (fast NVLink), PP across nodes (slower network)</p>
+<p><strong>Key difference from vLLM:</strong></p>
+<p>• vLLM: set TP at runtime, flexible</p>
+<p>• TRT-LLM: set TP at build time, inflexible but more optimized</p>
+<p>• Must have separate engines for TP=1, TP=2, TP=4 deployments</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Benchmarking TRT-LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Performance numbers and comparison methodology</p>
+<div class="details">
+<p><strong>Typical numbers (Llama 3 8B, A100 80GB):</strong></p>
+<p>• PyTorch (naive): ~800 tokens/sec</p>
+<p>• vLLM: ~2500 tokens/sec</p>
+<p>• TRT-LLM FP16: ~3200 tokens/sec</p>
+<p>• TRT-LLM INT8: ~4500 tokens/sec</p>
+<p><strong>Llama 3 70B on H100:</strong></p>
+<p>• vLLM FP16 (TP=2): ~1200 tokens/sec</p>
+<p>• TRT-LLM FP8 (TP=2): ~2000 tokens/sec</p>
+<p>• 65% improvement from TRT-LLM + FP8</p>
+<p><strong>Benchmark methodology:</strong></p>
+<p>• Use same input/output distribution</p>
+<p>• Same hardware, same batch size</p>
+<p>• Measure at saturation (max throughput)</p>
+<p>• Report both throughput AND latency (not just one)</p>
+<p><strong>When the gap matters:</strong></p>
+<p>• 100 GPUs × 30% improvement = 30 fewer GPUs needed</p>
+<p>• At $2/hr per GPU: saves $1.5M/year</p>
+<p>• This is why large companies invest in TRT-LLM</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Optimization</h2>
+<div class="analogy-box">
+<h4>🏎️ The Race Car Analogy</h4>
+<p><strong>PyTorch = a production sedan.</strong> Comfortable, flexible, gets you where you need to go. Easy to maintain and modify.</p>
+<p><strong>vLLM/TGI = a sports car.</strong> Significantly faster, some trade-offs in flexibility. Great balance of performance and usability.</p>
+<p><strong>TensorRT-LLM = a Formula 1 car.</strong> Absolute maximum speed, but requires a pit crew (ML engineers), custom parts for each track (GPU-specific compilation), and expensive to maintain. Only justified when winning the race (latency/cost) is everything.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🔧 The Compiler Analogy</h4>
+<p><strong>ONNX export is like translating a book to a universal language.</strong> Anyone can read it (any runtime), but it's not optimized for any specific reader.</p>
+<p><strong>TensorRT compilation is like typesetting that book for a specific printing press.</strong> The press (GPU) can print it at maximum speed because every detail is optimized for that exact machine. But if you get a new press, you need to re-typeset everything.</p>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 Decision Framework</h4>
+<ul>
+<li>Prototyping/small scale (1-4 GPUs): vLLM or TGI</li>
+<li>Medium scale, need flexibility: vLLM with quantization</li>
+<li>Large scale, NVIDIA only, performance critical: TRT-LLM</li>
+<li>Multi-framework requirement: ONNX Runtime</li>
+<li>Maximum performance + flexibility: vLLM now, TRT-LLM later</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">TRT-LLM Build Pipeline</h3>
+<div class="code-block">
+<pre><span class="comment"># === Step 1: Convert HuggingFace model to TRT-LLM checkpoint ===</span>
+<span class="comment"># python convert_checkpoint.py \</span>
+<span class="comment">#   --model_dir meta-llama/Llama-3-8B-Instruct \</span>
+<span class="comment">#   --output_dir ./trt_ckpt/llama3-8b \</span>
+<span class="comment">#   --dtype float16 \</span>
+<span class="comment">#   --tp_size 1</span>
+
+<span class="comment"># === Step 2: Build TensorRT engine ===</span>
+<span class="comment"># trtllm-build \</span>
+<span class="comment">#   --checkpoint_dir ./trt_ckpt/llama3-8b \</span>
+<span class="comment">#   --output_dir ./trt_engine/llama3-8b \</span>
+<span class="comment">#   --max_batch_size 32 \</span>
+<span class="comment">#   --max_input_len 2048 \</span>
+<span class="comment">#   --max_output_len 1024 \</span>
+<span class="comment">#   --gemm_plugin float16 \</span>
+<span class="comment">#   --gpt_attention_plugin float16 \</span>
+<span class="comment">#   --paged_kv_cache enable</span>
+
+<span class="comment"># === Step 3: Run inference with Python API ===</span>
+<span class="keyword">import</span> tensorrt_llm
+<span class="keyword">from</span> tensorrt_llm.runtime <span class="keyword">import</span> ModelRunner
+
+<span class="comment"># Load compiled engine</span>
+runner = ModelRunner.from_dir(
+    engine_dir=<span class="string">"./trt_engine/llama3-8b"</span>,
+    rank=0,  <span class="comment"># GPU rank for tensor parallelism</span>
+)
+
+<span class="comment"># Prepare inputs</span>
+prompts = [
+    <span class="string">"What is machine learning?"</span>,
+    <span class="string">"Explain quantum computing."</span>,
+    <span class="string">"Write a haiku about GPUs."</span>,
+]
+
+<span class="comment"># Generate</span>
+outputs = runner.generate(
+    prompts,
+    max_new_tokens=200,
+    temperature=0.7,
+    top_p=0.9,
+)
+
+<span class="keyword">for</span> prompt, output <span class="keyword">in</span> zip(prompts, outputs):
+    print(f<span class="string">"Prompt: {prompt}"</span>)
+    print(f<span class="string">"Output: {output}"</span>)
+    print()
+
+<span class="comment"># === ONNX Export (for reference) ===</span>
+<span class="keyword">import</span> torch
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM
+
+model = AutoModelForCausalLM.from_pretrained(<span class="string">"meta-llama/Llama-3-8B"</span>)
+dummy_input = torch.randint(0, 32000, (1, 128))
+
+torch.onnx.export(
+    model,
+    dummy_input,
+    <span class="string">"llama3-8b.onnx"</span>,
+    input_names=[<span class="string">"input_ids"</span>],
+    output_names=[<span class="string">"logits"</span>],
+    dynamic_axes={<span class="string">"input_ids"</span>: {0: <span class="string">"batch"</span>, 1: <span class="string">"seq_len"</span>}},
+    opset_version=17,
+)</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">ONNX Fundamentals</span><p class="activity-desc">Export a small model to ONNX. Visualize the graph with Netron. Show: computation graph nodes, edges, data types. "ONNX is the assembly language of ML models — it's what optimizers work with."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">TensorRT-LLM Pipeline</span><p class="activity-desc">Walk through convert → build → deploy. Show compilation output: kernel selection, fusion decisions. "This is where the 30% speedup comes from — the compiler makes hundreds of optimization decisions."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Kernel Fusion Visualization</span><p class="activity-desc">Compare unfused vs fused execution: nsight profiler showing memory access patterns. Count operations: 12 kernels fused to 4. "Fewer kernel launches = less memory traffic = faster."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Performance Comparison</span><p class="activity-desc">Benchmark same model: PyTorch → vLLM → TRT-LLM. Show the progression. Discuss: when is the extra complexity worth 20-40% improvement? "If you're spending $50K/month on GPUs, 30% savings = $15K/month."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Decision Framework</span><p class="activity-desc">Decision tree: scale, flexibility needs, team capacity → which inference stack. "Tomorrow: putting it all together — building a production inference server project."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Building TRT engine without specifying max dimensions</h4><p>TRT engines are compiled for specific max_batch_size and max_seq_len. If you build with max_batch=8 but get 16 concurrent requests, it fails. Always build with your PRODUCTION maximum, not test values.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Using TRT-LLM for rapidly changing models</h4><p>Every model change requires full rebuild (10-30 minutes). If you're iterating on fine-tuning daily, TRT-LLM rebuild becomes a bottleneck. Use vLLM during iteration, compile to TRT-LLM only for stable production models.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Ignoring GPU-specific compilation</h4><p>A TRT engine compiled for A100 won't run on H100 (different compute capabilities). You need separate engines per GPU type. Plan for this in your CI/CD pipeline if you have mixed hardware.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Skipping calibration for INT8/FP8</h4><p>Quantization without proper calibration data can silently degrade quality. Always calibrate on representative data from your actual use case. Generic calibration datasets may not capture your distribution.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not benchmarking end-to-end</h4><p>TRT-LLM kernel benchmarks show impressive numbers, but end-to-end with networking, batching, and your actual workload may show smaller gains. Always benchmark the complete serving pipeline, not isolated components.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start with vLLM, Graduate to TRT-LLM</h4><p>Use vLLM for development and initial deployment. Once your model is stable and you need maximum performance, compile to TRT-LLM. This gives you the best of both worlds: iteration speed + production performance.</p></div>
+<div class="tip-card"><h4>⚡ Always Enable Plugins</h4><p>TRT-LLM plugins (--gemm_plugin, --gpt_attention_plugin) are critical. They provide fused kernels that are significantly faster than generic TensorRT operations. Don't skip them.</p></div>
+<div class="tip-card"><h4>📊 Build Multiple Engine Variants</h4><p>Build engines for different scenarios: small batch (low latency), large batch (high throughput). Deploy the appropriate engine based on time of day or traffic patterns. More work but optimal resource usage.</p></div>
+<div class="tip-card"><h4>🔄 Automate the Build Pipeline</h4><p>TRT-LLM builds should be in CI/CD. When a model passes evaluation, automatically build TRT engines for your GPU types. Publish to model registry. Deploy with confidence.</p></div>
+<div class="tip-card"><h4>🛡️ Always Validate Quality Post-Compilation</h4><p>Run your evaluation suite on the compiled engine. Quantization + compilation can introduce subtle quality regressions. Catch them before production deployment.</p></div>
+<div class="tip-card"><h4>🚀 Use FP8 on H100 Always</h4><p>If you have H100, FP8 in TRT-LLM is nearly free performance. The quality loss is negligible (< 0.5% on most tasks) but the throughput gain is 50-80%. There's almost no reason to run FP16 on H100.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-40/day-40-teaching.html" class="nav-prev">&larr; Day 40: TGI (Text Generation Inference)</a>
+<a href="../day-42/day-42-teaching.html" class="nav-next">Day 42: Week 6 Project: Inference Server &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 41: ONNX & TensorRT-LLM</p><p style="margin-top:.5rem;">Week 6 of 9 | <a href="../day-42/day-42-teaching.html">Next: Week 6 Project — Inference Server →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 49 - Week 7 Project: Complete LLM Backend | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 49 of 60 — Week 7: Backend Development</div>
+<h1>Week 7 Project: Complete LLM Backend</h1>
+<div class="subtitle">Full-Stack LLM Service — API, RAG, Auth, Streaming, Caching</div>
+<div class="progress-bar"><div class="progress-fill" style="width:82%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Project Overview</h2>
+<div class="key-box">
+<h3>🎯 This Week's Capstone</h3>
+<p>Build a production-ready LLM backend service that combines everything from this week: OpenAI-compatible API, streaming responses, conversation memory, authentication with rate limiting, RAG integration, and response caching. This is the kind of system that powers real AI products — ChatGPT-like services, AI customer support, enterprise knowledge assistants.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>System Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">The complete system design</p>
+<div class="details">
+<p><strong>Components:</strong></p>
+<p>• API Gateway (FastAPI): routing, auth, rate limiting</p>
+<p>• Inference Backend (vLLM): model serving</p>
+<p>• Vector Store (Qdrant/pgvector): RAG knowledge base</p>
+<p>• Redis: cache, sessions, rate limits, queues</p>
+<p>• PostgreSQL: user accounts, API keys, usage logs</p>
+<p><strong>Request flow:</strong></p>
+<p>1. Client → API Gateway (auth check)</p>
+<p>2. Rate limit check (Redis)</p>
+<p>3. Cache check (exact + semantic)</p>
+<p>4. If RAG enabled: retrieve context (vector store)</p>
+<p>5. Build prompt (session history + context + message)</p>
+<p>6. Forward to inference (vLLM)</p>
+<p>7. Stream response to client</p>
+<p>8. Log usage, update session, cache response</p>
+<p><strong>Non-functional requirements:</strong></p>
+<p>• Latency: TTFT < 500ms for chat</p>
+<p>• Throughput: 100 concurrent users</p>
+<p>• Availability: graceful degradation when GPU overloaded</p>
+<p>• Security: no unauthorized access, no data leaks</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>API Endpoints</h3><span class="chevron">▼</span></div>
+<p class="summary">Complete endpoint specification</p>
+<div class="details">
+<p><strong>Chat (OpenAI-compatible):</strong></p>
+<p>• POST /v1/chat/completions — chat generation</p>
+<p>• GET /v1/models — list available models</p>
+<p><strong>Sessions:</strong></p>
+<p>• POST /v1/sessions — create new conversation</p>
+<p>• GET /v1/sessions/{id}/messages — get history</p>
+<p>• DELETE /v1/sessions/{id} — delete session</p>
+<p><strong>Knowledge Base (RAG):</strong></p>
+<p>• POST /v1/documents — upload document for RAG</p>
+<p>• GET /v1/documents — list indexed documents</p>
+<p>• DELETE /v1/documents/{id} — remove document</p>
+<p><strong>Admin:</strong></p>
+<p>• POST /v1/api-keys — create API key</p>
+<p>• GET /v1/usage — get usage statistics</p>
+<p>• DELETE /v1/api-keys/{id} — revoke key</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Database Schema</h3><span class="chevron">▼</span></div>
+<p class="summary">PostgreSQL tables for the complete system</p>
+<div class="details">
+<p><strong>users:</strong></p>
+<p>• id, email, org_id, tier, created_at</p>
+<p><strong>api_keys:</strong></p>
+<p>• id, user_id, key_hash, name, permissions, created_at, expires_at, revoked_at</p>
+<p><strong>sessions:</strong></p>
+<p>• id, user_id, title, created_at, updated_at, metadata</p>
+<p><strong>messages:</strong></p>
+<p>• id, session_id, role, content, token_count, created_at</p>
+<p><strong>usage_logs:</strong></p>
+<p>• id, api_key_id, model, prompt_tokens, completion_tokens, latency_ms, timestamp</p>
+<p><strong>documents:</strong></p>
+<p>• id, user_id, filename, status, chunk_count, created_at</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>RAG Integration</h3><span class="chevron">▼</span></div>
+<p class="summary">Knowledge base for grounded responses</p>
+<div class="details">
+<p><strong>Document upload flow:</strong></p>
+<p>1. User uploads document via API</p>
+<p>2. Background job: extract text, chunk, embed</p>
+<p>3. Store vectors in Qdrant with user_id filter</p>
+<p>4. Document marked as "indexed"</p>
+<p><strong>Query-time RAG:</strong></p>
+<p>• If session has knowledge_base enabled:</p>
+<p>• Embed user's message</p>
+<p>• Search user's documents (filtered by user_id)</p>
+<p>• Inject top-3 results into system prompt</p>
+<p>• Model answers based on retrieved context</p>
+<p><strong>Multi-tenant isolation:</strong></p>
+<p>• Filter by user_id on every vector search</p>
+<p>• User A never sees User B's documents</p>
+<p>• Enforced at query level, not just application level</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Caching Strategy</h3><span class="chevron">▼</span></div>
+<p class="summary">Multi-layer caching for performance</p>
+<div class="details">
+<p><strong>Layer 1: Exact match cache</strong></p>
+<p>• Key: hash(model + messages + params)</p>
+<p>• TTL: 1 hour for chat, 24 hours for deterministic tasks</p>
+<p>• Storage: Redis</p>
+<p><strong>Layer 2: Embedding cache</strong></p>
+<p>• Key: hash(text + embedding_model)</p>
+<p>• Value: embedding vector</p>
+<p>• TTL: 7 days (embeddings are deterministic)</p>
+<p><strong>Layer 3: Session cache</strong></p>
+<p>• Active sessions in Redis (fast access)</p>
+<p>• Idle sessions archived to PostgreSQL</p>
+<p>• TTL: 24 hours in Redis</p>
+<p><strong>Cache invalidation triggers:</strong></p>
+<p>• Model change → clear all response cache</p>
+<p>• Document update → clear RAG-related cache</p>
+<p>• System prompt change → clear affected sessions</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Monitoring & Health</h3><span class="chevron">▼</span></div>
+<p class="summary">Observability for the complete system</p>
+<div class="details">
+<p><strong>Health check endpoint:</strong></p>
+<p>• GET /health — checks all dependencies</p>
+<p>• Redis: ping</p>
+<p>• PostgreSQL: simple query</p>
+<p>• vLLM: model loaded check</p>
+<p>• Qdrant: collection exists check</p>
+<p><strong>Metrics to expose (Prometheus):</strong></p>
+<p>• request_duration_seconds: histogram by endpoint</p>
+<p>• tokens_processed_total: counter by model</p>
+<p>• cache_hit_rate: gauge by cache layer</p>
+<p>• active_sessions: gauge</p>
+<p>• queue_depth: gauge (if using queues)</p>
+<p>• rate_limit_hits_total: counter</p>
+<p><strong>Logging:</strong></p>
+<p>• Structured JSON logs</p>
+<p>• request_id correlation across services</p>
+<p>• Log: latency, model, tokens, status (never content)</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Implementation Details</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Project Structure</h3><span class="chevron">▼</span></div>
+<p class="summary">Clean code organization</p>
+<div class="details">
+<p><strong>Directory layout:</strong></p>
+<p>• app/main.py — FastAPI app, router registration</p>
+<p>• app/routers/ — chat.py, sessions.py, documents.py, admin.py</p>
+<p>• app/services/ — llm.py, rag.py, cache.py, auth.py</p>
+<p>• app/models/ — schemas.py (Pydantic), database.py (SQLAlchemy)</p>
+<p>• app/middleware/ — rate_limit.py, logging.py</p>
+<p>• app/config.py — settings from environment variables</p>
+<p>• tests/ — unit and integration tests</p>
+<p>• docker-compose.yml — full stack definition</p>
+<p><strong>Separation of concerns:</strong></p>
+<p>• Routers: HTTP handling only (parse request, return response)</p>
+<p>• Services: business logic (auth checks, RAG pipeline, caching)</p>
+<p>• Models: data structures and validation</p>
+<p>• Middleware: cross-cutting concerns (rate limiting, logging)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Docker Compose Stack</h3><span class="chevron">▼</span></div>
+<p class="summary">Running the full system locally</p>
+<div class="details">
+<p><strong>Services:</strong></p>
+<p>• api: FastAPI application (port 8000)</p>
+<p>• vllm: LLM inference server (port 8001, GPU)</p>
+<p>• redis: cache + rate limiting + sessions (port 6379)</p>
+<p>• postgres: persistent storage (port 5432)</p>
+<p>• qdrant: vector store (port 6333)</p>
+<p><strong>Development workflow:</strong></p>
+<p>• docker-compose up -d (start all services)</p>
+<p>• API hot-reload: mount code as volume</p>
+<p>• GPU: pass through with runtime: nvidia</p>
+<p>• Test: curl against localhost:8000</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Error Handling Strategy</h3><span class="chevron">▼</span></div>
+<p class="summary">Graceful failures across the system</p>
+<div class="details">
+<p><strong>Failure modes and responses:</strong></p>
+<p>• vLLM down → 503 "Model temporarily unavailable"</p>
+<p>• Redis down → bypass cache, serve without rate limiting (degrade gracefully)</p>
+<p>• Qdrant down → skip RAG, answer without context + warning</p>
+<p>• Postgres down → 503 for auth, cached sessions still work</p>
+<p><strong>Circuit breaker pattern:</strong></p>
+<p>• If vLLM fails 5 times in 30 seconds → open circuit</p>
+<p>• While open: return 503 immediately (don't pile up timeouts)</p>
+<p>• After 30 seconds: try one request (half-open)</p>
+<p>• If success: close circuit, resume normal operation</p>
+<p><strong>Retry strategy:</strong></p>
+<p>• vLLM timeout: retry once (transient GPU issue)</p>
+<p>• Redis timeout: skip (don't delay user for cache)</p>
+<p>• Never retry on 4xx (client error, won't fix itself)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Testing Strategy</h3><span class="chevron">▼</span></div>
+<p class="summary">How to test an LLM-powered backend</p>
+<div class="details">
+<p><strong>Unit tests:</strong></p>
+<p>• Auth: valid key accepted, invalid rejected, expired rejected</p>
+<p>• Rate limiting: within limit passes, exceeds limit → 429</p>
+<p>• Token counting: accurate for various inputs</p>
+<p>• Cache: hit returns cached, miss forwards to LLM</p>
+<p><strong>Integration tests:</strong></p>
+<p>• Full request flow: auth → rate limit → generate → cache</p>
+<p>• Streaming: verify SSE format, token-by-token delivery</p>
+<p>• RAG: upload doc → query → grounded answer</p>
+<p>• Session: create → chat → retrieve history</p>
+<p><strong>Mock the LLM:</strong></p>
+<p>• Don't call real LLM in tests (expensive, slow, non-deterministic)</p>
+<p>• Mock vLLM responses with fixed outputs</p>
+<p>• Test the infrastructure, not the model quality</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Security Checklist</h3><span class="chevron">▼</span></div>
+<p class="summary">Security hardening for production</p>
+<div class="details">
+<p><strong>Authentication:</strong></p>
+<p>• ✅ API keys hashed in database (SHA-256)</p>
+<p>• ✅ Keys shown only once at creation</p>
+<p>• ✅ Key rotation with grace period</p>
+<p>• ✅ Failed auth attempts rate-limited by IP</p>
+<p><strong>Data protection:</strong></p>
+<p>• ✅ No message content in logs</p>
+<p>• ✅ Conversations encrypted at rest (optional)</p>
+<p>• ✅ Multi-tenant data isolation (RAG filtering)</p>
+<p>• ✅ CORS configured (allowed origins only)</p>
+<p><strong>Input validation:</strong></p>
+<p>• ✅ Request size limits (max body size)</p>
+<p>• ✅ Message array length capped</p>
+<p>• ✅ Parameter ranges validated (temperature, max_tokens)</p>
+<p>• ✅ Content type enforcement (application/json only)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Deployment Configuration</h3><span class="chevron">▼</span></div>
+<p class="summary">Environment-based configuration</p>
+<div class="details">
+<p><strong>Environment variables:</strong></p>
+<p>• LLM_BACKEND_URL: vLLM endpoint</p>
+<p>• REDIS_URL: Redis connection string</p>
+<p>• DATABASE_URL: PostgreSQL connection string</p>
+<p>• QDRANT_URL: Vector store endpoint</p>
+<p>• DEFAULT_MODEL: default model name</p>
+<p>• MAX_CONTEXT_TOKENS: per-model context limits</p>
+<p>• RATE_LIMIT_RPM: default RPM limit</p>
+<p>• RATE_LIMIT_TPM: default TPM limit</p>
+<p>• CACHE_TTL: default cache duration</p>
+<p><strong>Config management:</strong></p>
+<p>• Development: .env file (never committed to git)</p>
+<p>• Production: Kubernetes secrets / cloud provider secret manager</p>
+<p>• Validation: Pydantic Settings class validates on startup</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Context</h2>
+<div class="analogy-box">
+<h4>🏗️ The Skyscraper Analogy</h4>
+<p><strong>This project is like building a modern office building.</strong> The foundation (PostgreSQL) holds everything up. The elevators (API gateway) move requests efficiently. The electrical system (Redis) powers everything in real-time. The library (vector store) holds institutional knowledge. The offices (vLLM) are where the actual work happens. And security (auth) ensures only badged employees get in.</p>
+<p>You don't build all of this from scratch in production — you use proven components. But understanding how they connect is what makes you the architect, not just a tenant.</p>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 Project Evaluation Criteria</h4>
+<ul>
+<li>OpenAI-compatible API: can swap in any OpenAI client SDK</li>
+<li>Streaming works: tokens appear one by one, not buffered</li>
+<li>Auth enforced: invalid key → 401, revoked key → 401</li>
+<li>Rate limiting: TPM + RPM limits work correctly</li>
+<li>RAG functional: upload doc → ask about it → grounded answer</li>
+<li>Sessions persist: can continue conversation after restart</li>
+<li>Cache working: repeated request → instant response</li>
+<li>Errors graceful: backend down → 503 not 500 stack trace</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">Docker Compose Stack</h3>
+<div class="code-block">
+<pre><span class="comment"># docker-compose.yml</span>
+<span class="keyword">version</span>: <span class="string">"3.8"</span>
+
+<span class="keyword">services</span>:
+  <span class="function">api</span>:
+    build: .
+    ports:
+      - <span class="string">"8000:8000"</span>
+    environment:
+      - LLM_BACKEND_URL=http://vllm:8000
+      - REDIS_URL=redis://redis:6379
+      - DATABASE_URL=postgresql://user:pass@postgres:5432/llm_app
+      - QDRANT_URL=http://qdrant:6333
+    depends_on:
+      - redis
+      - postgres
+      - qdrant
+
+  <span class="function">vllm</span>:
+    image: vllm/vllm-openai:latest
+    command: --model meta-llama/Llama-3-8B-Instruct --port 8000
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - capabilities: [gpu]
+
+  <span class="function">redis</span>:
+    image: redis:7-alpine
+    ports:
+      - <span class="string">"6379:6379"</span>
+    command: redis-server --maxmemory 512mb --maxmemory-policy allkeys-lru
+
+  <span class="function">postgres</span>:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: llm_app
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: pass
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  <span class="function">qdrant</span>:
+    image: qdrant/qdrant:latest
+    ports:
+      - <span class="string">"6333:6333"</span>
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+<span class="keyword">volumes</span>:
+  pgdata:
+  qdrant_data:</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Project Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">Phase 1</span><br><span class="activity">Core API + Auth (Day 43-44 review)</span><p class="activity-desc">Set up FastAPI, implement OpenAI-compatible endpoints, add API key auth, streaming responses. Test: create key, make chat request, verify streaming works.</p></div>
+<div class="timeline-item"><span class="time">Phase 2</span><br><span class="activity">Sessions + Memory (Day 45 review)</span><p class="activity-desc">Add session management, conversation persistence in Redis + Postgres. Implement sliding window with token counting. Test: multi-turn conversation works.</p></div>
+<div class="timeline-item"><span class="time">Phase 3</span><br><span class="activity">Rate Limiting + Usage (Day 46 review)</span><p class="activity-desc">Implement TPM + RPM rate limiting. Add usage tracking and billing data. Test: exceed limit → 429, check usage dashboard.</p></div>
+<div class="timeline-item"><span class="time">Phase 4</span><br><span class="activity">RAG Integration (Day 47 review)</span><p class="activity-desc">Set up Qdrant, document upload endpoint, chunking pipeline, retrieval at query time. Test: upload PDF → ask question → grounded answer.</p></div>
+<div class="timeline-item"><span class="time">Phase 5</span><br><span class="activity">Caching + Polish (Day 48 review)</span><p class="activity-desc">Add response cache, embedding cache, request deduplication. Error handling, health checks, monitoring endpoints. Final integration test of full flow.</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Building everything before testing anything</h4><p>Build incrementally: API first (test it), then add auth (test it), then sessions (test it). If you build all 5 layers at once and something breaks, you'll spend hours debugging which layer failed.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Hardcoding configuration</h4><p>Redis URL, model name, rate limits — all should come from environment variables. Hardcoded values make it impossible to deploy to different environments (dev/staging/prod).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: No graceful degradation</h4><p>If Redis is down, the whole system shouldn't crash. Design for partial failure: skip cache if Redis unavailable, skip RAG if Qdrant unavailable. Core chat should work even with degraded features.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Testing with real LLM calls</h4><p>Tests that call vLLM are slow (seconds per test), expensive, and non-deterministic. Mock the LLM in tests. Test your infrastructure logic, not whether GPT-4 gives good answers.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: No request_id correlation</h4><p>When a user reports "my request failed," you need to trace it across all services. Generate request_id at the gateway, propagate to all downstream calls, include in logs. Without this, debugging production issues is impossible.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start with docker-compose up</h4><p>Get the full stack running (even if features are stubs) before implementing logic. Verify: all services start, can communicate, ports are accessible. This catches infra issues early.</p></div>
+<div class="tip-card"><h4>⚡ Implement Health Checks First</h4><p>Before any business logic, implement GET /health that checks all dependencies. This tells you immediately if something is misconfigured. Use it as your "is everything working?" indicator throughout development.</p></div>
+<div class="tip-card"><h4>📊 Log Everything Structured</h4><p>Use structured logging (JSON) from day 1. Include: request_id, user_id, model, tokens, latency, status. When something breaks in production, these logs are your only debugging tool.</p></div>
+<div class="tip-card"><h4>🔄 Feature Flags for Layers</h4><p>Make RAG, caching, rate limiting toggleable via config. When debugging, you can disable layers one at a time to isolate issues. Also useful for gradual rollout: enable RAG for 10% of users first.</p></div>
+<div class="tip-card"><h4>🛡️ Security from Day 1</h4><p>Don't add auth "later." Start with API key requirement on all endpoints. It's much harder to retrofit security than to build it in from the start. One leaked unprotected endpoint = one expensive lesson.</p></div>
+<div class="tip-card"><h4>🚀 Portfolio Presentation</h4><p>This project is portfolio-worthy. Document: architecture diagram, tech stack choices with reasoning, performance numbers (latency, throughput), and what you'd do differently at 10× scale.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-48/day-48-teaching.html" class="nav-prev">&larr; Day 48: Caching & Queue-Based Processing</a>
+<a href="../day-50/day-50-teaching.html" class="nav-next">Day 50: Docker for LLM Services &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 49: Week 7 Project — Complete LLM Backend</p><p style="margin-top:.5rem;">Week 7 of 9 | <a href="../day-50/day-50-teaching.html">Next: Docker for LLM Services →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

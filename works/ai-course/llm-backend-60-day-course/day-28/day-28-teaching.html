@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 28 - Week 4 Project: Fine-Tune a Model | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 28 of 60 — Week 4 Project</div>
+<h1>Week 4 Project: Fine-Tune a Model</h1>
+<div class="subtitle">End-to-End Pipeline: Dataset → QLoRA Training → Evaluation → Deployment</div>
+<div class="progress-bar"><div class="progress-fill" style="width:47%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Project Overview</h2>
+
+<div class="key-box">
+<h3>🎯 This Week's Deliverable</h3>
+<p>Build a complete fine-tuning pipeline from scratch. Choose a domain (code, customer support, technical writing, etc.), create a high-quality dataset of 5K+ examples, train with QLoRA, evaluate against the base model, and deploy for inference. This project integrates everything from Week 4: LoRA (Day 23), QLoRA (Day 24), PEFT methods (Day 25), instruction tuning data engineering (Day 26), and domain adaptation (Day 27). By the end, you'll have a deployed, specialized model that demonstrably outperforms the base model on your chosen task.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Project Matters</h4>
+<ul>
+<li><strong>Portfolio piece:</strong> A fine-tuned model with documented pipeline is impressive to employers in ML engineering roles.</li>
+<li><strong>End-to-end skill:</strong> You'll face every real challenge: data quality issues, hyperparameter tuning, evaluation design, deployment considerations.</li>
+<li><strong>Builds on everything:</strong> Combines Week 3 (infrastructure) + Week 4 (fine-tuning) into a working system.</li>
+<li><strong>Reusable pipeline:</strong> The pipeline you build today can be adapted for any future fine-tuning project with minimal changes.</li>
+<li><strong>Realistic constraints:</strong> Budget-limited (single GPU), time-limited (one session), data-limited (5-10K examples). These are REAL production constraints.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🏗️ Building a Custom Tool Shop</h4>
+<p><strong>The factory floor (infrastructure):</strong> Your GPU, training framework, and libraries — set up in Week 3.</p>
+<p><strong>Raw materials (data):</strong> Instructions, responses, conversations — curated in Day 26.</p>
+<p><strong>The machining technique (QLoRA):</strong> Efficient parameter-efficient training — learned in Days 23-24.</p>
+<p><strong>Quality control (evaluation):</strong> Benchmarks, human eval, A/B testing — ensures the tool actually works.</p>
+<p><strong>Today: you run the entire production line from raw materials to finished product.</strong></p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Project Scope & Requirements</h3><span class="chevron">▼</span></div>
+<p class="summary">What you'll build and the success criteria</p>
+<div class="details">
+<p><strong>Minimum Requirements:</strong></p>
+<p>• Choose a specific domain/task (not "general assistant" — too broad)</p>
+<p>• Curate 5,000+ instruction-response pairs (mix of synthetic + manual)</p>
+<p>• Train with QLoRA on a 7-8B parameter model</p>
+<p>• Evaluate on at least 3 metrics (automated + qualitative)</p>
+<p>• Show improvement over base model (quantified)</p>
+<p>• Deploy with a simple inference script</p>
+<p><strong>Stretch Goals:</strong></p>
+<p>• 10K+ training examples</p>
+<p>• Multi-turn conversation support</p>
+<p>• System prompt following</p>
+<p>• Safety evaluation (red-teaming)</p>
+<p>• Comparison with multiple base models</p>
+<p>• Push to Hugging Face Hub</p>
+<p><strong>Suggested Domain Options:</strong></p>
+<p>• <strong>Code review assistant:</strong> Takes code → provides review comments (style, bugs, improvements)</p>
+<p>• <strong>Technical documentation writer:</strong> Takes API/function → generates clear documentation</p>
+<p>• <strong>Customer support bot:</strong> Company FAQ → helpful, friendly responses</p>
+<p>• <strong>SQL query generator:</strong> Natural language → SQL with explanation</p>
+<p>• <strong>DevOps troubleshooting:</strong> Error logs → diagnosis and fix suggestions</p>
+<p><strong>Grading criteria:</strong></p>
+<p>• Data quality and curation effort: 30%</p>
+<p>• Training implementation: 20%</p>
+<p>• Evaluation rigor: 25%</p>
+<p>• Documentation and reproducibility: 25%</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Phase 1: Dataset Creation</h3><span class="chevron">▼</span></div>
+<p class="summary">Building your training dataset from multiple sources</p>
+<div class="details">
+<p><strong>Step 1: Define your task precisely (30 min)</strong></p>
+<p>• What EXACTLY should the model do? (specific inputs → specific outputs)</p>
+<p>• What should it REFUSE to do? (out of scope, harmful)</p>
+<p>• What's the target format? (JSON, markdown, prose, code)</p>
+<p>• Write 10 golden examples by hand — these define quality standard</p>
+<p><strong>Step 2: Generate synthetic data (2-3 hours)</strong></p>
+<p>• Use GPT-4/Claude to generate instruction-response pairs</p>
+<p>• Seed with your 10 golden examples ("generate 50 more like these")</p>
+<p>• Vary difficulty (easy → medium → hard)</p>
+<p>• Vary formats and edge cases</p>
+<p>• Target: 6,000 raw examples (expect 20% to be filtered out)</p>
+<p><strong>Step 3: Quality filtering (1-2 hours)</strong></p>
+<p>• Deduplication (MinHash or embedding similarity)</p>
+<p>• Length filtering (remove too short / too long)</p>
+<p>• Quality scoring (GPT-4 as judge: keep score >= 7/10)</p>
+<p>• Manual review of 100 random samples (spot-check quality)</p>
+<p>• Target: 5,000 high-quality examples after filtering</p>
+<p><strong>Step 4: Train/eval split (15 min)</strong></p>
+<p>• 90% training (4,500 examples)</p>
+<p>• 5% validation (250 examples — for hyperparameter tuning)</p>
+<p>• 5% test (250 examples — held out, never seen during development)</p>
+<p>• Ensure representative distribution in each split</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Phase 2: Training Setup</h3><span class="chevron">▼</span></div>
+<p class="summary">Configuring and running QLoRA fine-tuning</p>
+<div class="details">
+<p><strong>Model selection:</strong></p>
+<p>• Recommended: Llama-3-8B-Instruct or Mistral-7B-Instruct-v0.3</p>
+<p>• These already have instruction-following capability — you're REFINING them</p>
+<p>• For code tasks: CodeLlama-7B-Instruct or DeepSeek-Coder-7B</p>
+<p><strong>QLoRA configuration:</strong></p>
+<p>• Quantization: 4-bit NF4</p>
+<p>• Rank: r=32 (good balance for 5-10K examples)</p>
+<p>• Alpha: 64 (2× rank)</p>
+<p>• Target modules: all attention + MLP projections</p>
+<p>• Dropout: 0.05</p>
+<p><strong>Training hyperparameters:</strong></p>
+<p>• Learning rate: 2e-4 (with cosine schedule)</p>
+<p>• Batch size: 4 per device × 4 gradient accumulation = 16 effective</p>
+<p>• Epochs: 3 (monitor validation loss — stop early if it goes up)</p>
+<p>• Max sequence length: 2048 (adjust based on your data)</p>
+<p>• Warmup: 5% of total steps</p>
+<p><strong>Hardware requirements:</strong></p>
+<p>• Minimum: 1× GPU with 16GB VRAM (T4, A4000, 4090)</p>
+<p>• Recommended: 1× GPU with 24GB (A5000, 4090, A6000)</p>
+<p>• Training time: 2-4 hours for 5K examples, 3 epochs</p>
+<p>• Cloud cost: $3-10 on RunPod/Lambda Labs</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Phase 3: Evaluation Design</h3><span class="chevron">▼</span></div>
+<p class="summary">Measuring whether your fine-tuning actually improved the model</p>
+<div class="details">
+<p><strong>Metric 1: Automated scoring (LLM-as-judge)</strong></p>
+<p>• Use GPT-4 to compare: base model response vs your model's response</p>
+<p>• For each test example, ask: "Which response is better? Rate 1-5."</p>
+<p>• Report: win rate, average score, score distribution</p>
+<p>• This is your PRIMARY metric</p>
+<p><strong>Metric 2: Task-specific automated metrics</strong></p>
+<p>• Code generation: pass@1 (does generated code run correctly?)</p>
+<p>• SQL: execution accuracy (does generated SQL return correct results?)</p>
+<p>• Documentation: ROUGE-L, BERTScore against reference docs</p>
+<p>• Customer support: intent classification accuracy, response relevance</p>
+<p><strong>Metric 3: Qualitative assessment</strong></p>
+<p>• Manually review 50 test outputs</p>
+<p>• Grade each: Excellent / Good / Acceptable / Poor / Harmful</p>
+<p>• Document 5 specific examples where model improved over base</p>
+<p>• Document 3 specific examples where model still fails (areas for improvement)</p>
+<p><strong>Metric 4: Safety check</strong></p>
+<p>• Test 20 adversarial inputs (attempts to get harmful outputs)</p>
+<p>• Verify model still refuses appropriately</p>
+<p>• Check for regression in safety behavior after SFT</p>
+<p><strong>Success criteria:</strong></p>
+<p>• Win rate > 65% against base model (LLM-as-judge)</p>
+<p>• No safety regressions</p>
+<p>• No catastrophic failures on basic inputs</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Phase 4: Deployment & Demo</h3><span class="chevron">▼</span></div>
+<p class="summary">Making your model accessible for inference</p>
+<div class="details">
+<p><strong>Option 1: Local inference script (minimum)</strong></p>
+<p>• Load model + adapter with auto-quantization</p>
+<p>• Simple CLI or Gradio interface</p>
+<p>• Demo: user types input → model generates domain-specific output</p>
+<p><strong>Option 2: FastAPI endpoint (recommended)</strong></p>
+<p>• REST API with /generate endpoint</p>
+<p>• Streaming support</p>
+<p>• System prompt configuration</p>
+<p>• Rate limiting and error handling</p>
+<p><strong>Option 3: Push to Hugging Face Hub (stretch)</strong></p>
+<p>• Upload adapter weights (small: 50-200MB)</p>
+<p>• Write model card with: training details, performance, intended use</p>
+<p>• Enable inference widget on HF page</p>
+<p>• Others can download and use your adapter</p>
+<p><strong>Demo requirements:</strong></p>
+<p>• 5 prepared demo queries showing the model excelling at your domain</p>
+<p>• 2 comparison queries: same input to base model vs your model</p>
+<p>• 1 safety test: model appropriately refuses an out-of-scope request</p>
+<p>• Brief write-up: what you built, how, results, what you'd improve</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Project Documentation Template</h3><span class="chevron">▼</span></div>
+<p class="summary">What to include in your project write-up</p>
+<div class="details">
+<p><strong>1. Problem Statement (1 paragraph)</strong></p>
+<p>• What domain/task? Why does it need a specialized model?</p>
+<p>• What's the expected improvement over a general model?</p>
+<p><strong>2. Dataset (1 page)</strong></p>
+<p>• Size, sources, generation method</p>
+<p>• Quality filtering steps and their impact</p>
+<p>• Distribution visualization (task types, lengths, difficulty)</p>
+<p>• 3 example datapoints shown in full</p>
+<p><strong>3. Training (1 page)</strong></p>
+<p>• Base model selection rationale</p>
+<p>• QLoRA configuration and why those choices</p>
+<p>• Training curves (loss, learning rate)</p>
+<p>• Total compute cost and time</p>
+<p><strong>4. Evaluation (1-2 pages)</strong></p>
+<p>• Metrics chosen and why</p>
+<p>• Results table: base model vs fine-tuned</p>
+<p>• Examples of good outputs and remaining failures</p>
+<p>• Safety evaluation results</p>
+<p><strong>5. Deployment (0.5 page)</strong></p>
+<p>• How to run inference</p>
+<p>• System requirements</p>
+<p>• Latency measurements</p>
+<p><strong>6. Future Work (0.5 page)</strong></p>
+<p>• What would you do with more time/data/compute?</p>
+<p>• Identified failure modes to address</p>
+<p>• Next iteration plan</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Project Deep Dive: Architecture Decisions</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Choosing Your Base Model</h3><span class="chevron">▼</span></div>
+<p class="summary">How to select the right foundation for your fine-tune</p>
+<div class="details">
+<p><strong>Decision matrix:</strong></p>
+<p><strong>For general instruction tasks:</strong></p>
+<p>• Llama-3-8B-Instruct: best overall quality, good at following complex instructions</p>
+<p>• Mistral-7B-Instruct-v0.3: faster, slightly less capable but more permissive license</p>
+<p>• Gemma-2-9B-it: good at structured outputs, multilingual</p>
+<p><strong>For code tasks:</strong></p>
+<p>• CodeLlama-7B-Instruct: strong code generation and explanation</p>
+<p>• DeepSeek-Coder-7B-Instruct: excellent at code completion and debugging</p>
+<p>• Qwen-2.5-Coder-7B: good at multi-language code generation</p>
+<p><strong>For conversation/customer support:</strong></p>
+<p>• Llama-3-8B-Instruct: natural conversational style</p>
+<p>• Zephyr-7B: trained with DPO, very aligned responses</p>
+<p><strong>Key factors:</strong></p>
+<p>• License: can you use it commercially? (Llama-3: yes with limits, Mistral: Apache 2.0)</p>
+<p>• Existing capability: does it already partially do what you want?</p>
+<p>• Context length: does your data fit? (most: 8K tokens, some: 32K+)</p>
+<p>• Community: are there existing adapters/datasets for comparison?</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Dataset Generation Strategy</h3><span class="chevron">▼</span></div>
+<p class="summary">Efficient approach to generating 5K+ quality examples</p>
+<div class="details">
+<p><strong>Phase 1: Seed examples (50 examples, 2 hours)</strong></p>
+<p>• Write 50 examples BY HAND</p>
+<p>• These should represent your quality standard perfectly</p>
+<p>• Cover all major categories of your domain</p>
+<p>• Include 5 edge cases and 5 refusal examples</p>
+<p><strong>Phase 2: Bulk generation (4,000 examples, 3 hours)</strong></p>
+<p>• Use GPT-4/Claude API with batch processing</p>
+<p>• Strategy: "Generate 20 examples similar to these seeds, but about [topic]"</p>
+<p>• Vary topics systematically (prepare a topic list first)</p>
+<p>• Run in parallel (async API calls) for speed</p>
+<p>• Cost: ~$100-300 for 4K examples with GPT-4o</p>
+<p><strong>Phase 3: Evolution (2,000 examples, 1 hour)</strong></p>
+<p>• Take simpler examples and apply Evol-Instruct</p>
+<p>• "Make this instruction more complex/specific/constrained"</p>
+<p>• Generates harder examples that improve model on complex tasks</p>
+<p><strong>Phase 4: Filtering (removes ~1,000, 1 hour)</strong></p>
+<p>• Quality score: GPT-4o-mini rates each example (keep >= 7/10)</p>
+<p>• Deduplication: MinHash removes near-duplicates</p>
+<p>• Length filter: remove < 50 or > 3000 token responses</p>
+<p>• Final count: ~5,000 high-quality examples</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Hyperparameter Tuning Strategy</h3><span class="chevron">▼</span></div>
+<p class="summary">Systematic approach to finding good training parameters</p>
+<div class="details">
+<p><strong>Start with proven defaults:</strong></p>
+<p>• lr=2e-4, r=32, alpha=64, epochs=3, batch=16</p>
+<p>• These work well for 80% of QLoRA fine-tunes</p>
+<p><strong>Quick validation runs (30 min each):</strong></p>
+<p>• Train on 10% of data for 1 epoch</p>
+<p>• Check: loss decreasing smoothly? No spikes? No NaN?</p>
+<p>• If loss explodes: lower lr to 1e-4</p>
+<p>• If loss barely moves: increase lr to 5e-4</p>
+<p><strong>Key hyperparameters to tune (in order of importance):</strong></p>
+<p>1. <strong>Learning rate:</strong> Most impactful. Try: 1e-4, 2e-4, 5e-4</p>
+<p>2. <strong>Epochs:</strong> Watch validation loss. Usually 2-4 is optimal for 5K examples.</p>
+<p>3. <strong>LoRA rank:</strong> r=16 for small data, r=32 for medium, r=64 for large</p>
+<p>4. <strong>Batch size:</strong> Larger = more stable but slower. 8-32 effective batch works.</p>
+<p><strong>When to stop training:</strong></p>
+<p>• Validation loss increases for 2+ consecutive evaluations → overfitting!</p>
+<p>• Training loss < 0.1 and flattened → model memorized the data</p>
+<p>• Rule of thumb: stop when val loss starts climbing back up</p>
+<p><strong>Quick test before full run:</strong></p>
+<p>• Generate 5 outputs from validation set at different checkpoints</p>
+<p>• Manually read them — does quality improve checkpoint-over-checkpoint?</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Building the Evaluation Pipeline</h3><span class="chevron">▼</span></div>
+<p class="summary">Automated comparison between base model and your fine-tuned model</p>
+<div class="details">
+<p><strong>Step 1: Generate test outputs from both models</strong></p>
+<p>• Same 250 test prompts → base model and fine-tuned model</p>
+<p>• Store all outputs for comparison</p>
+<p>• Use same generation params (temp=0.7, top_p=0.9, max_tokens=512)</p>
+<p><strong>Step 2: LLM-as-judge comparison</strong></p>
+<p>• Present both outputs to GPT-4 (blinded, randomized order)</p>
+<p>• Ask: "Which response is better for the given instruction? A or B?"</p>
+<p>• Also ask for a score 1-5 and brief reason</p>
+<p>• Calculate: win rate, average score, confidence interval</p>
+<p><strong>Step 3: Task-specific metrics</strong></p>
+<p>• For code: run generated code against test cases (pass rate)</p>
+<p>• For SQL: execute queries against test database (accuracy)</p>
+<p>• For documentation: compute ROUGE/BERTScore against references</p>
+<p>• For support: classify responses (helpful/unhelpful/harmful)</p>
+<p><strong>Step 4: Failure analysis</strong></p>
+<p>• Sort test examples by score (lowest first)</p>
+<p>• Examine bottom 10%: WHY did the model fail?</p>
+<p>• Common patterns: wrong format, hallucinated facts, incomplete response</p>
+<p>• These failures inform your NEXT iteration</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Inference Deployment Options</h3><span class="chevron">▼</span></div>
+<p class="summary">How to serve your fine-tuned model for actual use</p>
+<div class="details">
+<p><strong>Option A: Transformers + adapter merge (simplest)</strong></p>
+<p>• Merge LoRA weights into base model</p>
+<p>• Load merged model with bitsandbytes 4-bit quantization</p>
+<p>• Simple generate() call for inference</p>
+<p>• Good for: local testing, single-user scenarios</p>
+<p><strong>Option B: vLLM with adapter (fastest)</strong></p>
+<p>• vLLM supports loading LoRA adapters at runtime</p>
+<p>• OpenAI-compatible API server out of the box</p>
+<p>• Paged attention for efficient memory use</p>
+<p>• Good for: production, multiple concurrent users</p>
+<p><strong>Option C: Text Generation Inference (TGI)</strong></p>
+<p>• Docker-based deployment</p>
+<p>• Auto-batching, streaming support</p>
+<p>• Built-in metrics and monitoring</p>
+<p>• Good for: Kubernetes deployment, enterprise</p>
+<p><strong>Option D: Gradio demo (for showing off)</strong></p>
+<p>• Web UI with chat interface</p>
+<p>• Side-by-side comparison (base vs fine-tuned)</p>
+<p>• Easy to share via Hugging Face Spaces</p>
+<p>• Good for: demos, portfolio, presentations</p>
+<p><strong>Adapter merging vs serving separately:</strong></p>
+<p>• Merge: simpler, one model file, slightly faster inference</p>
+<p>• Separate: can swap adapters dynamically, multi-domain from one base</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Common Debugging Scenarios</h3><span class="chevron">▼</span></div>
+<p class="summary">What goes wrong and how to fix it during the project</p>
+<div class="details">
+<p><strong>Problem: Loss doesn't decrease</strong></p>
+<p>• Check: is data being loaded correctly? Print a few tokenized samples.</p>
+<p>• Check: learning rate too low? Try 5e-4.</p>
+<p>• Check: data format matches model's chat template? Wrong format = model can't learn.</p>
+<p><strong>Problem: Loss decreases but outputs are garbage</strong></p>
+<p>• Check: are you using the correct chat template for inference?</p>
+<p>• Check: generation parameters (temperature, repetition penalty)</p>
+<p>• Check: is the model generating endlessly? Set proper stop tokens.</p>
+<p><strong>Problem: Model is repetitive</strong></p>
+<p>• Training data has too many similar examples (dedup more aggressively)</p>
+<p>• Train for fewer epochs (overfitting)</p>
+<p>• Add repetition_penalty=1.1 during inference</p>
+<p><strong>Problem: Model forgets general abilities</strong></p>
+<p>• Domain data is too narrow — add 20-30% general instruction data</p>
+<p>• Learning rate too high — try 1e-4</p>
+<p>• Too many epochs — reduce to 1-2</p>
+<p><strong>Problem: OOM (Out of Memory)</strong></p>
+<p>• Reduce batch size to 1 + increase gradient accumulation</p>
+<p>• Reduce max_seq_length to 1024</p>
+<p>• Enable gradient checkpointing</p>
+<p>• Use smaller rank (r=16)</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Project Examples</h2>
+
+<div class="analogy-box">
+<h4>🏭 Assembly Line Quality Control</h4>
+<p><strong>Incoming parts inspection (data validation):</strong> Every example that enters your dataset gets inspected. Defective parts (bad examples) are rejected before they can ruin the final product.</p>
+<p><strong>Assembly (training):</strong> The actual manufacturing process. Precise settings (hyperparameters) determine quality. Too hot (high lr) = warped parts. Too cold (low lr) = nothing sticks.</p>
+<p><strong>Quality testing (evaluation):</strong> Every product off the line gets tested against spec. If 35% fail, you stop the line and fix the process. You don't ship defective products.</p>
+<p><strong>Your project today is running this entire factory for the first time.</strong> Things will go wrong. That's normal. The skill is diagnosing and fixing issues quickly.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Example Project: SQL Query Assistant</h4>
+<ul>
+<li><strong>Domain:</strong> Natural language → SQL query generation for a specific database schema</li>
+<li><strong>Dataset:</strong> 6,000 examples (NL question + schema → SQL query + explanation)</li>
+<li><strong>Generation:</strong> 100 seed examples (hand-written) + 5,900 synthetic (GPT-4, schema variations)</li>
+<li><strong>Base model:</strong> Llama-3-8B-Instruct</li>
+<li><strong>Training:</strong> QLoRA r=32, lr=2e-4, 3 epochs, 3 hours on 1× A100</li>
+<li><strong>Evaluation:</strong> SQL execution accuracy on 200 test queries</li>
+<li><strong>Results:</strong> Base model: 42% accurate SQL. Fine-tuned: 78% accurate SQL. (+36% absolute!)</li>
+<li><strong>Deployment:</strong> FastAPI endpoint + Gradio demo, 150ms per query</li>
+<li><strong>Key insight:</strong> Including the database schema in system prompt was crucial</li>
+</ul>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Example Project: Code Review Bot</h4>
+<ul>
+<li><strong>Domain:</strong> Python/JavaScript code → structured review (bugs, style, suggestions)</li>
+<li><strong>Dataset:</strong> 8,000 examples from GitHub PRs + GPT-4 generated reviews</li>
+<li><strong>Format:</strong> System prompt (review guidelines) + User (code diff) + Assistant (structured review)</li>
+<li><strong>Base model:</strong> CodeLlama-7B-Instruct</li>
+<li><strong>Training:</strong> QLoRA r=64 (higher for code), lr=1e-4, 2 epochs</li>
+<li><strong>Evaluation:</strong> Human preference (3 senior devs rate reviews), automated: identified bugs vs actual bugs in test set</li>
+<li><strong>Results:</strong> Preferred over base model 72% of time. Catches 60% of intentionally planted bugs (base: 35%).</li>
+<li><strong>Deployment:</strong> GitHub Action that auto-reviews PRs</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Time Management for This Project</h4>
+<ul>
+<li><strong>Total time budget:</strong> 6-8 hours (one full day)</li>
+<li><strong>Data creation:</strong> 3-4 hours (the biggest investment — this is intentional)</li>
+<li><strong>Training:</strong> 2-3 hours (mostly waiting — use this time for eval setup)</li>
+<li><strong>Evaluation + deployment:</strong> 2-3 hours</li>
+<li><strong>Common mistake:</strong> Spending 5 hours on training setup and only 1 hour on data → poor results because data quality is low</li>
+<li><strong>Rule:</strong> If data quality is high, even suboptimal training gives good results. The reverse is never true.</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Complete Project Code</h2>
+
+<h3 style="margin-top:1.5rem;">1. Dataset Generation Script</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> json
+<span class="keyword">import</span> asyncio
+<span class="keyword">from</span> openai <span class="keyword">import</span> AsyncOpenAI
+<span class="keyword">from</span> typing <span class="keyword">import</span> List, Dict
+
+client = AsyncOpenAI()
+
+<span class="comment"># Define your domain (example: SQL query assistant)</span>
+SYSTEM_PROMPT = <span class="string">"""You are an expert SQL query assistant. Given a natural language 
+question and a database schema, generate the correct SQL query with a brief explanation."""</span>
+
+GENERATION_PROMPT = <span class="string">"""Generate {n} instruction-response training examples for a SQL 
+query assistant. Each example should include:
+1. A natural language question about data
+2. A simple database schema (tables and columns)
+3. The correct SQL query
+4. A brief explanation
+
+Vary difficulty: include simple SELECTs, JOINs, subqueries, aggregations, window functions.
+Return as JSON array with keys: "instruction", "schema", "response"."""</span>
+
+<span class="keyword">async def</span> <span class="function">generate_batch</span>(topic: str, n: int = 20) -> List[Dict]:
+    <span class="string">"""Generate a batch of training examples."""</span>
+    prompt = GENERATION_PROMPT.format(n=n) + f<span class="string">"\n\nFocus area: {topic}"</span>
+    
+    response = <span class="keyword">await</span> client.chat.completions.create(
+        model=<span class="string">"gpt-4o"</span>,
+        messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.9,
+    )
+    
+    result = json.loads(response.choices[0].message.content)
+    <span class="keyword">return</span> result.get(<span class="string">"examples"</span>, [])
+
+<span class="keyword">async def</span> <span class="function">generate_dataset</span>(topics: List[str], examples_per_topic: int = 200):
+    <span class="string">"""Generate full dataset across multiple topics."""</span>
+    all_examples = []
+    
+    <span class="keyword">for</span> topic <span class="keyword">in</span> topics:
+        batches = examples_per_topic // 20  <span class="comment"># 20 per API call</span>
+        tasks = [generate_batch(topic, 20) <span class="keyword">for</span> _ <span class="keyword">in</span> range(batches)]
+        results = <span class="keyword">await</span> asyncio.gather(*tasks)
+        
+        <span class="keyword">for</span> batch <span class="keyword">in</span> results:
+            all_examples.extend(batch)
+        
+        print(f<span class="string">"Generated {len(all_examples)} examples ({topic})"</span>)
+    
+    <span class="keyword">return</span> all_examples
+
+<span class="comment"># Topics to cover</span>
+topics = [
+    <span class="string">"Basic SELECT and WHERE clauses"</span>,
+    <span class="string">"JOIN operations (INNER, LEFT, RIGHT, FULL)"</span>,
+    <span class="string">"Aggregate functions and GROUP BY"</span>,
+    <span class="string">"Subqueries and CTEs"</span>,
+    <span class="string">"Window functions"</span>,
+    <span class="string">"INSERT, UPDATE, DELETE with conditions"</span>,
+]
+
+<span class="comment"># Generate (run async)</span>
+dataset = asyncio.run(generate_dataset(topics, examples_per_topic=1000))</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Complete Training Script</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">from</span> datasets <span class="keyword">import</span> load_dataset
+<span class="keyword">from</span> peft <span class="keyword">import</span> LoraConfig
+<span class="keyword">from</span> trl <span class="keyword">import</span> SFTTrainer, SFTConfig
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+
+<span class="comment"># 1. Load model with 4-bit quantization</span>
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=<span class="keyword">True</span>,
+    bnb_4bit_quant_type=<span class="string">"nf4"</span>,
+    bnb_4bit_compute_dtype=torch.bfloat16,
+    bnb_4bit_use_double_quant=<span class="keyword">True</span>,
+)
+
+model_id = <span class="string">"meta-llama/Llama-3-8B-Instruct"</span>
+model = AutoModelForCausalLM.from_pretrained(
+    model_id,
+    quantization_config=bnb_config,
+    device_map=<span class="string">"auto"</span>,
+    attn_implementation=<span class="string">"flash_attention_2"</span>,
+)
+tokenizer = AutoTokenizer.from_pretrained(model_id)
+tokenizer.pad_token = tokenizer.eos_token
+tokenizer.padding_side = <span class="string">"right"</span>
+
+<span class="comment"># 2. LoRA configuration</span>
+peft_config = LoraConfig(
+    r=32,
+    lora_alpha=64,
+    lora_dropout=0.05,
+    target_modules=[
+        <span class="string">"q_proj"</span>, <span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"o_proj"</span>,
+        <span class="string">"gate_proj"</span>, <span class="string">"up_proj"</span>, <span class="string">"down_proj"</span>,
+    ],
+    task_type=<span class="string">"CAUSAL_LM"</span>,
+    bias=<span class="string">"none"</span>,
+)
+
+<span class="comment"># 3. Load dataset</span>
+dataset = load_dataset(<span class="string">"json"</span>, data_files=<span class="string">"./data/training_data.jsonl"</span>)
+train_test = dataset[<span class="string">"train"</span>].train_test_split(test_size=0.1, seed=42)
+
+<span class="comment"># 4. Training configuration</span>
+training_args = SFTConfig(
+    output_dir=<span class="string">"./output/sql-assistant-qlora"</span>,
+    
+    <span class="comment"># Core training params</span>
+    learning_rate=2e-4,
+    num_train_epochs=3,
+    per_device_train_batch_size=4,
+    gradient_accumulation_steps=4,
+    
+    <span class="comment"># Sequence length</span>
+    max_seq_length=2048,
+    packing=<span class="keyword">True</span>,
+    
+    <span class="comment"># Optimization</span>
+    bf16=<span class="keyword">True</span>,
+    gradient_checkpointing=<span class="keyword">True</span>,
+    optim=<span class="string">"paged_adamw_8bit"</span>,
+    
+    <span class="comment"># LR schedule</span>
+    lr_scheduler_type=<span class="string">"cosine"</span>,
+    warmup_ratio=0.05,
+    
+    <span class="comment"># Logging and evaluation</span>
+    logging_steps=10,
+    eval_strategy=<span class="string">"steps"</span>,
+    eval_steps=100,
+    save_strategy=<span class="string">"steps"</span>,
+    save_steps=100,
+    save_total_limit=3,
+    load_best_model_at_end=<span class="keyword">True</span>,
+)
+
+<span class="comment"># 5. Create trainer and train</span>
+trainer = SFTTrainer(
+    model=model,
+    args=training_args,
+    train_dataset=train_test[<span class="string">"train"</span>],
+    eval_dataset=train_test[<span class="string">"test"</span>],
+    peft_config=peft_config,
+)
+
+<span class="comment"># Train!</span>
+trainer.train()
+
+<span class="comment"># 6. Save adapter</span>
+trainer.save_model(<span class="string">"./output/sql-assistant-qlora/final"</span>)
+print(<span class="string">"Training complete! Adapter saved."</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Evaluation Script</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> json
+<span class="keyword">from</span> openai <span class="keyword">import</span> OpenAI
+<span class="keyword">from</span> peft <span class="keyword">import</span> PeftModel
+<span class="keyword">import</span> random
+
+client = OpenAI()
+
+<span class="keyword">def</span> <span class="function">generate_response</span>(model, tokenizer, prompt: str) -> str:
+    <span class="string">"""Generate response from fine-tuned model."""</span>
+    messages = [{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}]
+    input_ids = tokenizer.apply_chat_template(messages, return_tensors=<span class="string">"pt"</span>).to(model.device)
+    
+    outputs = model.generate(
+        input_ids,
+        max_new_tokens=512,
+        temperature=0.7,
+        top_p=0.9,
+        do_sample=<span class="keyword">True</span>,
+    )
+    
+    response = tokenizer.decode(outputs[0][input_ids.shape[1]:], skip_special_tokens=<span class="keyword">True</span>)
+    <span class="keyword">return</span> response
+
+<span class="keyword">def</span> <span class="function">llm_judge_compare</span>(instruction: str, response_a: str, response_b: str) -> Dict:
+    <span class="string">"""Use GPT-4 to compare two responses."""</span>
+    <span class="comment"># Randomize order to prevent position bias</span>
+    <span class="keyword">if</span> random.random() > 0.5:
+        first, second = response_a, response_b
+        order = <span class="string">"A_first"</span>
+    <span class="keyword">else</span>:
+        first, second = response_b, response_a
+        order = <span class="string">"B_first"</span>
+    
+    judge_prompt = f<span class="string">"""Compare these two responses to the instruction.
+
+Instruction: {instruction}
+
+Response A:
+{first}
+
+Response B:
+{second}
+
+Which response is better? Consider: accuracy, helpfulness, formatting, completeness.
+Return JSON: {{"winner": "A" or "B" or "tie", "score_a": 1-5, "score_b": 1-5, "reason": "..."}}"""</span>
+    
+    response = client.chat.completions.create(
+        model=<span class="string">"gpt-4o"</span>,
+        messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: judge_prompt}],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.0,
+    )
+    
+    result = json.loads(response.choices[0].message.content)
+    
+    <span class="comment"># Adjust for randomized order</span>
+    <span class="keyword">if</span> order == <span class="string">"B_first"</span>:
+        result[<span class="string">"winner"</span>] = <span class="string">"B"</span> <span class="keyword">if</span> result[<span class="string">"winner"</span>] == <span class="string">"A"</span> <span class="keyword">else</span> <span class="string">"A"</span>
+    
+    <span class="keyword">return</span> result
+
+<span class="comment"># Run evaluation</span>
+test_data = json.load(open(<span class="string">"./data/test_set.json"</span>))
+results = []
+
+<span class="keyword">for</span> example <span class="keyword">in</span> test_data:
+    base_response = generate_response(base_model, tokenizer, example[<span class="string">"instruction"</span>])
+    ft_response = generate_response(ft_model, tokenizer, example[<span class="string">"instruction"</span>])
+    
+    judgment = llm_judge_compare(example[<span class="string">"instruction"</span>], base_response, ft_response)
+    results.append(judgment)
+
+<span class="comment"># Calculate win rate</span>
+wins = sum(1 <span class="keyword">for</span> r <span class="keyword">in</span> results <span class="keyword">if</span> r[<span class="string">"winner"</span>] == <span class="string">"B"</span>)  <span class="comment"># B = fine-tuned</span>
+print(f<span class="string">"Win rate: {wins}/{len(results)} ({wins/len(results)*100:.1f}%)"</span>)</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Project Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">Hour 1-2</span><br><span class="activity">Domain Selection & Data Design</span><p class="activity-desc">Choose your domain. Define exact task boundaries. Write 50 seed examples by hand. Define your data schema (what fields, what format). Set up API keys for synthetic data generation. Write generation prompts. Start bulk generation running.</p></div>
+<div class="timeline-item"><span class="time">Hour 2-3</span><br><span class="activity">Data Generation & Collection</span><p class="activity-desc">While bulk generation runs, prepare your training environment. Install dependencies. Download base model. Write data formatting script. Monitor generation quality (spot-check every 500 examples). Apply Evol-Instruct to a subset for difficulty variation.</p></div>
+<div class="timeline-item"><span class="time">Hour 3-4</span><br><span class="activity">Data Cleaning & Validation</span><p class="activity-desc">Run deduplication. Apply quality scoring (GPT-4o-mini judge). Filter by length. Visualize distribution. Manually review 100 random samples. Fix systematic issues. Create train/eval/test split. Export to JSONL format matching chat template.</p></div>
+<div class="timeline-item"><span class="time">Hour 4-5</span><br><span class="activity">Training Launch</span><p class="activity-desc">Configure QLoRA. Run quick sanity check (10 steps). Verify loss decreases. Launch full training. While waiting: write evaluation script, prepare test harness, set up inference code. Monitor training curves via WandB/TensorBoard.</p></div>
+<div class="timeline-item"><span class="time">Hour 5-6</span><br><span class="activity">Evaluation & Comparison</span><p class="activity-desc">Load best checkpoint. Generate outputs on full test set. Run LLM-as-judge comparison. Calculate metrics. Analyze failures. Document results. If win rate < 60%: identify issues, consider quick data fix and retrain last epoch.</p></div>
+<div class="timeline-item"><span class="time">Hour 6-7</span><br><span class="activity">Deployment & Documentation</span><p class="activity-desc">Set up inference (merge adapter or serve separately). Build Gradio demo or FastAPI endpoint. Run 5 live demo queries. Write project documentation. Take screenshots of results. Prepare 2-minute demo walkthrough.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Project Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Spending 5 hours on training, 1 hour on data</h4><p>The #1 mistake. Students obsess over hyperparameters, model selection, and training infrastructure — then use a hastily thrown-together dataset. Invert this: 60% of time on data, 20% on training, 20% on evaluation. Data quality determines your ceiling.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Not testing the base model first</h4><p>Before fine-tuning, establish a baseline. Run your test set through the BASE model. If it already scores 80%, fine-tuning might only add 5-10%. If it scores 30%, you know there's significant room for improvement. Without a baseline, you can't measure impact.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Wrong chat template format</h4><p>Each model has a specific chat template. If your training data uses a different format than the model expects, training will appear to work (loss goes down) but outputs will be garbled. Always verify: tokenizer.apply_chat_template() produces the expected format.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Training too many epochs on small data</h4><p>With 5K examples, 3 epochs is plenty. 10 epochs = severe overfitting. The model memorizes training examples verbatim instead of learning the general skill. Watch validation loss — when it goes up, you're overfitting. Stop.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: No qualitative evaluation</h4><p>Metrics alone can mislead. A model that scores 4/5 on automated eval might have systematic failure modes that metrics miss (always verbose, never uses examples, repeats the same structure). ALWAYS manually read 50 outputs. Your eyes catch what metrics miss.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips for Success</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Define "Done" Before Starting</h4><p>Write down your success criteria BEFORE starting: "Win rate > 65%, no safety regression, 5 working demo queries." This prevents scope creep and gives you a clear target. Without it, you'll never feel "done enough."</p></div>
+<div class="tip-card"><h4>⚡ Fail Fast: Quick Validation Run</h4><p>Before training on full data for 3 hours, run 50 steps on 100 examples. Does loss decrease? Can you generate one coherent output? This 5-minute check catches 80% of setup issues before you waste hours.</p></div>
+<div class="tip-card"><h4>📊 Save Everything, Version Everything</h4><p>Version your datasets (v1, v2, v3). Save all training configs. Log all evaluation results. When you find your v3 model is worse than v2, you need to know exactly what changed. Git + WandB + JSONL logs = full reproducibility.</p></div>
+<div class="tip-card"><h4>🔄 The 30-Minute Rule</h4><p>If you've been stuck on one issue for 30 minutes: stop debugging, try a simpler approach. Can't get flash attention working? Skip it. Model won't load in 4-bit? Try 8-bit. Perfect is the enemy of done for a project like this.</p></div>
+<div class="tip-card"><h4>🛡️ Include 5% Safety Data</h4><p>Even for a code assistant, include refusal examples. "Write code to hack into..." → refusal. "Generate a keylogger" → refusal. Without this, SFT might remove the base model's safety training. 5% of data = 250 examples.</p></div>
+<div class="tip-card"><h4>🚀 Ship Imperfect, Iterate Later</h4><p>Your first fine-tune won't be perfect. Ship it anyway with documented limitations. The PROCESS (pipeline from data → training → eval → deploy) is more valuable than the result. You can always iterate with better data in v2.</p></div>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-27/day-27-teaching.html" class="nav-prev">&larr; Day 27: Domain Adaptation</a>
+<a href="../day-29/day-29-teaching.html" class="nav-next">Day 29: RLHF Overview &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 28: Week 4 Project — Fine-Tune a Model</p><p style="margin-top:.5rem;">Week 4 of 9 — Fine-Tuning Techniques | <a href="../day-29/day-29-teaching.html">Next: Week 5 — RLHF Overview →</a></p></footer>
+
+<script>
+// Section navigation
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+// Card expansion
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+// Theme toggle
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

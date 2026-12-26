@@ -1,0 +1,1396 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 32 — Document Chunking Strategies | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 32 OF 60</span>
+        <h1>Document Chunking Strategies</h1>
+        <p>Week 5: RAG & Knowledge Systems — Cutting a book into flashcards the smart way</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of today's lesson, you will be able to:</p>
+            <ul>
+                <li>Explain why chunking is critical for RAG system quality</li>
+                <li>Implement fixed-size chunking with character and token counts</li>
+                <li>Apply overlap strategies to preserve context across chunk boundaries</li>
+                <li>Build recursive/hierarchical chunkers that respect document structure</li>
+                <li>Implement semantic chunking that splits by topic shifts</li>
+                <li>Choose optimal chunk sizes for different use cases</li>
+                <li>Preserve metadata through the chunking pipeline</li>
+                <li>Test and evaluate chunk quality systematically</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: Why Chunking Matters -->
+        <section>
+            <h2>📚 Why Chunking Matters</h2>
+            <p>When you feed documents into a RAG system, you can't just throw in entire books or PDFs. LLMs have context windows, embeddings have optimal lengths, and retrieval needs precision. <strong>Chunking</strong> is the art of splitting documents into retrieval-friendly pieces.</p>
+
+            <h3>The Flashcard Analogy</h3>
+            <p>Think of chunking as <strong>cutting a book into flashcards</strong>:</p>
+            <ul>
+                <li><strong>Too big</strong> (whole chapters) → unfocused, dilutes the answer with irrelevant text</li>
+                <li><strong>Too small</strong> (single sentences) → loses context, makes answers incomplete</li>
+                <li><strong>Just right</strong> (coherent paragraphs) → focused AND contextual</li>
+            </ul>
+
+            <div class="ascii-art">┌─────────────────────────────────────────────────────┐
+│                    FULL DOCUMENT                      │
+│  "Machine learning is a subset of AI that enables    │
+│   systems to learn from data. Neural networks are    │
+│   inspired by the brain. Deep learning uses many     │
+│   layers of neural networks..."                      │
+└─────────────────────────────────────────────────────┘
+                          │
+                    CHUNKING STRATEGY
+                          │
+          ┌───────────────┼───────────────┐
+          ▼               ▼               ▼
+┌─────────────┐  ┌─────────────┐  ┌─────────────┐
+│  Chunk 1    │  │  Chunk 2    │  │  Chunk 3    │
+│  "ML is a   │  │  "Neural    │  │  "Deep      │
+│   subset of │  │   networks  │  │   learning  │
+│   AI..."    │  │   are..."   │  │   uses..."  │
+└─────────────┘  └─────────────┘  └─────────────┘</div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Key Insight</div>
+                <p>The quality of your chunks directly determines the quality of your RAG responses. Poor chunking = poor retrieval = poor answers, no matter how good your LLM is.</p>
+            </div>
+        </section>
+
+        <!-- Section 3: Fixed-Size Chunking -->
+        <section>
+            <h2>📐 Fixed-Size Chunking</h2>
+            <p>The simplest approach: split text into chunks of a fixed number of characters or tokens. Fast, predictable, and works as a baseline.</p>
+
+            <h3>Character-Based Chunking</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>def fixed_size_chunk_by_chars(text: str, chunk_size: int = 500) -> list[str]:
+    """Split text into fixed-size character chunks."""
+    chunks = []
+    for i in range(0, len(text), chunk_size):
+        chunk = text[i:i + chunk_size]
+        chunks.append(chunk.strip())
+    return [c for c in chunks if c]  # Remove empty chunks
+
+# Example usage
+document = """Machine learning is a subset of artificial intelligence 
+that enables systems to learn and improve from experience without being 
+explicitly programmed. It focuses on developing algorithms that can 
+access data and use it to learn for themselves."""
+
+chunks = fixed_size_chunk_by_chars(document, chunk_size=100)
+for i, chunk in enumerate(chunks):
+    print(f"Chunk {i+1} ({len(chunk)} chars): {chunk[:50]}...")</code></pre>
+            </div>
+
+            <h3>Token-Based Chunking</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import tiktoken
+
+def fixed_size_chunk_by_tokens(
+    text: str, 
+    chunk_size: int = 256, 
+    model: str = "cl100k_base"
+) -> list[str]:
+    """Split text into fixed-size token chunks."""
+    encoder = tiktoken.get_encoding(model)
+    tokens = encoder.encode(text)
+    
+    chunks = []
+    for i in range(0, len(tokens), chunk_size):
+        chunk_tokens = tokens[i:i + chunk_size]
+        chunk_text = encoder.decode(chunk_tokens)
+        chunks.append(chunk_text.strip())
+    
+    return [c for c in chunks if c]
+
+# Token-based is more predictable for LLM context windows
+chunks = fixed_size_chunk_by_tokens(document, chunk_size=50)
+print(f"Created {len(chunks)} chunks of ~50 tokens each")</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Limitation</div>
+                <p>Fixed-size chunking often cuts sentences in half, breaking semantic meaning. The word "not" in "this is not correct" might end up in a different chunk than the rest of the sentence, completely inverting the meaning.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Overlap Strategy -->
+        <section>
+            <h2>🔗 Overlap Strategy</h2>
+            <p>Adding overlap between chunks ensures that no sentence gets awkwardly cut in half. Each chunk shares some content with its neighbors, preserving context at boundaries.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>def chunk_with_overlap(
+    text: str, 
+    chunk_size: int = 500, 
+    overlap: int = 50
+) -> list[str]:
+    """Split text into overlapping chunks."""
+    if overlap >= chunk_size:
+        raise ValueError("Overlap must be smaller than chunk_size")
+    
+    chunks = []
+    start = 0
+    
+    while start < len(text):
+        end = start + chunk_size
+        chunk = text[start:end]
+        
+        # Try to break at a sentence boundary
+        if end < len(text):
+            # Look for last period, question mark, or newline
+            last_break = max(
+                chunk.rfind('. '),
+                chunk.rfind('? '),
+                chunk.rfind('! '),
+                chunk.rfind('\n')
+            )
+            if last_break > chunk_size * 0.5:  # Only if past halfway
+                end = start + last_break + 1
+                chunk = text[start:end]
+        
+        chunks.append(chunk.strip())
+        start = end - overlap  # Step back by overlap amount
+    
+    return [c for c in chunks if c]
+
+# Example: 500-char chunks with 50-char overlap
+chunks = chunk_with_overlap(long_document, chunk_size=500, overlap=50)
+print(f"Chunks: {len(chunks)}, avg length: {sum(len(c) for c in chunks)//len(chunks)}")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Best Practice</div>
+                <p>A 10-20% overlap is typically optimal. For 500-character chunks, use 50-100 characters of overlap. This ensures sentence continuity without excessive duplication in your vector store.</p>
+            </div>
+
+            <h3>Visualizing Overlap</h3>
+            <div class="ascii-art">Chunk 1:  [████████████████████░░░░]
+Chunk 2:       [░░░░████████████████████░░░░]
+Chunk 3:            [░░░░████████████████████░░░░]
+                    ↑                        ↑
+              Overlap region          Overlap region
+              (shared context)        (shared context)</div>
+        </section>
+
+        <!-- Section 5: Recursive/Hierarchical Chunking -->
+        <section>
+            <h2>🌳 Recursive / Hierarchical Chunking</h2>
+            <p>Instead of blindly splitting by character count, recursive chunking respects document structure. It tries to split by headers first, then paragraphs, then sentences — only going smaller when necessary.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>class RecursiveChunker:
+    """Split documents hierarchically: headers → paragraphs → sentences."""
+    
+    def __init__(self, max_chunk_size: int = 500, overlap: int = 50):
+        self.max_chunk_size = max_chunk_size
+        self.overlap = overlap
+        # Separators ordered from largest to smallest structural unit
+        self.separators = [
+            "\n## ",      # H2 headers (major sections)
+            "\n### ",     # H3 headers (subsections)
+            "\n\n",       # Paragraph breaks
+            "\n",         # Line breaks
+            ". ",         # Sentences
+            " ",          # Words (last resort)
+        ]
+    
+    def chunk(self, text: str) -> list[str]:
+        """Recursively split text using hierarchical separators."""
+        return self._split_recursive(text, self.separators)
+    
+    def _split_recursive(self, text: str, separators: list[str]) -> list[str]:
+        if len(text) <= self.max_chunk_size:
+            return [text.strip()] if text.strip() else []
+        
+        if not separators:
+            # Fallback: hard split at max_chunk_size
+            return [text[i:i+self.max_chunk_size] 
+                    for i in range(0, len(text), self.max_chunk_size - self.overlap)]
+        
+        separator = separators[0]
+        remaining_separators = separators[1:]
+        
+        # Split by current separator
+        parts = text.split(separator)
+        
+        chunks = []
+        current_chunk = ""
+        
+        for part in parts:
+            candidate = current_chunk + separator + part if current_chunk else part
+            
+            if len(candidate) <= self.max_chunk_size:
+                current_chunk = candidate
+            else:
+                if current_chunk:
+                    chunks.append(current_chunk.strip())
+                # If single part is too large, recurse with smaller separators
+                if len(part) > self.max_chunk_size:
+                    chunks.extend(self._split_recursive(part, remaining_separators))
+                    current_chunk = ""
+                else:
+                    current_chunk = part
+        
+        if current_chunk:
+            chunks.append(current_chunk.strip())
+        
+        return [c for c in chunks if c]
+
+# Usage
+chunker = RecursiveChunker(max_chunk_size=500, overlap=50)
+chunks = chunker.chunk(markdown_document)
+print(f"Created {len(chunks)} structure-aware chunks")</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Why This Works Better</div>
+                <p>Recursive chunking keeps logical sections together. A paragraph about "training neural networks" stays intact rather than being split arbitrarily at character 500. This dramatically improves retrieval relevance.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Semantic Chunking -->
+        <section>
+            <h2>🧠 Semantic Chunking</h2>
+            <p>The most intelligent approach: detect <strong>topic shifts</strong> in the text and split there. Uses embeddings to measure similarity between consecutive sentences — when similarity drops, that's a natural split point.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import numpy as np
+from sentence_transformers import SentenceTransformer
+
+class SemanticChunker:
+    """Split text at semantic boundaries (topic changes)."""
+    
+    def __init__(
+        self, 
+        model_name: str = "all-MiniLM-L6-v2",
+        similarity_threshold: float = 0.5,
+        min_chunk_size: int = 100,
+        max_chunk_size: int = 1000
+    ):
+        self.model = SentenceTransformer(model_name)
+        self.threshold = similarity_threshold
+        self.min_chunk_size = min_chunk_size
+        self.max_chunk_size = max_chunk_size
+    
+    def _split_sentences(self, text: str) -> list[str]:
+        """Split text into sentences."""
+        import re
+        sentences = re.split(r'(?<=[.!?])\s+', text)
+        return [s.strip() for s in sentences if s.strip()]
+    
+    def _cosine_similarity(self, a: np.ndarray, b: np.ndarray) -> float:
+        return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
+    
+    def chunk(self, text: str) -> list[str]:
+        """Split text at points where topic changes significantly."""
+        sentences = self._split_sentences(text)
+        if len(sentences) <= 1:
+            return [text]
+        
+        # Embed all sentences
+        embeddings = self.model.encode(sentences)
+        
+        # Calculate similarity between consecutive sentences
+        similarities = []
+        for i in range(len(embeddings) - 1):
+            sim = self._cosine_similarity(embeddings[i], embeddings[i + 1])
+            similarities.append(sim)
+        
+        # Find split points (where similarity drops below threshold)
+        chunks = []
+        current_chunk_sentences = [sentences[0]]
+        
+        for i, sim in enumerate(similarities):
+            current_text = " ".join(current_chunk_sentences)
+            
+            if (sim < self.threshold and 
+                len(current_text) >= self.min_chunk_size):
+                # Topic shift detected — split here
+                chunks.append(current_text)
+                current_chunk_sentences = [sentences[i + 1]]
+            elif len(current_text) >= self.max_chunk_size:
+                # Max size reached — force split
+                chunks.append(current_text)
+                current_chunk_sentences = [sentences[i + 1]]
+            else:
+                current_chunk_sentences.append(sentences[i + 1])
+        
+        # Don't forget the last chunk
+        if current_chunk_sentences:
+            chunks.append(" ".join(current_chunk_sentences))
+        
+        return chunks
+
+# Usage
+chunker = SemanticChunker(similarity_threshold=0.4)
+chunks = chunker.chunk(research_paper_text)
+for i, chunk in enumerate(chunks):
+    print(f"Semantic Chunk {i+1} ({len(chunk)} chars): {chunk[:60]}...")</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Trade-off</div>
+                <p>Semantic chunking produces the highest quality chunks but is significantly slower (requires embedding every sentence). Use it for high-value documents where retrieval quality is critical — not for millions of log files.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: Chunking Strategy Comparison -->
+        <section>
+            <h2>⚖️ Chunking Strategy Comparison</h2>
+            <p>Each method has strengths and weaknesses. Choose based on your use case:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Method</th>
+                        <th>Pros</th>
+                        <th>Cons</th>
+                        <th>Best For</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Fixed-Size (chars)</strong></td>
+                        <td>Fast, simple, predictable</td>
+                        <td>Cuts mid-sentence, no semantic awareness</td>
+                        <td>Baseline, large-scale ingestion</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Fixed-Size (tokens)</strong></td>
+                        <td>Predictable LLM context usage</td>
+                        <td>Still cuts mid-sentence</td>
+                        <td>Token-budget-constrained systems</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Overlap</strong></td>
+                        <td>Preserves boundary context</td>
+                        <td>Increases storage, some redundancy</td>
+                        <td>Any method (add as enhancement)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Recursive</strong></td>
+                        <td>Respects structure, good balance</td>
+                        <td>Requires structured input</td>
+                        <td>Markdown, HTML, structured docs</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Semantic</strong></td>
+                        <td>Highest quality, topic-aware</td>
+                        <td>Slow, requires embeddings</td>
+                        <td>Research papers, legal docs, high-value content</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 8: Optimal Chunk Sizes -->
+        <section>
+            <h2>📏 Optimal Chunk Sizes</h2>
+            <p>Empirical guidelines for chunk sizes based on use case and embedding model:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Use Case</th>
+                        <th>Chunk Size (tokens)</th>
+                        <th>Overlap</th>
+                        <th>Reasoning</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Q&A over docs</td>
+                        <td>256–512</td>
+                        <td>25–50</td>
+                        <td>Focused answers, precise retrieval</td>
+                    </tr>
+                    <tr>
+                        <td>Summarization</td>
+                        <td>512–1024</td>
+                        <td>50–100</td>
+                        <td>Needs broader context per chunk</td>
+                    </tr>
+                    <tr>
+                        <td>Code search</td>
+                        <td>Function-level</td>
+                        <td>0</td>
+                        <td>Split by function/class boundaries</td>
+                    </tr>
+                    <tr>
+                        <td>Chat / conversational</td>
+                        <td>128–256</td>
+                        <td>20–40</td>
+                        <td>Short, precise snippets for quick responses</td>
+                    </tr>
+                    <tr>
+                        <td>Legal / compliance</td>
+                        <td>512–768</td>
+                        <td>100–150</td>
+                        <td>Preserve full clauses and context</td>
+                    </tr>
+                    <tr>
+                        <td>Multi-modal (text+tables)</td>
+                        <td>Varies by element</td>
+                        <td>0</td>
+                        <td>Keep tables/images as atomic units</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout">
+                <div class="callout-title">💡 Rule of Thumb</div>
+                <p>Start with 256 tokens, 10% overlap. Evaluate retrieval quality, then adjust. Smaller chunks = higher precision but may miss context. Larger chunks = more context but lower precision and more noise.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: Metadata Preservation -->
+        <section>
+            <h2>🏷️ Metadata Preservation</h2>
+            <p>Chunks without metadata are like puzzle pieces without the picture on the box. Always preserve source information so you can trace answers back to their origin.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from dataclasses import dataclass, field
+from typing import Optional
+
+@dataclass
+class ChunkMetadata:
+    """Metadata to preserve with each chunk."""
+    source_file: str
+    page_number: Optional[int] = None
+    section_title: Optional[str] = None
+    chunk_index: int = 0
+    total_chunks: int = 0
+    start_char: int = 0
+    end_char: int = 0
+    headers_hierarchy: list[str] = field(default_factory=list)
+    created_at: str = ""
+
+@dataclass 
+class DocumentChunk:
+    """A chunk with its content and metadata."""
+    content: str
+    metadata: ChunkMetadata
+    
+    @property
+    def token_count(self) -> int:
+        # Approximate: 1 token ≈ 4 characters for English
+        return len(self.content) // 4
+
+def chunk_with_metadata(
+    text: str,
+    source_file: str,
+    chunk_size: int = 500,
+    overlap: int = 50
+) -> list[DocumentChunk]:
+    """Chunk text while preserving source metadata."""
+    import re
+    from datetime import datetime
+    
+    # Extract section headers
+    sections = re.split(r'(^#{1,3}\s+.+$)', text, flags=re.MULTILINE)
+    
+    chunks = []
+    current_headers = []
+    current_section = ""
+    chunk_index = 0
+    
+    for part in sections:
+        if re.match(r'^#{1,3}\s+', part):
+            # This is a header — update hierarchy
+            level = len(part) - len(part.lstrip('#'))
+            current_headers = current_headers[:level-1] + [part.strip('# \n')]
+            continue
+        
+        # Split section content into chunks
+        section_chunks = chunk_with_overlap(part, chunk_size, overlap)
+        
+        for sc in section_chunks:
+            metadata = ChunkMetadata(
+                source_file=source_file,
+                section_title=current_headers[-1] if current_headers else None,
+                chunk_index=chunk_index,
+                start_char=text.find(sc[:50]),
+                end_char=text.find(sc[:50]) + len(sc),
+                headers_hierarchy=current_headers.copy(),
+                created_at=datetime.now().isoformat()
+            )
+            chunks.append(DocumentChunk(content=sc, metadata=metadata))
+            chunk_index += 1
+    
+    # Update total_chunks count
+    for chunk in chunks:
+        chunk.metadata.total_chunks = len(chunks)
+    
+    return chunks
+
+# Usage
+chunks = chunk_with_metadata(
+    text=paper_text,
+    source_file="research_paper_2024.pdf"
+)
+print(f"Chunk 1 metadata: {chunks[0].metadata}")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Why Metadata Matters</div>
+                <p>When your RAG system retrieves a chunk and generates an answer, metadata lets you cite the source: "According to page 14, section 'Results' of research_paper_2024.pdf..." — this builds user trust and enables verification.</p>
+            </div>
+        </section>
+
+        <!-- Section 10: Testing Chunk Quality -->
+        <section>
+            <h2>🧪 Testing Chunk Quality</h2>
+            <p>How do you know if your chunks are good? Test them systematically with these quality metrics:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>class ChunkQualityTester:
+    """Evaluate chunk quality with multiple metrics."""
+    
+    def __init__(self, chunks: list[str]):
+        self.chunks = chunks
+    
+    def size_distribution(self) -> dict:
+        """Check if chunk sizes are consistent."""
+        sizes = [len(c) for c in self.chunks]
+        return {
+            "min": min(sizes),
+            "max": max(sizes),
+            "mean": sum(sizes) / len(sizes),
+            "std_dev": (sum((s - sum(sizes)/len(sizes))**2 
+                       for s in sizes) / len(sizes)) ** 0.5,
+            "too_small": sum(1 for s in sizes if s < 50),
+            "too_large": sum(1 for s in sizes if s > 2000),
+        }
+    
+    def boundary_quality(self) -> dict:
+        """Check if chunks start/end at sentence boundaries."""
+        good_starts = sum(1 for c in self.chunks 
+                        if c[0].isupper() or c[0].isdigit())
+        good_ends = sum(1 for c in self.chunks 
+                       if c.rstrip()[-1] in '.!?:')
+        
+        return {
+            "clean_starts": f"{good_starts}/{len(self.chunks)}",
+            "clean_ends": f"{good_ends}/{len(self.chunks)}",
+            "start_pct": round(good_starts / len(self.chunks) * 100, 1),
+            "end_pct": round(good_ends / len(self.chunks) * 100, 1),
+        }
+    
+    def semantic_coherence(self, model) -> dict:
+        """Measure intra-chunk vs inter-chunk similarity."""
+        import numpy as np
+        
+        embeddings = model.encode(self.chunks)
+        
+        # Average similarity between consecutive chunks (lower = better separation)
+        inter_similarities = []
+        for i in range(len(embeddings) - 1):
+            sim = np.dot(embeddings[i], embeddings[i+1]) / (
+                np.linalg.norm(embeddings[i]) * np.linalg.norm(embeddings[i+1])
+            )
+            inter_similarities.append(sim)
+        
+        return {
+            "avg_inter_chunk_similarity": round(np.mean(inter_similarities), 3),
+            "ideal_range": "0.3–0.6 (distinct but related)",
+            "too_similar": sum(1 for s in inter_similarities if s > 0.8),
+            "too_different": sum(1 for s in inter_similarities if s < 0.1),
+        }
+    
+    def retrieval_test(self, queries: list[str], model) -> dict:
+        """Test if relevant chunks are retrieved for sample queries."""
+        embeddings = model.encode(self.chunks)
+        results = {}
+        
+        for query in queries:
+            q_emb = model.encode([query])[0]
+            similarities = [
+                np.dot(q_emb, e) / (np.linalg.norm(q_emb) * np.linalg.norm(e))
+                for e in embeddings
+            ]
+            top_idx = np.argmax(similarities)
+            results[query] = {
+                "top_chunk_idx": int(top_idx),
+                "similarity": round(float(similarities[top_idx]), 3),
+                "preview": self.chunks[top_idx][:100] + "..."
+            }
+        
+        return results
+
+# Usage
+tester = ChunkQualityTester(chunks)
+print("Size distribution:", tester.size_distribution())
+print("Boundary quality:", tester.boundary_quality())</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 11: Full Chunking Pipeline -->
+        <section>
+            <h2>🔧 Full Chunking Pipeline</h2>
+            <p>Bringing it all together — a production-ready pipeline that combines multiple strategies with metadata preservation and quality checks:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from enum import Enum
+from pathlib import Path
+import json
+import hashlib
+
+class ChunkingStrategy(Enum):
+    FIXED = "fixed"
+    RECURSIVE = "recursive"
+    SEMANTIC = "semantic"
+
+class DocumentChunkingPipeline:
+    """Production chunking pipeline with multiple strategies."""
+    
+    def __init__(
+        self,
+        strategy: ChunkingStrategy = ChunkingStrategy.RECURSIVE,
+        chunk_size: int = 500,
+        overlap: int = 50,
+        semantic_threshold: float = 0.5
+    ):
+        self.strategy = strategy
+        self.chunk_size = chunk_size
+        self.overlap = overlap
+        self.semantic_threshold = semantic_threshold
+        
+        # Initialize appropriate chunker
+        if strategy == ChunkingStrategy.SEMANTIC:
+            self.chunker = SemanticChunker(
+                similarity_threshold=semantic_threshold,
+                max_chunk_size=chunk_size
+            )
+        elif strategy == ChunkingStrategy.RECURSIVE:
+            self.chunker = RecursiveChunker(
+                max_chunk_size=chunk_size,
+                overlap=overlap
+            )
+    
+    def process_document(self, file_path: str) -> list[DocumentChunk]:
+        """Process a single document through the pipeline."""
+        path = Path(file_path)
+        text = path.read_text(encoding="utf-8")
+        
+        # Step 1: Pre-process (clean text)
+        text = self._preprocess(text)
+        
+        # Step 2: Chunk using selected strategy
+        if self.strategy == ChunkingStrategy.FIXED:
+            raw_chunks = chunk_with_overlap(text, self.chunk_size, self.overlap)
+        elif self.strategy == ChunkingStrategy.RECURSIVE:
+            raw_chunks = self.chunker.chunk(text)
+        elif self.strategy == ChunkingStrategy.SEMANTIC:
+            raw_chunks = self.chunker.chunk(text)
+        
+        # Step 3: Attach metadata
+        doc_chunks = []
+        for i, content in enumerate(raw_chunks):
+            chunk_id = hashlib.md5(
+                f"{file_path}:{i}:{content[:50]}".encode()
+            ).hexdigest()
+            
+            metadata = ChunkMetadata(
+                source_file=str(path.name),
+                chunk_index=i,
+                total_chunks=len(raw_chunks),
+                start_char=text.find(content[:50]),
+                end_char=text.find(content[:50]) + len(content),
+                created_at=datetime.now().isoformat()
+            )
+            doc_chunks.append(DocumentChunk(content=content, metadata=metadata))
+        
+        # Step 4: Quality check
+        self._validate_chunks(doc_chunks)
+        
+        return doc_chunks
+    
+    def process_directory(self, dir_path: str, glob: str = "**/*.md") -> list[DocumentChunk]:
+        """Process all matching files in a directory."""
+        all_chunks = []
+        for file_path in Path(dir_path).glob(glob):
+            chunks = self.process_document(str(file_path))
+            all_chunks.extend(chunks)
+            print(f"  ✓ {file_path.name}: {len(chunks)} chunks")
+        
+        print(f"\nTotal: {len(all_chunks)} chunks from {dir_path}")
+        return all_chunks
+    
+    def _preprocess(self, text: str) -> str:
+        """Clean text before chunking."""
+        import re
+        # Remove excessive whitespace
+        text = re.sub(r'\n{3,}', '\n\n', text)
+        # Remove null bytes
+        text = text.replace('\x00', '')
+        # Normalize unicode
+        import unicodedata
+        text = unicodedata.normalize('NFKC', text)
+        return text.strip()
+    
+    def _validate_chunks(self, chunks: list[DocumentChunk]) -> None:
+        """Warn about potential quality issues."""
+        for i, chunk in enumerate(chunks):
+            if len(chunk.content) < 20:
+                print(f"  ⚠ Chunk {i} is very short ({len(chunk.content)} chars)")
+            if len(chunk.content) > self.chunk_size * 2:
+                print(f"  ⚠ Chunk {i} exceeds target size ({len(chunk.content)} chars)")
+    
+    def export_chunks(self, chunks: list[DocumentChunk], output_path: str) -> None:
+        """Export chunks to JSON for inspection."""
+        data = [
+            {"content": c.content, "metadata": vars(c.metadata)}
+            for c in chunks
+        ]
+        Path(output_path).write_text(json.dumps(data, indent=2))
+        print(f"Exported {len(chunks)} chunks to {output_path}")
+
+# === USAGE ===
+pipeline = DocumentChunkingPipeline(
+    strategy=ChunkingStrategy.RECURSIVE,
+    chunk_size=500,
+    overlap=50
+)
+
+# Process a single file
+chunks = pipeline.process_document("docs/architecture.md")
+
+# Process an entire knowledge base
+all_chunks = pipeline.process_directory("knowledge_base/", glob="**/*.md")
+
+# Export for inspection
+pipeline.export_chunks(all_chunks, "chunks_output.json")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>❌ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🪓</div>
+                    <h4>One-Size-Fits-All Chunks</h4>
+                    <p>Using the same chunk size for all document types</p>
+                    <div class="card-detail">Using 500-character chunks for both legal contracts and chat logs is a recipe for poor results. Legal text needs larger chunks to preserve full clauses; chat needs smaller chunks for precise answers. Always match chunk size to your retrieval use case and test with real queries.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🗑️</div>
+                    <h4>Discarding Metadata</h4>
+                    <p>Losing source, page, and section information during chunking</p>
+                    <div class="card-detail">Without metadata, you can't cite sources, filter by document, or trace answers back to their origin. Always attach at minimum: source filename, chunk index, and section header. Users trust RAG answers more when they can verify the source — and you need metadata for hybrid search filtering.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📄</div>
+                    <h4>Ignoring Document Structure</h4>
+                    <p>Treating Markdown/HTML like plain text</p>
+                    <div class="card-detail">Documents have structure — headers, bullet lists, code blocks, tables. Splitting a table in half produces two useless chunks. Use recursive chunking that respects structural boundaries: never break inside a code block, table, or numbered list. Parse structure first, then chunk within sections.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>Zero Overlap</h4>
+                    <p>No overlap between adjacent chunks causes lost context</p>
+                    <div class="card-detail">When chunks have no overlap, sentences at boundaries lose meaning. "The model achieved 95% accuracy" in chunk 1, followed by "on the test set but only 60% on production data" in chunk 2 — retrieving either chunk alone gives a misleading answer. Always add 10-20% overlap to prevent this.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>🎯 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🧩</div>
+                    <h4>Chunking = RAG Foundation</h4>
+                    <p>Quality of chunks determines quality of retrieval and answers</p>
+                    <div class="card-detail">No amount of prompt engineering or model capability can compensate for poorly chunked documents. If the right information isn't in a retrievable chunk, your RAG system simply cannot find it. Invest time in chunking strategy — it's the highest-leverage optimization in the entire RAG pipeline.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📊</div>
+                    <h4>Match Strategy to Use Case</h4>
+                    <p>Fixed for speed, recursive for structure, semantic for quality</p>
+                    <div class="card-detail">There's no universally best chunking strategy. Fixed-size is perfect for large-scale ingestion where speed matters. Recursive is the sweet spot for structured documents like Markdown or HTML. Semantic chunking is worth the compute cost only for high-value, unstructured content where every retrieval must be precise.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔬</div>
+                    <h4>Test Empirically</h4>
+                    <p>Always evaluate with real queries, not just theory</p>
+                    <div class="card-detail">The "best" chunk size depends on your specific documents, queries, and embedding model. Start with 256 tokens and 10% overlap, then test with 20+ representative queries. Measure retrieval precision (does the top chunk contain the answer?) and adjust. What works for technical docs may fail for conversational text.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏷️</div>
+                    <h4>Metadata is Non-Negotiable</h4>
+                    <p>Always preserve source, section, and position information</p>
+                    <div class="card-detail">Metadata enables three critical capabilities: (1) Source citation — telling users where the answer came from, (2) Filtered retrieval — searching only within specific documents or sections, (3) Debugging — tracing bad answers back to their source chunk. Never strip metadata during chunking, even if it seems like overhead.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a multi-strategy document chunking system and evaluate it:</p>
+            <ol>
+                <li><strong>Implement 3 chunkers:</strong> Fixed-size with overlap, recursive (respecting Markdown headers), and semantic (using sentence embeddings)</li>
+                <li><strong>Process a real document:</strong> Take a 5+ page Markdown or text file and chunk it with all three strategies</li>
+                <li><strong>Preserve metadata:</strong> Attach source file, section title, chunk index, and character positions to each chunk</li>
+                <li><strong>Compare results:</strong> Create a table showing chunk count, average size, size variance, and boundary quality for each strategy</li>
+                <li><strong>Test retrieval:</strong> Write 5 sample questions, embed them, and check which strategy retrieves the most relevant chunk for each</li>
+                <li><strong>Bonus:</strong> Build a hybrid chunker that uses recursive splitting first, then checks if any chunk is semantically incoherent and re-splits it</li>
+            </ol>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Success Criteria</div>
+                <p>Your system should produce chunks with 80%+ clean sentence boundaries, consistent sizes (std dev &lt; 30% of mean), and retrieve the correct chunk for at least 4 out of 5 test queries.</p>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <nav class="nav-footer">
+            <a href="../day-31/day-31-teaching.html">← Day 31: Vector Databases</a>
+            <a href="../day-33/day-33-teaching.html">Day 33: Building a RAG Pipeline →</a>
+        </nav>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 32 of 60 — Document Chunking Strategies</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                const btn = document.querySelector('.theme-toggle');
+                if (btn) btn.textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const code = pre.querySelector('code') || pre;
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        // Card expand/collapse
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

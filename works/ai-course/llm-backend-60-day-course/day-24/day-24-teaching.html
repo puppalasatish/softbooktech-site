@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 24 - QLoRA: Quantized Low-Rank Adaptation | LLM Backend Engineering</title>
+<style>
+/* === CSS Variables & Theme === */
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 24 of 60 — Week 4: Fine-Tuning</div>
+<h1>QLoRA: Quantized Low-Rank Adaptation</h1>
+<div class="subtitle">Fine-Tune a 70B Model on a Single GPU by Combining 4-bit Quantization with LoRA</div>
+<div class="progress-bar"><div class="progress-fill" style="width:40%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>QLoRA (Quantized LoRA) combines two powerful techniques: 4-bit quantization of the frozen base model + LoRA adapter training in full precision. Yesterday we learned LoRA reduces trainable parameters from 8B to 40M. Today: QLoRA reduces the FROZEN model's memory from 16GB (BF16) to 4GB (NF4). Combined: fine-tune a 7B model in ~6GB, or a 70B model on a single A100-80GB. This is the technique that enabled the "fine-tune LLMs on consumer hardware" revolution.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why QLoRA Matters for Backend Engineers</h4>
+<ul>
+<li><strong>Consumer GPU fine-tuning:</strong> 7B QLoRA fits on RTX 3090/4090 (24GB). No data center needed.</li>
+<li><strong>70B model fine-tuning:</strong> Fits on 1× A100-80GB instead of 8× A100 for full fine-tuning</li>
+<li><strong>Near-zero quality loss:</strong> QLoRA matches full LoRA quality within 0.5-1% on most benchmarks</li>
+<li><strong>Industry standard:</strong> The most common way to fine-tune open-source LLMs in production (2024-2026)</li>
+<li><strong>Cost reduction:</strong> 4-8× cheaper training compute. $15 instead of $60-120 for a 7B fine-tune.</li>
+<li><strong>Three innovations:</strong> NF4 data type, double quantization, paged optimizers — each contributes to memory savings</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>📦 The Warehouse Analogy</h4>
+<p><strong>Full fine-tuning:</strong> You need the entire warehouse (base model in FP16) actively accessible, plus workspace for every tool (gradients + optimizer states). Requires a massive building.</p>
+<p><strong>LoRA:</strong> You still need the full warehouse, but your workspace is just a tiny desk (adapter parameters). Building size = warehouse + desk.</p>
+<p><strong>QLoRA:</strong> You COMPRESS the warehouse into a filing cabinet (4-bit quantization). Same contents, 4× less space. Your desk (adapter) is still full-size (16-bit) because you need precision for training. Total space: compressed warehouse + full-size desk = fits in a small office!</p>
+<p><strong>The key insight:</strong> The frozen model only does FORWARD passes. You don't need full precision for that. But the adapter needs full precision because it's being TRAINED (gradient precision matters).</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>NF4: Normal Float 4-bit Quantization</h3><span class="chevron">▼</span></div>
+<p class="summary">A data type specifically designed for neural network weights that are normally distributed</p>
+<div class="details">
+<p><strong>The insight:</strong> Pre-trained neural network weights follow a roughly normal (Gaussian) distribution. Standard INT4 quantization wastes levels on values that never appear!</p>
+<p><strong>NF4 design:</strong></p>
+<p>• 16 quantization levels (4 bits = 2^4 = 16 values)</p>
+<p>• Levels are spaced according to the QUANTILES of a normal distribution</p>
+<p>• More levels near zero (where most weights are) → less quantization error</p>
+<p>• Fewer levels at extremes (rare values) → minimal impact</p>
+<p><strong>Comparison:</strong></p>
+<p>• INT4 (uniform): levels at -8,-7,-6,...,6,7 → wastes levels on rare extreme values</p>
+<p>• NF4 (normal-aware): levels at -1.0, -0.69, -0.49, -0.33, ... → matched to weight distribution</p>
+<p><strong>Quality impact:</strong></p>
+<p>• NF4 has ~2× less quantization error than standard INT4 for neural network weights</p>
+<p>• Enables 4-bit quantization without noticeable quality loss in LoRA training</p>
+<p>• This is WHY QLoRA works: NF4 is "lossless enough" for the frozen forward pass</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Double Quantization</h3><span class="chevron">▼</span></div>
+<p class="summary">Quantize the quantization constants themselves — saving another 0.4 bits per parameter</p>
+<div class="details">
+<p><strong>How quantization works:</strong></p>
+<p>For every block of 64 weights, you need a scaling factor (FP32) to dequantize.</p>
+<p>• 8B parameters / 64 per block = 125M scaling factors × 4 bytes = 500 MB overhead!</p>
+<p><strong>Double quantization solution:</strong></p>
+<p>• Quantize the scaling factors themselves to 8-bit (FP8)</p>
+<p>• With a second-level scaling factor per 256 blocks</p>
+<p>• Saves ~0.4 bits per parameter</p>
+<p><strong>Memory savings for 7B model:</strong></p>
+<p>• Without double quantization: 7B × 4.5 bits / 8 = ~3.9 GB</p>
+<p>• With double quantization: 7B × 4.1 bits / 8 = ~3.6 GB</p>
+<p>• Savings: ~300 MB (meaningful when GPU memory is tight!)</p>
+<p><strong>In practice:</strong></p>
+<p>Always enabled in QLoRA (bnb_4bit_use_double_quant=True). No quality impact, free memory savings.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Paged Optimizers</h3><span class="chevron">▼</span></div>
+<p class="summary">Use CPU RAM as overflow when GPU memory is exhausted during training spikes</p>
+<div class="details">
+<p><strong>The problem:</strong></p>
+<p>Even with quantized model + small LoRA, gradient accumulation and long sequences can cause temporary memory spikes that OOM the GPU.</p>
+<p><strong>Paged optimizers solution:</strong></p>
+<p>• Optimizer states (Adam m and v) are stored in pages</p>
+<p>• When GPU memory is full, least-recently-used pages are evicted to CPU RAM</p>
+<p>• When needed again, pages are brought back to GPU</p>
+<p>• Similar to virtual memory in operating systems</p>
+<p><strong>Implementation:</strong></p>
+<p>• Uses NVIDIA Unified Memory (CUDA managed memory)</p>
+<p>• Transparent to the training loop — no code changes needed</p>
+<p>• Enabled with: optim="paged_adamw_8bit" in training args</p>
+<p><strong>When it helps:</strong></p>
+<p>• Training with variable-length sequences (some batches much longer than others)</p>
+<p>• High gradient accumulation steps (many gradients stored simultaneously)</p>
+<p>• Running near GPU memory limits (which QLoRA often does by design)</p>
+<p><strong>Performance impact:</strong></p>
+<p>• If paging rarely occurs: negligible slowdown</p>
+<p>• If paging is frequent: 5-20% slowdown (PCIe transfers are slow)</p>
+<p>• Better than OOM! Graceful degradation instead of crash.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>The QLoRA Training Flow</h3><span class="chevron">▼</span></div>
+<p class="summary">How forward/backward passes work with mixed NF4 + BF16 precision</p>
+<div class="details">
+<p><strong>Forward pass:</strong></p>
+<p>1. Input x arrives at a linear layer</p>
+<p>2. Frozen weight W is stored in NF4 (4-bit)</p>
+<p>3. W is dequantized to BF16 ON-THE-FLY for the matmul: h = dequant(W) × x</p>
+<p>4. LoRA contribution: h += (B × A) × x × (α/r) [in BF16]</p>
+<p>5. Combined output goes to next layer</p>
+<p><strong>Key: dequantization happens during computation, not stored!</strong></p>
+<p>• W stays in 4-bit in GPU memory (saves space)</p>
+<p>• Only dequantized temporarily in registers during matmul</p>
+<p>• No extra memory for dequantized weights</p>
+<p><strong>Backward pass:</strong></p>
+<p>1. Gradients flow back through the model</p>
+<p>2. Frozen layers: compute gradients w.r.t. input (for chain rule) but DON'T update W</p>
+<p>3. LoRA layers: compute gradients w.r.t. A and B, update them with optimizer</p>
+<p>4. A and B remain in BF16 (full precision for training stability)</p>
+<p><strong>Why this works:</strong></p>
+<p>• Forward pass precision: 4-bit → BF16 dequantization introduces ~0.1% error. Negligible.</p>
+<p>• Gradient computation: slightly noisier due to 4-bit forward, but LoRA still converges</p>
+<p>• Adapter precision: A, B in BF16 → optimizer can make precise updates</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Memory Breakdown: QLoRA vs LoRA vs Full</h3><span class="chevron">▼</span></div>
+<p class="summary">Exact GPU memory comparison for Llama-3-8B fine-tuning</p>
+<div class="details">
+<p><strong>Full Fine-Tuning (BF16):</strong></p>
+<p>• Model weights: 8B × 2B = 16 GB</p>
+<p>• Gradients: 8B × 2B = 16 GB</p>
+<p>• Adam states: 8B × 8B = 64 GB</p>
+<p>• Activations: ~8 GB</p>
+<p>• <strong>Total: ~104 GB → needs 2× A100-80GB</strong></p>
+<p><strong>LoRA (BF16 base):</strong></p>
+<p>• Frozen model: 8B × 2B = 16 GB</p>
+<p>• LoRA weights: 40M × 2B = 80 MB</p>
+<p>• Gradients (LoRA only): 80 MB</p>
+<p>• Adam (LoRA only): 320 MB</p>
+<p>• Activations: ~8 GB</p>
+<p>• <strong>Total: ~24.5 GB → 1× A100-40GB</strong></p>
+<p><strong>QLoRA (NF4 base):</strong></p>
+<p>• Frozen model (NF4): 8B × 0.5B = 4 GB</p>
+<p>• LoRA weights: 40M × 2B = 80 MB</p>
+<p>• Gradients (LoRA only): 80 MB</p>
+<p>• Adam (LoRA only): 320 MB</p>
+<p>• Activations: ~4 GB (smaller due to gradient checkpointing)</p>
+<p>• <strong>Total: ~8.5 GB → 1× RTX 4090 (24GB) with room to spare!</strong></p>
+<p><strong>Savings: 104 GB → 8.5 GB = 12× reduction!</strong></p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Quality: QLoRA vs LoRA vs Full Fine-Tuning</h3><span class="chevron">▼</span></div>
+<p class="summary">How much quality do you actually lose with 4-bit quantization?</p>
+<div class="details">
+<p><strong>The QLoRA paper results (Dettmers et al., 2023):</strong></p>
+<p>• QLoRA (NF4, r=64) matches 16-bit LoRA quality on Vicuna benchmark</p>
+<p>• QLoRA + Guanaco 65B achieved 99.3% of ChatGPT performance (at time of publication)</p>
+<p>• "No performance degradation" when comparing NF4 QLoRA to FP16 LoRA</p>
+<p><strong>Real-world observations:</strong></p>
+<p>• SFT tasks (instruction following): QLoRA ≈ LoRA ≈ Full FT quality</p>
+<p>• Domain adaptation: QLoRA within 0.5-1% of full LoRA</p>
+<p>• Very complex tasks (math, code): QLoRA may be 1-2% behind full FT</p>
+<p>• The 4-bit quantization error is DROWNED OUT by the larger training signal</p>
+<p><strong>When quality gap matters:</strong></p>
+<p>• For most SFT: QLoRA is indistinguishable from LoRA. Use it.</p>
+<p>• For continued pre-training on new data: consider BF16 LoRA (quantization noise accumulates)</p>
+<p>• For RLHF/DPO: QLoRA works fine (small weight updates, not affected by base quantization)</p>
+<p><strong>Practical rule:</strong></p>
+<p>Start with QLoRA always. If you see quality issues, try BF16 LoRA. You probably won't need to.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: QLoRA Internals</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>bitsandbytes Library Internals</h3><span class="chevron">▼</span></div>
+<p class="summary">How the bitsandbytes library implements 4-bit quantization for QLoRA</p>
+<div class="details">
+<p><strong>What bitsandbytes does:</strong></p>
+<p>• Replaces nn.Linear with bnb.nn.Linear4bit (quantized version)</p>
+<p>• Stores weights in packed 4-bit format (2 weights per byte)</p>
+<p>• Provides custom CUDA kernels for dequantization during matmul</p>
+<p>• Handles the quantization constants (scaling factors) efficiently</p>
+<p><strong>Quantization process:</strong></p>
+<p>1. Load model weights in FP16/BF16 on CPU</p>
+<p>2. For each weight tensor, compute block-wise statistics (per 64 elements)</p>
+<p>3. Map each weight to nearest NF4 quantization level</p>
+<p>4. Store: packed 4-bit weights + FP32 scaling factor per block</p>
+<p>5. Move quantized weights to GPU (4× less GPU memory used)</p>
+<p><strong>Dequantization at runtime:</strong></p>
+<p>• Custom CUDA kernel: reads 4-bit → looks up NF4 table → multiplies by scale → BF16 output</p>
+<p>• Happens inside the matmul kernel (fused operation)</p>
+<p>• Overhead: ~10-15% slower than native BF16 matmul (acceptable tradeoff)</p>
+<p><strong>Block size:</strong></p>
+<p>• Default: 64 elements per block (each block has one scaling factor)</p>
+<p>• Smaller blocks = better precision but more scaling factors (more memory)</p>
+<p>• 64 is the sweet spot for quality vs overhead</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Compute Data Types: Storage vs Compute</h3><span class="chevron">▼</span></div>
+<p class="summary">Understanding the three precision levels in QLoRA training</p>
+<div class="details">
+<p><strong>Three precision levels in QLoRA:</strong></p>
+<p><strong>1. Storage type: NF4 (4-bit)</strong></p>
+<p>• Where frozen weights LIVE in GPU memory</p>
+<p>• 4 bits per parameter → 4× compression vs FP16</p>
+<p>• Never computed with directly — always dequantized first</p>
+<p><strong>2. Compute type: BF16 (16-bit)</strong></p>
+<p>• The precision used for actual matrix multiplication</p>
+<p>• Frozen weights are dequantized to BF16 for forward/backward pass</p>
+<p>• LoRA weights (A, B) stored and computed in BF16</p>
+<p>• bnb_4bit_compute_dtype=torch.bfloat16</p>
+<p><strong>3. Optimizer type: FP32 (32-bit)</strong></p>
+<p>• Adam optimizer states (m, v) for LoRA parameters in FP32</p>
+<p>• Master copy of LoRA weights in FP32 (for precise updates)</p>
+<p>• Only for the tiny adapter — not much memory</p>
+<p><strong>Why BF16 for compute?</strong></p>
+<p>• BF16 has same exponent range as FP32 → no overflow issues</p>
+<p>• Works with Tensor Cores → hardware-accelerated</p>
+<p>• Using FP16 for compute can cause overflow without loss scaling</p>
+<p>• FP32 compute works but is 2× slower (no Tensor Core acceleration)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Gradient Flow Through Quantized Layers</h3><span class="chevron">▼</span></div>
+<p class="summary">How backpropagation works when the base model is in 4-bit</p>
+<div class="details">
+<p><strong>The concern:</strong> If weights are quantized, how do gradients flow correctly during backprop?</p>
+<p><strong>Answer: Straight-Through Estimator (STE)</strong></p>
+<p>• During forward: dequantize(W_4bit) → use for computation</p>
+<p>• During backward: gradients pass through the dequantization as if it were identity</p>
+<p>• The gradient w.r.t. the INPUT (not the weight) flows correctly</p>
+<p>• We don't need gradient w.r.t. W (it's frozen!)</p>
+<p><strong>Why gradients are "good enough":</strong></p>
+<p>• We only need ∂L/∂x (gradient w.r.t. layer input) for chain rule</p>
+<p>• ∂L/∂x ≈ W^T × ∂L/∂h (standard backprop formula)</p>
+<p>• Using dequant(W_4bit) instead of W_fp16 introduces ~0.1% error in gradients</p>
+<p>• This error is MUCH smaller than the inherent noise from mini-batch SGD</p>
+<p>• LoRA still converges because the gradient DIRECTION is preserved</p>
+<p><strong>Empirical evidence:</strong></p>
+<p>• Training curves for QLoRA and BF16 LoRA are nearly identical</p>
+<p>• Same number of steps to converge</p>
+<p>• Same final loss (within noise)</p>
+<p>• The 4-bit quantization error is effectively invisible to the optimizer</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>QLoRA for Large Models (70B+)</h3><span class="chevron">▼</span></div>
+<p class="summary">Fine-tuning the largest open models on accessible hardware</p>
+<div class="details">
+<p><strong>Llama-3-70B QLoRA memory breakdown:</strong></p>
+<p>• Model (NF4): 70B × 0.5 bytes = 35 GB</p>
+<p>• LoRA (r=16, all linear): ~400M × 2 bytes = 800 MB</p>
+<p>• Gradients + optimizer (LoRA): ~3.2 GB</p>
+<p>• Activations (gradient checkpointing, batch=1): ~8 GB</p>
+<p>• <strong>Total: ~47 GB → fits on 1× A100-80GB!</strong></p>
+<p><strong>Compare to full fine-tuning 70B:</strong></p>
+<p>• Would need: ~1.1 TB of GPU memory (14× A100-80GB minimum)</p>
+<p>• Cost: $50K+ in hardware for full fine-tuning</p>
+<p>• QLoRA: $10/hour for 1× A100-80GB = ~$40 total for 4 hours training</p>
+<p><strong>Practical tips for 70B QLoRA:</strong></p>
+<p>• Batch size 1 + gradient accumulation 16 = effective batch 16</p>
+<p>• Max sequence length 1024-2048 (longer = more activation memory)</p>
+<p>• gradient_checkpointing=True (mandatory at this scale)</p>
+<p>• Use paged_adamw_8bit optimizer (handles memory spikes)</p>
+<p>• Save checkpoints frequently (long training, expensive to restart)</p>
+<p><strong>Multi-GPU QLoRA (for even larger models or faster training):</strong></p>
+<p>• Use device_map="auto" for model-parallel across GPUs</p>
+<p>• Or FSDP/DeepSpeed ZeRO for data-parallel QLoRA training</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>GPTQ vs bitsandbytes: Quantization Methods</h3><span class="chevron">▼</span></div>
+<p class="summary">Two approaches to 4-bit quantization — when to use which</p>
+<div class="details">
+<p><strong>bitsandbytes (used by QLoRA):</strong></p>
+<p>• "On-the-fly" quantization: quantizes when you load the model</p>
+<p>• No calibration data needed</p>
+<p>• Uses NF4 data type (information-theoretically optimal for normal distributions)</p>
+<p>• Dequantization during compute (slightly slower inference)</p>
+<p>• <strong>Best for: training (QLoRA), quick experiments</strong></p>
+<p><strong>GPTQ:</strong></p>
+<p>• "Pre-computed" quantization: quantizes offline using calibration data</p>
+<p>• Needs 128-1024 calibration samples to determine optimal quantization</p>
+<p>• Uses INT4 with learned scaling (data-dependent quantization)</p>
+<p>• Faster inference (optimized INT4 kernels)</p>
+<p>• <strong>Best for: inference/deployment</strong></p>
+<p><strong>AWQ (Activation-Aware Weight Quantization):</strong></p>
+<p>• Identifies "salient" weights (those with large activations) and protects them</p>
+<p>• Better quality than GPTQ at same bit width</p>
+<p>• Also pre-computed (needs calibration data)</p>
+<p>• <strong>Best for: highest quality inference deployment</strong></p>
+<p><strong>For QLoRA training: always use bitsandbytes.</strong> It's what the technique was designed for. For deployment AFTER training: merge LoRA, then quantize with GPTQ or AWQ for fastest inference.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>After QLoRA: The Deployment Pipeline</h3><span class="chevron">▼</span></div>
+<p class="summary">From QLoRA training to production serving — the full workflow</p>
+<div class="details">
+<p><strong>Option 1: Merge + Re-quantize (most common)</strong></p>
+<p>1. Train QLoRA adapter (NF4 base + BF16 adapter)</p>
+<p>2. Load base model in BF16 (full precision for merging)</p>
+<p>3. Load adapter, merge into base: merged = base + (α/r) × B × A</p>
+<p>4. Save merged model in BF16</p>
+<p>5. Quantize merged model with GPTQ/AWQ for inference (INT4)</p>
+<p>6. Serve with vLLM/TGI</p>
+<p><strong>Option 2: Serve with adapter (multi-tenant)</strong></p>
+<p>1. Train QLoRA adapter</p>
+<p>2. Load base model (BF16 or INT4) in serving engine</p>
+<p>3. Serve adapter dynamically (vLLM --enable-lora)</p>
+<p>4. Each request specifies which adapter to use</p>
+<p><strong>Option 3: Direct NF4 serving (fastest to deploy)</strong></p>
+<p>1. Train QLoRA adapter</p>
+<p>2. Keep base model in NF4, attach adapter</p>
+<p>3. Serve directly (works but ~15% slower than merged+GPTQ)</p>
+<p><strong>Recommended for most cases: Option 1</strong></p>
+<p>Merge + re-quantize gives the best inference speed and simplest deployment. The re-quantization (GPTQ/AWQ) is higher quality than the bitsandbytes NF4 used during training.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Applications</h2>
+
+<div class="analogy-box">
+<h4>🖼️ JPEG Compression Analogy</h4>
+<p><strong>QLoRA is like editing a JPEG image:</strong> You load a compressed photo (4-bit model), add annotations/drawings on a transparent layer (LoRA adapter in full precision), then save your annotations separately. The original photo stays compressed — saving disk space. Your annotations are precise because they're in full resolution. When displaying, the compression artifacts in the photo are invisible because the important changes (your annotations) are crisp.</p>
+<p><strong>Why the "lossy" base doesn't matter:</strong> Just like you can't see JPEG artifacts when you're focused on the text overlay, the model's 4-bit quantization noise is invisible compared to the LoRA adapter's contributions to the task you're training for.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real QLoRA Fine-Tuning: Production Case Study</h4>
+<ul>
+<li><strong>Company:</strong> Healthcare startup building a clinical note summarization tool</li>
+<li><strong>Hardware:</strong> 1× NVIDIA A6000 (48GB) — mid-range professional GPU</li>
+<li><strong>Base model:</strong> Llama-3-70B (loaded in NF4 = ~35GB)</li>
+<li><strong>Training data:</strong> 12,000 clinical note → summary pairs (de-identified)</li>
+<li><strong>Config:</strong> r=32, α=64, batch=1, grad_accum=16, seq_len=2048</li>
+<li><strong>Training time:</strong> 8 hours (3 epochs), peak memory: 44GB</li>
+<li><strong>Result:</strong> ROUGE-L improved from 0.42 (base) to 0.71 (QLoRA fine-tuned)</li>
+<li><strong>Deployment:</strong> Merged adapter → GPTQ quantized → served with vLLM</li>
+<li><strong>Compute cost:</strong> ~$80 (A6000 rental for 8 hours)</li>
+<li><strong>Alternative:</strong> Full fine-tuning 70B would need 8× A100-80GB = ~$2,000+ in compute</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🏗️ The Renovation Analogy</h4>
+<p><strong>Full fine-tuning = gut renovation:</strong> Tear down every wall, rebuild from scratch. Expensive, takes months, might compromise structural integrity.</p>
+<p><strong>LoRA = adding new rooms:</strong> Keep the structure, add extensions. Cheaper but still need the full blueprints (full-precision model in memory).</p>
+<p><strong>QLoRA = adding rooms with compressed blueprints:</strong> You photograph the existing blueprints at low resolution (4-bit). Good enough to know where the walls are. Then build your extensions at full precision. You save storage space on blueprints while maintaining build quality for the new rooms.</p>
+</div>
+
+<div class="callout callout-info">
+<h4>📊 Hardware Requirements Quick Reference</h4>
+<ul>
+<li><strong>RTX 3090/4090 (24GB):</strong> QLoRA up to 13B models. 7B comfortably with batch>1.</li>
+<li><strong>A6000 (48GB):</strong> QLoRA up to 34B models. 70B with batch=1 is tight.</li>
+<li><strong>A100-40GB:</strong> QLoRA up to 34B comfortably. 70B doesn't fit.</li>
+<li><strong>A100-80GB:</strong> QLoRA 70B comfortably. Even 120B+ with careful tuning.</li>
+<li><strong>2× RTX 4090:</strong> QLoRA 70B with model-parallel split across GPUs.</li>
+<li><strong>Consumer laptop (8GB VRAM):</strong> QLoRA 3B models only. Barely useful.</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ QLoRA Gotchas in Production</h4>
+<ul>
+<li><strong>Training speed:</strong> QLoRA is ~15-25% slower than BF16 LoRA per step (dequantization overhead). But uses 4× less memory → can fit on cheaper hardware, so total cost is still lower.</li>
+<li><strong>Merging precision:</strong> When merging QLoRA adapter, load base model in BF16 (not NF4). You want the merged model to be high-precision before re-quantizing for deployment.</li>
+<li><strong>bitsandbytes version:</strong> Make sure you're on bitsandbytes >= 0.41.0. Older versions have bugs in NF4 quantization that silently degrade quality.</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. QLoRA Training Setup</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">from</span> transformers <span class="keyword">import</span> (
+    AutoModelForCausalLM,
+    AutoTokenizer,
+    BitsAndBytesConfig,
+)
+<span class="keyword">from</span> peft <span class="keyword">import</span> LoraConfig, get_peft_model, prepare_model_for_kbit_training
+<span class="keyword">from</span> trl <span class="keyword">import</span> SFTTrainer, SFTConfig
+<span class="keyword">from</span> datasets <span class="keyword">import</span> load_dataset
+
+<span class="comment"># Step 1: Configure 4-bit quantization</span>
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=<span class="keyword">True</span>,                   <span class="comment"># Enable 4-bit loading</span>
+    bnb_4bit_quant_type=<span class="string">"nf4"</span>,           <span class="comment"># NF4 data type (optimal for neural nets)</span>
+    bnb_4bit_compute_dtype=torch.bfloat16, <span class="comment"># Compute in BF16 (fast + stable)</span>
+    bnb_4bit_use_double_quant=<span class="keyword">True</span>,      <span class="comment"># Double quantization (saves ~0.4 bits)</span>
+)
+
+<span class="comment"># Step 2: Load model in 4-bit</span>
+model_name = <span class="string">"meta-llama/Llama-3-8B"</span>
+model = AutoModelForCausalLM.from_pretrained(
+    model_name,
+    quantization_config=bnb_config,
+    device_map=<span class="string">"auto"</span>,
+    attn_implementation=<span class="string">"flash_attention_2"</span>,
+    torch_dtype=torch.bfloat16,
+)
+
+<span class="comment"># Step 3: Prepare model for k-bit training</span>
+<span class="comment"># This handles: gradient checkpointing prep, casting norms to FP32</span>
+model = prepare_model_for_kbit_training(model)
+
+<span class="comment"># Step 4: Configure LoRA</span>
+lora_config = LoraConfig(
+    r=16,
+    lora_alpha=32,
+    lora_dropout=0.05,
+    target_modules=[
+        <span class="string">"q_proj"</span>, <span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"o_proj"</span>,
+        <span class="string">"gate_proj"</span>, <span class="string">"up_proj"</span>, <span class="string">"down_proj"</span>,
+    ],
+    bias=<span class="string">"none"</span>,
+    task_type=<span class="string">"CAUSAL_LM"</span>,
+)
+
+<span class="comment"># Step 5: Apply LoRA</span>
+model = get_peft_model(model, lora_config)
+model.print_trainable_parameters()
+<span class="comment"># trainable params: 41,943,040 || all params: 8,072,204,288 || trainable%: 0.52%</span>
+
+<span class="comment"># Load tokenizer</span>
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+tokenizer.pad_token = tokenizer.eos_token
+tokenizer.padding_side = <span class="string">"right"</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Training with Paged Optimizer</h3>
+<div class="code-block">
+<pre><span class="comment"># Load dataset</span>
+dataset = load_dataset(<span class="string">"HuggingFaceH4/ultrachat_200k"</span>, split=<span class="string">"train_sft[:5000]"</span>)
+
+<span class="comment"># Training configuration optimized for QLoRA</span>
+training_args = SFTConfig(
+    output_dir=<span class="string">"./qlora-llama3-8b"</span>,
+    
+    <span class="comment"># QLoRA-optimized hyperparameters</span>
+    learning_rate=2e-4,             <span class="comment"># Standard LoRA LR (same as BF16 LoRA)</span>
+    num_train_epochs=3,
+    per_device_train_batch_size=4,  <span class="comment"># QLoRA saves memory → bigger batch!</span>
+    gradient_accumulation_steps=4,  <span class="comment"># Effective batch = 16</span>
+    
+    <span class="comment"># Memory optimization</span>
+    gradient_checkpointing=<span class="keyword">True</span>,
+    optim=<span class="string">"paged_adamw_8bit"</span>,        <span class="comment"># Paged optimizer for OOM prevention</span>
+    bf16=<span class="keyword">True</span>,
+    
+    <span class="comment"># Sequence handling</span>
+    max_seq_length=2048,
+    packing=<span class="keyword">True</span>,
+    
+    <span class="comment"># Schedule</span>
+    warmup_ratio=0.03,
+    lr_scheduler_type=<span class="string">"cosine"</span>,
+    
+    <span class="comment"># Saving (adapters are tiny — save often!)</span>
+    save_strategy=<span class="string">"steps"</span>,
+    save_steps=100,
+    save_total_limit=5,
+    
+    <span class="comment"># Logging</span>
+    logging_steps=10,
+    report_to=<span class="string">"wandb"</span>,
+    run_name=<span class="string">"qlora-llama3-8b-sft"</span>,
+)
+
+<span class="comment"># Create trainer</span>
+trainer = SFTTrainer(
+    model=model,
+    args=training_args,
+    train_dataset=dataset,
+    tokenizer=tokenizer,
+)
+
+<span class="comment"># Train!</span>
+trainer.train()
+
+<span class="comment"># Save adapter</span>
+trainer.save_model(<span class="string">"./qlora-llama3-8b/final"</span>)
+<span class="comment"># Saves ~160MB (adapter weights only)</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Merge QLoRA Adapter for Deployment</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> peft <span class="keyword">import</span> AutoPeftModelForCausalLM
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoTokenizer
+<span class="keyword">import</span> torch
+
+<span class="comment"># Load the adapter model (automatically loads base + adapter)</span>
+<span class="comment"># IMPORTANT: Load base in BF16 for merging (not NF4!)</span>
+model = AutoPeftModelForCausalLM.from_pretrained(
+    <span class="string">"./qlora-llama3-8b/final"</span>,
+    torch_dtype=torch.bfloat16,
+    device_map=<span class="string">"cpu"</span>,           <span class="comment"># Merge on CPU (saves GPU memory)</span>
+    low_cpu_mem_usage=<span class="keyword">True</span>,
+)
+
+<span class="comment"># Merge adapter into base model</span>
+merged_model = model.merge_and_unload()
+
+<span class="comment"># Save merged model</span>
+output_dir = <span class="string">"./llama3-8b-qlora-merged"</span>
+merged_model.save_pretrained(output_dir)
+
+tokenizer = AutoTokenizer.from_pretrained(<span class="string">"meta-llama/Llama-3-8B"</span>)
+tokenizer.save_pretrained(output_dir)
+
+<span class="comment"># Now you have a full BF16 model with the adapter "baked in"</span>
+<span class="comment"># Next step: quantize with GPTQ/AWQ for fast inference</span>
+<span class="comment"># Or serve directly with: vllm serve ./llama3-8b-qlora-merged</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. QLoRA for 70B Model</h3>
+<div class="code-block">
+<pre><span class="comment"># Fine-tuning Llama-3-70B on a single A100-80GB</span>
+
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=<span class="keyword">True</span>,
+    bnb_4bit_quant_type=<span class="string">"nf4"</span>,
+    bnb_4bit_compute_dtype=torch.bfloat16,
+    bnb_4bit_use_double_quant=<span class="keyword">True</span>,
+)
+
+<span class="comment"># Load 70B model — takes ~35GB in NF4</span>
+model = AutoModelForCausalLM.from_pretrained(
+    <span class="string">"meta-llama/Llama-3-70B"</span>,
+    quantization_config=bnb_config,
+    device_map=<span class="string">"auto"</span>,
+    attn_implementation=<span class="string">"flash_attention_2"</span>,
+)
+model = prepare_model_for_kbit_training(model)
+
+<span class="comment"># LoRA config — slightly lower rank to save memory</span>
+lora_config = LoraConfig(
+    r=16,                           <span class="comment"># r=16 still works well for 70B</span>
+    lora_alpha=32,
+    lora_dropout=0.05,
+    target_modules=[<span class="string">"q_proj"</span>, <span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"o_proj"</span>,
+                    <span class="string">"gate_proj"</span>, <span class="string">"up_proj"</span>, <span class="string">"down_proj"</span>],
+    bias=<span class="string">"none"</span>,
+    task_type=<span class="string">"CAUSAL_LM"</span>,
+)
+
+model = get_peft_model(model, lora_config)
+<span class="comment"># trainable: ~330M / 70B total = 0.47% trainable</span>
+
+<span class="comment"># Training args — conservative for 70B</span>
+training_args = SFTConfig(
+    output_dir=<span class="string">"./qlora-llama3-70b"</span>,
+    per_device_train_batch_size=1,    <span class="comment"># Batch=1 for 70B (memory constraint)</span>
+    gradient_accumulation_steps=16,   <span class="comment"># Effective batch = 16</span>
+    learning_rate=1e-4,               <span class="comment"># Slightly lower for larger model</span>
+    max_seq_length=1024,              <span class="comment"># Shorter sequences to fit in memory</span>
+    gradient_checkpointing=<span class="keyword">True</span>,
+    optim=<span class="string">"paged_adamw_8bit"</span>,
+    bf16=<span class="keyword">True</span>,
+    num_train_epochs=2,
+    save_steps=50,
+)
+
+<span class="comment"># Peak memory usage: ~47GB (fits on A100-80GB)</span></pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:10</span><br><span class="activity">The Memory Problem at Scale</span><p class="activity-desc">Show GPU memory chart: "Yesterday's LoRA for 8B = 24GB. What about 70B? LoRA alone needs 140GB!" Then reveal QLoRA: compress base to 4-bit → 35GB. "Now 70B on one GPU!" nvidia-smi showing 47/80GB used during QLoRA training of 70B model.</p></div>
+<div class="timeline-item"><span class="time">0:10 – 0:25</span><br><span class="activity">NF4 Quantization Deep Dive</span><p class="activity-desc">Explain normal distribution of neural network weights. Draw quantization levels for INT4 (uniform) vs NF4 (normal-aware). Show why NF4 has 2× less error. Demo: quantize a weight tensor, compare reconstruction error. Explain double quantization and paged optimizers.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:40</span><br><span class="activity">Hands-On: QLoRA Training</span><p class="activity-desc">Live code BitsAndBytesConfig, load model in 4-bit, set up LoRA, train. Show nvidia-smi: only 8.5GB used for 8B model! Compare training speed to BF16 LoRA (slightly slower). Compare loss curves (nearly identical). Students can follow along on consumer GPUs.</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Quality Comparison Experiment</span><p class="activity-desc">Train same dataset with: full fine-tuning, BF16 LoRA, QLoRA. Compare: final training loss, generation quality on test prompts, MMLU scores. Show QLoRA matches BF16 LoRA. Generate side-by-side outputs — indistinguishable for SFT tasks.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 0:55</span><br><span class="activity">Deployment Pipeline Demo</span><p class="activity-desc">Show the full pipeline: QLoRA training → merge adapter → GPTQ quantize → deploy with vLLM. Emphasize: "Don't serve the NF4 model directly. Merge first, then re-quantize properly for inference." Compare inference speed: NF4 vs GPTQ vs AWQ.</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Preview: PEFT Landscape</span><p class="activity-desc">"LoRA and QLoRA are the most popular PEFT methods. But they're not the only ones! Tomorrow: the full landscape — Adapters, Prefix Tuning, IA3, and when each makes sense." Quick preview of the PEFT methods decision tree.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Merging while model is still in NF4</h4><p>If you merge the LoRA adapter while the base model is in 4-bit, the merged model will have quantization artifacts baked in. Always reload the base model in BF16/FP16 BEFORE merging. The adapter file stores a reference to the base model — you can load it in any precision.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Using FP16 compute dtype instead of BF16</h4><p>Setting bnb_4bit_compute_dtype=torch.float16 can cause overflow issues (FP16 has limited range). BF16 has the same exponent range as FP32, making it much more stable. Always use torch.bfloat16 unless your GPU doesn't support it (pre-Ampere).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Forgetting prepare_model_for_kbit_training()</h4><p>This function handles critical setup: enables gradient computation for the input embeddings, casts LayerNorm to FP32 (prevents training instability), and prepares gradient checkpointing hooks. Without it, training may silently produce poor results or NaN losses.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Not enabling double quantization</h4><p>bnb_4bit_use_double_quant=True is free memory savings (~300MB for 7B). There's no quality or speed penalty. Always enable it. The default in some tutorials is False — always override to True.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Using QLoRA for inference instead of merged model</h4><p>Serving with the NF4 quantized model + adapter is ~15-25% slower than a properly merged and re-quantized model (GPTQ/AWQ). For production serving, always merge the adapter and re-quantize. QLoRA quantization (bitsandbytes) is designed for TRAINING, not optimal inference.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Use QLoRA as Default</h4><p>Unless you have specific reasons to use BF16 LoRA (continued pre-training, known quality issues), QLoRA should be your default. The memory savings are massive and the quality loss is negligible for SFT tasks.</p></div>
+<div class="tip-card"><h4>⚡ Flash Attention + QLoRA</h4><p>Flash Attention 2 is fully compatible with QLoRA and gives 2× faster training. Always set attn_implementation="flash_attention_2". If you get errors, ensure your transformers and flash-attn packages are up to date.</p></div>
+<div class="tip-card"><h4>📊 Monitor GPU Memory with nvidia-smi</h4><p>Run nvidia-smi in a separate terminal during training. QLoRA memory should be predictable — if you see unexpected spikes, check your batch size, sequence length, or gradient accumulation settings.</p></div>
+<div class="tip-card"><h4>🔄 Keep Both: Adapter and Merged</h4><p>Save the adapter separately (160MB) even after merging. You might want to: load different base models, re-merge with updated base, compare adapter vs base, or serve multi-tenant with dynamic adapters.</p></div>
+<div class="tip-card"><h4>🧪 Validate Before Production</h4><p>After merging, run your evaluation suite on the MERGED model (not the adapter model). Subtle bugs in merging can cause quality regression. Compare merged model outputs to adapter model outputs — they should be identical.</p></div>
+<div class="tip-card"><h4>🚀 Pipeline: QLoRA → Merge → GPTQ → vLLM</h4><p>The golden path for production: train with QLoRA (cheap), merge adapter (get clean weights), quantize with GPTQ/AWQ (optimized for inference), serve with vLLM (fast). Each step is optimized for its purpose.</p></div>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-23/day-23-teaching.html" class="nav-prev">&larr; Day 23: LoRA: Low-Rank Adaptation</a>
+<a href="../day-25/day-25-teaching.html" class="nav-next">Day 25: PEFT Methods Landscape &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 24: QLoRA (Quantized Low-Rank Adaptation)</p><p style="margin-top:.5rem;">Week 4 of 9 — Fine-Tuning Techniques | <a href="../day-25/day-25-teaching.html">Next: PEFT Methods Landscape →</a></p></footer>
+
+<script>
+// Section navigation
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+// Card expansion
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+// Theme toggle
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

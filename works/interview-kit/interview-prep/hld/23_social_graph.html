@@ -1,0 +1,213 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>social graph</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Social Graph (Facebook/LinkedIn Connections)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Add/remove connections (friend, follow, block)</li>
+<li>Get friends/followers list</li>
+<li>Mutual friends (common connections)</li>
+<li>Friend recommendations (people you may know)</li>
+<li>Degree of separation (shortest path between users)</li>
+<li>Privacy (who can see my connections?)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Scale: 2B users, avg 500 connections each = 500B edges</li>
+<li>Read-heavy: Friend list queries >> friend requests</li>
+<li>Low latency: < 50ms for friend list, < 200ms for mutual friends</li>
+<li>Consistency: Eventually consistent (friend request → visible in seconds)</li>
+</ul>
+<h2>2. Architecture</h2>
+<pre><code>┌──────────────┐     ┌──────────────┐
+│ API Gateway  │────▶│ Graph Service │
+└──────────────┘     └──────────────┘
+                            │
+              ┌─────────────┼─────────────┐
+              ▼             ▼             ▼
+      ┌──────────────┐ ┌────────────┐ ┌──────────────┐
+      │ Graph DB     │ │ Cache      │ │ Recommendation│
+      │ (adjacency)  │ │ (Redis)    │ │ Engine       │
+      └──────────────┘ └────────────┘ └──────────────┘</code></pre>
+<h2>3. Storage Options</h2>
+<h3>Option A: Adjacency List (MySQL/Cassandra)</h3>
+<pre><code class="language-sql">edges:
+  from_user_id: bigint (PARTITION KEY)
+  to_user_id: bigint (CLUSTERING KEY)
+  edge_type: enum(&#39;friend&#39;, &#39;follow&#39;, &#39;block&#39;)
+  created_at: timestamp
+
+-- &quot;Get all friends of user 123&quot;
+SELECT to_user_id FROM edges WHERE from_user_id = 123 AND edge_type = &#39;friend&#39;;
+
+-- For bidirectional friendships: store BOTH directions
+-- User A friends User B: insert (A→B) AND (B→A)</code></pre>
+<h3>Option B: Graph Database (Neo4j/JanusGraph)</h3>
+<pre><code class="language-cypher">-- Mutual friends
+MATCH (a:User {id: 123})-[:FRIEND]-(mutual)-[:FRIEND]-(b:User {id: 456})
+RETURN mutual
+
+-- 2nd degree connections (friend of friend)
+MATCH (me:User {id: 123})-[:FRIEND]-()-[:FRIEND]-(suggestion)
+WHERE NOT (me)-[:FRIEND]-(suggestion) AND suggestion &lt;&gt; me
+RETURN suggestion, count(*) as mutual_count
+ORDER BY mutual_count DESC LIMIT 20</code></pre>
+<h3>Production: Hybrid</h3>
+<ul>
+<li>Primary storage: Sharded MySQL/Cassandra (reliable, scalable)</li>
+<li>Graph queries: Neo4j/TAO (Facebook's graph store) for traversals</li>
+<li>Cache: Redis for hot user's friend lists</li>
+</ul>
+<h2>4. Key Operations</h2>
+<h3>Mutual Friends</h3>
+<pre><code>Given user A and user B, find common friends:
+
+Approach 1: Set intersection
+- Get friends(A): [1, 3, 5, 7, 9, 11]
+- Get friends(B): [2, 3, 5, 8, 11, 15]
+- Intersection: [3, 5, 11]
+- Store friend lists sorted → O(m+n) merge
+
+Optimization:
+- Cache sorted friend lists in Redis
+- SINTER friends:{A} friends:{B} → instant intersection
+- Pre-compute mutual count for likely pairs
+
+Approach 2: Pre-computed (for high-profile users)
+- Batch job computes mutual friends for top users
+- Store: mutual:{A}:{B} → [list of mutual friends]
+- Only for users likely to be viewed together</code></pre>
+<h3>Friend Recommendations</h3>
+<pre><code>Algorithm:
+1. Friends of friends (FoF):
+   - Get my friends&#39; friend lists
+   - Remove people I already know
+   - Rank by: number of mutual friends
+   
+2. Similar interests:
+   - Same groups, pages, schools, workplaces
+   
+3. Graph proximity:
+   - People within 2-3 hops who aren&#39;t connected to me
+   - Weighted by path strength
+
+4. ML ranking:
+   - Features: mutual friends count, location, workplace, school, interactions
+   - Predict: P(accepting friend request)
+   
+Computation:
+- Batch: MapReduce over graph (daily)
+- Real-time: Update on new connection (trigger re-computation for affected users)</code></pre>
+<h2>5. Facebook TAO (Graph Store)</h2>
+<pre><code>TAO: The Associations and Objects store
+
+Objects: Nodes (users, pages, posts)
+Associations: Edges (friend, like, authored)
+
+Two key queries:
+1. assoc_get(id1, atype, id2_set): Get specific edges
+2. assoc_range(id1, atype, offset, limit): Get edges sorted by time
+
+Caching architecture:
+- Leader cache (one per shard, handles writes)
+- Follower caches (many, handle reads)
+- Write: Client → Leader cache → DB → invalidate follower caches
+- Read: Client → Follower cache → (miss) → Leader cache → DB
+
+Why not just use MySQL + memcached?
+- Graph queries need multi-hop traversals
+- TAO optimizes for edge queries specifically
+- Batching and prefetching for graph traversals</code></pre>
+<h2>6. Scaling</h2>
+<pre><code>Sharding strategy:
+- Shard by user_id
+- User&#39;s friend list entirely on one shard
+- Cross-shard queries for mutual friends (fan-out)
+
+Challenge: Celebrity users (millions of followers)
+- Hot shard problem
+- Solution: Replicate hot user&#39;s follower list across shards
+- Use fan-out only for reads (not writes)
+
+Edge cases:
+- 2B users &#215; 500 avg connections = 500B edges
+- Each edge: 16 bytes (2 user IDs) + 8 bytes metadata = 24 bytes
+- Total: 500B &#215; 24 = 12 TB
+- With indexes and overhead: ~50 TB
+- Fits across ~100 database servers</code></pre>
+<h2>7. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Adjacency list vs graph DB</td>
+<td>Simplicity/scale vs query expressiveness</td>
+</tr>
+<tr>
+<td>Bidirectional edge storage</td>
+<td>Write cost (2x) vs read simplicity</td>
+</tr>
+<tr>
+<td>Pre-compute vs real-time mutual</td>
+<td>Storage/freshness vs latency</td>
+</tr>
+<tr>
+<td>Cache friend lists vs query</td>
+<td>Memory vs consistency</td>
+</tr>
+<tr>
+<td>Global graph vs sharded</td>
+<td>Query flexibility vs scale</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

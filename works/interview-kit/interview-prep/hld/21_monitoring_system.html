@@ -1,0 +1,203 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>monitoring system</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Metrics & Monitoring System (Datadog/Prometheus)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Collect metrics from thousands of services (CPU, memory, latency, custom)</li>
+<li>Time-series data storage</li>
+<li>Dashboards with real-time visualization</li>
+<li>Alerting (threshold, anomaly detection)</li>
+<li>Query language for metrics exploration</li>
+<li>Aggregation (avg, sum, percentiles over time windows)</li>
+<li>Tagging/labeling (filter by service, region, environment)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Ingest: 10M data points/second</li>
+<li>Query latency: < 1 second for dashboard queries</li>
+<li>Retention: 15 days full resolution, 1 year downsampled</li>
+<li>Scale: 10K services, 1M unique time series</li>
+<li>High availability for alerting (can't miss critical alerts)</li>
+</ul>
+<h2>2. Architecture</h2>
+<pre><code>┌──────────────┐     ┌────────────────┐     ┌──────────────────────┐
+│ Services     │────▶│ Metric Agents  │────▶│ Ingestion Gateway    │
+│ (emit metrics)│    │ (local buffer) │     │ (validate, route)    │
+└──────────────┘     └────────────────┘     └──────────────────────┘
+                                                      │
+                                            ┌─────────┼─────────┐
+                                            ▼                   ▼
+                                    ┌──────────────┐   ┌──────────────┐
+                                    │ Write Path   │   │ Alert Engine │
+                                    │ (batch write)│   │ (stream eval)│
+                                    └──────────────┘   └──────────────┘
+                                            │
+                                            ▼
+                                    ┌──────────────────────┐
+                                    │ Time Series Database │
+                                    │ (write-optimized)    │
+                                    └──────────────────────┘
+                                            │
+                                            ▼
+                                    ┌──────────────────────┐
+                                    │ Query Engine         │
+                                    │ (read-optimized)     │
+                                    └──────────────────────┘
+                                            │
+                                            ▼
+                                    ┌──────────────────────┐
+                                    │ Dashboard / Grafana  │
+                                    └──────────────────────┘</code></pre>
+<h2>3. Time Series Storage</h2>
+<pre><code>Data model:
+metric_name{tag1=&quot;value1&quot;, tag2=&quot;value2&quot;} timestamp value
+
+Example:
+http_request_duration{service=&quot;api&quot;, method=&quot;GET&quot;, status=&quot;200&quot;} 1609459200 0.045
+http_request_duration{service=&quot;api&quot;, method=&quot;GET&quot;, status=&quot;200&quot;} 1609459210 0.052
+
+Storage layout (column-oriented):
+┌─────────────────────────────────────────┐
+│ Series: http_request_duration{...}      │
+├────────────┬────────────────────────────┤
+│ Timestamps │ [t1, t2, t3, t4, ...]     │ (delta-of-delta encoded)
+│ Values     │ [0.045, 0.052, 0.048, ...]│ (XOR compressed)
+└────────────┴────────────────────────────┘
+
+Compression:
+- Timestamps: Delta-of-delta encoding (10 bytes → 1 bit for regular intervals)
+- Values: XOR compression (consecutive values often similar → few bits)
+- Result: ~1.37 bytes per data point (vs 16 bytes uncompressed)</code></pre>
+<h3>Write Path</h3>
+<pre><code>1. Metrics arrive at ingestion gateway
+2. Validate, normalize tags
+3. Buffer in memory (write-ahead log for durability)
+4. Batch write to TSDB every 2 seconds
+5. Create new time series if first occurrence
+
+Compaction:
+- Fresh data: In-memory + WAL (fast writes)
+- After 2 hours: Flush to immutable blocks on disk
+- After 24 hours: Compact (merge small blocks → large block)
+- After 15 days: Downsample (1-minute resolution → 5-minute) and archive</code></pre>
+<h2>4. Alerting</h2>
+<pre><code>Alert rule example:
+- Metric: error_rate{service=&quot;payment&quot;}
+- Condition: &gt; 5% for 3 consecutive minutes
+- Severity: Critical
+- Notification: PagerDuty + Slack
+
+Evaluation:
+- Stream processor evaluates rules continuously
+- Multi-window evaluation (avoid flapping):
+  - &quot;for 3m&quot; means condition true for 3 consecutive evaluations
+- Alert states: OK → Pending → Firing → Resolved
+
+Reliability:
+- Alert engine runs on separate, dedicated infrastructure
+- Multiple replicas (at least 3) with dedup
+- If metric ingestion is delayed → alert on staleness</code></pre>
+<h2>5. Scaling</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Challenge</th>
+<th>Solution</th>
+</tr></thead><tbody>
+<tr>
+<td>10M points/sec ingestion</td>
+<td>Sharded write path, batch writes</td>
+</tr>
+<tr>
+<td>1M time series</td>
+<td>Shard by metric + tag hash</td>
+</tr>
+<tr>
+<td>Dashboard queries</td>
+<td>Pre-aggregated rollups, query cache</td>
+</tr>
+<tr>
+<td>Cardinality explosion</td>
+<td>Limit unique tag combinations</td>
+</tr>
+<tr>
+<td>Long-term storage</td>
+<td>Downsample + cheap object storage</td>
+</tr>
+</tbody></table></div>
+<h2>6. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Push vs pull collection</td>
+<td>Scalability (push) vs discovery (pull)</td>
+</tr>
+<tr>
+<td>Resolution (1s vs 10s)</td>
+<td>Precision vs storage cost</td>
+</tr>
+<tr>
+<td>Full vs downsampled retention</td>
+<td>Detail vs cost</td>
+</tr>
+<tr>
+<td>Real-time vs batch alerting</td>
+<td>Latency vs compute efficiency</td>
+</tr>
+<tr>
+<td>Local agent vs direct send</td>
+<td>Reliability vs complexity</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 4 - Multi-Head Attention & KV Efficiency | LLM Backend Engineering</title>
+<meta name="description" content="Day 4: Multi-Head Attention, head specialization, MQA, GQA, and KV-cache efficiency for production LLM serving">
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text);white-space:pre}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 4 of 60 — Week 1: Transformer Architecture</div>
+<h1>Multi-Head Attention & KV Efficiency</h1>
+<div class="subtitle">Why One Attention Head Isn't Enough — And How to Serve Billions of Users</div>
+<div class="progress-bar"><div class="progress-fill" style="width:7%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>A single attention head can only capture ONE type of relationship at a time. Multi-head attention runs multiple attention mechanisms in parallel — like having multiple experts analyze a sentence simultaneously. Today we cover head specialization, the evolution from full MHA → MQA → GQA, and why this progression directly determines how many concurrent users your inference server can handle.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters for Backend Engineers</h4>
+<p>The KV-cache is the #1 memory bottleneck in LLM serving. A 70B model serving a 4K context request needs ~2.5GB of KV-cache per request. The choice between MHA, MQA, and GQA directly determines:</p>
+<ul>
+<li><strong>Concurrent users:</strong> GQA (LLaMA 2) serves 4x more users than MHA (LLaMA 1) on the same GPU</li>
+<li><strong>Latency:</strong> Fewer KV heads = less memory bandwidth pressure = faster token generation</li>
+<li><strong>Cost:</strong> 4x more users per GPU = 75% cost reduction in serving infrastructure</li>
+<li><strong>Architecture decisions:</strong> When choosing between models, GQA/MQA models are dramatically cheaper to serve</li>
+</ul>
+<p>This isn't abstract theory — understanding GQA vs MHA directly impacts your cloud bill by thousands of dollars per month.</p>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Explain why a single attention head is insufficient (the specialization argument)</li>
+<li>Implement multi-head attention from scratch with proper head splitting and concatenation</li>
+<li>Understand head specialization — what different heads learn to focus on</li>
+<li>Calculate KV-cache memory for MHA, MQA, and GQA configurations</li>
+<li>Explain why GQA became the industry standard (the LLaMA 2 breakthrough)</li>
+<li>Configure serving frameworks for optimal memory usage based on head configuration</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 The Big Picture: Why Multiple Heads?</h4>
+<p><strong>Imagine hiring a single editor to review a 500-page novel.</strong> They need to check grammar, fact-check, evaluate character consistency, verify the plot timeline, assess pacing, and judge dialogue quality — all at once. No single person can focus on all these things simultaneously. They'll inevitably miss things.</p>
+<p><strong>Now imagine hiring 32 specialized editors.</strong> One focuses purely on grammar. Another only checks facts. A third tracks character consistency. Each one is an expert in ONE dimension. Together, they catch everything. AND they all work simultaneously (parallel), so it takes the same amount of time as one editor.</p>
+<p><strong>That's multi-head attention.</strong> Instead of one attention computation trying to capture all relationship types, we run 32 (or 64, or 128) independent attention computations. Each "head" learns to specialize in different aspects of language. The results are combined to give a complete picture.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Why Multiple Heads — The Specialization Argument</h3><span class="chevron">▼</span></div>
+<p class="summary">One head can only focus on one relationship type per computation</p>
+<div class="details">
+<p><strong>The fundamental limitation:</strong> Attention produces ONE set of attention weights per computation. These weights represent ONE pattern of "who attends to whom." But language simultaneously has many relationship types:</p>
+<p>• Syntactic dependencies: subject↔verb, adjective↔noun</p>
+<p>• Semantic relationships: synonyms, antonyms, related concepts</p>
+<p>• Coreference: "she" → "Dr. Smith" mentioned 3 sentences ago</p>
+<p>• Positional patterns: attending to the previous token, or the first token</p>
+<p>• Discourse structure: topic sentences, transitions, conclusions</p>
+<p><strong>A single head must CHOOSE:</strong> Do I focus on grammar or meaning? On nearby context or distant references? It can't do both at once. The softmax forces it to commit to one distribution.</p>
+<p><strong>Multiple heads = multiple simultaneous focuses:</strong> Head 1 focuses on grammar, Head 2 on meaning, Head 3 on coreference — all at the same time. No compromises. The model gets a complete view of all relationships.</p>
+<p><strong>No extra computational cost!</strong> With h heads of dimension d_k = d_model/h, total FLOPs are identical to one head of dimension d_model. You get diversity FREE by splitting dimensions.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Head Specialization — What Heads Actually Learn</h3><span class="chevron">▼</span></div>
+<p class="summary">Research reveals heads develop distinct functional roles</p>
+<div class="details">
+<p><strong>Fascinating research findings from probing studies:</strong></p>
+<p><strong>"Previous token" heads:</strong> Some heads in layer 1 simply attend to the immediately preceding token. They learn the identity "what word just came before me?" — crucial for bigram statistics and basic grammar.</p>
+<p><strong>"Induction" heads:</strong> These heads implement pattern completion. If the model has seen "A B ... A", an induction head will predict "B" should follow the second A. This is the foundation of in-context learning!</p>
+<p><strong>"Syntactic" heads:</strong> Some heads track subject-verb agreement across long distances. In "The keys to the cabinet are..." they attend from "are" back to "keys" (not "cabinet").</p>
+<p><strong>"Positional" heads:</strong> Some heads attend primarily to position 0 (the BOS token or system prompt). They serve as "global context" channels.</p>
+<p><strong>"Rare token" heads:</strong> Some heads activate only for unusual or important tokens, serving as a "surprise detector."</p>
+<p><strong>The redundancy insight:</strong> Research shows 40-60% of heads can be pruned after training with minimal quality loss. Many heads learn redundant patterns. This insight directly motivates MQA and GQA.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>The KV-Cache Problem — Why Inference is Expensive</h3><span class="chevron">▼</span></div>
+<p class="summary">Every head stores separate K and V tensors — memory explodes at long contexts</p>
+<div class="details">
+<p><strong>During generation (inference):</strong> Once you compute K and V for a token, you cache them forever (because future tokens will need them). This is the KV-cache.</p>
+<p><strong>KV-cache size formula:</strong></p>
+<p>Memory = 2 × n_layers × n_kv_heads × d_head × seq_len × dtype_size</p>
+<p><strong>Example — LLaMA 1 (70B, full MHA):</strong></p>
+<p>• n_layers=80, n_heads=64, d_head=128, seq_len=4096, FP16</p>
+<p>• KV cache = 2 × 80 × 64 × 128 × 4096 × 2 bytes = <strong>10.7 GB per request!</strong></p>
+<p><strong>Example — LLaMA 2 (70B, GQA with 8 KV heads):</strong></p>
+<p>• Same model but only 8 KV heads instead of 64</p>
+<p>• KV cache = 2 × 80 × 8 × 128 × 4096 × 2 bytes = <strong>1.3 GB per request!</strong></p>
+<p><strong>The impact:</strong> On an 80GB A100, LLaMA 1 serves ~5 concurrent users. LLaMA 2 serves ~40 concurrent users. SAME quality, 8x more users, just from switching to GQA.</p>
+<p><strong>This is why GQA is mandatory for production:</strong> The economics of LLM serving are dominated by KV-cache memory. Reducing it directly reduces cost per user.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>MQA — Multi-Query Attention (The Radical Approach)</h3><span class="chevron">▼</span></div>
+<p class="summary">All heads share ONE set of K,V — only Q differs per head</p>
+<div class="details">
+<p><strong>The insight:</strong> If heads are 60% redundant in their Key/Value patterns, why store 32 copies? Share a SINGLE K,V pair across ALL heads. Only the Query (which determines "what am I looking for?") stays head-specific.</p>
+<p><strong>Memory reduction:</strong> KV-cache shrinks by factor of n_heads (e.g., 32x for 32 heads). One set of K,V serves all 32 query heads.</p>
+<p><strong>Analogy — library with one book collection:</strong> Imagine 32 researchers (Q heads) all searching in the SAME library (shared K,V). They each have different search queries, but they browse the same catalog and read the same books. You only need ONE library, not 32 duplicate libraries.</p>
+<p><strong>Quality tradeoff:</strong> MQA loses 1-3% quality on benchmarks. All heads must "agree" on what constitutes a relevant key — there's less diversity in what information is stored.</p>
+<p><strong>Who uses it:</strong> PaLM (540B), Falcon (40B/180B), StarCoder. Best for extreme latency requirements where every millisecond matters.</p>
+<p><strong>When to use:</strong> When serving cost is absolutely critical and you can tolerate a small quality drop. Real-time applications (search, autocomplete) where latency matters more than perfection.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>GQA — Grouped-Query Attention (The Sweet Spot)</h3><span class="chevron">▼</span></div>
+<p class="summary">Groups of Q heads share K,V — best balance of quality and efficiency</p>
+<div class="details">
+<p><strong>The compromise:</strong> Instead of 1 KV set (MQA) or 32 KV sets (full MHA), use 8 KV sets. Every 4 query heads share one KV pair (with 32 Q heads and 8 KV heads, ratio = 4:1).</p>
+<p><strong>Why it works:</strong> Research found that heads within a group often learn similar K,V patterns anyway. Forcing them to share loses very little — maybe 0.1-0.5% quality vs full MHA. But you get 4x memory reduction.</p>
+<p><strong>LLaMA 2's configuration:</strong></p>
+<p>• 32 Query heads, 8 KV heads (ratio 4:1)</p>
+<p>• Each group of 4 Q heads shares 1 KV pair</p>
+<p>• KV-cache is 4x smaller than LLaMA 1</p>
+<p>• Quality loss: negligible (~0.3% on MMLU)</p>
+<p><strong>The industry standard since 2023:</strong> LLaMA 2/3, Mistral, Gemma, Qwen 2, DeepSeek, Phi-3 — all use GQA. It's considered the "solved" answer to attention efficiency.</p>
+<p><strong>Choosing the group ratio:</strong></p>
+<p>• Ratio 1:1 (n_kv = n_q) → Full MHA (maximum quality, maximum memory)</p>
+<p>• Ratio 4:1 (8 KV for 32 Q) → Standard GQA (LLaMA 2) — sweet spot</p>
+<p>• Ratio 32:1 (1 KV for 32 Q) → MQA (minimum memory, some quality loss)</p>
+<p>• Most models settle on 4:1 or 8:1 ratio as the optimal tradeoff.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>The Output Projection — Combining Heads</h3><span class="chevron">▼</span></div>
+<p class="summary">After all heads compute independently, results are concatenated and projected</p>
+<div class="details">
+<p><strong>The final step:</strong> Each head produces an output of dimension d_head = d_model/n_heads. Concatenate all head outputs to get back to d_model dimensions. Then apply a final linear projection W_O.</p>
+<p><strong>Why the output projection W_O?</strong> It lets the model learn how to COMBINE information from different heads. Head 1's grammar info + Head 2's semantic info → a combined representation that uses both. Without W_O, you'd just be concatenating unrelated vectors.</p>
+<p><strong>Analogy — editorial meeting:</strong> Each editor (head) writes their review independently. The output projection is like a senior editor who reads all 32 reviews and writes a unified summary that incorporates the most important findings from each reviewer.</p>
+<p><strong>Dimension flow:</strong></p>
+<p>Input: [batch, seq_len, d_model=4096]</p>
+<p>→ Split into 32 heads: 32 × [batch, seq_len, d_head=128]</p>
+<p>→ Each head computes attention independently</p>
+<p>→ Concatenate: [batch, seq_len, 32×128=4096]</p>
+<p>→ Output projection W_O: [batch, seq_len, 4096]</p>
+<p><strong>Parameter count:</strong> W_O has shape [d_model, d_model] = 4096×4096 = 16.7M parameters per layer. This is one of the largest matrices in the model.</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>Multi-head attention enables diverse, parallel analysis of relationships.</strong> The evolution from MHA → MQA → GQA is driven by inference economics. GQA achieves near-MHA quality with dramatically reduced KV-cache memory — enabling 4-8x more concurrent users per GPU. As a backend engineer, always prefer GQA models for production (LLaMA 2+, Mistral) over MHA models (LLaMA 1) — the serving cost difference is massive.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 The Mathematics of Multi-Head Attention</h3>
+<p>Understanding the exact computation helps you calculate memory requirements, debug dimension mismatches, and implement custom attention variants for specialized serving scenarios.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The Complete MHA Computation</h3><span class="chevron">▼</span></div>
+<p class="summary">Step-by-step from input to output with all dimensions</p>
+<div class="details">
+<p><strong>Setup:</strong> d_model=4096, n_heads=32, d_head=128 (because 4096/32=128)</p>
+<p><strong>Step 1 — Project to Q, K, V:</strong></p>
+<p>Q = X × W_Q (shape: [seq, 4096] × [4096, 4096] → [seq, 4096])</p>
+<p>K = X × W_K (same dimensions)</p>
+<p>V = X × W_V (same dimensions)</p>
+<p><strong>Step 2 — Reshape into heads:</strong></p>
+<p>Q: [seq, 4096] → [seq, 32, 128] → [32, seq, 128] (transpose for batch matmul)</p>
+<p>K: same reshape</p>
+<p>V: same reshape</p>
+<p><strong>Step 3 — Per-head attention:</strong></p>
+<p>For each of 32 heads independently:</p>
+<p>scores = Q_h × K_h^T / √128 → [seq, seq] (the attention matrix)</p>
+<p>weights = softmax(scores) → [seq, seq]</p>
+<p>output_h = weights × V_h → [seq, 128]</p>
+<p><strong>Step 4 — Concatenate and project:</strong></p>
+<p>Concat all heads: [32, seq, 128] → [seq, 4096]</p>
+<p>Final: output × W_O → [seq, 4096]</p>
+<p><strong>Total parameters per layer:</strong> 4 × d_model² = 4 × 4096² = 67M (W_Q + W_K + W_V + W_O)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>GQA Computation — How Groups Work</h3><span class="chevron">▼</span></div>
+<p class="summary">Fewer K,V projections with shared access across head groups</p>
+<div class="details">
+<p><strong>GQA setup:</strong> n_q_heads=32, n_kv_heads=8 (group_size=4)</p>
+<p><strong>Projection sizes change:</strong></p>
+<p>• W_Q: still [4096, 4096] (32 heads × 128 dims each)</p>
+<p>• W_K: [4096, 1024] (only 8 heads × 128 dims — 4x smaller!)</p>
+<p>• W_V: [4096, 1024] (same as K)</p>
+<p>• W_O: still [4096, 4096]</p>
+<p><strong>During attention computation:</strong></p>
+<p>Q heads 0-3 all use K_head_0 and V_head_0</p>
+<p>Q heads 4-7 all use K_head_1 and V_head_1</p>
+<p>... and so on for 8 groups</p>
+<p><strong>Implementation trick:</strong> You don't actually split into groups. You just repeat/broadcast the KV tensors: K shape [8, seq, 128] gets repeated to [32, seq, 128] before the matmul. PyTorch's expand() does this without memory copies.</p>
+<p><strong>Parameter savings:</strong></p>
+<p>• Full MHA: W_K = 4096×4096 = 16.7M per layer</p>
+<p>• GQA (8 KV): W_K = 4096×1024 = 4.2M per layer (4x fewer)</p>
+<p>• Total model savings: typically 5-10% fewer parameters overall</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>KV-Cache Memory Mathematics</h3><span class="chevron">▼</span></div>
+<p class="summary">The formula that governs LLM serving capacity</p>
+<div class="details">
+<p><strong>The Master Formula:</strong></p>
+<p>KV_cache_per_token = 2 × n_layers × n_kv_heads × d_head × dtype_bytes</p>
+<p><strong>Real calculations:</strong></p>
+<p><strong>LLaMA-2 70B (GQA, 8 KV heads):</strong></p>
+<p>Per token = 2 × 80 × 8 × 128 × 2 = 327,680 bytes = 320 KB/token</p>
+<p>4K context = 320KB × 4096 = 1.28 GB per request</p>
+<p>On 80GB A100 (after model weights ~35GB FP16): ~45GB free</p>
+<p>Max concurrent users at 4K = 45GB / 1.28GB ≈ <strong>35 users</strong></p>
+<p><strong>If LLaMA-2 70B had full MHA (64 KV heads):</strong></p>
+<p>Per token = 2 × 80 × 64 × 128 × 2 = 2,621,440 bytes = 2.5 MB/token</p>
+<p>4K context = 2.5MB × 4096 = 10.24 GB per request</p>
+<p>Max concurrent users = 45GB / 10.24GB ≈ <strong>4 users</strong></p>
+<p><strong>The GQA advantage: 35 vs 4 concurrent users. Same hardware. Same model quality.</strong></p>
+<p><strong>This is THE reason every new model uses GQA.</strong> The serving economics are dramatically better.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Head Pruning — Evidence for Redundancy</h3><span class="chevron">▼</span></div>
+<p class="summary">Research shows you can remove most heads with minimal quality loss</p>
+<div class="details">
+<p><strong>Key research finding (Voita et al., 2019):</strong> In a trained transformer, you can remove entire attention heads and the model barely notices. Some heads contribute almost nothing to the final output.</p>
+<p><strong>Importance scoring:</strong> Measure each head's contribution by comparing model output WITH vs WITHOUT that head. Heads that change the output very little are "unimportant."</p>
+<p><strong>Typical results:</strong></p>
+<p>• Remove 40% of heads → less than 1% quality drop</p>
+<p>• Remove 60% of heads → 2-3% quality drop</p>
+<p>• Remove 80% of heads → significant degradation</p>
+<p><strong>What this tells us:</strong> During training, many heads learn overlapping functions. The model over-provisions attention capacity. This redundancy is actually good — it means GQA and MQA (which force sharing) lose very little by design.</p>
+<p><strong>Practical application:</strong> Some inference frameworks (like vLLM) support head pruning for faster inference. You can trade a tiny amount of quality for 30-40% latency reduction by disabling unimportant heads.</p>
+<p><strong>Layer-wise patterns:</strong> Early layers tend to have more "important" heads (basic linguistic processing). Later layers have more redundancy (higher-level reasoning where many paths lead to similar conclusions).</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD SECTION ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>📷 Multi-Head Attention = Camera With Multiple Lenses</h4>
+<p><strong>Imagine a camera with 32 different lenses, all capturing the same scene simultaneously:</strong></p>
+<p>• <strong>Wide-angle lens (Head 1):</strong> Captures the big picture — global relationships between distant parts of the sentence</p>
+<p>• <strong>Macro lens (Head 2):</strong> Focuses on tiny details — adjacent word relationships, bigrams</p>
+<p>• <strong>Infrared lens (Head 3):</strong> Sees what's "hidden" — syntactic structure that isn't obvious from surface words</p>
+<p>• <strong>Motion lens (Head 4):</strong> Tracks movement — verb-argument relationships, who did what to whom</p>
+<p>Each lens captures different information from the SAME input. The final image combines all perspectives into a rich, complete understanding that no single lens could achieve.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🏫 GQA = Shared Textbooks in a School</h4>
+<p><strong>Full MHA:</strong> Every student (Q head) has their own personal copy of every textbook (K,V). 32 students × all textbooks = expensive! Lots of duplicate books sitting in lockers.</p>
+<p><strong>MQA:</strong> The entire school shares ONE library copy of each textbook. Students line up to check it out. Cheap, but sometimes 3 students need the same book at the same time. Bottleneck.</p>
+<p><strong>GQA:</strong> Students are divided into groups of 4 sharing a "study set." 8 sets of textbooks serve 32 students. Each group of 4 can always access what they need. 4x cheaper than giving everyone their own copy, with almost no waiting.</p>
+<p>That's exactly the progression: MHA (everyone gets copies) → MQA (one shared set) → GQA (group sharing). The school saves money while barely impacting learning quality.</p>
+</div>
+
+<div class="analogy-box">
+<h4>💰 The Business Case: Why Meta Switched to GQA</h4>
+<p><strong>LLaMA 1 (2023, full MHA):</strong> Serving 70B model to 1000 users required ~250 A100 GPUs. Monthly cloud cost: ~$750,000.</p>
+<p><strong>LLaMA 2 (2023, GQA):</strong> Same quality, same 1000 users, now needs ~60 A100 GPUs. Monthly cost: ~$180,000.</p>
+<p><strong>The savings:</strong> $570,000/month = $6.8M/year. Just from switching from MHA to GQA. Zero quality impact. This is why EVERY model released after LLaMA 2 uses GQA. The economic argument is overwhelming.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Production Decision: Which Model to Deploy?</h4>
+<p><strong>Scenario:</strong> You need to serve a 70B+ model with 4K context to 100 concurrent users on a budget of 4 × A100 80GB.</p>
+<ul>
+<li><strong>LLaMA 1 70B (MHA, 64 KV heads):</strong> KV cache = 10GB/user. 4 GPUs = 320GB total, ~140GB free after model. Only 14 concurrent users. ❌ Not enough.</li>
+<li><strong>LLaMA 2 70B (GQA, 8 KV heads):</strong> KV cache = 1.3GB/user. 140GB free. Up to 107 concurrent users. ✅ Meets requirement!</li>
+<li><strong>Falcon 180B (MQA, 1 KV head):</strong> Even smaller cache, but model is too large for 4 GPUs.</li>
+</ul>
+<p><strong>Conclusion:</strong> GQA models are the only viable option for production serving at scale. This is a hardware-economics argument, not a quality argument.</p>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation Code</h2>
+
+<div class="key-box">
+<h3>💻 Complete Implementations</h3>
+<p>Full Multi-Head Attention, GQA, and MQA implementations in PyTorch. These are production-representative — the same logic that runs inside LLaMA and Mistral.</p>
+</div>
+
+<h3>1. Multi-Head Attention (Full MHA)</h3>
+<div class="code-block"><span class="keyword">import</span> torch
+<span class="keyword">import</span> torch.nn <span class="keyword">as</span> nn
+<span class="keyword">import</span> math
+
+<span class="keyword">class</span> <span class="function">MultiHeadAttention</span>(nn.Module):
+    <span class="string">"""Full Multi-Head Attention — each head has its own K,V"""</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_model=4096, n_heads=32):
+        <span class="keyword">super</span>().__init__()
+        self.n_heads = n_heads
+        self.d_head = d_model // n_heads  <span class="comment"># 128</span>
+        
+        <span class="comment"># Separate projections for Q, K, V, and output</span>
+        self.W_q = nn.Linear(d_model, d_model, bias=False)
+        self.W_k = nn.Linear(d_model, d_model, bias=False)
+        self.W_v = nn.Linear(d_model, d_model, bias=False)
+        self.W_o = nn.Linear(d_model, d_model, bias=False)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x, mask=None):
+        batch, seq_len, _ = x.shape
+        
+        <span class="comment"># Step 1: Project to Q, K, V</span>
+        Q = self.W_q(x)  <span class="comment"># [batch, seq, d_model]</span>
+        K = self.W_k(x)
+        V = self.W_v(x)
+        
+        <span class="comment"># Step 2: Reshape into heads [batch, n_heads, seq, d_head]</span>
+        Q = Q.view(batch, seq_len, self.n_heads, self.d_head).transpose(1, 2)
+        K = K.view(batch, seq_len, self.n_heads, self.d_head).transpose(1, 2)
+        V = V.view(batch, seq_len, self.n_heads, self.d_head).transpose(1, 2)
+        
+        <span class="comment"># Step 3: Scaled dot-product attention (all heads in parallel!)</span>
+        scores = torch.matmul(Q, K.transpose(-2, -1)) / math.sqrt(self.d_head)
+        
+        <span class="keyword">if</span> mask <span class="keyword">is not None</span>:
+            scores = scores.masked_fill(mask == 0, float(<span class="string">'-inf'</span>))
+        
+        weights = torch.softmax(scores, dim=-1)  <span class="comment"># [batch, n_heads, seq, seq]</span>
+        output = torch.matmul(weights, V)  <span class="comment"># [batch, n_heads, seq, d_head]</span>
+        
+        <span class="comment"># Step 4: Concatenate heads and project</span>
+        output = output.transpose(1, 2).contiguous().view(batch, seq_len, -1)
+        <span class="keyword">return</span> self.W_o(output)  <span class="comment"># [batch, seq, d_model]</span>
+
+<span class="comment"># KV cache size: 2 × n_heads × d_head × seq_len × dtype = 2×32×128×4096×2 = 64MB/layer</span></div>
+
+<h3>2. Grouped-Query Attention (GQA) — The Modern Standard</h3>
+<div class="code-block"><span class="keyword">class</span> <span class="function">GroupedQueryAttention</span>(nn.Module):
+    <span class="string">"""GQA — as used by LLaMA 2, Mistral, etc.
+    n_kv_heads < n_q_heads: groups of Q heads share K,V
+    """</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_model=4096, n_q_heads=32, n_kv_heads=8):
+        <span class="keyword">super</span>().__init__()
+        self.n_q_heads = n_q_heads
+        self.n_kv_heads = n_kv_heads
+        self.n_groups = n_q_heads // n_kv_heads  <span class="comment"># 4 Q heads per KV group</span>
+        self.d_head = d_model // n_q_heads  <span class="comment"># 128</span>
+        
+        <span class="comment"># Q projection is full-sized (32 heads)</span>
+        self.W_q = nn.Linear(d_model, n_q_heads * self.d_head, bias=False)
+        <span class="comment"># K,V projections are SMALLER (only 8 heads!)</span>
+        self.W_k = nn.Linear(d_model, n_kv_heads * self.d_head, bias=False)  <span class="comment"># 4x smaller!</span>
+        self.W_v = nn.Linear(d_model, n_kv_heads * self.d_head, bias=False)  <span class="comment"># 4x smaller!</span>
+        self.W_o = nn.Linear(d_model, d_model, bias=False)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x, mask=None):
+        batch, seq_len, _ = x.shape
+        
+        <span class="comment"># Project Q (32 heads), K (8 heads), V (8 heads)</span>
+        Q = self.W_q(x).view(batch, seq_len, self.n_q_heads, self.d_head).transpose(1, 2)
+        K = self.W_k(x).view(batch, seq_len, self.n_kv_heads, self.d_head).transpose(1, 2)
+        V = self.W_v(x).view(batch, seq_len, self.n_kv_heads, self.d_head).transpose(1, 2)
+        
+        <span class="comment"># KEY STEP: Repeat K,V to match Q head count</span>
+        <span class="comment"># [batch, 8, seq, 128] → [batch, 32, seq, 128] (no memory copy!)</span>
+        K = K.repeat_interleave(self.n_groups, dim=1)
+        V = V.repeat_interleave(self.n_groups, dim=1)
+        
+        <span class="comment"># Standard attention from here</span>
+        scores = torch.matmul(Q, K.transpose(-2, -1)) / math.sqrt(self.d_head)
+        <span class="keyword">if</span> mask <span class="keyword">is not None</span>:
+            scores = scores.masked_fill(mask == 0, float(<span class="string">'-inf'</span>))
+        
+        weights = torch.softmax(scores, dim=-1)
+        output = torch.matmul(weights, V)
+        
+        output = output.transpose(1, 2).contiguous().view(batch, seq_len, -1)
+        <span class="keyword">return</span> self.W_o(output)
+
+<span class="comment"># KV cache: 2 × 8 × 128 × 4096 × 2 = 16MB/layer (4x smaller than MHA!)</span>
+<span class="comment"># Same output quality, 4x less memory → 4x more concurrent users</span></div>
+
+<h3>3. KV-Cache Memory Calculator</h3>
+<div class="code-block"><span class="keyword">def</span> <span class="function">calculate_kv_cache</span>(
+    n_layers: int, n_kv_heads: int, d_head: int, 
+    seq_len: int, batch_size: int = 1, dtype_bytes: int = 2
+) -> dict:
+    <span class="string">"""Calculate KV-cache memory requirements.
+    
+    Args:
+        n_layers: Number of transformer layers
+        n_kv_heads: Number of KV heads (= n_q_heads for MHA, < for GQA)
+        d_head: Dimension per head
+        seq_len: Context length
+        batch_size: Concurrent requests
+        dtype_bytes: 2 for FP16/BF16, 1 for INT8
+    """</span>
+    <span class="comment"># Formula: 2 (K+V) × layers × kv_heads × d_head × seq × dtype</span>
+    per_request = 2 * n_layers * n_kv_heads * d_head * seq_len * dtype_bytes
+    total = per_request * batch_size
+    
+    <span class="keyword">return</span> {
+        <span class="string">"per_request_gb"</span>: per_request / (1024**3),
+        <span class="string">"total_gb"</span>: total / (1024**3),
+        <span class="string">"per_token_kb"</span>: (2 * n_layers * n_kv_heads * d_head * dtype_bytes) / 1024,
+    }
+
+<span class="comment"># Compare: LLaMA-2 70B GQA vs hypothetical full MHA</span>
+gqa = calculate_kv_cache(n_layers=80, n_kv_heads=8, d_head=128, seq_len=4096)
+mha = calculate_kv_cache(n_layers=80, n_kv_heads=64, d_head=128, seq_len=4096)
+print(f<span class="string">"GQA (8 KV heads):  {gqa['per_request_gb']:.2f} GB/request"</span>)  <span class="comment"># ~1.3 GB</span>
+print(f<span class="string">"MHA (64 KV heads): {mha['per_request_gb']:.2f} GB/request"</span>)  <span class="comment"># ~10.7 GB</span>
+print(f<span class="string">"GQA saves: {(1 - gqa['per_request_gb']/mha['per_request_gb'])*100:.0f}% memory"</span>)  <span class="comment"># 87.5%</span></div>
+</section>
+
+<!-- ============ TIMELINE ============ -->
+<section id="timeline" class="section">
+<h2>Study Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 - 0:10</span>
+<div class="activity">Why Multiple Heads?</div>
+<div class="activity-desc">Demonstrate the limitation of single-head attention. Show examples where one head must choose between grammar vs semantics. Introduce the head-splitting solution.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:10 - 0:20</span>
+<div class="activity">Implement Full Multi-Head Attention</div>
+<div class="activity-desc">Code MHA from scratch in PyTorch. Verify dimensions at each step. Show that total FLOPs are identical to single-head attention — diversity is free.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:20 - 0:30</span>
+<div class="activity">Head Specialization Research</div>
+<div class="activity-desc">Visualize what different heads learn using attention pattern plots. Identify induction heads, syntactic heads, positional heads. Demonstrate head pruning — remove 50% of heads, measure quality.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:30 - 0:40</span>
+<div class="activity">The KV-Cache Memory Crisis</div>
+<div class="activity-desc">Calculate KV-cache sizes for real models. Show how MHA makes 70B serving impossible on consumer hardware. Derive the mathematical relationship between KV heads and concurrent users.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:40 - 0:50</span>
+<div class="activity">MQA and GQA — Solutions</div>
+<div class="activity-desc">Implement GQA. Show the repeat_interleave trick. Calculate memory savings. Compare quality metrics across MHA/MQA/GQA. Prove GQA is the sweet spot.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:50 - 1:00</span>
+<div class="activity">Production Configuration</div>
+<div class="activity-desc">Configure vLLM with different models. Set max_num_seqs based on KV-cache budget. Monitor GPU memory during serving. Benchmark throughput for MHA vs GQA models.</div>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: Confusing n_heads with n_kv_heads in model configs</h4>
+<p><strong>The error:</strong> Reading a model config that says "num_attention_heads: 32, num_key_value_heads: 8" and assuming it has 32 KV heads.</p>
+<p><strong>What it actually means:</strong> 32 QUERY heads but only 8 KV heads (GQA with 4:1 ratio). Your KV-cache calculation should use 8, not 32.</p>
+<p><strong>Impact:</strong> If you budget memory for 32 KV heads, you'll massively over-provision memory and under-estimate your concurrent user capacity by 4x.</p>
+<p><strong>The fix:</strong> Always look at "num_key_value_heads" (not "num_attention_heads") for KV-cache calculations. In code: <code>n_kv_heads = config.num_key_value_heads</code>.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: Not accounting for KV-cache growth during generation</h4>
+<p><strong>The error:</strong> Calculating KV-cache for the input prompt length and thinking that's the total memory needed.</p>
+<p><strong>The reality:</strong> During generation, EVERY new token adds to the KV-cache. A 100-token prompt that generates 4000 tokens needs cache for 4100 tokens total. If you budget only for the prompt, you'll OOM mid-generation.</p>
+<p><strong>The fix:</strong> Always budget for max_seq_len = prompt_length + max_new_tokens. In vLLM: set max_model_len to the TOTAL context you want to support, not just the prompt size.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: Using repeat_interleave incorrectly in GQA</h4>
+<p><strong>The error:</strong> Using .repeat() instead of .repeat_interleave() when expanding KV heads to match Q heads.</p>
+<p><strong>What goes wrong:</strong> .repeat(4, 1, 1, 1) tiles the heads: [H0,H1,...,H7,H0,H1,...,H7,...]. But you need each head repeated in place: [H0,H0,H0,H0,H1,H1,H1,H1,...]. The first gives wrong attention patterns.</p>
+<p><strong>The fix:</strong> Use K.repeat_interleave(n_groups, dim=1) — this repeats EACH head n_groups times in sequence. Or reshape and expand without copying.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: Thinking more heads always means better quality</h4>
+<p><strong>The error:</strong> "LLaMA has 32 heads, our model has 64 heads, so ours must be better!"</p>
+<p><strong>The reality:</strong> Beyond a threshold, adding heads gives diminishing returns because many will be redundant. What matters is: (1) total d_model (determines capacity), (2) the quality of training data, (3) the training recipe. Head count is just how you divide up d_model.</p>
+<p><strong>The nuance:</strong> More heads = more diverse attention patterns but smaller d_head per head. If d_head gets too small (< 32), each head can't represent enough information. The sweet spot is d_head ∈ [64, 128].</p>
+</div>
+</section>
+
+<!-- ============ TIPS ============ -->
+<section id="tips" class="section">
+<h2>Pro Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎯 Always Start with GQA Models for Production</h4>
+<p>Unless you have a specific reason for MHA, always prefer GQA models (LLaMA 2+, Mistral, Qwen 2). The serving cost advantage is 4-8x with negligible quality difference. MHA models are for research, not production.</p>
+</div>
+
+<div class="tip-card">
+<h4>📏 The Memory Budget Rule of Thumb</h4>
+<p>Model weights (FP16) + KV-cache (all concurrent users) must fit in GPU memory. Formula: GPU_VRAM > model_size_fp16 + (kv_per_token × max_total_tokens × batch_size). Leave 10-15% headroom for activations and framework overhead.</p>
+</div>
+
+<div class="tip-card">
+<h4>⚡ Flash Attention Makes GQA Even Better</h4>
+<p>Flash Attention (which we'll cover soon) optimizes the attention kernel. Combined with GQA's smaller KV-cache, the result is models that are both memory-efficient AND compute-efficient. Always enable Flash Attention when available.</p>
+</div>
+
+<div class="tip-card">
+<h4>🧮 Quick Capacity Estimation</h4>
+<p>For a GQA model: max_concurrent_users ≈ (Free_VRAM_GB × 1024) / (n_layers × n_kv_heads × d_head × max_seq_len × 4 / 1024²). This gives you a quick estimate before deploying.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 Monitor KV-Cache Utilization</h4>
+<p>In vLLM, monitor gpu_cache_usage_perc. If it's consistently > 90%, you're at risk of OOM rejections. Either reduce max_num_seqs, reduce max_model_len, or add more GPUs. Set --gpu-memory-utilization=0.9 (not 0.95+).</p>
+</div>
+
+<div class="tip-card">
+<h4>📈 The Future: Even Fewer KV Heads</h4>
+<p>Research is pushing toward 1-2 KV heads (approaching MQA) with improved training recipes that maintain quality. DeepSeek's Multi-head Latent Attention (MLA) compresses KV-cache even further using low-rank projections. Watch this space.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Session Summary</h4>
+<p>Multi-head attention enables diverse parallel relationship detection. The progression MHA → MQA → GQA is driven by <strong>inference economics</strong>: KV-cache is the memory bottleneck, and reducing KV heads directly increases concurrent serving capacity. <strong>GQA with 8 KV heads</strong> is the current industry standard — achieving near-MHA quality with 4-8x memory savings. Your concrete action: always deploy GQA models, calculate your KV-cache budget using the formula, and monitor GPU cache utilization in production.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-03/day-03-teaching.html" class="nav-prev">&larr; Day 3: Positional Encoding Deep Dive</a>
+<a href="../day-05/day-05-teaching.html" class="nav-next">Day 5: Encoder-Decoder vs Decoder-Only &rarr;</a>
+</div>
+<footer class="footer">
+<p>Day 4 of 60 — Multi-Head Attention & KV Efficiency</p>
+<p style="margin-top:.5rem;opacity:.7">Week 1: Transformer Architecture • LLM Backend Engineering Course</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

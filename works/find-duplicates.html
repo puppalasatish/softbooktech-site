@@ -1,0 +1,1317 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Find-Duplicates.ps1 v1.1 - Download</title>
+<style>body{font:14px "Segoe UI",system-ui,sans-serif;margin:0;background:#f4f6fa;color:#1f2937}
+header{background:linear-gradient(120deg,#1e3a8a,#2563eb);color:#fff;padding:18px 24px}h1{margin:0;font-size:20px}
+main{padding:18px 24px}.btn{font:inherit;font-size:15px;padding:10px 18px;border-radius:8px;border:1px solid #2563eb;background:#2563eb;color:#fff;cursor:pointer;margin-right:8px}
+.btn.alt{background:#fff;color:#2563eb}.box{background:#fff;border:1px solid #dde3ec;border-radius:10px;padding:12px 16px;margin:14px 0}
+code{background:#eef2f7;padding:2px 6px;border-radius:5px}textarea{width:100%;height:420px;font:12px Consolas,monospace;border:1px solid #dde3ec;border-radius:8px;padding:8px}
+#msg{color:#15803d;font-weight:600;margin-left:6px}</style></head><body>
+<header><h1>Find-Duplicates.ps1 &mdash; version 1.1 (Int32 fix)</h1></header><main>
+<button class="btn" id="dl">&#11015; Download Find-Duplicates.ps1</button>
+<button class="btn alt" id="cp">Copy script to clipboard</button><span id="msg"></span>
+<div class="box"><b>After downloading:</b><ol>
+<li>Move <code>Find-Duplicates.ps1</code> into the folder you want to scan (replace the old file).</li>
+<li>Windows marks downloaded scripts as "from the internet". Unblock it once:<br><code>Unblock-File .\Find-Duplicates.ps1</code></li>
+<li>Run: <code>powershell -ExecutionPolicy Bypass -File ".\Find-Duplicates.ps1"</code></li>
+<li>The first line must say <b>Duplicate finder v1.1</b>.</li></ol>
+Optional integrity check: <code>Get-FileHash .\Find-Duplicates.ps1</code> should show<br><code style="word-break:break-all">B0C673217F3FD110525497E94244A06AE41EEDB5F555FC3837AD4C7987B01DC9</code></div>
+<textarea id="src" readonly spellcheck="false">#requires -Version 5.1
+&lt;#
+.SYNOPSIS
+    Find-Duplicates.ps1 - finds duplicate FILES and FOLDERS under a folder (including all
+    sub-folders) and creates an interactive HTML report.
+
+.DESCRIPTION
+    READ-ONLY. This script never deletes, moves, renames or changes anything.
+
+    How a FILE is matched
+      1. Group by size (cheap). Files with a size nobody else has are unique.
+      2. Partial SHA-256 of the first + last 64 KB (fast filter).
+      3. Full SHA-256 of the whole file for anything still matching.
+      Results:
+        Exact duplicate              same name + same size + same SHA-256
+        Same content, different name same size + same SHA-256, names differ
+        Probable (not verified)      same name + size, but a copy is OneDrive cloud-only
+                                     (content not downloaded, so not verified)
+        Same name &amp; size, DIFFERENT  NOT duplicates - shown as a warning only
+        content
+
+    How a FOLDER is matched
+      A fingerprint is built bottom-up from every file (name, size, SHA-256) and every
+      sub-folder (name + its fingerprint). Two folders match only when the whole tree is
+      identical: same file names, same sizes, same content, same sub-folder structure.
+      Folders with unreadable items or skipped links are never reported as duplicates.
+      Duplicates nested inside an already-duplicated folder are flagged so the report
+      shows the top-level copy first.
+
+    Safety
+      * OneDrive &quot;online-only&quot; files are NOT downloaded (use -HashCloudOnlyFiles to allow it).
+      * Symbolic links / junctions are not followed (prevents loops and double counting).
+      * Files that change size during the scan are reported as errors, not matched.
+      * Long paths (&gt; 260 chars) are supported.
+
+.PARAMETER Path
+    Folder to scan. Default: the current folder.
+.PARAMETER OutputFolder
+    Where to save the HTML report. Default: the scanned folder.
+.PARAMETER HashCloudOnlyFiles
+    Also read OneDrive online-only files (this DOWNLOADS them). Off by default.
+.PARAMETER ExcludeFileNames
+    File names to ignore. Default: desktop.ini, Thumbs.db, .DS_Store
+.PARAMETER ExcludeFolderNames
+    Folder names to skip entirely. Default: $RECYCLE.BIN, System Volume Information
+.PARAMETER PartialHashKB
+    Size of the start/end sample used by the quick filter. Default 64.
+.PARAMETER NoOpen
+    Do not open the report automatically when finished.
+
+.EXAMPLE
+    .\Find-Duplicates.ps1
+.EXAMPLE
+    .\Find-Duplicates.ps1 -Path &quot;D:\Photos&quot;
+.EXAMPLE
+    .\Find-Duplicates.ps1 -Path &quot;D:\Data&quot; -ExcludeFolderNames &#x27;.git&#x27;,&#x27;node_modules&#x27;,&#x27;.venv&#x27;
+#&gt;
+[CmdletBinding()]
+param(
+    [string]$Path = (Get-Location).ProviderPath,
+    [string]$OutputFolder = &#x27;&#x27;,
+    [switch]$HashCloudOnlyFiles,
+    [string[]]$ExcludeFileNames = @(&#x27;desktop.ini&#x27;, &#x27;Thumbs.db&#x27;, &#x27;.DS_Store&#x27;),
+    [string[]]$ExcludeFolderNames = @(&#x27;$RECYCLE.BIN&#x27;, &#x27;System Volume Information&#x27;),
+    [ValidateRange(4, 4096)][int]$PartialHashKB = 64,
+    [switch]$NoOpen
+)
+
+$ErrorActionPreference = &#x27;Stop&#x27;
+$ScriptVersion = &#x27;1.1&#x27;
+
+# ---------------------------------------------------------------------------------------
+# Data records
+# ---------------------------------------------------------------------------------------
+class FolderRec {
+    [int]$Id
+    [int]$Parent
+    [string]$Full
+    [string]$Name
+    [int]$Depth
+    [System.Collections.Generic.List[int]]$Files = [System.Collections.Generic.List[int]]::new()
+    [System.Collections.Generic.List[int]]$Dirs  = [System.Collections.Generic.List[int]]::new()
+    [long]$Size
+    [int]$FileCount
+    [int]$DirCount
+    [int]$Flags
+    [string]$Sig
+    [int]$Group = -1
+    [bool]$InDup
+}
+
+class FileRec {
+    [int]$Id
+    [int]$Folder
+    [string]$Full
+    [string]$Name
+    [long]$Size
+    [string]$Mtime = &#x27;&#x27;
+    [string]$Ext
+    [int]$Flags
+    [string]$Token
+}
+
+# Flag bits (shared with the HTML report)
+$F_CLOUD     = 1     # file is OneDrive online-only (not downloaded)
+$F_ERR       = 2     # could not be read
+$F_EMPTY     = 4     # 0-byte file / folder with no files
+$F_COVERED   = 8     # lies inside a duplicated folder
+$F_UNVER     = 16    # folder contains cloud-only files (not content-verified)
+$F_CLASH     = 32    # same name+size as another file but different content
+$F_LINK      = 64    # folder contains a skipped symbolic link / junction
+$F_SUBERR    = 128   # folder contains unreadable items somewhere below
+$F_DUP       = 256   # member of a duplicate group (or probable)
+
+# ---------------------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------------------
+function Add-LongPrefix([string]$p) {
+    if ($p.StartsWith(&#x27;\\?\&#x27;)) { return $p }
+    if ($p.StartsWith(&#x27;\\&#x27;))   { return &#x27;\\?\UNC\&#x27; + $p.Substring(2) }
+    return &#x27;\\?\&#x27; + $p
+}
+function Remove-LongPrefix([string]$p) {
+    if ($p.StartsWith(&#x27;\\?\UNC\&#x27;)) { return &#x27;\\&#x27; + $p.Substring(8) }
+    if ($p.StartsWith(&#x27;\\?\&#x27;))     { return $p.Substring(4) }
+    return $p
+}
+function Format-Bytes([double]$b) {
+    if ($b -lt 1024) { return (&#x27;{0} B&#x27; -f $b) }
+    $u = &#x27;KB&#x27;, &#x27;MB&#x27;, &#x27;GB&#x27;, &#x27;TB&#x27;; $i = -1
+    do { $b = $b / 1024; $i++ } while ($b -ge 1024 -and $i -lt 3)
+    return (&#x27;{0:N2} {1}&#x27; -f $b, $u[$i])
+}
+function Get-ErrText($err) {
+    try { return $err.Exception.GetBaseException().Message } catch { return [string]$err }
+}
+# Percentage that is safe for very large numbers (bytes can exceed Int32)
+function Get-Pct([double]$done, [double]$total) {
+    if ($total -le 0) { return 0 }
+    $p = [math]::Floor(100.0 * $done / $total)
+    if ($p -lt 0) { return 0 }; if ($p -gt 100) { return 100 }
+    return [int]$p
+}
+
+# True only for real symbolic links / junctions. OneDrive placeholders are also
+# &quot;reparse points&quot; but must be scanned, so they return $false.
+function Test-IsLink([System.IO.FileSystemInfo]$fsi) {
+    if (([int64]$fsi.Attributes -band [int64][System.IO.FileAttributes]::ReparsePoint) -eq 0) { return $false }
+    try {
+        $lt = [Microsoft.PowerShell.Commands.InternalSymbolicLinkLinkCodeMethods]::GetLinkType([psobject]$fsi)
+        if ($lt -eq &#x27;SymbolicLink&#x27; -or $lt -eq &#x27;Junction&#x27;) { return $true }
+        if ($null -ne $lt -and $lt -ne &#x27;&#x27;) { return $false }
+    } catch { }
+    try {
+        if ($fsi.PSObject.Properties[&#x27;LinkTarget&#x27;] -and $fsi.LinkTarget) { return $true }
+    } catch { }
+    return $false
+}
+
+$script:sha      = [System.Security.Cryptography.SHA256]::Create()
+$script:partBytes = $PartialHashKB * 1024
+$script:partBuf  = New-Object byte[] (2 * $script:partBytes)
+
+function ConvertTo-Hex([byte[]]$b) { return [System.BitConverter]::ToString($b).Replace(&#x27;-&#x27;, &#x27;&#x27;) }
+
+function Open-ReadStream([string]$p) {
+    return [System.IO.FileStream]::new($p, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read,
+        [System.IO.FileShare]&#x27;ReadWrite, Delete&#x27;, 1048576, [System.IO.FileOptions]::SequentialScan)
+}
+function Read-Into($fs, [byte[]]$buf, [int]$off, [int]$count) {
+    $t = 0
+    while ($t -lt $count) {
+        $n = $fs.Read($buf, $off + $t, $count - $t)
+        if ($n -le 0) { break }
+        $t += $n
+    }
+    return $t
+}
+# Returns @(hash, isWholeFile)
+function Get-PartialHash([string]$p, [long]$size) {
+    $fs = Open-ReadStream $p
+    try {
+        if ($fs.Length -ne $size) { throw &quot;File size changed during the scan ($size -&gt; $($fs.Length) bytes).&quot; }
+        if ($size -le (2 * $script:partBytes)) {
+            return @((ConvertTo-Hex ($script:sha.ComputeHash($fs))), $true)
+        }
+        $buf = $script:partBuf
+        $a = Read-Into $fs $buf 0 $script:partBytes
+        [void]$fs.Seek(-$script:partBytes, [System.IO.SeekOrigin]::End)
+        $b = Read-Into $fs $buf $script:partBytes $script:partBytes
+        if (($a + $b) -ne (2 * $script:partBytes)) { throw &#x27;Could not read the file completely.&#x27; }
+        return @((ConvertTo-Hex ($script:sha.ComputeHash($buf, 0, 2 * $script:partBytes))), $false)
+    } finally { $fs.Dispose() }
+}
+function Get-FullHash([string]$p, [long]$size) {
+    $fs = Open-ReadStream $p
+    try {
+        if ($fs.Length -ne $size) { throw &quot;File size changed during the scan ($size -&gt; $($fs.Length) bytes).&quot; }
+        $h = ConvertTo-Hex ($script:sha.ComputeHash($fs))
+        if ($fs.Position -ne $size) { throw &#x27;Could not read the file completely.&#x27; }
+        return $h
+    } finally { $fs.Dispose() }
+}
+
+# JSON string escaping (safe to embed inside &lt;script&gt;)
+$script:ctrlRx = [regex]&#x27;[\x00-\x1f\u2028\u2029]&#x27;
+function ConvertTo-JStr([string]$s) {
+    if ($null -eq $s) { return &#x27;null&#x27; }
+    $s = $s.Replace(&#x27;\&#x27;, &#x27;\\&#x27;).Replace(&#x27;&quot;&#x27;, &#x27;\&quot;&#x27;).Replace(&#x27;&lt;&#x27;, &#x27;\u003c&#x27;).Replace(&#x27;&gt;&#x27;, &#x27;\u003e&#x27;).Replace(&#x27;&amp;&#x27;, &#x27;\u0026&#x27;)
+    if ($script:ctrlRx.IsMatch($s)) {
+        $s = $script:ctrlRx.Replace($s, { param($m) &#x27;\u{0:x4}&#x27; -f [int][char]$m.Value })
+    }
+    return &#x27;&quot;&#x27; + $s + &#x27;&quot;&#x27;
+}
+
+function Show-Progress([string]$activity, [string]$status, [int]$pct, [string]$op) {
+    if (((Get-Date) - $script:lastUi).TotalMilliseconds -lt 400) { return }
+    $script:lastUi = Get-Date
+    if ($pct -lt 0) { $pct = 0 }; if ($pct -gt 100) { $pct = 100 }
+    if ($op.Length -gt 120) { $op = &#x27;...&#x27; + $op.Substring($op.Length - 117) }
+    Write-Progress -Activity $activity -Status $status -PercentComplete $pct -CurrentOperation $op
+}
+$script:lastUi = [datetime]::MinValue
+
+# ---------------------------------------------------------------------------------------
+# Setup
+# ---------------------------------------------------------------------------------------
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+
+$rootFull = (Resolve-Path -LiteralPath $Path).ProviderPath
+if (-not (Test-Path -LiteralPath $rootFull -PathType Container)) { throw &quot;Not a folder: $rootFull&quot; }
+$rootFull = [System.IO.Path]::GetFullPath($rootFull)
+if ($rootFull.Length -gt 3) { $rootFull = $rootFull.TrimEnd(&#x27;\&#x27;) }
+
+if (-not $OutputFolder) { $OutputFolder = $rootFull }
+if (-not (Test-Path -LiteralPath $OutputFolder -PathType Container)) { throw &quot;Output folder not found: $OutputFolder&quot; }
+$stamp   = Get-Date -Format &#x27;yyyyMMdd_HHmmss&#x27;
+$outFile = Join-Path (Resolve-Path -LiteralPath $OutputFolder).ProviderPath &quot;DuplicateReport_$stamp.html&quot;
+$reportNameRx = [regex]&#x27;^DuplicateReport_\d{8}_\d{6}\.html$&#x27;
+
+$exFiles = New-Object &#x27;System.Collections.Generic.HashSet[string]&#x27; ([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($n in $ExcludeFileNames) { [void]$exFiles.Add($n) }
+$exDirs = New-Object &#x27;System.Collections.Generic.HashSet[string]&#x27; ([System.StringComparer]::OrdinalIgnoreCase)
+foreach ($n in $ExcludeFolderNames) { [void]$exDirs.Add($n) }
+
+Write-Host &#x27;&#x27;
+Write-Host &quot;Duplicate finder v$ScriptVersion  (read-only - nothing is changed)&quot; -ForegroundColor Cyan
+Write-Host &quot;Scanning : $rootFull&quot;
+Write-Host &quot;Report   : $outFile&quot;
+if (-not $HashCloudOnlyFiles) { Write-Host &#x27;OneDrive online-only files will NOT be downloaded (compared by name + size only).&#x27; -ForegroundColor DarkYellow }
+Write-Host &#x27;&#x27;
+
+$folders = [System.Collections.Generic.List[object]]::new()
+$files   = [System.Collections.Generic.List[object]]::new()
+$errs    = [System.Collections.Generic.List[object]]::new()
+
+# ---------------------------------------------------------------------------------------
+# Step 1 - enumerate (depth-first, parents always get a lower Id than children)
+# ---------------------------------------------------------------------------------------
+$r = [FolderRec]::new()
+$r.Id = 0; $r.Parent = -1; $r.Full = Add-LongPrefix $rootFull; $r.Depth = 0
+$r.Name = [System.IO.Path]::GetFileName($rootFull); if (-not $r.Name) { $r.Name = $rootFull }
+$folders.Add($r)
+
+$stack = [System.Collections.Generic.Stack[int]]::new()
+$stack.Push(0)
+while ($stack.Count -gt 0) {
+    $fid = $stack.Pop()
+    $fo  = $folders[$fid]
+    Show-Progress &#x27;Step 1 of 4: Listing folders and files&#x27; &quot;$($folders.Count) folders, $($files.Count) files&quot; 0 (Remove-LongPrefix $fo.Full)
+
+    if ($fo.Depth -gt 250) {
+        $fo.Flags = $fo.Flags -bor $F_ERR
+        $errs.Add(@((Remove-LongPrefix $fo.Full), &#x27;Skipped: folder nesting deeper than 250 levels.&#x27;)); continue
+    }
+    try { $entries = ([System.IO.DirectoryInfo]::new($fo.Full)).GetFileSystemInfos() }
+    catch {
+        $fo.Flags = $fo.Flags -bor $F_ERR
+        $errs.Add(@((Remove-LongPrefix $fo.Full), (&#x27;Cannot read folder: &#x27; + (Get-ErrText $_)))); continue
+    }
+
+    foreach ($e in $entries) {
+        if ($e -is [System.IO.DirectoryInfo]) {
+            if ($exDirs.Contains($e.Name)) { continue }
+            if (Test-IsLink $e) {
+                $fo.Flags = $fo.Flags -bor $F_LINK
+                $errs.Add(@((Remove-LongPrefix $e.FullName), &#x27;Skipped: symbolic link / junction (not followed).&#x27;)); continue
+            }
+            $d = [FolderRec]::new()
+            $d.Id = $folders.Count; $d.Parent = $fid; $d.Full = $e.FullName; $d.Name = $e.Name; $d.Depth = $fo.Depth + 1
+            $folders.Add($d); $fo.Dirs.Add($d.Id); $stack.Push($d.Id)
+        }
+        else {
+            if ($exFiles.Contains($e.Name)) { continue }
+            if ($reportNameRx.IsMatch($e.Name)) { continue }
+            $f = [FileRec]::new()
+            $f.Id = $files.Count; $f.Folder = $fid; $f.Full = $e.FullName; $f.Name = $e.Name
+            $f.Ext = [System.IO.Path]::GetExtension($e.Name).ToLowerInvariant()
+            try {
+                if (Test-IsLink $e) {
+                    $f.Flags = $f.Flags -bor $F_ERR
+                    $errs.Add(@((Remove-LongPrefix $e.FullName), &#x27;Skipped: symbolic link file (not compared).&#x27;))
+                }
+                $f.Size  = $e.Length
+                $f.Mtime = $e.LastWriteTime.ToString(&#x27;yyyy-MM-dd HH:mm&#x27;)
+                # RECALL_ON_DATA_ACCESS (0x400000) | RECALL_ON_OPEN (0x40000) | OFFLINE (0x1000)
+                if (([int64]$e.Attributes -band 0x441000) -ne 0) { $f.Flags = $f.Flags -bor $F_CLOUD }
+            } catch {
+                $f.Flags = $f.Flags -bor $F_ERR
+                $errs.Add(@((Remove-LongPrefix $e.FullName), (&#x27;Cannot read file details: &#x27; + (Get-ErrText $_))))
+            }
+            $files.Add($f); $fo.Files.Add($f.Id)
+        }
+    }
+}
+Write-Host (&quot;Step 1 done: {0:N0} folders, {1:N0} files  ({2:N0}s)&quot; -f $folders.Count, $files.Count, $sw.Elapsed.TotalSeconds)
+
+# ---------------------------------------------------------------------------------------
+# Step 2 - content fingerprints (only where a match is possible)
+# ---------------------------------------------------------------------------------------
+$hashable = New-Object &#x27;bool[]&#x27; $files.Count
+$sizeCount = [System.Collections.Generic.Dictionary[long, int]]::new()
+foreach ($f in $files) {
+    if ($f.Flags -band $F_ERR) { $f.Token = &#x27;E:&#x27; + $f.Id; continue }
+    if ($f.Size -eq 0) { $f.Token = &#x27;Z&#x27;; $f.Flags = $f.Flags -bor $F_EMPTY; continue }
+    if (($f.Flags -band $F_CLOUD) -and -not $HashCloudOnlyFiles) { $f.Token = &#x27;C&#x27;; continue }
+    $hashable[$f.Id] = $true
+    if ($sizeCount.ContainsKey($f.Size)) { $sizeCount[$f.Size] = $sizeCount[$f.Size] + 1 } else { $sizeCount[$f.Size] = 1 }
+}
+$partialList = [System.Collections.Generic.List[int]]::new()
+foreach ($f in $files) {
+    if (-not $hashable[$f.Id]) { continue }
+    if ($sizeCount[$f.Size] -lt 2) { $f.Token = &#x27;U:&#x27; + $f.Id; continue }   # unique size -&gt; unique content
+    $partialList.Add($f.Id)
+}
+$partialTotal = $partialList.Count
+Write-Host (&quot;Step 2: {0:N0} files share a size with another file and need a quick fingerprint&quot; -f $partialTotal)
+
+$partialHash = @{}
+$partialIsFull = New-Object &#x27;bool[]&#x27; $files.Count
+$partKeyCount = [System.Collections.Generic.Dictionary[string, int]]::new()
+$done = 0
+foreach ($id in $partialList) {
+    $f = $files[$id]; $done++
+    Show-Progress &#x27;Step 2 of 4: Quick fingerprint (start + end of file)&#x27; &quot;$done of $partialTotal files&quot; (Get-Pct $done $partialTotal) (Remove-LongPrefix $f.Full)
+    try {
+        $res = Get-PartialHash $f.Full $f.Size
+        $key = [string]$f.Size + &#x27;|&#x27; + $res[0]
+        $partialHash[$id] = $key
+        $partialIsFull[$id] = [bool]$res[1]
+        if ($partKeyCount.ContainsKey($key)) { $partKeyCount[$key] = $partKeyCount[$key] + 1 } else { $partKeyCount[$key] = 1 }
+    } catch {
+        $f.Flags = $f.Flags -bor $F_ERR; $f.Token = &#x27;E:&#x27; + $id
+        $errs.Add(@((Remove-LongPrefix $f.Full), (&#x27;Cannot read file: &#x27; + (Get-ErrText $_))))
+    }
+}
+
+$fullList = [System.Collections.Generic.List[int]]::new()
+[long]$fullBytes = 0
+foreach ($id in $partialList) {
+    if (-not $partialHash.ContainsKey($id)) { continue }
+    $f = $files[$id]
+    if ($partKeyCount[$partialHash[$id]] -lt 2) { $f.Token = &#x27;P:&#x27; + $id; continue }   # sample differs -&gt; unique
+    if ($partialIsFull[$id]) { $f.Token = &#x27;H:&#x27; + $partialHash[$id]; continue }        # small file, already fully hashed
+    $fullList.Add($id); $fullBytes += $f.Size
+}
+Write-Host (&quot;Step 2 done: quick fingerprints finished  ({0:N0}s)&quot; -f $sw.Elapsed.TotalSeconds)
+Write-Host (&quot;Step 3: full SHA-256 of {0:N0} files ({1}) - this is the slow part&quot; -f $fullList.Count, (Format-Bytes $fullBytes))
+
+[long]$doneBytes = 0; $done = 0
+foreach ($id in $fullList) {
+    $f = $files[$id]; $done++
+    Show-Progress &#x27;Step 3 of 4: Full SHA-256 of possible duplicates&#x27; (&quot;$done of $($fullList.Count) files, &quot; + (Format-Bytes $doneBytes) + &#x27; of &#x27; + (Format-Bytes $fullBytes)) (Get-Pct $doneBytes $fullBytes) (Remove-LongPrefix $f.Full)
+    try {
+        $f.Token = &#x27;H:&#x27; + [string]$f.Size + &#x27;|&#x27; + (Get-FullHash $f.Full $f.Size)
+    } catch {
+        $f.Flags = $f.Flags -bor $F_ERR; $f.Token = &#x27;E:&#x27; + $id
+        $errs.Add(@((Remove-LongPrefix $f.Full), (&#x27;Cannot read file: &#x27; + (Get-ErrText $_))))
+    }
+    $doneBytes += $f.Size
+}
+Write-Host (&quot;Step 3 done: {0:N0} full hashes ({1})  ({2:N0}s)&quot; -f $fullList.Count, (Format-Bytes $fullBytes), $sw.Elapsed.TotalSeconds)
+
+# ---------------------------------------------------------------------------------------
+# Step 4 - folder fingerprints (bottom-up: children always have a higher Id)
+# ---------------------------------------------------------------------------------------
+class GroupRec {
+    [string]$T          # &#x27;f&#x27; = files, &#x27;d&#x27; = folders
+    [string]$M          # EX, CN, PR, NC
+    [int[]]$Ids
+    [int]$Keep
+    [long]$Waste
+    [bool]$Nested
+    [bool]$Covered
+    [string[]]$Var      # content variant per member (A, B, ...; ? = not verified)
+}
+
+$utf8 = [System.Text.UTF8Encoding]::new($false)
+$lines = [System.Collections.Generic.List[string]]::new()
+
+for ($i = $folders.Count - 1; $i -ge 0; $i--) {
+    $fo = $folders[$i]
+    if ((($folders.Count - $i) % 200) -eq 0) {
+        Show-Progress &#x27;Step 4 of 4: Comparing folders&#x27; &quot;$($folders.Count - $i) of $($folders.Count) folders&quot; (Get-Pct ($folders.Count - $i) $folders.Count) (Remove-LongPrefix $fo.Full)
+    }
+    $lines.Clear()
+    [long]$size = 0; $fc = 0; $dc = 0; $fl = $fo.Flags
+    foreach ($fi in $fo.Files) {
+        $f = $files[$fi]
+        $lines.Add(&#x27;F|&#x27; + $f.Name.ToLowerInvariant() + &#x27;|&#x27; + [string]$f.Size + &#x27;|&#x27; + $f.Token)
+        $size += $f.Size; $fc++
+        if ($f.Token -eq &#x27;C&#x27;) { $fl = $fl -bor $F_UNVER }
+        if ($f.Flags -band $F_ERR) { $fl = $fl -bor $F_SUBERR }
+    }
+    foreach ($ci in $fo.Dirs) {
+        $c = $folders[$ci]
+        $lines.Add(&#x27;D|&#x27; + $c.Name.ToLowerInvariant() + &#x27;|&#x27; + $c.Sig)
+        $size += $c.Size; $fc += $c.FileCount; $dc += 1 + $c.DirCount
+        $fl = $fl -bor ($c.Flags -band ($F_UNVER -bor $F_SUBERR))
+        if ($c.Flags -band ($F_ERR -bor $F_LINK)) { $fl = $fl -bor $F_SUBERR }
+    }
+    # Anything unreadable or skipped makes this folder unique (never reported as a duplicate)
+    if ($fl -band ($F_ERR -bor $F_LINK -bor $F_SUBERR)) { $lines.Add(&#x27;X|&#x27; + $i) }
+    $lines.Sort([System.StringComparer]::Ordinal)
+    $fo.Sig = ConvertTo-Hex ($script:sha.ComputeHash($utf8.GetBytes([string]::Join(&quot;`n&quot;, $lines.ToArray()))))
+    $fo.Size = $size; $fo.FileCount = $fc; $fo.DirCount = $dc
+    if ($fc -eq 0) { $fl = $fl -bor $F_EMPTY }
+    $fo.Flags = $fl
+}
+
+function Select-Keep([int[]]$ids, [bool]$isFile) {
+    # Suggestion only: shortest path, then oldest modified time, then alphabetical
+    $best = $ids[0]
+    foreach ($id in $ids) {
+        if ($id -eq $best) { continue }
+        if ($isFile) { $a = $files[$id]; $b = $files[$best] } else { $a = $folders[$id]; $b = $folders[$best] }
+        if ($a.Full.Length -lt $b.Full.Length) { $best = $id; continue }
+        if ($a.Full.Length -gt $b.Full.Length) { continue }
+        if ($isFile -and $a.Mtime -and $b.Mtime) {
+            $c = [string]::CompareOrdinal($a.Mtime, $b.Mtime)
+            if ($c -lt 0) { $best = $id; continue }
+            if ($c -gt 0) { continue }
+        }
+        if ([string]::CompareOrdinal($a.Full, $b.Full) -lt 0) { $best = $id }
+    }
+    return $best
+}
+function Test-SameName([string[]]$names) {
+    foreach ($n in $names) { if (-not [string]::Equals($n, $names[0], [System.StringComparison]::OrdinalIgnoreCase)) { return $false } }
+    return $true
+}
+function Get-Variants([int[]]$ids) {
+    $map = @{}; $out = New-Object &#x27;string[]&#x27; $ids.Count
+    for ($k = 0; $k -lt $ids.Count; $k++) {
+        $t = $files[$ids[$k]].Token
+        if ($t -eq &#x27;C&#x27;) { $out[$k] = &#x27;?&#x27;; continue }
+        if (-not $map.ContainsKey($t)) { $map[$t] = [string][char](65 + ($map.Count % 26)) }
+        $out[$k] = $map[$t]
+    }
+    return , $out
+}
+
+$groups = [System.Collections.Generic.List[object]]::new()
+
+# ---- Folder groups --------------------------------------------------------------------
+$sigMap = [System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[int]]]::new()
+foreach ($fo in $folders) {
+    if ($fo.FileCount -eq 0) { continue }                                      # empty trees are listed, not matched
+    if ($fo.Flags -band ($F_ERR -bor $F_LINK -bor $F_SUBERR)) { continue }
+    if (-not $sigMap.ContainsKey($fo.Sig)) { $sigMap[$fo.Sig] = [System.Collections.Generic.List[int]]::new() }
+    $sigMap[$fo.Sig].Add($fo.Id)
+}
+foreach ($kv in $sigMap.GetEnumerator()) {
+    if ($kv.Value.Count -lt 2) { continue }
+    $ids = $kv.Value.ToArray()
+    $first = $folders[$ids[0]]
+    $g = [GroupRec]::new(); $g.T = &#x27;d&#x27;; $g.Ids = $ids
+    $names = foreach ($id in $ids) { $folders[$id].Name }
+    if ($first.Flags -band $F_UNVER) { $g.M = &#x27;PR&#x27; } elseif (Test-SameName $names) { $g.M = &#x27;EX&#x27; } else { $g.M = &#x27;CN&#x27; }
+    $g.Keep = Select-Keep $ids $false
+    $gi = $groups.Count; $groups.Add($g)
+    foreach ($id in $ids) { $folders[$id].Group = $gi; $folders[$id].Flags = $folders[$id].Flags -bor $F_DUP }
+}
+
+# Equivalent positions. Verified duplicate folders (EX/CN) are treated as &quot;the same place&quot;:
+# every item gets a canonical key, so copies that live inside identical folders collapse into
+# one. This gives correct reclaimable space (no double counting) and lets the report hide
+# matches that are already explained by a duplicated parent folder.
+$pos   = New-Object &#x27;string[]&#x27; $folders.Count     # position via ancestors only
+$canon = New-Object &#x27;string[]&#x27; $folders.Count     # position of this folder itself
+for ($i = 0; $i -lt $folders.Count; $i++) {
+    $fo = $folders[$i]
+    if ($fo.Parent -lt 0) { $pos[$i] = $fo.Full.ToLowerInvariant() }
+    else { $pos[$i] = $canon[$fo.Parent] + &#x27;\&#x27; + $fo.Name.ToLowerInvariant() }
+    $canon[$i] = $pos[$i]
+    if ($fo.Group -ge 0) {
+        $fo.InDup = $true
+        $grp = $groups[$fo.Group]
+        if ($grp.M -ne &#x27;PR&#x27;) { $canon[$i] = $pos[$grp.Ids[0]] }   # Ids[0] is the lowest Id (already processed)
+    }
+    elseif ($fo.Parent -ge 0 -and $folders[$fo.Parent].InDup) { $fo.InDup = $true }
+}
+function Get-DistinctCount([string[]]$keys) {
+    $set = New-Object &#x27;System.Collections.Generic.HashSet[string]&#x27; ([System.StringComparer]::Ordinal)
+    foreach ($k in $keys) { [void]$set.Add($k) }
+    return $set.Count
+}
+function Get-FileKeys([int[]]$ids) {
+    $out = New-Object &#x27;string[]&#x27; $ids.Count
+    for ($k = 0; $k -lt $ids.Count; $k++) { $f = $files[$ids[$k]]; $out[$k] = $canon[$f.Folder] + &#x27;\&#x27; + $f.Name.ToLowerInvariant() }
+    return , $out
+}
+foreach ($g in $groups) {
+    if ($g.T -ne &#x27;d&#x27;) { continue }
+    $keys = foreach ($id in $g.Ids) { $pos[$id] }
+    $n = Get-DistinctCount $keys
+    $g.Nested = ($n -le 1)
+    $g.Waste = [long]$folders[$g.Ids[0]].Size * [long][math]::Max(0, $n - 1)
+}
+
+# ---- File groups: identical content -----------------------------------------------------
+$hashMap = [System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[int]]]::new()
+foreach ($f in $files) {
+    if ($folders[$f.Folder].InDup) { $f.Flags = $f.Flags -bor $F_COVERED }
+    if ($null -eq $f.Token -or -not $f.Token.StartsWith(&#x27;H:&#x27;)) { continue }
+    if (-not $hashMap.ContainsKey($f.Token)) { $hashMap[$f.Token] = [System.Collections.Generic.List[int]]::new() }
+    $hashMap[$f.Token].Add($f.Id)
+}
+foreach ($kv in $hashMap.GetEnumerator()) {
+    if ($kv.Value.Count -lt 2) { continue }
+    $ids = $kv.Value.ToArray()
+    $g = [GroupRec]::new(); $g.T = &#x27;f&#x27;; $g.Ids = $ids
+    $names = foreach ($id in $ids) { $files[$id].Name }
+    if (Test-SameName $names) { $g.M = &#x27;EX&#x27; } else { $g.M = &#x27;CN&#x27; }
+    $n = Get-DistinctCount (Get-FileKeys $ids)
+    $g.Waste = [long]$files[$ids[0]].Size * [long][math]::Max(0, $n - 1)
+    $g.Covered = ($n -le 1)
+    $g.Keep = Select-Keep $ids $true
+    $groups.Add($g)
+    foreach ($id in $ids) { $files[$id].Flags = $files[$id].Flags -bor $F_DUP }
+}
+
+# ---- File groups: same name + size (cloud-only = probable, otherwise a warning) ----------
+$nsMap = [System.Collections.Generic.Dictionary[string, System.Collections.Generic.List[int]]]::new()
+foreach ($f in $files) {
+    if ($f.Size -le 0 -or ($f.Flags -band $F_ERR)) { continue }
+    $k = $f.Name.ToLowerInvariant() + &#x27;|&#x27; + [string]$f.Size
+    if (-not $nsMap.ContainsKey($k)) { $nsMap[$k] = [System.Collections.Generic.List[int]]::new() }
+    $nsMap[$k].Add($f.Id)
+}
+foreach ($kv in $nsMap.GetEnumerator()) {
+    if ($kv.Value.Count -lt 2) { continue }
+    $ids = $kv.Value.ToArray()
+    $tokens = New-Object &#x27;System.Collections.Generic.HashSet[string]&#x27;
+    $hasCloud = $false
+    foreach ($id in $ids) { [void]$tokens.Add($files[$id].Token); if ($files[$id].Token -eq &#x27;C&#x27;) { $hasCloud = $true } }
+    $g = $null
+    if ($hasCloud) {
+        $g = [GroupRec]::new(); $g.M = &#x27;PR&#x27;
+        $g.Waste = [long]$files[$ids[0]].Size * [long][math]::Max(0, (Get-DistinctCount (Get-FileKeys $ids)) - 1)
+        foreach ($id in $ids) { $files[$id].Flags = $files[$id].Flags -bor $F_DUP }
+    }
+    elseif ($tokens.Count -gt 1) {
+        $g = [GroupRec]::new(); $g.M = &#x27;NC&#x27;; $g.Waste = 0
+        foreach ($id in $ids) { $files[$id].Flags = $files[$id].Flags -bor $F_CLASH }
+    }
+    if ($null -ne $g) {
+        $g.T = &#x27;f&#x27;; $g.Ids = $ids; $g.Keep = Select-Keep $ids $true
+        $g.Covered = ((Get-DistinctCount (Get-FileKeys $ids)) -le 1); $g.Var = Get-Variants $ids
+        $groups.Add($g)
+    }
+}
+Write-Progress -Activity &#x27;Done&#x27; -Completed
+Write-Host (&quot;Step 4 done: {0:N0} duplicate groups  ({1:N0}s)&quot; -f $groups.Count, $sw.Elapsed.TotalSeconds)
+
+# ---------------------------------------------------------------------------------------
+# HTML template (the scan data is inserted at /*__DATA__*/)
+# ---------------------------------------------------------------------------------------
+$script:HtmlTemplate = @&#x27;
+&lt;!DOCTYPE html&gt;
+&lt;html lang=&quot;en&quot;&gt;
+&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;
+&lt;meta name=&quot;viewport&quot; content=&quot;width=device-width, initial-scale=1&quot;&gt;
+&lt;title&gt;Duplicate Report&lt;/title&gt;
+&lt;style&gt;
+:root{--bg:#f4f6fa;--card:#fff;--ink:#1f2937;--muted:#6b7280;--line:#dde3ec;--accent:#2563eb;
+--ex:#b91c1c;--ex-bg:#fee2e2;--cn:#9a3412;--cn-bg:#ffedd5;--pr:#854d0e;--pr-bg:#fef9c3;--nc:#1e40af;--nc-bg:#dbeafe;--ok:#15803d;--ok-bg:#dcfce7}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.5 &quot;Segoe UI&quot;,system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#1e3a8a,#2563eb);color:#fff;padding:18px 24px 14px}
+header h1{margin:0;font-size:20px;font-weight:600}
+header .meta{opacity:.85;font-size:12px;margin-top:4px;word-break:break-all}
+.safety{background:#fff7ed;border:1px solid #fed7aa;color:#7c2d12;border-radius:8px;padding:8px 12px;margin:12px 24px 0;font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:14px 24px 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.card .v{font-size:19px;font-weight:700}.card .l{font-size:12px;color:var(--muted)}
+.card.good .v{color:var(--ok)}.card.warn .v{color:var(--pr)}
+.filters{position:sticky;top:0;z-index:20;background:var(--card);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.05);padding:10px 24px;margin-top:14px}
+.frow{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:6px 12px;cursor:pointer;font:inherit;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--accent);color:#fff}
+.seg button .n{font-size:11px;opacity:.8;margin-left:4px}
+.lbl{font-size:12px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+select,input[type=search],input[type=number]{font:inherit;padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:#fff}
+input[type=search]{min-width:240px;flex:1}
+input[type=number]{width:90px}
+.chk{display:inline-flex;align-items:center;gap:4px;cursor:pointer;user-select:none}
+.btn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:7px;padding:5px 11px;cursor:pointer;color:var(--ink);text-decoration:none;display:inline-block;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.sm{padding:2px 8px;font-size:12px}
+.status{font-size:12px;color:var(--muted)}
+main{padding:14px 24px 40px}
+.pager{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13px;color:var(--muted)}
+.grp{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 12px;overflow:hidden}
+.grp.grev{opacity:.7}
+.gh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:9px 12px;background:#f8fafc;border-bottom:1px solid var(--line)}
+.gno{color:var(--muted);font-size:12px;font-weight:600}
+.gname{font-weight:600;word-break:break-all}
+.gdesc{font-size:12px;color:var(--muted);padding:6px 12px 0}
+.badge{font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;cursor:help}
+.badge.EX{background:var(--ex-bg);color:var(--ex)}.badge.CN{background:var(--cn-bg);color:var(--cn)}
+.badge.PR{background:var(--pr-bg);color:var(--pr)}.badge.NC{background:var(--nc-bg);color:var(--nc)}
+.pill{font-size:11px;background:#eef2f7;border-radius:20px;padding:2px 8px;color:#374151}
+.pill.waste{background:var(--ok-bg);color:var(--ok);font-weight:700}
+.pill.warn{background:#fef3c7;color:#92400e}
+.sp{flex:1}
+.rows{padding:4px 6px 6px}
+.row{display:flex;gap:8px;align-items:flex-start;padding:6px;border-radius:7px}
+.row:hover{background:#f8fafc}
+.row + .row{border-top:1px dashed #eef1f5}
+.row input.rv{margin-top:4px;width:16px;height:16px;cursor:pointer;flex:none}
+.row .ico{flex:none;margin-top:1px}
+.row .main{flex:1;min-width:0}
+.row a.p{color:var(--ink);text-decoration:none;word-break:break-all;font-family:Consolas,&quot;Cascadia Mono&quot;,monospace;font-size:12.5px}
+.row a.p:hover{color:var(--accent);text-decoration:underline}
+.row.rev a.p{text-decoration:line-through;color:#9ca3af}
+.row.del{background:#fff1f2}
+.row.keepd{background:#f0fdf4}
+.row .m{font-size:12px;color:var(--muted);margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.tag{font-size:11px;border-radius:5px;padding:0 6px;background:#eef2f7;color:#374151}
+.tag.keep{background:var(--ok-bg);color:var(--ok);font-weight:600}
+.tag.cloud{background:#e0f2fe;color:#075985}
+.tag.err{background:#fee2e2;color:#991b1b}
+.tag.var{background:#ede9fe;color:#5b21b6;font-weight:700}
+.note{font-size:12px;color:#92400e;background:#fef3c7;border-radius:6px;padding:2px 8px;margin-top:4px;display:inline-block;white-space:pre-wrap}
+.note:empty{display:none}
+.acts{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;flex:none}
+.acts select{padding:2px 4px;font-size:12px}
+.contents{border-top:1px solid var(--line);padding:8px 14px;font-size:12.5px;background:#fcfdff}
+.contents table{border-collapse:collapse;width:100%}
+.contents td{padding:2px 8px;border-bottom:1px solid #f0f2f6}
+.contents td.r{text-align:right;color:var(--muted);white-space:nowrap}
+.empty{background:#fff;border:1px dashed var(--line);border-radius:10px;padding:30px;text-align:center;color:var(--muted)}
+details.help{margin:12px 24px 0;background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:13px}
+details.help summary{cursor:pointer;font-weight:600}
+details.help li{margin:3px 0}
+.hidden{display:none!important}
+#loading{padding:40px;text-align:center;color:var(--muted);font-size:15px}
+@media (max-width:760px){.row{flex-wrap:wrap}.acts{width:100%;justify-content:flex-start}}
+&lt;/style&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;header&gt;
+  &lt;h1&gt;Duplicate Files &amp;amp; Folders Report&lt;/h1&gt;
+  &lt;div class=&quot;meta&quot; id=&quot;hdrMeta&quot;&gt;&lt;/div&gt;
+&lt;/header&gt;
+&lt;div class=&quot;safety&quot;&gt;&lt;b&gt;Read-only report.&lt;/b&gt; Nothing has been deleted. &quot;Suggested keep&quot; is only a hint (shortest path). Check each group before you delete anything, and empty the Recycle Bin / OneDrive recycle bin only after you are sure.&lt;/div&gt;
+&lt;div id=&quot;loading&quot;&gt;Loading report… large scans can take 10–30 seconds to open.&lt;/div&gt;
+&lt;div class=&quot;cards&quot; id=&quot;cards&quot;&gt;&lt;/div&gt;
+&lt;details class=&quot;help&quot;&gt;&lt;summary&gt;How to read this report&lt;/summary&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;span class=&quot;badge EX&quot;&gt;Exact duplicate&lt;/span&gt; Same name, same size and identical content (SHA-256 hash). For folders: same folder name and the whole tree is identical.&lt;/li&gt;
+&lt;li&gt;&lt;span class=&quot;badge CN&quot;&gt;Same content, different name&lt;/span&gt; Identical content (SHA-256 verified) but the names differ.&lt;/li&gt;
+&lt;li&gt;&lt;span class=&quot;badge PR&quot;&gt;Probable – not verified&lt;/span&gt; Same name and size, but at least one copy is a OneDrive online-only file, so its content was not downloaded. Open the copies and compare before deleting.&lt;/li&gt;
+&lt;li&gt;&lt;span class=&quot;badge NC&quot;&gt;Same name &amp;amp; size, different content&lt;/span&gt; &lt;b&gt;Not duplicates.&lt;/b&gt; Shown as a warning so you don&#x27;t delete the wrong file. The purple letter (A, B…) shows which copies have the same content.&lt;/li&gt;
+&lt;li&gt;&lt;b&gt;Hide items inside duplicated folders&lt;/b&gt; (on by default): when two folders are identical, the files and sub-folders inside them are also identical. Those inner matches are hidden so you deal with the top folder once.&lt;/li&gt;
+&lt;li&gt;Click a path to open its folder (files open their containing folder). Your browser shows the folder; use &lt;b&gt;Copy path&lt;/b&gt; and paste into File Explorer if you prefer Explorer.&lt;/li&gt;
+&lt;li&gt;Reviewed ticks, Keep/Delete decisions and comments are saved in this browser (they survive restarts). Use &lt;b&gt;Export review&lt;/b&gt; to back them up.&lt;/li&gt;
+&lt;/ul&gt;&lt;/details&gt;
+
+&lt;div class=&quot;filters&quot;&gt;
+  &lt;div class=&quot;frow&quot;&gt;
+    &lt;span class=&quot;lbl&quot;&gt;Section&lt;/span&gt;
+    &lt;div class=&quot;seg&quot; id=&quot;segSec&quot;&gt;
+      &lt;button data-v=&quot;dup&quot; class=&quot;on&quot;&gt;Possible duplicates&lt;span class=&quot;n&quot; id=&quot;nDup&quot;&gt;&lt;/span&gt;&lt;/button&gt;
+      &lt;button data-v=&quot;uni&quot;&gt;Unique&lt;span class=&quot;n&quot; id=&quot;nUni&quot;&gt;&lt;/span&gt;&lt;/button&gt;
+      &lt;button data-v=&quot;err&quot;&gt;Problems&lt;span class=&quot;n&quot; id=&quot;nErr&quot;&gt;&lt;/span&gt;&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;span class=&quot;lbl&quot;&gt;Type&lt;/span&gt;
+    &lt;div class=&quot;seg&quot; id=&quot;segType&quot;&gt;
+      &lt;button data-v=&quot;all&quot; class=&quot;on&quot;&gt;All&lt;/button&gt;
+      &lt;button data-v=&quot;f&quot;&gt;Files&lt;/button&gt;
+      &lt;button data-v=&quot;d&quot;&gt;Folders&lt;/button&gt;
+    &lt;/div&gt;
+    &lt;span class=&quot;sp&quot;&gt;&lt;/span&gt;
+    &lt;button class=&quot;btn&quot; id=&quot;btnCsv&quot; title=&quot;Export the current filtered view to CSV (opens in Excel)&quot;&gt;Export view (CSV)&lt;/button&gt;
+    &lt;button class=&quot;btn&quot; id=&quot;btnExp&quot;&gt;Export review&lt;/button&gt;
+    &lt;button class=&quot;btn&quot; id=&quot;btnImp&quot;&gt;Import review&lt;/button&gt;
+    &lt;input type=&quot;file&quot; id=&quot;impFile&quot; accept=&quot;.json&quot; hidden&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;frow&quot; id=&quot;rowMatch&quot;&gt;
+    &lt;span class=&quot;lbl&quot;&gt;Match&lt;/span&gt;
+    &lt;label class=&quot;chk&quot;&gt;&lt;input type=&quot;checkbox&quot; data-m=&quot;EX&quot; checked&gt;&lt;span class=&quot;badge EX&quot;&gt;Exact&lt;/span&gt;&lt;/label&gt;
+    &lt;label class=&quot;chk&quot;&gt;&lt;input type=&quot;checkbox&quot; data-m=&quot;CN&quot; checked&gt;&lt;span class=&quot;badge CN&quot;&gt;Same content, diff. name&lt;/span&gt;&lt;/label&gt;
+    &lt;label class=&quot;chk&quot;&gt;&lt;input type=&quot;checkbox&quot; data-m=&quot;PR&quot; checked&gt;&lt;span class=&quot;badge PR&quot;&gt;Probable (cloud)&lt;/span&gt;&lt;/label&gt;
+    &lt;label class=&quot;chk&quot;&gt;&lt;input type=&quot;checkbox&quot; data-m=&quot;NC&quot; checked&gt;&lt;span class=&quot;badge NC&quot;&gt;Name clash (different content)&lt;/span&gt;&lt;/label&gt;
+    &lt;label class=&quot;chk&quot; title=&quot;Hide matches that are already covered by a duplicated parent folder&quot;&gt;&lt;input type=&quot;checkbox&quot; id=&quot;hideCov&quot; checked&gt; Hide items inside duplicated folders&lt;/label&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;frow&quot;&gt;
+    &lt;input type=&quot;search&quot; id=&quot;q&quot; placeholder=&quot;Search path or name…&quot;&gt;
+    &lt;select id=&quot;fRev&quot;&gt;&lt;option value=&quot;all&quot;&gt;Review: all&lt;/option&gt;&lt;option value=&quot;no&quot;&gt;Not reviewed&lt;/option&gt;&lt;option value=&quot;yes&quot;&gt;Reviewed&lt;/option&gt;&lt;/select&gt;
+    &lt;select id=&quot;fDec&quot;&gt;&lt;option value=&quot;all&quot;&gt;Decision: all&lt;/option&gt;&lt;option value=&quot;none&quot;&gt;No decision&lt;/option&gt;&lt;option value=&quot;K&quot;&gt;Keep&lt;/option&gt;&lt;option value=&quot;D&quot;&gt;Delete&lt;/option&gt;&lt;/select&gt;
+    &lt;select id=&quot;fTag&quot;&gt;&lt;option value=&quot;all&quot;&gt;Tag: all&lt;/option&gt;&lt;option value=&quot;empty&quot;&gt;Empty (0 bytes / no files)&lt;/option&gt;&lt;option value=&quot;cloud&quot;&gt;Cloud-only&lt;/option&gt;&lt;option value=&quot;clash&quot;&gt;Name clash&lt;/option&gt;&lt;option value=&quot;comment&quot;&gt;Has comment&lt;/option&gt;&lt;/select&gt;
+    &lt;select id=&quot;fExt&quot;&gt;&lt;option value=&quot;&quot;&gt;Extension: all&lt;/option&gt;&lt;/select&gt;
+    &lt;span class=&quot;chk&quot;&gt;Min size &lt;input type=&quot;number&quot; id=&quot;minSize&quot; min=&quot;0&quot; step=&quot;any&quot; value=&quot;0&quot;&gt;&lt;select id=&quot;minUnit&quot;&gt;&lt;option value=&quot;1024&quot;&gt;KB&lt;/option&gt;&lt;option value=&quot;1048576&quot; selected&gt;MB&lt;/option&gt;&lt;option value=&quot;1073741824&quot;&gt;GB&lt;/option&gt;&lt;/select&gt;&lt;/span&gt;
+    &lt;select id=&quot;sort&quot;&gt;&lt;/select&gt;
+    &lt;select id=&quot;pageSize&quot;&gt;&lt;option&gt;25&lt;/option&gt;&lt;option selected&gt;50&lt;/option&gt;&lt;option&gt;100&lt;/option&gt;&lt;option&gt;250&lt;/option&gt;&lt;/select&gt;
+    &lt;button class=&quot;btn sm&quot; id=&quot;btnReset&quot;&gt;Reset filters&lt;/button&gt;
+  &lt;/div&gt;
+  &lt;div class=&quot;frow&quot;&gt;&lt;span class=&quot;status&quot; id=&quot;status&quot;&gt;&lt;/span&gt;&lt;span class=&quot;sp&quot;&gt;&lt;/span&gt;&lt;span class=&quot;status&quot; id=&quot;prog&quot;&gt;&lt;/span&gt;&lt;/div&gt;
+&lt;/div&gt;
+
+&lt;main&gt;
+  &lt;div class=&quot;pager&quot; id=&quot;pgTop&quot;&gt;&lt;/div&gt;
+  &lt;div id=&quot;list&quot;&gt;&lt;/div&gt;
+  &lt;div class=&quot;pager&quot; id=&quot;pgBot&quot;&gt;&lt;/div&gt;
+&lt;/main&gt;
+
+&lt;script id=&quot;data&quot; type=&quot;application/json&quot;&gt;/*__DATA__*/&lt;/script&gt;
+&lt;script&gt;
+setTimeout(function () {
+&#x27;use strict&#x27;;
+var D = JSON.parse(document.getElementById(&#x27;data&#x27;).textContent);
+document.getElementById(&#x27;data&#x27;).textContent = &#x27;&#x27;;
+var M = D.meta, F = D.F, DI = D.D, G = D.G, E = D.E;
+// Rebuild full paths (parents always come before children)
+(function () {
+  function join(p, n) { return p.charAt(p.length - 1) === &#x27;\\&#x27; ? p + n : p + &#x27;\\&#x27; + n; }
+  for (var i = 1; i &lt; DI.length; i++) DI[i][0] = join(DI[DI[i][6]][0], DI[i][1]);
+})();
+document.getElementById(&#x27;loading&#x27;).remove();
+
+var FL = {CLOUD:1, ERR:2, EMPTY:4, COVERED:8, UNVER:16, CLASH:32, LINK:64, SUBERR:128, DUP:256};
+var MT = {
+  EX: {l:&#x27;Exact duplicate&#x27;, f:&#x27;Same name, same size and identical content (SHA-256 verified).&#x27;, d:&#x27;Same folder name and identical contents: every file name, size and SHA-256 hash matches, including all sub-folders.&#x27;},
+  CN: {l:&#x27;Same content, different name&#x27;, f:&#x27;Identical content (SHA-256 verified) but the file names differ.&#x27;, d:&#x27;Identical contents (all files verified) but the folder names differ.&#x27;},
+  PR: {l:&#x27;Probable – not verified&#x27;, f:&#x27;Same name and size, but at least one copy is OneDrive online-only, so its content was not read. Open and compare before deleting.&#x27;, d:&#x27;Same file names and sizes throughout, but some files are OneDrive online-only so their content was not read. Compare before deleting.&#x27;},
+  NC: {l:&#x27;Same name &amp; size, different content&#x27;, f:&#x27;NOT duplicates: names and sizes match but the content differs. Letters show which copies are identical. Do not delete without checking.&#x27;, d:&#x27;&#x27;}
+};
+var KEY = &#x27;dupReview::&#x27; + M.root.toLowerCase();
+var S = {};
+try { S = JSON.parse(localStorage.getItem(KEY) || &#x27;{}&#x27;) || {}; } catch (e) { S = {}; }
+
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s).replace(/[&amp;&lt;&gt;&quot;&#x27;]/g, function (c) { return {&#x27;&amp;&#x27;:&#x27;&amp;amp;&#x27;,&#x27;&lt;&#x27;:&#x27;&amp;lt;&#x27;,&#x27;&gt;&#x27;:&#x27;&amp;gt;&#x27;,&#x27;&quot;&#x27;:&#x27;&amp;quot;&#x27;,&quot;&#x27;&quot;:&#x27;&amp;#39;&#x27;}[c]; }); }
+function fmt(b) {
+  b = Number(b) || 0;
+  if (b &lt; 1024) return b + &#x27; B&#x27;;
+  var u = [&#x27;KB&#x27;,&#x27;MB&#x27;,&#x27;GB&#x27;,&#x27;TB&#x27;], i = -1;
+  do { b /= 1024; i++; } while (b &gt;= 1024 &amp;&amp; i &lt; u.length - 1);
+  return b.toFixed(b &lt; 10 ? 2 : 1) + &#x27; &#x27; + u[i];
+}
+function num(n) { return Number(n).toLocaleString(); }
+function fileUrl(p) {
+  var s = p.replace(/\\/g, &#x27;/&#x27;), pre = &#x27;file:///&#x27;;
+  if (s.indexOf(&#x27;//&#x27;) === 0) pre = &#x27;file:&#x27;;
+  return pre + encodeURI(s).replace(/#/g, &#x27;%23&#x27;).replace(/\?/g, &#x27;%3F&#x27;);
+}
+function parentOf(p) { var i = p.lastIndexOf(&#x27;\\&#x27;); return i &gt; 0 ? p.substring(0, i) : p; }
+function rec(t, i) { return t === &#x27;f&#x27; ? F[i] : DI[i]; }
+// File paths are built on demand (keeps memory low for very large scans)
+function fpath(i) { var p = DI[F[i][6]][0]; return p.charAt(p.length - 1) === &#x27;\\&#x27; ? p + F[i][1] : p + &#x27;\\&#x27; + F[i][1]; }
+function pth(t, i) { return t === &#x27;f&#x27; ? fpath(i) : DI[i][0]; }
+function rev(p) { return S[p] || {}; }
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { alert(&#x27;Could not save your review data: &#x27; + e.message); }
+  progress();
+}
+function setRec(p, patch) {
+  var r = Object.assign({}, S[p] || {}, patch);
+  if (!r.r) delete r.r;
+  if (!r.c) delete r.c;
+  if (!r.d) delete r.d;
+  delete r.at;
+  if (r.r || r.c || r.d) { r.at = new Date().toISOString(); S[p] = r; } else delete S[p];
+  save();
+}
+function progress() {
+  var r = 0, c = 0, k = 0, d = 0;
+  for (var p in S) { if (S[p].r) r++; if (S[p].c) c++; if (S[p].d === &#x27;K&#x27;) k++; if (S[p].d === &#x27;D&#x27;) d++; }
+  $(&#x27;prog&#x27;).textContent = r + &#x27; reviewed · &#x27; + c + &#x27; comments · &#x27; + k + &#x27; keep · &#x27; + d + &#x27; delete&#x27;;
+}
+
+// ---------- header &amp; cards ----------
+var uniF = [], uniD = [];
+F.forEach(function (r, i) { if (!(r[5] &amp; FL.DUP)) uniF.push(i); });
+DI.forEach(function (r, i) { if (!(r[5] &amp; FL.DUP)) uniD.push(i); });
+var topGroups = G.filter(function (g) { return !g[5] &amp;&amp; !g[6]; });
+var gF = topGroups.filter(function (g) { return g[0] === &#x27;f&#x27; &amp;&amp; g[1] !== &#x27;NC&#x27;; }).length;
+var gD = topGroups.filter(function (g) { return g[0] === &#x27;d&#x27;; }).length;
+var gNC = topGroups.filter(function (g) { return g[1] === &#x27;NC&#x27;; }).length;
+
+$(&#x27;hdrMeta&#x27;).textContent = M.root + &#x27;  ·  scanned &#x27; + M.generated + &#x27; on &#x27; + M.computer + &#x27;  ·  &#x27; + Math.round(M.seconds / 60) + &#x27; min  ·  PowerShell &#x27; + M.ps + &#x27;  ·  script v&#x27; + M.version;
+document.title = &#x27;Duplicates – &#x27; + M.root;
+function card(v, l, cls, title) { return &#x27;&lt;div class=&quot;card &#x27; + (cls || &#x27;&#x27;) + &#x27;&quot; title=&quot;&#x27; + esc(title || &#x27;&#x27;) + &#x27;&quot;&gt;&lt;div class=&quot;v&quot;&gt;&#x27; + v + &#x27;&lt;/div&gt;&lt;div class=&quot;l&quot;&gt;&#x27; + l + &#x27;&lt;/div&gt;&lt;/div&gt;&#x27;; }
+$(&#x27;cards&#x27;).innerHTML =
+  card(num(M.files), &#x27;Files scanned&#x27;, &#x27;&#x27;, fmt(M.bytes) + &#x27; total&#x27;) +
+  card(num(M.folders), &#x27;Folders scanned&#x27;) +
+  card(fmt(M.bytes), &#x27;Total size&#x27;) +
+  card(num(gF), &#x27;Duplicate file groups&#x27;, &#x27;&#x27;, &#x27;Top-level groups (Exact, Same content, Probable)&#x27;) +
+  card(num(gD), &#x27;Duplicate folder groups&#x27;, &#x27;&#x27;, &#x27;Top-level groups&#x27;) +
+  card(fmt(M.reclaim), &#x27;Reclaimable (verified)&#x27;, &#x27;good&#x27;, &#x27;Space freed if you keep one copy of every verified group&#x27;) +
+  card(fmt(M.reclaimProb), &#x27;Probable (not verified)&#x27;, &#x27;warn&#x27;, &#x27;Groups involving OneDrive online-only files&#x27;) +
+  card(num(gNC), &#x27;Name clashes&#x27;, &#x27;&#x27;, &#x27;Same name and size but different content (not duplicates)&#x27;) +
+  card(num(M.cloud), &#x27;Cloud-only files&#x27;, &#x27;&#x27;, M.hashCloud ? &#x27;These were downloaded and verified&#x27; : &#x27;Not downloaded; compared by name and size only&#x27;) +
+  card(num(E.length), &#x27;Problems / skipped&#x27;, E.length ? &#x27;warn&#x27; : &#x27;&#x27;);
+
+(function () {
+  var cnt = {};
+  F.forEach(function (r) { var x = r[4] || &#x27;(none)&#x27;; cnt[x] = (cnt[x] || 0) + 1; });
+  var arr = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a]; }).slice(0, 80);
+  $(&#x27;fExt&#x27;).insertAdjacentHTML(&#x27;beforeend&#x27;, arr.map(function (x) { return &#x27;&lt;option value=&quot;&#x27; + esc(x) + &#x27;&quot;&gt;&#x27; + esc(x) + &#x27; (&#x27; + num(cnt[x]) + &#x27;)&lt;/option&gt;&#x27;; }).join(&#x27;&#x27;));
+})();
+
+// ---------- state ----------
+var st = {sec:&#x27;dup&#x27;, type:&#x27;all&#x27;, m:{EX:1,CN:1,PR:1,NC:1}, hideCov:true, q:&#x27;&#x27;, rev:&#x27;all&#x27;, dec:&#x27;all&#x27;, tag:&#x27;all&#x27;, ext:&#x27;&#x27;, min:0, sort:&#x27;&#x27;, page:0, ps:50};
+var SORTS = {
+  dup: [[&#x27;waste&#x27;,&#x27;Most space to reclaim&#x27;],[&#x27;size&#x27;,&#x27;Largest item&#x27;],[&#x27;copies&#x27;,&#x27;Most copies&#x27;],[&#x27;path&#x27;,&#x27;Path A–Z&#x27;]],
+  uni: [[&#x27;size&#x27;,&#x27;Largest first&#x27;],[&#x27;path&#x27;,&#x27;Path A–Z&#x27;],[&#x27;name&#x27;,&#x27;Name A–Z&#x27;],[&#x27;date&#x27;,&#x27;Newest first&#x27;]],
+  err: [[&#x27;path&#x27;,&#x27;Path A–Z&#x27;]]
+};
+function fillSort() {
+  $(&#x27;sort&#x27;).innerHTML = SORTS[st.sec].map(function (s) { return &#x27;&lt;option value=&quot;&#x27; + s[0] + &#x27;&quot;&gt;Sort: &#x27; + s[1] + &#x27;&lt;/option&gt;&#x27;; }).join(&#x27;&#x27;);
+  st.sort = SORTS[st.sec][0][0];
+}
+function cmpStr(a, b) { return a &lt; b ? -1 : (a &gt; b ? 1 : 0); }
+
+function passReview(paths) {
+  if (st.rev !== &#x27;all&#x27;) {
+    var any = paths.some(function (p) { return !rev(p).r; });
+    if (st.rev === &#x27;no&#x27; &amp;&amp; !any) return false;
+    if (st.rev === &#x27;yes&#x27; &amp;&amp; any) return false;
+  }
+  if (st.dec !== &#x27;all&#x27;) {
+    var ok = paths.some(function (p) { var d = rev(p).d; return st.dec === &#x27;none&#x27; ? !d : d === st.dec; });
+    if (!ok) return false;
+  }
+  if (st.tag === &#x27;comment&#x27; &amp;&amp; !paths.some(function (p) { return rev(p).c; })) return false;
+  return true;
+}
+
+var cache = null;
+function compute() {
+  var out = [];
+  var q = st.q.toLowerCase();
+  if (st.sec === &#x27;dup&#x27;) {
+    for (var gi = 0; gi &lt; G.length; gi++) {
+      var g = G[gi], isF = g[0] === &#x27;f&#x27;, ids = g[2];
+      if (st.type !== &#x27;all&#x27; &amp;&amp; g[0] !== st.type) continue;
+      if (!st.m[g[1]]) continue;
+      if (st.hideCov &amp;&amp; (g[5] || g[6])) continue;
+      var first = rec(g[0], ids[0]);
+      if (first[2] &lt; st.min) continue;
+      if (st.ext &amp;&amp; (!isF || (first[4] || &#x27;(none)&#x27;) !== st.ext)) continue;
+      if (st.tag === &#x27;empty&#x27;) continue;
+      if (st.tag === &#x27;clash&#x27; &amp;&amp; g[1] !== &#x27;NC&#x27;) continue;
+      if (st.tag === &#x27;cloud&#x27; &amp;&amp; !ids.some(function (i) { return rec(g[0], i)[5] &amp; (FL.CLOUD | FL.UNVER); })) continue;
+      var paths = ids.map(function (i) { return pth(g[0], i); });
+      if (q &amp;&amp; !paths.some(function (p) { return p.toLowerCase().indexOf(q) &gt;= 0; })) continue;
+      if (!passReview(paths)) continue;
+      out.push(gi);
+    }
+    var key = {
+      waste: function (a, b) { return G[b][4] - G[a][4] || rec(G[b][0], G[b][2][0])[2] - rec(G[a][0], G[a][2][0])[2]; },
+      size: function (a, b) { return rec(G[b][0], G[b][2][0])[2] - rec(G[a][0], G[a][2][0])[2]; },
+      copies: function (a, b) { return G[b][2].length - G[a][2].length; },
+      path: function (a, b) { return cmpStr(pth(G[a][0], G[a][2][0]).toLowerCase(), pth(G[b][0], G[b][2][0]).toLowerCase()); }
+    }[st.sort];
+    out.sort(key);
+  } else if (st.sec === &#x27;uni&#x27;) {
+    var add = function (t, i) {
+      var r = rec(t, i);
+      if (r[2] &lt; st.min) return;
+      if (st.ext &amp;&amp; (t !== &#x27;f&#x27; || (r[4] || &#x27;(none)&#x27;) !== st.ext)) return;
+      if (st.tag === &#x27;empty&#x27; &amp;&amp; !(r[5] &amp; FL.EMPTY)) return;
+      if (st.tag === &#x27;cloud&#x27; &amp;&amp; !(r[5] &amp; (FL.CLOUD | FL.UNVER))) return;
+      if (st.tag === &#x27;clash&#x27; &amp;&amp; !(r[5] &amp; FL.CLASH)) return;
+      if (st.hideCov &amp;&amp; t === &#x27;d&#x27; &amp;&amp; (r[5] &amp; FL.COVERED)) return;
+      var rp = (q || st.rev !== &#x27;all&#x27; || st.dec !== &#x27;all&#x27; || st.tag === &#x27;comment&#x27;) ? pth(t, i) : &#x27;&#x27;;
+      if (q &amp;&amp; rp.toLowerCase().indexOf(q) &lt; 0) return;
+      if ((st.rev !== &#x27;all&#x27; || st.dec !== &#x27;all&#x27; || st.tag === &#x27;comment&#x27;) &amp;&amp; !passReview([rp])) return;
+      out.push([t, i]);
+    };
+    if (st.type !== &#x27;d&#x27;) uniF.forEach(function (i) { add(&#x27;f&#x27;, i); });
+    if (st.type !== &#x27;f&#x27;) uniD.forEach(function (i) { add(&#x27;d&#x27;, i); });
+    if (st.sort === &#x27;path&#x27;) {
+      var pk = out.map(function (x) { return [pth(x[0], x[1]).toLowerCase(), x]; });
+      pk.sort(function (a, b) { return cmpStr(a[0], b[0]); });
+      out = pk.map(function (x) { return x[1]; });
+      cache = out; return out;
+    }
+    var k2 = {
+      size: function (a, b) { return rec(b[0], b[1])[2] - rec(a[0], a[1])[2]; },
+      path: function (a, b) { return cmpStr(pth(a[0], a[1]).toLowerCase(), pth(b[0], b[1]).toLowerCase()); },
+      name: function (a, b) { return cmpStr(rec(a[0], a[1])[1].toLowerCase(), rec(b[0], b[1])[1].toLowerCase()); },
+      date: function (a, b) { return cmpStr(String(rec(b[0], b[1])[3] || &#x27;&#x27;), String(rec(a[0], a[1])[3] || &#x27;&#x27;)); }
+    }[st.sort];
+    out.sort(k2);
+  } else {
+    E.forEach(function (e, i) { if (!q || e[0].toLowerCase().indexOf(q) &gt;= 0 || e[1].toLowerCase().indexOf(q) &gt;= 0) out.push(i); });
+    out.sort(function (a, b) { return cmpStr(E[a][0], E[b][0]); });
+  }
+  cache = out;
+  return out;
+}
+
+// ---------- rendering ----------
+function tagsFor(t, r) {
+  var f = r[5], h = &#x27;&#x27;;
+  if (t === &#x27;f&#x27; &amp;&amp; (f &amp; FL.CLOUD)) h += &#x27;&lt;span class=&quot;tag cloud&quot; title=&quot;OneDrive online-only (not downloaded)&quot;&gt;☁ cloud-only&lt;/span&gt;&#x27;;
+  if (t === &#x27;d&#x27; &amp;&amp; (f &amp; FL.UNVER)) h += &#x27;&lt;span class=&quot;tag cloud&quot; title=&quot;Contains OneDrive online-only files&quot;&gt;☁ has cloud-only files&lt;/span&gt;&#x27;;
+  if (f &amp; FL.EMPTY) h += &#x27;&lt;span class=&quot;tag&quot;&gt;&#x27; + (t === &#x27;f&#x27; ? &#x27;empty file&#x27; : &#x27;no files inside&#x27;) + &#x27;&lt;/span&gt;&#x27;;
+  if (f &amp; FL.ERR) h += &#x27;&lt;span class=&quot;tag err&quot;&gt;could not read&lt;/span&gt;&#x27;;
+  if (t === &#x27;d&#x27; &amp;&amp; (f &amp; (FL.SUBERR | FL.LINK))) h += &#x27;&lt;span class=&quot;tag err&quot; title=&quot;Some items inside could not be read or are links, so this folder is never matched&quot;&gt;has unreadable/skipped items&lt;/span&gt;&#x27;;
+  if (t === &#x27;f&#x27; &amp;&amp; (f &amp; FL.CLASH)) h += &#x27;&lt;span class=&quot;tag&quot; title=&quot;Another file has the same name and size but different content&quot;&gt;name clash&lt;/span&gt;&#x27;;
+  if (f &amp; FL.COVERED) h += &#x27;&lt;span class=&quot;tag&quot; title=&quot;Inside a folder that is duplicated elsewhere&quot;&gt;inside duplicated folder&lt;/span&gt;&#x27;;
+  return h;
+}
+function rowHtml(t, i, opt) {
+  opt = opt || {};
+  var r = rec(t, i), p = pth(t, i), s = rev(p);
+  var folder = t === &#x27;f&#x27; ? parentOf(p) : p;
+  var meta = t === &#x27;f&#x27;
+    ? fmt(r[2]) + &#x27; · modified &#x27; + esc(r[3] || &#x27;?&#x27;)
+    : fmt(r[2]) + &#x27; · &#x27; + num(r[3]) + &#x27; files · &#x27; + num(r[4]) + &#x27; sub-folders&#x27;;
+  var cls = &#x27;row&#x27; + (s.r ? &#x27; rev&#x27; : &#x27;&#x27;) + (s.d === &#x27;D&#x27; ? &#x27; del&#x27; : &#x27;&#x27;) + (s.d === &#x27;K&#x27; ? &#x27; keepd&#x27; : &#x27;&#x27;);
+  return &#x27;&lt;div class=&quot;&#x27; + cls + &#x27;&quot; data-k=&quot;&#x27; + esc(p) + &#x27;&quot; data-t=&quot;&#x27; + t + &#x27;&quot; data-i=&quot;&#x27; + i + &#x27;&quot;&gt;&#x27; +
+    &#x27;&lt;input type=&quot;checkbox&quot; class=&quot;rv&quot; title=&quot;Mark as reviewed&quot;&#x27; + (s.r ? &#x27; checked&#x27; : &#x27;&#x27;) + &#x27;&gt;&#x27; +
+    &#x27;&lt;span class=&quot;ico&quot;&gt;&#x27; + (t === &#x27;f&#x27; ? &#x27;📄&#x27; : &#x27;📁&#x27;) + &#x27;&lt;/span&gt;&#x27; +
+    &#x27;&lt;div class=&quot;main&quot;&gt;&lt;a class=&quot;p&quot; href=&quot;&#x27; + fileUrl(folder) + &#x27;&quot; target=&quot;_blank&quot; title=&quot;Open &#x27; + (t === &#x27;f&#x27; ? &#x27;the containing &#x27; : &#x27;this &#x27;) + &#x27;folder&quot;&gt;&#x27; + esc(p) + &#x27;&lt;/a&gt;&#x27; +
+    &#x27;&lt;div class=&quot;m&quot;&gt;&#x27; + meta +
+      (opt.variant ? &#x27; &lt;span class=&quot;tag var&quot; title=&quot;&#x27; + (opt.variant === &#x27;?&#x27; ? &#x27;Not verified (cloud-only)&#x27; : &#x27;Copies with the same letter have identical content&#x27;) + &#x27;&quot;&gt;content &#x27; + esc(opt.variant) + &#x27;&lt;/span&gt;&#x27; : &#x27;&#x27;) +
+      (opt.keep ? &#x27; &lt;span class=&quot;tag keep&quot; title=&quot;Suggestion only (shortest path). You decide.&quot;&gt;suggested keep&lt;/span&gt;&#x27; : &#x27;&#x27;) +
+      (opt.newest ? &#x27; &lt;span class=&quot;tag&quot;&gt;newest&lt;/span&gt;&#x27; : &#x27;&#x27;) + (opt.oldest ? &#x27; &lt;span class=&quot;tag&quot;&gt;oldest&lt;/span&gt;&#x27; : &#x27;&#x27;) +
+      tagsFor(t, r) + &#x27;&lt;/div&gt;&#x27; +
+    &#x27;&lt;div class=&quot;note&quot;&gt;&#x27; + esc(s.c || &#x27;&#x27;) + &#x27;&lt;/div&gt;&lt;/div&gt;&#x27; +
+    &#x27;&lt;div class=&quot;acts&quot;&gt;&#x27; +
+      &#x27;&lt;select class=&quot;dec&quot; title=&quot;Your decision&quot;&gt;&lt;option value=&quot;&quot;&gt;Decision…&lt;/option&gt;&lt;option value=&quot;K&quot;&#x27; + (s.d === &#x27;K&#x27; ? &#x27; selected&#x27; : &#x27;&#x27;) + &#x27;&gt;Keep&lt;/option&gt;&lt;option value=&quot;D&quot;&#x27; + (s.d === &#x27;D&#x27; ? &#x27; selected&#x27; : &#x27;&#x27;) + &#x27;&gt;Delete&lt;/option&gt;&lt;/select&gt;&#x27; +
+      &#x27;&lt;button class=&quot;btn sm&quot; data-a=&quot;cm&quot; title=&quot;Add / edit comment&quot;&gt;💬 Comment&lt;/button&gt;&#x27; +
+      (t === &#x27;f&#x27; ? &#x27;&lt;a class=&quot;btn sm&quot; href=&quot;&#x27; + fileUrl(p) + &#x27;&quot; target=&quot;_blank&quot;&gt;Open file&lt;/a&gt;&#x27; : &#x27;&#x27;) +
+      &#x27;&lt;button class=&quot;btn sm&quot; data-a=&quot;cp&quot; title=&quot;Copy full path&quot;&gt;Copy path&lt;/button&gt;&#x27; +
+    &#x27;&lt;/div&gt;&lt;/div&gt;&#x27;;
+}
+function groupHtml(gi, n) {
+  var g = G[gi], t = g[0], isF = t === &#x27;f&#x27;, ids = g[2], mt = MT[g[1]], first = rec(t, ids[0]);
+  var paths = ids.map(function (i) { return pth(t, i); });
+  var allRev = paths.every(function (p) { return rev(p).r; });
+  var desc = isF ? mt.f : mt.d;
+  var newest = null, oldest = null;
+  if (isF) {
+    var ds = ids.map(function (i) { return F[i][3] || &#x27;&#x27;; }).sort();
+    if (ds[0] !== ds[ds.length - 1]) { newest = ds[ds.length - 1]; oldest = ds[0]; }
+  }
+  return &#x27;&lt;section class=&quot;grp&#x27; + (allRev ? &#x27; grev&#x27; : &#x27;&#x27;) + &#x27;&quot; data-g=&quot;&#x27; + gi + &#x27;&quot;&gt;&lt;div class=&quot;gh&quot;&gt;&#x27; +
+    &#x27;&lt;span class=&quot;gno&quot;&gt;#&#x27; + n + &#x27;&lt;/span&gt;&lt;span&gt;&#x27; + (isF ? &#x27;📄&#x27; : &#x27;📁&#x27;) + &#x27;&lt;/span&gt;&#x27; +
+    &#x27;&lt;span class=&quot;gname&quot;&gt;&#x27; + esc(first[1]) + &#x27;&lt;/span&gt;&#x27; +
+    &#x27;&lt;span class=&quot;badge &#x27; + g[1] + &#x27;&quot; title=&quot;&#x27; + esc(desc) + &#x27;&quot;&gt;&#x27; + mt.l + &#x27;&lt;/span&gt;&#x27; +
+    &#x27;&lt;span class=&quot;pill&quot;&gt;&#x27; + ids.length + &#x27; copies&lt;/span&gt;&#x27; +
+    &#x27;&lt;span class=&quot;pill&quot;&gt;&#x27; + fmt(first[2]) + &#x27; each&lt;/span&gt;&#x27; +
+    (isF ? &#x27;&#x27; : &#x27;&lt;span class=&quot;pill&quot;&gt;&#x27; + num(first[3]) + &#x27; files · &#x27; + num(first[4]) + &#x27; sub-folders&lt;/span&gt;&#x27;) +
+    (g[4] &gt; 0 ? &#x27;&lt;span class=&quot;pill waste&quot;&gt;&#x27; + (g[1] === &#x27;PR&#x27; ? &#x27;Possible saving &#x27; : &#x27;Reclaimable &#x27;) + fmt(g[4]) + &#x27;&lt;/span&gt;&#x27; : &#x27;&#x27;) +
+    (g[5] ? &#x27;&lt;span class=&quot;pill warn&quot;&gt;nested inside a duplicated folder&lt;/span&gt;&#x27; : &#x27;&#x27;) +
+    (g[6] ? &#x27;&lt;span class=&quot;pill warn&quot;&gt;all copies inside duplicated folders&lt;/span&gt;&#x27; : &#x27;&#x27;) +
+    &#x27;&lt;span class=&quot;sp&quot;&gt;&lt;/span&gt;&#x27; +
+    (isF ? &#x27;&#x27; : &#x27;&lt;button class=&quot;btn sm&quot; data-a=&quot;contents&quot;&gt;Show contents&lt;/button&gt;&#x27;) +
+    &#x27;&lt;button class=&quot;btn sm&quot; data-a=&quot;grev&quot;&gt;&#x27; + (allRev ? &#x27;Unmark all&#x27; : &#x27;Mark all reviewed&#x27;) + &#x27;&lt;/button&gt;&#x27; +
+    &#x27;&lt;/div&gt;&lt;div class=&quot;gdesc&quot;&gt;&#x27; + esc(desc) + &#x27;&lt;/div&gt;&lt;div class=&quot;rows&quot;&gt;&#x27; +
+    ids.map(function (i, k) {
+      return rowHtml(t, i, {keep: g[3] === i &amp;&amp; g[1] !== &#x27;NC&#x27;, variant: g[7] ? g[7].charAt(k) : &#x27;&#x27;,
+        newest: isF &amp;&amp; newest &amp;&amp; F[i][3] === newest, oldest: isF &amp;&amp; oldest &amp;&amp; F[i][3] === oldest});
+    }).join(&#x27;&#x27;) +
+    &#x27;&lt;/div&gt;&lt;div class=&quot;contents&quot; hidden&gt;&lt;/div&gt;&lt;/section&gt;&#x27;;
+}
+function errHtml(i) {
+  var e = E[i];
+  return &#x27;&lt;div class=&quot;row&quot;&gt;&lt;span class=&quot;ico&quot;&gt;⚠️&lt;/span&gt;&lt;div class=&quot;main&quot;&gt;&lt;a class=&quot;p&quot; href=&quot;&#x27; + fileUrl(parentOf(e[0])) + &#x27;&quot; target=&quot;_blank&quot;&gt;&#x27; + esc(e[0]) + &#x27;&lt;/a&gt;&lt;div class=&quot;m&quot;&gt;&#x27; + esc(e[1]) + &#x27;&lt;/div&gt;&lt;/div&gt;&#x27; +
+    &#x27;&lt;div class=&quot;acts&quot;&gt;&lt;button class=&quot;btn sm&quot; data-a=&quot;cpe&quot; data-p=&quot;&#x27; + esc(e[0]) + &#x27;&quot;&gt;Copy path&lt;/button&gt;&lt;/div&gt;&lt;/div&gt;&#x27;;
+}
+function pager(total) {
+  var pages = Math.max(1, Math.ceil(total / st.ps));
+  if (st.page &gt;= pages) st.page = pages - 1;
+  var from = total ? st.page * st.ps + 1 : 0, to = Math.min(total, (st.page + 1) * st.ps);
+  var h = &#x27;&lt;button class=&quot;btn sm&quot; data-pg=&quot;first&quot;&#x27; + (st.page === 0 ? &#x27; disabled&#x27; : &#x27;&#x27;) + &#x27;&gt;« First&lt;/button&gt;&#x27; +
+    &#x27;&lt;button class=&quot;btn sm&quot; data-pg=&quot;prev&quot;&#x27; + (st.page === 0 ? &#x27; disabled&#x27; : &#x27;&#x27;) + &#x27;&gt;‹ Prev&lt;/button&gt;&#x27; +
+    &#x27;&lt;span&gt;&#x27; + num(from) + &#x27;–&#x27; + num(to) + &#x27; of &#x27; + num(total) + &#x27; (page &#x27; + (st.page + 1) + &#x27; of &#x27; + pages + &#x27;)&lt;/span&gt;&#x27; +
+    &#x27;&lt;button class=&quot;btn sm&quot; data-pg=&quot;next&quot;&#x27; + (st.page &gt;= pages - 1 ? &#x27; disabled&#x27; : &#x27;&#x27;) + &#x27;&gt;Next ›&lt;/button&gt;&#x27; +
+    &#x27;&lt;button class=&quot;btn sm&quot; data-pg=&quot;last&quot;&#x27; + (st.page &gt;= pages - 1 ? &#x27; disabled&#x27; : &#x27;&#x27;) + &#x27;&gt;Last »&lt;/button&gt;&#x27;;
+  $(&#x27;pgTop&#x27;).innerHTML = h; $(&#x27;pgBot&#x27;).innerHTML = h;
+}
+function render(recompute) {
+  var list = recompute || !cache ? compute() : cache;
+  pager(list.length);
+  var slice = list.slice(st.page * st.ps, (st.page + 1) * st.ps), h;
+  if (!slice.length) h = &#x27;&lt;div class=&quot;empty&quot;&gt;Nothing matches the current filters.&lt;/div&gt;&#x27;;
+  else if (st.sec === &#x27;dup&#x27;) h = slice.map(function (gi, k) { return groupHtml(gi, st.page * st.ps + k + 1); }).join(&#x27;&#x27;);
+  else if (st.sec === &#x27;uni&#x27;) h = &#x27;&lt;div class=&quot;grp&quot;&gt;&lt;div class=&quot;rows&quot;&gt;&#x27; + slice.map(function (x) { return rowHtml(x[0], x[1]); }).join(&#x27;&#x27;) + &#x27;&lt;/div&gt;&lt;/div&gt;&#x27;;
+  else h = &#x27;&lt;div class=&quot;grp&quot;&gt;&lt;div class=&quot;rows&quot;&gt;&#x27; + slice.map(errHtml).join(&#x27;&#x27;) + &#x27;&lt;/div&gt;&lt;/div&gt;&#x27;;
+  $(&#x27;list&#x27;).innerHTML = h;
+  var label = st.sec === &#x27;dup&#x27; ? &#x27;groups&#x27; : (st.sec === &#x27;uni&#x27; ? &#x27;items&#x27; : &#x27;problems&#x27;);
+  var extra = &#x27;&#x27;;
+  if (st.sec === &#x27;dup&#x27;) {
+    var w = 0; list.forEach(function (gi) { if (G[gi][1] !== &#x27;PR&#x27;) w += G[gi][4]; });
+    extra = &#x27; · reclaimable in this view: &#x27; + fmt(w);
+  }
+  $(&#x27;status&#x27;).textContent = num(list.length) + &#x27; &#x27; + label + &#x27; match the filters&#x27; + extra;
+  counts();
+}
+function counts() {
+  var nd = G.filter(function (g) { return !(st.hideCov &amp;&amp; (g[5] || g[6])); }).length;
+  $(&#x27;nDup&#x27;).textContent = &#x27;(&#x27; + num(nd) + &#x27;)&#x27;;
+  $(&#x27;nUni&#x27;).textContent = &#x27;(&#x27; + num(uniF.length + uniD.length) + &#x27;)&#x27;;
+  $(&#x27;nErr&#x27;).textContent = &#x27;(&#x27; + num(E.length) + &#x27;)&#x27;;
+}
+
+// ---------- events ----------
+function seg(id, keyName, after) {
+  $(id).addEventListener(&#x27;click&#x27;, function (ev) {
+    var b = ev.target.closest(&#x27;button&#x27;); if (!b) return;
+    [].forEach.call($(id).children, function (x) { x.classList.toggle(&#x27;on&#x27;, x === b); });
+    st[keyName] = b.dataset.v; st.page = 0;
+    if (after) after();
+    render(true);
+  });
+}
+seg(&#x27;segSec&#x27;, &#x27;sec&#x27;, function () { fillSort(); $(&#x27;rowMatch&#x27;).classList.toggle(&#x27;hidden&#x27;, st.sec !== &#x27;dup&#x27;); });
+seg(&#x27;segType&#x27;, &#x27;type&#x27;);
+document.querySelectorAll(&#x27;#rowMatch input[data-m]&#x27;).forEach(function (c) {
+  c.addEventListener(&#x27;change&#x27;, function () { st.m[c.dataset.m] = c.checked ? 1 : 0; st.page = 0; render(true); });
+});
+$(&#x27;hideCov&#x27;).addEventListener(&#x27;change&#x27;, function () { st.hideCov = this.checked; st.page = 0; render(true); });
+var qT; $(&#x27;q&#x27;).addEventListener(&#x27;input&#x27;, function () { clearTimeout(qT); var v = this.value; qT = setTimeout(function () { st.q = v.trim(); st.page = 0; render(true); }, 350); });
+function bindSel(id, k, fn) { $(id).addEventListener(&#x27;change&#x27;, function () { st[k] = fn ? fn(this.value) : this.value; st.page = 0; render(true); }); }
+bindSel(&#x27;fRev&#x27;, &#x27;rev&#x27;); bindSel(&#x27;fDec&#x27;, &#x27;dec&#x27;); bindSel(&#x27;fTag&#x27;, &#x27;tag&#x27;); bindSel(&#x27;fExt&#x27;, &#x27;ext&#x27;); bindSel(&#x27;sort&#x27;, &#x27;sort&#x27;);
+bindSel(&#x27;pageSize&#x27;, &#x27;ps&#x27;, function (v) { return parseInt(v, 10); });
+var mT; function minChange() { clearTimeout(mT); mT = setTimeout(function () { st.min = (parseFloat($(&#x27;minSize&#x27;).value) || 0) * parseFloat($(&#x27;minUnit&#x27;).value); st.page = 0; render(true); }, 300); }
+$(&#x27;minSize&#x27;).addEventListener(&#x27;input&#x27;, minChange); $(&#x27;minUnit&#x27;).addEventListener(&#x27;change&#x27;, minChange);
+$(&#x27;btnReset&#x27;).addEventListener(&#x27;click&#x27;, function () {
+  $(&#x27;q&#x27;).value = &#x27;&#x27;; $(&#x27;fRev&#x27;).value = &#x27;all&#x27;; $(&#x27;fDec&#x27;).value = &#x27;all&#x27;; $(&#x27;fTag&#x27;).value = &#x27;all&#x27;; $(&#x27;fExt&#x27;).value = &#x27;&#x27;;
+  $(&#x27;minSize&#x27;).value = 0; $(&#x27;hideCov&#x27;).checked = true;
+  document.querySelectorAll(&#x27;#rowMatch input[data-m]&#x27;).forEach(function (c) { c.checked = true; });
+  st.q = &#x27;&#x27;; st.rev = &#x27;all&#x27;; st.dec = &#x27;all&#x27;; st.tag = &#x27;all&#x27;; st.ext = &#x27;&#x27;; st.min = 0; st.hideCov = true; st.m = {EX:1,CN:1,PR:1,NC:1}; st.page = 0;
+  render(true);
+});
+function goPage(ev) {
+  var b = ev.target.closest(&#x27;button[data-pg]&#x27;); if (!b || b.disabled) return;
+  var pages = Math.max(1, Math.ceil(cache.length / st.ps));
+  st.page = {first:0, prev:st.page - 1, next:st.page + 1, last:pages - 1}[b.dataset.pg];
+  render(false); window.scrollTo(0, $(&#x27;list&#x27;).offsetTop - 160);
+}
+$(&#x27;pgTop&#x27;).addEventListener(&#x27;click&#x27;, goPage); $(&#x27;pgBot&#x27;).addEventListener(&#x27;click&#x27;, goPage);
+
+function copyText(t) {
+  function fallback() {
+    var ta = document.createElement(&#x27;textarea&#x27;); ta.value = t; ta.style.position = &#x27;fixed&#x27;; ta.style.opacity = &#x27;0&#x27;;
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand(&#x27;copy&#x27;); } catch (e) { prompt(&#x27;Copy this path:&#x27;, t); }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard &amp;&amp; window.isSecureContext) navigator.clipboard.writeText(t).catch(fallback); else fallback();
+}
+function refreshRow(row) {
+  var p = row.dataset.k, s = rev(p);
+  row.classList.toggle(&#x27;rev&#x27;, !!s.r); row.classList.toggle(&#x27;del&#x27;, s.d === &#x27;D&#x27;); row.classList.toggle(&#x27;keepd&#x27;, s.d === &#x27;K&#x27;);
+  row.querySelector(&#x27;.rv&#x27;).checked = !!s.r;
+  row.querySelector(&#x27;.note&#x27;).textContent = s.c || &#x27;&#x27;;
+  var grp = row.closest(&#x27;.grp[data-g]&#x27;);
+  if (grp) {
+    var all = [].every.call(grp.querySelectorAll(&#x27;.row[data-k]&#x27;), function (x) { return rev(x.dataset.k).r; });
+    grp.classList.toggle(&#x27;grev&#x27;, all);
+    var b = grp.querySelector(&#x27;[data-a=&quot;grev&quot;]&#x27;); if (b) b.textContent = all ? &#x27;Unmark all&#x27; : &#x27;Mark all reviewed&#x27;;
+  }
+}
+function contentsHtml(i) {
+  if (!contentsHtml.k) {
+    var kf = {}, kd = {};
+    F.forEach(function (r, x) { (kf[r[6]] = kf[r[6]] || []).push(x); });
+    DI.forEach(function (r, x) { if (r[6] &gt;= 0) (kd[r[6]] = kd[r[6]] || []).push(x); });
+    contentsHtml.k = {f: kf, d: kd};
+  }
+  var ds = (contentsHtml.k.d[i] || []).slice().sort(function (a, b) { return cmpStr(DI[a][1].toLowerCase(), DI[b][1].toLowerCase()); });
+  var fs = (contentsHtml.k.f[i] || []).slice().sort(function (a, b) { return cmpStr(F[a][1].toLowerCase(), F[b][1].toLowerCase()); });
+  var rows = ds.map(function (x) { return &#x27;&lt;tr&gt;&lt;td&gt;📁 &#x27; + esc(DI[x][1]) + &#x27;&lt;/td&gt;&lt;td class=&quot;r&quot;&gt;&#x27; + num(DI[x][3]) + &#x27; files&lt;/td&gt;&lt;td class=&quot;r&quot;&gt;&#x27; + fmt(DI[x][2]) + &#x27;&lt;/td&gt;&lt;/tr&gt;&#x27;; })
+    .concat(fs.map(function (x) { return &#x27;&lt;tr&gt;&lt;td&gt;📄 &#x27; + esc(F[x][1]) + &#x27;&lt;/td&gt;&lt;td class=&quot;r&quot;&gt;&#x27; + esc(F[x][3]) + &#x27;&lt;/td&gt;&lt;td class=&quot;r&quot;&gt;&#x27; + fmt(F[x][2]) + &#x27;&lt;/td&gt;&lt;/tr&gt;&#x27;; }));
+  var more = rows.length &gt; 500 ? &#x27;&lt;div class=&quot;status&quot;&gt;Showing 500 of &#x27; + num(rows.length) + &#x27; items.&lt;/div&gt;&#x27; : &#x27;&#x27;;
+  return &#x27;&lt;b&gt;Contents (top level) – identical in every copy&lt;/b&gt;&lt;table&gt;&#x27; + rows.slice(0, 500).join(&#x27;&#x27;) + &#x27;&lt;/table&gt;&#x27; + more;
+}
+$(&#x27;list&#x27;).addEventListener(&#x27;change&#x27;, function (ev) {
+  var row = ev.target.closest(&#x27;.row[data-k]&#x27;); if (!row) return;
+  if (ev.target.classList.contains(&#x27;rv&#x27;)) { setRec(row.dataset.k, {r: ev.target.checked}); refreshRow(row); }
+  else if (ev.target.classList.contains(&#x27;dec&#x27;)) { setRec(row.dataset.k, {d: ev.target.value}); refreshRow(row); }
+});
+$(&#x27;list&#x27;).addEventListener(&#x27;click&#x27;, function (ev) {
+  var b = ev.target.closest(&#x27;[data-a]&#x27;); if (!b) return;
+  var a = b.dataset.a;
+  if (a === &#x27;cpe&#x27;) { copyText(b.dataset.p); b.textContent = &#x27;Copied ✓&#x27;; return; }
+  if (a === &#x27;grev&#x27; || a === &#x27;contents&#x27;) {
+    var grp = b.closest(&#x27;.grp&#x27;), g = G[+grp.dataset.g];
+    if (a === &#x27;grev&#x27;) {
+      var rows = grp.querySelectorAll(&#x27;.row[data-k]&#x27;);
+      var all = [].every.call(rows, function (x) { return rev(x.dataset.k).r; });
+      [].forEach.call(rows, function (x) {
+        var r = Object.assign({}, S[x.dataset.k] || {}); r.r = !all;
+        if (!r.r) delete r.r;
+        if (r.r || r.c || r.d) { r.at = new Date().toISOString(); S[x.dataset.k] = r; } else delete S[x.dataset.k];
+      });
+      save(); [].forEach.call(rows, refreshRow);
+    } else {
+      var box = grp.querySelector(&#x27;.contents&#x27;);
+      if (box.hidden) { box.innerHTML = contentsHtml(g[2][0]); box.hidden = false; b.textContent = &#x27;Hide contents&#x27;; }
+      else { box.hidden = true; b.textContent = &#x27;Show contents&#x27;; }
+    }
+    return;
+  }
+  var row = b.closest(&#x27;.row[data-k]&#x27;); if (!row) return;
+  var p = row.dataset.k;
+  if (a === &#x27;cm&#x27;) {
+    var v = prompt(&#x27;Comment for:\n&#x27; + p + &#x27;\n\n(leave empty to remove)&#x27;, rev(p).c || &#x27;&#x27;);
+    if (v === null) return;
+    setRec(p, {c: v.trim()}); refreshRow(row);
+  } else if (a === &#x27;cp&#x27;) { copyText(p); b.textContent = &#x27;Copied ✓&#x27;; setTimeout(function () { b.textContent = &#x27;Copy path&#x27;; }, 1500); }
+});
+
+// ---------- export / import ----------
+function download(name, text, type) {
+  var a = document.createElement(&#x27;a&#x27;);
+  a.href = URL.createObjectURL(new Blob([text], {type: type}));
+  a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+function today() { return new Date().toISOString().slice(0, 10); }
+$(&#x27;btnExp&#x27;).addEventListener(&#x27;click&#x27;, function () {
+  download(&#x27;DuplicateReview_&#x27; + today() + &#x27;.json&#x27;, JSON.stringify({root: M.root, exported: new Date().toISOString(), items: S}, null, 2), &#x27;application/json&#x27;);
+});
+$(&#x27;btnImp&#x27;).addEventListener(&#x27;click&#x27;, function () { $(&#x27;impFile&#x27;).click(); });
+$(&#x27;impFile&#x27;).addEventListener(&#x27;change&#x27;, function (ev) {
+  var f = ev.target.files[0]; if (!f) return;
+  f.text().then(function (t) {
+    try {
+      var o = JSON.parse(t), items = o.items || o, n = 0;
+      for (var p in items) { S[p] = Object.assign({}, S[p] || {}, items[p]); n++; }
+      save(); render(true); alert(&#x27;Imported review data for &#x27; + n + &#x27; items.&#x27;);
+    } catch (e) { alert(&#x27;This is not a valid review backup file.&#x27;); }
+    ev.target.value = &#x27;&#x27;;
+  });
+});
+function csvCell(v) { v = v === null || v === undefined ? &#x27;&#x27; : String(v); return /[&quot;,\n\r]/.test(v) ? &#x27;&quot;&#x27; + v.replace(/&quot;/g, &#x27;&quot;&quot;&#x27;) + &#x27;&quot;&#x27; : v; }
+$(&#x27;btnCsv&#x27;).addEventListener(&#x27;click&#x27;, function () {
+  var list = cache || compute(), out = [];
+  out.push([&#x27;Section&#x27;,&#x27;Group&#x27;,&#x27;Type&#x27;,&#x27;Match&#x27;,&#x27;Path&#x27;,&#x27;Size (bytes)&#x27;,&#x27;Size&#x27;,&#x27;Modified&#x27;,&#x27;Suggested keep&#x27;,&#x27;Content variant&#x27;,&#x27;Reviewed&#x27;,&#x27;Decision&#x27;,&#x27;Comment&#x27;].join(&#x27;,&#x27;));
+  function line(sec, gno, t, match, i, keep, variant) {
+    var r = rec(t, i), rp = pth(t, i), s = rev(rp);
+    out.push([sec, gno, t === &#x27;f&#x27; ? &#x27;File&#x27; : &#x27;Folder&#x27;, match, rp, r[2], fmt(r[2]), t === &#x27;f&#x27; ? r[3] : &#x27;&#x27;, keep ? &#x27;yes&#x27; : &#x27;&#x27;, variant || &#x27;&#x27;,
+      s.r ? &#x27;yes&#x27; : &#x27;&#x27;, s.d === &#x27;K&#x27; ? &#x27;Keep&#x27; : (s.d === &#x27;D&#x27; ? &#x27;Delete&#x27; : &#x27;&#x27;), s.c || &#x27;&#x27;].map(csvCell).join(&#x27;,&#x27;));
+  }
+  if (st.sec === &#x27;dup&#x27;) list.forEach(function (gi, n) { var g = G[gi]; g[2].forEach(function (i, k) { line(&#x27;Duplicates&#x27;, n + 1, g[0], MT[g[1]].l, i, g[3] === i &amp;&amp; g[1] !== &#x27;NC&#x27;, g[7] ? g[7].charAt(k) : &#x27;&#x27;); }); });
+  else if (st.sec === &#x27;uni&#x27;) list.forEach(function (x) { line(&#x27;Unique&#x27;, &#x27;&#x27;, x[0], &#x27;&#x27;, x[1], false, &#x27;&#x27;); });
+  else { out = [&#x27;Path,Problem&#x27;]; list.forEach(function (i) { out.push(csvCell(E[i][0]) + &#x27;,&#x27; + csvCell(E[i][1])); }); }
+  download(&#x27;DuplicateReport_&#x27; + st.sec + &#x27;_&#x27; + today() + &#x27;.csv&#x27;, &#x27;\ufeff&#x27; + out.join(&#x27;\r\n&#x27;), &#x27;text/csv&#x27;);
+});
+
+fillSort();
+progress();
+render(true);
+}, 30);
+&lt;/script&gt;
+&lt;/body&gt;
+&lt;/html&gt;
+&#x27;@
+
+# ---------------------------------------------------------------------------------------
+# Build the report
+# Paths are NOT repeated for every item (that would make the file huge on big drives).
+# Each file stores its folder index and each folder its parent index; the report rebuilds
+# the full paths when it opens.
+# ---------------------------------------------------------------------------------------
+Write-Host &#x27;Writing the HTML report...&#x27;
+$inv = [System.Globalization.CultureInfo]::InvariantCulture
+[long]$totalBytes = 0; $cloudCount = 0
+foreach ($f in $files) { $totalBytes += $f.Size; if ($f.Flags -band $F_CLOUD) { $cloudCount++ } }
+
+[long]$reclaim = 0; [long]$reclaimProb = 0
+$gFiles = 0; $gDirs = 0
+foreach ($g in $groups) {
+    if ($g.Nested -or $g.Covered) { continue }
+    if ($g.T -eq &#x27;f&#x27;) { $gFiles++ } else { $gDirs++ }
+    if ($g.M -eq &#x27;EX&#x27; -or $g.M -eq &#x27;CN&#x27;) { $reclaim += $g.Waste } elseif ($g.M -eq &#x27;PR&#x27;) { $reclaimProb += $g.Waste }
+}
+
+$sb = [System.Text.StringBuilder]::new(16777216)
+[void]$sb.Append(&#x27;{&quot;meta&quot;:{&#x27;)
+[void]$sb.Append(&#x27;&quot;root&quot;:&#x27;).Append((ConvertTo-JStr $rootFull))
+[void]$sb.Append(&#x27;,&quot;generated&quot;:&#x27;).Append((ConvertTo-JStr (Get-Date -Format &#x27;yyyy-MM-dd HH:mm:ss&#x27;)))
+[void]$sb.Append(&#x27;,&quot;computer&quot;:&#x27;).Append((ConvertTo-JStr $env:COMPUTERNAME))
+[void]$sb.Append(&#x27;,&quot;version&quot;:&#x27;).Append((ConvertTo-JStr $ScriptVersion))
+[void]$sb.Append(&#x27;,&quot;ps&quot;:&#x27;).Append((ConvertTo-JStr ([string]$PSVersionTable.PSVersion)))
+[void]$sb.Append(&#x27;,&quot;files&quot;:&#x27;).Append($files.Count)
+[void]$sb.Append(&#x27;,&quot;folders&quot;:&#x27;).Append($folders.Count)
+[void]$sb.Append(&#x27;,&quot;bytes&quot;:&#x27;).Append($totalBytes.ToString($inv))
+[void]$sb.Append(&#x27;,&quot;cloud&quot;:&#x27;).Append($cloudCount)
+[void]$sb.Append(&#x27;,&quot;hashCloud&quot;:&#x27;).Append($(if ($HashCloudOnlyFiles) { &#x27;true&#x27; } else { &#x27;false&#x27; }))
+[void]$sb.Append(&#x27;,&quot;quick&quot;:&#x27;).Append($partialList.Count)
+[void]$sb.Append(&#x27;,&quot;full&quot;:&#x27;).Append($fullList.Count)
+[void]$sb.Append(&#x27;,&quot;fullBytes&quot;:&#x27;).Append($fullBytes.ToString($inv))
+[void]$sb.Append(&#x27;,&quot;partialKB&quot;:&#x27;).Append($PartialHashKB)
+[void]$sb.Append(&#x27;,&quot;exFiles&quot;:&#x27;).Append((ConvertTo-JStr ($ExcludeFileNames -join &#x27;, &#x27;)))
+[void]$sb.Append(&#x27;,&quot;exDirs&quot;:&#x27;).Append((ConvertTo-JStr ($ExcludeFolderNames -join &#x27;, &#x27;)))
+[void]$sb.Append(&#x27;,&quot;reclaim&quot;:&#x27;).Append($reclaim.ToString($inv))
+[void]$sb.Append(&#x27;,&quot;reclaimProb&quot;:&#x27;).Append($reclaimProb.ToString($inv))
+[void]$sb.Append(&#x27;,&quot;seconds&quot;:&#x27;).Append([long]$sw.Elapsed.TotalSeconds)
+[void]$sb.Append(&#x27;}&#x27;)
+
+# Files: [0 (path rebuilt in report), name, size, modified, ext, flags, folderIndex]
+[void]$sb.Append(&#x27;,&quot;F&quot;:[&#x27;)
+for ($i = 0; $i -lt $files.Count; $i++) {
+    $f = $files[$i]
+    if ($i -gt 0) { [void]$sb.Append(&#x27;,&#x27;) }
+    [void]$sb.Append(&#x27;[0,&#x27;).Append((ConvertTo-JStr $f.Name)).Append(&#x27;,&#x27;)
+    [void]$sb.Append($f.Size.ToString($inv)).Append(&#x27;,&#x27;).Append((ConvertTo-JStr $f.Mtime)).Append(&#x27;,&#x27;).Append((ConvertTo-JStr $f.Ext)).Append(&#x27;,&#x27;)
+    [void]$sb.Append($f.Flags).Append(&#x27;,&#x27;).Append($f.Folder).Append(&#x27;]&#x27;)
+}
+# Folders: [0 or root path, name, totalSize, fileCount, subFolderCount, flags, parentIndex]
+[void]$sb.Append(&#x27;],&quot;D&quot;:[&#x27;)
+for ($i = 0; $i -lt $folders.Count; $i++) {
+    $d = $folders[$i]
+    if ($i -gt 0) { [void]$sb.Append(&#x27;,&#x27;) }
+    $fl = $d.Flags; if ($d.InDup -and $d.Group -lt 0) { $fl = $fl -bor $F_COVERED }
+    if ($i -eq 0) { [void]$sb.Append(&#x27;[&#x27;).Append((ConvertTo-JStr $rootFull)).Append(&#x27;,&#x27;) } else { [void]$sb.Append(&#x27;[0,&#x27;) }
+    [void]$sb.Append((ConvertTo-JStr $d.Name)).Append(&#x27;,&#x27;)
+    [void]$sb.Append($d.Size.ToString($inv)).Append(&#x27;,&#x27;).Append($d.FileCount).Append(&#x27;,&#x27;).Append($d.DirCount).Append(&#x27;,&#x27;)
+    [void]$sb.Append($fl).Append(&#x27;,&#x27;).Append($d.Parent).Append(&#x27;]&#x27;)
+}
+# Groups: [type, match, [ids], keepId, waste, nested, covered, variants|0]
+[void]$sb.Append(&#x27;],&quot;G&quot;:[&#x27;)
+for ($i = 0; $i -lt $groups.Count; $i++) {
+    $g = $groups[$i]
+    if ($i -gt 0) { [void]$sb.Append(&#x27;,&#x27;) }
+    [void]$sb.Append(&#x27;[&quot;&#x27;).Append($g.T).Append(&#x27;&quot;,&quot;&#x27;).Append($g.M).Append(&#x27;&quot;,[&#x27;).Append(($g.Ids -join &#x27;,&#x27;)).Append(&#x27;],&#x27;)
+    [void]$sb.Append($g.Keep).Append(&#x27;,&#x27;).Append($g.Waste.ToString($inv)).Append(&#x27;,&#x27;)
+    [void]$sb.Append($(if ($g.Nested) { &#x27;1&#x27; } else { &#x27;0&#x27; })).Append(&#x27;,&#x27;).Append($(if ($g.Covered) { &#x27;1&#x27; } else { &#x27;0&#x27; })).Append(&#x27;,&#x27;)
+    if ($g.Var) { [void]$sb.Append(&#x27;&quot;&#x27;).Append(($g.Var -join &#x27;&#x27;)).Append(&#x27;&quot;&#x27;) } else { [void]$sb.Append(&#x27;0&#x27;) }
+    [void]$sb.Append(&#x27;]&#x27;)
+}
+# Problems: [path, message]
+[void]$sb.Append(&#x27;],&quot;E&quot;:[&#x27;)
+for ($i = 0; $i -lt $errs.Count; $i++) {
+    if ($i -gt 0) { [void]$sb.Append(&#x27;,&#x27;) }
+    [void]$sb.Append(&#x27;[&#x27;).Append((ConvertTo-JStr ([string]$errs[$i][0]))).Append(&#x27;,&#x27;).Append((ConvertTo-JStr ([string]$errs[$i][1]))).Append(&#x27;]&#x27;)
+}
+[void]$sb.Append(&#x27;]}&#x27;)
+
+$idx = $script:HtmlTemplate.IndexOf(&#x27;/*__DATA__*/&#x27;)
+$sw2 = [System.IO.StreamWriter]::new($outFile, $false, $utf8)
+try {
+    $sw2.Write($script:HtmlTemplate.Substring(0, $idx))
+    $sw2.Write($sb.ToString())
+    $sw2.Write($script:HtmlTemplate.Substring($idx + &#x27;/*__DATA__*/&#x27;.Length))
+} finally { $sw2.Dispose() }
+$sb = $null
+
+# ---------------------------------------------------------------------------------------
+# Summary
+# ---------------------------------------------------------------------------------------
+$sw.Stop()
+Write-Host &#x27;&#x27;
+Write-Host &#x27;================ SUMMARY ================&#x27; -ForegroundColor Cyan
+Write-Host (&quot;Scanned           : {0:N0} files, {1:N0} folders, {2}&quot; -f $files.Count, $folders.Count, (Format-Bytes $totalBytes))
+Write-Host (&quot;Duplicate files   : {0:N0} groups (top level)&quot; -f $gFiles)
+Write-Host (&quot;Duplicate folders : {0:N0} groups (top level)&quot; -f $gDirs)
+Write-Host (&quot;Reclaimable       : {0}  (verified identical content)&quot; -f (Format-Bytes $reclaim)) -ForegroundColor Green
+if ($reclaimProb -gt 0) { Write-Host (&quot;Probable          : {0}  (cloud-only, not verified)&quot; -f (Format-Bytes $reclaimProb)) -ForegroundColor DarkYellow }
+if ($errs.Count -gt 0) { Write-Host (&quot;Problems          : {0:N0} items could not be read or were skipped (see report)&quot; -f $errs.Count) -ForegroundColor DarkYellow }
+Write-Host (&quot;Report size       : {0}&quot; -f (Format-Bytes (Get-Item -LiteralPath $outFile).Length))
+Write-Host (&quot;Time              : {0:hh\:mm\:ss}&quot; -f $sw.Elapsed)
+Write-Host &quot;Report            : $outFile&quot; -ForegroundColor Cyan
+Write-Host &#x27;&#x27;
+if (-not $NoOpen) { try { Invoke-Item -LiteralPath $outFile } catch { } }
+</textarea>
+<script>
+var src=document.getElementById('src').value;
+document.getElementById('dl').onclick=function(){
+  var b=new Blob(['\ufeff'+src.replace(/\r?\n/g,'\r\n')],{type:'application/octet-stream'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='Find-Duplicates.ps1';document.body.appendChild(a);a.click();a.remove();
+  document.getElementById('msg').textContent='Downloaded - check your Downloads folder';};
+document.getElementById('cp').onclick=function(){var t=document.getElementById('src');t.select();
+  try{navigator.clipboard.writeText(src).catch(function(){document.execCommand('copy');});}catch(e){document.execCommand('copy');}
+  document.getElementById('msg').textContent='Copied - paste into Notepad and save as Find-Duplicates.ps1';};
+</script></main></body></html>

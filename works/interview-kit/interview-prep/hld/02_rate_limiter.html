@@ -1,0 +1,266 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>rate limiter</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Rate Limiter</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Limit number of requests per client per time window</li>
+<li>Support multiple rate limiting rules (per user, per IP, per API endpoint)</li>
+<li>Return appropriate error when limit exceeded (429 Too Many Requests)</li>
+<li>Support different limits for different tiers (free, pro, enterprise)</li>
+<li>Distributed rate limiting (consistent across multiple servers)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Ultra-low latency (< 1ms decision time)</li>
+<li>Highly available (limiter down = allow all traffic, not block all)</li>
+<li>Accurate (not excessively over or under-limit)</li>
+<li>Scalable to millions of users and billions of requests</li>
+<li>Fault-tolerant (single node failure shouldn't break limiting)</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Requests: 10M requests/minute → 167K requests/sec
+Users: 10M unique users
+Rules: ~50 different rate limit rules
+Storage per user: ~100 bytes (counters + timestamps)
+Total memory: 10M &#215; 100 bytes = 1 GB (fits in one Redis instance)</code></pre>
+<h2>3. API Design</h2>
+<pre><code>-- Rate limiter is middleware, not a user-facing API
+-- But configuration API:
+
+POST /api/v1/rules
+Body: { 
+  &quot;endpoint&quot;: &quot;/api/search&quot;, 
+  &quot;limit&quot;: 100, 
+  &quot;window_seconds&quot;: 60,
+  &quot;tier&quot;: &quot;free&quot;,
+  &quot;key_type&quot;: &quot;user_id&quot; 
+}
+
+GET /api/v1/rules
+Response: [{ &quot;id&quot;: 1, &quot;endpoint&quot;: &quot;/api/search&quot;, &quot;limit&quot;: 100, ... }]
+
+-- Headers returned to client:
+X-RateLimit-Limit: 100
+X-RateLimit-Remaining: 45
+X-RateLimit-Reset: 1609459200
+Retry-After: 30 (when 429)</code></pre>
+<h2>4. Rate Limiting Algorithms</h2>
+<h3>Token Bucket</h3>
+<pre><code>- Bucket capacity: max burst
+- Refill rate: tokens/second
+- Each request takes 1 token
+- Allows burst up to bucket size
+
+Pros: Smooth rate, allows burst
+Cons: Slightly more complex
+Best for: APIs allowing burst</code></pre>
+<h3>Sliding Window Log</h3>
+<pre><code>- Store timestamp of each request
+- Count requests in [now - window, now]
+- Accept if count &lt; limit
+
+Pros: Most accurate
+Cons: High memory (store all timestamps)
+Best for: Low-volume, precision-critical</code></pre>
+<h3>Sliding Window Counter</h3>
+<pre><code>- Combine fixed window + weighted previous window
+- Current window count + (previous window count &#215; overlap %)
+
+Pros: Memory efficient + fairly accurate
+Cons: Approximation (not exact)
+Best for: High-volume APIs (practical choice)</code></pre>
+<h3>Fixed Window Counter</h3>
+<pre><code>- Count requests in fixed time windows
+- Reset counter at window boundary
+
+Pros: Simplest, lowest memory
+Cons: Burst at window boundaries (2x limit)
+Best for: Simple use cases</code></pre>
+<h2>5. High-Level Architecture</h2>
+<pre><code>                                    ┌─────────────────┐
+┌────────┐    ┌───────────┐       │ Rate Limit      │
+│ Client │───▶│ API       │──────▶│ Service (Redis) │
+└────────┘    │ Gateway   │◀──────│                 │
+              └───────────┘       └─────────────────┘
+                   │                      │
+                   │ (if allowed)         │
+                   ▼                      ▼
+              ┌───────────┐       ┌─────────────────┐
+              │ Backend   │       │ Rules DB        │
+              │ Services  │       │ (PostgreSQL)    │
+              └───────────┘       └─────────────────┘</code></pre>
+<h3>Distributed Architecture</h3>
+<pre><code>┌─────────────────────────────────────────────────┐
+│                   API Gateway                    │
+│  ┌──────────────────────────────────────────┐   │
+│  │         Rate Limiter Middleware           │   │
+│  └──────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────┘
+         │              │              │
+         ▼              ▼              ▼
+┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+│ Redis Node 1 │ │ Redis Node 2 │ │ Redis Node 3 │
+│ (Users A-H) │  │ (Users I-P) │  │ (Users Q-Z) │
+└──────────────┘ └──────────────┘ └──────────────┘</code></pre>
+<h2>6. Redis Implementation (Token Bucket)</h2>
+<pre><code class="language-lua">-- Redis Lua script for atomic token bucket
+local key = KEYS[1]
+local capacity = tonumber(ARGV[1])
+local refill_rate = tonumber(ARGV[2])
+local now = tonumber(ARGV[3])
+local requested = tonumber(ARGV[4])
+
+local bucket = redis.call(&#39;hmget&#39;, key, &#39;tokens&#39;, &#39;last_refill&#39;)
+local tokens = tonumber(bucket[1]) or capacity
+local last_refill = tonumber(bucket[2]) or now
+
+-- Calculate refill
+local elapsed = now - last_refill
+local refill = elapsed * refill_rate
+tokens = math.min(capacity, tokens + refill)
+
+-- Check and consume
+if tokens &gt;= requested then
+    tokens = tokens - requested
+    redis.call(&#39;hmset&#39;, key, &#39;tokens&#39;, tokens, &#39;last_refill&#39;, now)
+    redis.call(&#39;expire&#39;, key, math.ceil(capacity / refill_rate) * 2)
+    return {1, tokens}  -- allowed, remaining
+else
+    redis.call(&#39;hmset&#39;, key, &#39;tokens&#39;, tokens, &#39;last_refill&#39;, now)
+    return {0, tokens}  -- denied, remaining
+end</code></pre>
+<h2>7. Scaling Considerations</h2>
+<h3>Multi-datacenter</h3>
+<ul>
+<li><strong>Problem:</strong> User hits different DCs, each has separate counter</li>
+<li><strong>Solution 1:</strong> Sticky routing (same user → same DC)</li>
+<li><strong>Solution 2:</strong> Async replication between DCs (eventually consistent, may slightly over-limit)</li>
+<li><strong>Solution 3:</strong> Global Redis cluster with cross-DC replication</li>
+</ul>
+<h3>Failure Modes</h3>
+<ul>
+<li><strong>Redis down:</strong> Fail-open (allow traffic) — don't cause outage because limiter is down</li>
+<li><strong>Network partition:</strong> Local counters + periodic sync</li>
+<li><strong>Clock skew:</strong> Use Redis server time (EVAL with redis.call('time'))</li>
+</ul>
+<h3>Hot Users</h3>
+<ul>
+<li>User with 1M requests/sec hits same Redis key</li>
+<li>Solution: Shard by user_id + endpoint → distribute load</li>
+</ul>
+<h2>8. Race Conditions</h2>
+<h3>Problem</h3>
+<pre><code>Thread 1: READ counter = 99 (limit 100)
+Thread 2: READ counter = 99
+Thread 1: INCR → 100 ✓
+Thread 2: INCR → 101 ✗ (should have been denied)</code></pre>
+<h3>Solutions</h3>
+<ul>
+<li><strong>Redis Lua scripts:</strong> Atomic read-check-write</li>
+<li><strong>Redis INCR + check:</strong> INCR first, check after (may over-count by small amount)</li>
+<li><strong>Redis MULTI/EXEC:</strong> Transaction wrapper</li>
+</ul>
+<h2>9. Monitoring & Alerting</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Metric</th>
+<th>Alert</th>
+</tr></thead><tbody>
+<tr>
+<td>Rate limit hit rate</td>
+<td>> 5% of requests being limited → misconfigured?</td>
+</tr>
+<tr>
+<td>Latency</td>
+<td>> 5ms → Redis performance issue</td>
+</tr>
+<tr>
+<td>Redis memory</td>
+<td>> 80% → need to scale</td>
+</tr>
+<tr>
+<td>False positive rate</td>
+<td>Users being limited incorrectly</td>
+</tr>
+<tr>
+<td>Rule evaluation time</td>
+<td>> 1ms → too many rules</td>
+</tr>
+</tbody></table></div>
+<h2>10. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Token bucket vs sliding window</td>
+<td>Burst tolerance vs accuracy</td>
+</tr>
+<tr>
+<td>Local vs distributed</td>
+<td>Latency vs consistency</td>
+</tr>
+<tr>
+<td>Fail-open vs fail-closed</td>
+<td>Availability vs protection</td>
+</tr>
+<tr>
+<td>Fixed vs dynamic limits</td>
+<td>Simplicity vs efficiency</td>
+</tr>
+<tr>
+<td>Per-user vs per-IP</td>
+<td>User experience vs abuse prevention</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

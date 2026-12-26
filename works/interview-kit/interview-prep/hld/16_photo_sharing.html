@@ -1,0 +1,194 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>photo sharing</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Instagram / Photo Sharing Platform</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Upload photos/videos (with filters)</li>
+<li>News feed (posts from followed users)</li>
+<li>Stories (24-hour ephemeral content)</li>
+<li>Follow/unfollow users</li>
+<li>Like, comment, save posts</li>
+<li>Explore/discover (algorithm-recommended content)</li>
+<li>Direct messaging</li>
+<li>Search (users, hashtags, locations)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Read-heavy (100:1 read/write)</li>
+<li>High availability (99.99%)</li>
+<li>Feed latency < 200ms</li>
+<li>Upload processing < 30 seconds</li>
+<li>Scale: 2B users, 500M DAU</li>
+<li>100M photos uploaded/day</li>
+<li>Storage: Massive (images + videos)</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Uploads: 100M photos/day ≈ 1150/sec
+Average photo: 2MB (original) → stored as multiple sizes
+Storage growth: 100M &#215; 2MB &#215; 3 sizes = 600TB/day (6PB in 10 days!)
+Feed reads: 500M &#215; 10 feed loads = 5B reads/day
+CDN bandwidth: Massive (80% of reads hit CDN)</code></pre>
+<h2>3. Architecture</h2>
+<pre><code>┌──────────┐     ┌──────────────┐
+│  Client  │────▶│ API Gateway  │
+└──────────┘     └──────────────┘
+                        │
+     ┌──────────────────┼──────────────────────┐
+     ▼                  ▼                      ▼
+┌──────────┐   ┌──────────────┐    ┌───────────────┐
+│ Upload   │   │ Feed Service │    │ User/Social   │
+│ Service  │   │              │    │ Graph Service │
+└──────────┘   └──────────────┘    └───────────────┘
+     │                 │
+     ▼                 ▼
+┌──────────┐   ┌──────────────┐
+│ Media    │   │ Feed Cache   │
+│ Processing│  │ (Redis)      │
+│ Pipeline │   └──────────────┘
+└──────────┘
+     │
+     ▼
+┌──────────────────────┐
+│ Object Storage (S3)  │
+│ + CDN (CloudFront)   │
+└──────────────────────┘</code></pre>
+<h2>4. Media Processing Pipeline</h2>
+<pre><code>1. Client uploads to pre-signed S3 URL
+2. S3 event → SQS → Processing workers
+3. Workers generate:
+   - Thumbnail (150&#215;150)
+   - Small (320&#215;320)
+   - Medium (640&#215;640)
+   - Large (1080&#215;1080)
+   - Apply filters (if selected)
+   - EXIF extraction (location, camera)
+   - Content moderation (ML: nudity, violence)
+4. Store all versions in S3
+5. Update post record with image URLs
+6. Trigger feed fan-out</code></pre>
+<h2>5. Feed Design (Hybrid Push/Pull)</h2>
+<pre><code>On photo upload:
+- User has &lt; 10K followers → Fan-out on write (push to all follower feeds in Redis)
+- User has ≥ 10K followers → Don&#39;t push (pull at read time)
+
+On feed read:
+- Get pre-computed feed from Redis (pushed posts)
+- Merge with recent posts from celebrity follows (pulled)
+- Apply ranking (engagement prediction model)
+- Return top 20 paginated
+
+Feed cache (Redis sorted set):
+Key: feed:{user_id}
+Score: timestamp (or ranking score)
+Member: post_id
+Max size: 500 posts per user
+TTL: 7 days (rebuild if user returns after being inactive)</code></pre>
+<h2>6. Stories Design</h2>
+<pre><code>Differences from regular posts:
+- 24-hour TTL (auto-delete)
+- Sequential viewing (not random access)
+- Separate feed from main feed
+- Ring/avatar indicator for unread stories
+
+Storage:
+- Same media pipeline (S3 + CDN)
+- Metadata in Redis with TTL (24 hours)
+- Key: stories:{user_id} → list of story IDs with timestamps
+
+Story feed:
+- Get list of followed users with active stories
+- Order by: unread first, then recency
+- Pre-compute &quot;users with active stories&quot; list per user (Redis set, updated on story post)</code></pre>
+<h2>7. Explore / Recommendations</h2>
+<pre><code>Candidate generation:
+1. Content-based: Similar to posts user liked (embeddings)
+2. Collaborative: &quot;Users who liked this also liked...&quot;
+3. Trending: High engagement in short time window
+4. Topic modeling: User&#39;s interest categories
+
+Ranking:
+- ML model predicts P(like | user, post)
+- Features: User interests, post engagement rate, content quality, freshness
+- Diversity: Don&#39;t show all same type/creator
+
+Architecture:
+- Pre-compute candidate pool per user (batch, hourly)
+- Real-time re-ranking at serve time
+- Cache explore feed per user (invalidate on new interaction)</code></pre>
+<h2>8. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Store all sizes vs resize on-the-fly</td>
+<td>Storage cost vs compute + latency</td>
+</tr>
+<tr>
+<td>Push feed vs pull feed</td>
+<td>Write amplification vs read latency</td>
+</tr>
+<tr>
+<td>Redis feed vs DB query</td>
+<td>Memory cost vs flexibility</td>
+</tr>
+<tr>
+<td>Single vs multi-region storage</td>
+<td>Cost vs latency for global users</td>
+</tr>
+<tr>
+<td>Pre-computed explore vs real-time</td>
+<td>Freshness vs compute cost</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

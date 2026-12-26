@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 27 — Data Extraction Assistant | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 27 OF 60</span>
+        <h1>Data Extraction Assistant</h1>
+        <p>Week 4: Real-World Agent Patterns — Building intelligent agents that transform unstructured text into structured, validated data</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>📋 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Extract named entities (people, organizations, dates, locations) from unstructured text using LLMs</li>
+                <li>Build structured data models with Pydantic for type-safe extraction outputs</li>
+                <li>Parse invoices, resumes, and tabular data from raw text documents</li>
+                <li>Process batches of documents with consistent extraction schemas</li>
+                <li>Implement confidence scoring and uncertainty handling for extracted fields</li>
+                <li>Validate and cross-reference extracted data for accuracy</li>
+                <li>Assemble a complete data extraction pipeline from ingestion to output</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: Data Extraction Overview -->
+        <section>
+            <h2>🔍 Data Extraction Overview</h2>
+            <p>Data extraction is the process of turning <strong>unstructured text</strong> (emails, PDFs, web pages, documents) into <strong>structured, machine-readable data</strong>. LLMs excel at this task because they understand context, handle variations in formatting, and can infer meaning even when data is implicit.</p>
+
+            <h3>Why LLM-Based Extraction?</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Approach</th>
+                        <th>Pros</th>
+                        <th>Cons</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Regex / Rule-Based</td>
+                        <td>Fast, deterministic</td>
+                        <td>Brittle, hard to maintain</td>
+                    </tr>
+                    <tr>
+                        <td>Traditional NLP (spaCy)</td>
+                        <td>Good for standard entities</td>
+                        <td>Limited to trained categories</td>
+                    </tr>
+                    <tr>
+                        <td>LLM-Based</td>
+                        <td>Flexible, context-aware, handles edge cases</td>
+                        <td>Higher latency, cost per call</td>
+                    </tr>
+                    <tr>
+                        <td>Hybrid (LLM + Rules)</td>
+                        <td>Best accuracy, validated outputs</td>
+                        <td>More complex architecture</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="ascii-art">
+┌──────────────────┐     ┌───────────────┐     ┌──────────────────┐     ┌───────────────┐
+│  Raw Documents   │────▶│  LLM Prompt   │────▶│  Structured JSON │────▶│  Validation   │
+│  (text, emails,  │     │  + Schema     │     │  (typed fields)  │     │  + Storage    │
+│   PDFs, HTML)    │     │               │     │                  │     │               │
+└──────────────────┘     └───────────────┘     └──────────────────┘     └───────────────┘
+</div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Key Insight</div>
+                The real power of LLM extraction isn't just finding data — it's <strong>normalizing</strong> it. An LLM can convert "Jan 5th, '24", "2024-01-05", and "the fifth of January" all to a consistent ISO date format.
+            </div>
+        </section>
+
+        <!-- Section 3: Named Entity Recognition with LLMs -->
+        <section>
+            <h2>🏷️ Named Entity Recognition with LLMs</h2>
+            <p>Traditional NER systems require training data and are limited to pre-defined entity types. With LLMs, you can extract <strong>any entity type</strong> simply by describing it in your prompt.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from openai import OpenAI
+from pydantic import BaseModel
+from typing import Optional
+
+client = OpenAI()
+
+class Entity(BaseModel):
+    text: str
+    entity_type: str  # PERSON, ORG, DATE, LOCATION, MONEY, PRODUCT
+    start_pos: Optional[int] = None
+    normalized: Optional[str] = None
+
+class NERResult(BaseModel):
+    entities: list[Entity]
+    source_text: str
+
+def extract_entities(text: str, entity_types: list[str] = None) -> NERResult:
+    """Extract named entities from unstructured text."""
+    if entity_types is None:
+        entity_types = ["PERSON", "ORGANIZATION", "DATE", "LOCATION", "MONEY"]
+    
+    types_str = ", ".join(entity_types)
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": f"""You are a Named Entity Recognition system.
+Extract all entities of these types: {types_str}
+
+For each entity, provide:
+- text: the exact text span from the source
+- entity_type: one of the specified types
+- normalized: a standardized form (e.g., dates as ISO format, names as "Last, First")
+
+Return JSON matching this schema:
+{{
+  "entities": [
+    {{"text": "...", "entity_type": "...", "normalized": "..."}}
+  ],
+  "source_text": "original text"
+}}"""
+            },
+            {"role": "user", "content": text}
+        ],
+        response_format={"type": "json_object"},
+        temperature=0
+    )
+    
+    import json
+    result = json.loads(response.choices[0].message.content)
+    return NERResult(**result)
+
+# Example usage
+text = """On March 15, 2024, John Smith from Acme Corporation met with 
+Dr. Sarah Chen at their San Francisco office to discuss a $2.5M deal 
+for the new AI Platform product line."""
+
+result = extract_entities(text)
+for entity in result.entities:
+    print(f"  [{entity.entity_type}] {entity.text} → {entity.normalized}")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Output Example</div>
+                [PERSON] John Smith → Smith, John<br>
+                [PERSON] Dr. Sarah Chen → Chen, Sarah<br>
+                [ORGANIZATION] Acme Corporation → Acme Corporation<br>
+                [DATE] March 15, 2024 → 2024-03-15<br>
+                [LOCATION] San Francisco → San Francisco, CA<br>
+                [MONEY] $2.5M → 2500000.00<br>
+                [PRODUCT] AI Platform → AI Platform
+            </div>
+        </section>
+
+        <!-- Section 4: Invoice Data Extraction -->
+        <section>
+            <h2>🧾 Invoice Data Extraction</h2>
+            <p>Invoices are one of the most common extraction targets in business automation. The key is defining a <strong>strict Pydantic schema</strong> that the LLM must fill, ensuring consistent, typed output.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel, Field
+from typing import Optional
+from datetime import date
+from decimal import Decimal
+
+class LineItem(BaseModel):
+    description: str
+    quantity: float
+    unit_price: float
+    total: float
+    tax_rate: Optional[float] = None
+
+class Address(BaseModel):
+    street: str
+    city: str
+    state: Optional[str] = None
+    zip_code: Optional[str] = None
+    country: str = "US"
+
+class InvoiceData(BaseModel):
+    invoice_number: str
+    invoice_date: date
+    due_date: Optional[date] = None
+    vendor_name: str
+    vendor_address: Optional[Address] = None
+    bill_to: Optional[str] = None
+    line_items: list[LineItem]
+    subtotal: float
+    tax_amount: Optional[float] = None
+    total_amount: float
+    currency: str = "USD"
+    payment_terms: Optional[str] = None
+    notes: Optional[str] = None
+
+def extract_invoice(raw_text: str) -> InvoiceData:
+    """Extract structured invoice data from raw text."""
+    
+    schema_json = InvoiceData.model_json_schema()
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": f"""You are an invoice data extraction system.
+Extract all invoice fields from the provided text.
+Return a JSON object matching this exact schema:
+{schema_json}
+
+Rules:
+- Dates must be ISO format (YYYY-MM-DD)
+- Calculate totals if not explicitly stated
+- Currency should be the 3-letter ISO code
+- If a field is not present in the text, use null"""
+            },
+            {"role": "user", "content": raw_text}
+        ],
+        response_format={"type": "json_object"},
+        temperature=0
+    )
+    
+    import json
+    data = json.loads(response.choices[0].message.content)
+    return InvoiceData(**data)
+
+# Example
+invoice_text = """
+INVOICE #INV-2024-0847
+Date: January 15, 2024
+Due: February 14, 2024
+
+From: TechSupply Corp
+      123 Innovation Drive, Austin, TX 78701
+
+Bill To: Acme Industries
+
+Items:
+  1. Cloud Server (Annual)     x1    $4,800.00
+  2. SSL Certificate           x3      $150.00
+  3. Support Package (Gold)    x1    $1,200.00
+
+Subtotal: $6,150.00
+Tax (8.25%): $507.38
+Total Due: $6,657.38
+
+Payment Terms: Net 30
+"""
+
+invoice = extract_invoice(invoice_text)
+print(f"Invoice: {invoice.invoice_number}")
+print(f"Vendor: {invoice.vendor_name}")
+print(f"Total: ${invoice.total_amount:,.2f}")
+print(f"Items: {len(invoice.line_items)}")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 5: Resume/CV Parsing -->
+        <section>
+            <h2>📄 Resume / CV Parsing</h2>
+            <p>Resume parsing is a high-value extraction task that benefits from LLMs' ability to handle the wide variety of resume formats, from structured bullet points to free-form narratives.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel
+from typing import Optional
+
+class Skill(BaseModel):
+    name: str
+    category: str  # "programming", "framework", "tool", "soft_skill"
+    proficiency: Optional[str] = None  # "beginner", "intermediate", "advanced", "expert"
+
+class Experience(BaseModel):
+    company: str
+    title: str
+    start_date: str
+    end_date: Optional[str] = None  # None means "Present"
+    location: Optional[str] = None
+    responsibilities: list[str]
+    technologies: list[str] = []
+
+class Education(BaseModel):
+    institution: str
+    degree: str
+    field_of_study: str
+    graduation_date: Optional[str] = None
+    gpa: Optional[float] = None
+
+class ResumeData(BaseModel):
+    full_name: str
+    email: Optional[str] = None
+    phone: Optional[str] = None
+    location: Optional[str] = None
+    summary: Optional[str] = None
+    skills: list[Skill]
+    experience: list[Experience]
+    education: list[Education]
+    certifications: list[str] = []
+    years_of_experience: Optional[int] = None
+
+def parse_resume(resume_text: str) -> ResumeData:
+    """Extract structured data from a resume."""
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": """You are a resume parsing system. Extract all relevant 
+information from the resume into a structured format.
+
+Rules:
+- Categorize each skill appropriately
+- Estimate proficiency from context (years used, how prominently featured)
+- Parse dates as "YYYY-MM" format where possible
+- Extract technologies mentioned in job descriptions
+- Calculate total years of experience from work history
+- If end_date is "Present" or "Current", set to null
+
+Return valid JSON matching the ResumeData schema."""
+            },
+            {"role": "user", "content": resume_text}
+        ],
+        response_format={"type": "json_object"},
+        temperature=0
+    )
+    
+    import json
+    data = json.loads(response.choices[0].message.content)
+    return ResumeData(**data)
+
+# Example
+resume_text = """
+JANE DOE
+jane.doe@email.com | (555) 123-4567 | San Francisco, CA
+
+SUMMARY
+Senior ML Engineer with 8 years of experience building production AI systems.
+
+SKILLS
+Python, PyTorch, TensorFlow, Kubernetes, AWS, SQL, Go, React
+
+EXPERIENCE
+Senior ML Engineer | Google | 2021 - Present | Mountain View, CA
+- Led team of 5 building recommendation systems serving 100M+ users
+- Reduced model inference latency by 40% using TensorRT optimization
+- Technologies: Python, PyTorch, Kubernetes, GCP
+
+ML Engineer | Stripe | 2018 - 2021 | San Francisco, CA
+- Built fraud detection models processing $500B+ annually
+- Implemented real-time feature engineering pipeline
+- Technologies: Python, TensorFlow, AWS, Spark
+
+EDUCATION
+M.S. Computer Science | Stanford University | 2018
+B.S. Mathematics | UC Berkeley | 2016 | GPA: 3.9
+"""
+
+parsed = parse_resume(resume_text)
+print(f"Name: {parsed.full_name}")
+print(f"Skills: {len(parsed.skills)} found")
+print(f"Experience: {parsed.years_of_experience} years")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 6: Table Extraction from Text -->
+        <section>
+            <h2>📊 Table Extraction from Text</h2>
+            <p>Extracting tabular data from unstructured text is challenging because tables can appear in many formats — markdown, ASCII, space-separated, or embedded in prose. LLMs handle all these variations gracefully.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel
+from typing import Any
+
+class ExtractedTable(BaseModel):
+    title: str | None = None
+    headers: list[str]
+    rows: list[list[Any]]
+    row_count: int
+    column_count: int
+
+class TableExtractionResult(BaseModel):
+    tables: list[ExtractedTable]
+    summary: str
+
+def extract_tables(text: str) -> TableExtractionResult:
+    """Extract all tabular data from text, regardless of format."""
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": """You are a table extraction system. Find ALL tabular 
+data in the provided text, whether it's formatted as:
+- Markdown tables
+- ASCII tables
+- Space/tab separated values
+- Data presented in lists that form logical tables
+- Key-value pairs that form a table structure
+
+For each table found, extract:
+- title: descriptive name for the table (infer from context)
+- headers: column names
+- rows: array of arrays with cell values
+- row_count and column_count
+
+Normalize values:
+- Numbers should be numeric (remove $, commas)
+- Percentages as decimals (50% → 0.5)
+- Dates as ISO format
+
+Return JSON with a "tables" array and brief "summary"."""
+            },
+            {"role": "user", "content": text}
+        ],
+        response_format={"type": "json_object"},
+        temperature=0
+    )
+    
+    import json
+    data = json.loads(response.choices[0].message.content)
+    return TableExtractionResult(**data)
+
+# Example with mixed-format tables
+text = """
+Q4 2024 Sales Report
+
+Regional Performance:
+  North America    $12.5M   +15%   342 deals
+  Europe           $8.2M    +22%   198 deals
+  Asia Pacific     $6.1M    +31%   267 deals
+  Latin America    $2.8M    +8%    89 deals
+
+Top Products by Revenue:
+Product          | Units Sold | Revenue  | Growth
+Enterprise Suite |    1,250   | $18.5M   | +28%
+Pro Plan         |    8,430   | $6.8M    | +12%
+Starter Pack     |   22,100   | $4.3M    | +45%
+"""
+
+result = extract_tables(text)
+for table in result.tables:
+    print(f"\nTable: {table.title}")
+    print(f"  Columns: {table.headers}")
+    print(f"  Rows: {table.row_count}")
+    for row in table.rows[:2]:
+        print(f"    {row}")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 7: Multi-Document Extraction -->
+        <section>
+            <h2>📚 Multi-Document Extraction</h2>
+            <p>In production, you rarely extract from a single document. A <strong>batch extraction pipeline</strong> processes multiple documents with a consistent schema, handling errors gracefully and tracking progress.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+from dataclasses import dataclass, field
+from typing import Any
+from enum import Enum
+
+class ExtractionStatus(Enum):
+    PENDING = "pending"
+    PROCESSING = "processing"
+    SUCCESS = "success"
+    FAILED = "failed"
+    PARTIAL = "partial"  # Some fields extracted, others failed
+
+@dataclass
+class ExtractionJob:
+    doc_id: str
+    content: str
+    status: ExtractionStatus = ExtractionStatus.PENDING
+    result: dict | None = None
+    errors: list[str] = field(default_factory=list)
+    retries: int = 0
+
+class BatchExtractor:
+    """Process multiple documents with consistent extraction schema."""
+    
+    def __init__(self, schema: type[BaseModel], max_concurrent: int = 5, max_retries: int = 2):
+        self.schema = schema
+        self.max_concurrent = max_concurrent
+        self.max_retries = max_retries
+        self.semaphore = asyncio.Semaphore(max_concurrent)
+        self.results: list[ExtractionJob] = []
+    
+    async def extract_single(self, job: ExtractionJob) -> ExtractionJob:
+        """Extract data from a single document with retry logic."""
+        async with self.semaphore:
+            job.status = ExtractionStatus.PROCESSING
+            
+            try:
+                response = await asyncio.to_thread(
+                    client.chat.completions.create,
+                    model="gpt-4o",
+                    messages=[
+                        {
+                            "role": "system",
+                            "content": f"Extract data matching this schema:\n{self.schema.model_json_schema()}\nReturn valid JSON only."
+                        },
+                        {"role": "user", "content": job.content}
+                    ],
+                    response_format={"type": "json_object"},
+                    temperature=0
+                )
+                
+                import json
+                data = json.loads(response.choices[0].message.content)
+                validated = self.schema(**data)
+                job.result = validated.model_dump()
+                job.status = ExtractionStatus.SUCCESS
+                
+            except Exception as e:
+                job.errors.append(str(e))
+                if job.retries < self.max_retries:
+                    job.retries += 1
+                    return await self.extract_single(job)
+                job.status = ExtractionStatus.FAILED
+            
+            return job
+    
+    async def process_batch(self, documents: list[dict]) -> list[ExtractionJob]:
+        """Process a batch of documents concurrently."""
+        jobs = [
+            ExtractionJob(doc_id=doc["id"], content=doc["content"])
+            for doc in documents
+        ]
+        
+        tasks = [self.extract_single(job) for job in jobs]
+        self.results = await asyncio.gather(*tasks)
+        
+        return self.results
+    
+    def get_summary(self) -> dict:
+        """Get extraction batch summary."""
+        return {
+            "total": len(self.results),
+            "success": sum(1 for r in self.results if r.status == ExtractionStatus.SUCCESS),
+            "failed": sum(1 for r in self.results if r.status == ExtractionStatus.FAILED),
+            "partial": sum(1 for r in self.results if r.status == ExtractionStatus.PARTIAL),
+        }
+
+# Usage
+async def run_batch():
+    documents = [
+        {"id": "doc_001", "content": "Invoice #1001 from Vendor A..."},
+        {"id": "doc_002", "content": "Invoice #1002 from Vendor B..."},
+        {"id": "doc_003", "content": "Invoice #1003 from Vendor C..."},
+    ]
+    
+    extractor = BatchExtractor(schema=InvoiceData, max_concurrent=3)
+    results = await extractor.process_batch(documents)
+    
+    summary = extractor.get_summary()
+    print(f"Processed: {summary['total']}, Success: {summary['success']}, Failed: {summary['failed']}")
+
+# asyncio.run(run_batch())</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Rate Limiting</div>
+                When processing large batches, always implement rate limiting. Most LLM APIs have token-per-minute (TPM) and request-per-minute (RPM) limits. Use the semaphore pattern shown above and add exponential backoff on 429 errors.
+            </div>
+        </section>
+
+        <!-- Section 8: Confidence Scores & Uncertainty Handling -->
+        <section>
+            <h2>🎯 Confidence Scores &amp; Uncertainty Handling</h2>
+            <p>Not all extractions are equally reliable. Adding <strong>confidence scores</strong> lets downstream systems decide whether to auto-accept results or flag them for human review.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel
+from typing import Any, Optional
+from enum import Enum
+
+class ConfidenceLevel(str, Enum):
+    HIGH = "high"        # >0.9 - auto-accept
+    MEDIUM = "medium"    # 0.7-0.9 - accept with logging
+    LOW = "low"          # 0.5-0.7 - flag for review
+    VERY_LOW = "very_low"  # <0.5 - reject / manual extraction
+
+class ExtractedField(BaseModel):
+    value: Any
+    confidence: float  # 0.0 to 1.0
+    confidence_level: ConfidenceLevel
+    source_snippet: Optional[str] = None  # text that led to this extraction
+    reasoning: Optional[str] = None  # why this confidence level
+
+class ExtractionWithConfidence(BaseModel):
+    fields: dict[str, ExtractedField]
+    overall_confidence: float
+    flags: list[str] = []  # issues that need attention
+
+def extract_with_confidence(text: str, fields: list[str]) -> ExtractionWithConfidence:
+    """Extract fields with confidence scores and reasoning."""
+    
+    fields_str = ", ".join(fields)
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": f"""Extract these fields from the text: {fields_str}
+
+For EACH field, provide:
+- value: the extracted value (null if not found)
+- confidence: float 0.0-1.0 based on:
+  * 1.0: explicitly stated, unambiguous
+  * 0.8-0.9: clearly implied or minor inference needed
+  * 0.6-0.7: moderate inference, some ambiguity
+  * 0.4-0.5: significant inference, multiple interpretations possible
+  * 0.0-0.3: guessing, very little evidence
+- confidence_level: "high" (>0.9), "medium" (0.7-0.9), "low" (0.5-0.7), "very_low" (<0.5)
+- source_snippet: the exact text that supports this extraction
+- reasoning: brief explanation of confidence level
+
+Also provide:
+- overall_confidence: weighted average
+- flags: list of issues (ambiguities, missing data, contradictions)
+
+Return valid JSON."""
+            },
+            {"role": "user", "content": text}
+        ],
+        response_format={"type": "json_object"},
+        temperature=0
+    )
+    
+    import json
+    data = json.loads(response.choices[0].message.content)
+    
+    # Convert to typed model
+    fields_dict = {}
+    for name, field_data in data.get("fields", {}).items():
+        fields_dict[name] = ExtractedField(**field_data)
+    
+    return ExtractionWithConfidence(
+        fields=fields_dict,
+        overall_confidence=data.get("overall_confidence", 0.0),
+        flags=data.get("flags", [])
+    )
+
+# Example
+text = """Meeting notes from the client call yesterday. 
+John mentioned they might need about 50 seats, maybe more 
+depending on the Q2 hiring plan. Budget is around $200K 
+but he said it's not finalized yet."""
+
+result = extract_with_confidence(
+    text, 
+    ["client_name", "seat_count", "budget", "timeline", "decision_maker"]
+)
+
+for name, field in result.fields.items():
+    icon = "✅" if field.confidence > 0.8 else "⚠️" if field.confidence > 0.5 else "❌"
+    print(f"  {icon} {name}: {field.value} (confidence: {field.confidence:.0%})")
+print(f"\nFlags: {result.flags}")</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Human-in-the-Loop</div>
+                Use confidence thresholds to route extractions: <strong>HIGH</strong> → auto-process, <strong>MEDIUM</strong> → auto-process with audit log, <strong>LOW</strong> → queue for human review, <strong>VERY_LOW</strong> → reject and request better source data.
+            </div>
+        </section>
+
+        <!-- Section 9: Validation & Cross-Referencing -->
+        <section>
+            <h2>✅ Validation &amp; Cross-Referencing Extracted Data</h2>
+            <p>Extraction without validation is unreliable. Implement multiple validation layers to catch LLM hallucinations, arithmetic errors, and logical inconsistencies.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel, validator, model_validator
+from typing import Optional
+import re
+from datetime import date
+
+class ValidationResult(BaseModel):
+    is_valid: bool
+    errors: list[str] = []
+    warnings: list[str] = []
+    corrections: dict[str, dict] = {}  # field -> {original, corrected, reason}
+
+class DataValidator:
+    """Multi-layer validation for extracted data."""
+    
+    def __init__(self):
+        self.rules: list[callable] = []
+    
+    def add_rule(self, rule_fn):
+        """Register a validation rule."""
+        self.rules.append(rule_fn)
+        return rule_fn
+    
+    def validate(self, data: dict) -> ValidationResult:
+        """Run all validation rules against extracted data."""
+        errors = []
+        warnings = []
+        corrections = {}
+        
+        for rule in self.rules:
+            result = rule(data)
+            if result:
+                if result.get("error"):
+                    errors.append(result["error"])
+                if result.get("warning"):
+                    warnings.append(result["warning"])
+                if result.get("correction"):
+                    corrections[result["field"]] = result["correction"]
+        
+        return ValidationResult(
+            is_valid=len(errors) == 0,
+            errors=errors,
+            warnings=warnings,
+            corrections=corrections
+        )
+
+# Create validator with domain-specific rules
+invoice_validator = DataValidator()
+
+@invoice_validator.add_rule
+def check_line_item_totals(data: dict) -> Optional[dict]:
+    """Verify line item quantity * unit_price = total."""
+    for i, item in enumerate(data.get("line_items", [])):
+        expected = round(item["quantity"] * item["unit_price"], 2)
+        actual = item["total"]
+        if abs(expected - actual) > 0.01:
+            return {
+                "error": f"Line item {i+1}: {item['quantity']} × ${item['unit_price']} = ${expected}, not ${actual}",
+                "field": f"line_items[{i}].total",
+                "correction": {"original": actual, "corrected": expected, "reason": "arithmetic"}
+            }
+    return None
+
+@invoice_validator.add_rule
+def check_subtotal(data: dict) -> Optional[dict]:
+    """Verify subtotal matches sum of line items."""
+    items_sum = sum(item["total"] for item in data.get("line_items", []))
+    subtotal = data.get("subtotal", 0)
+    if abs(items_sum - subtotal) > 0.01:
+        return {
+            "error": f"Subtotal ${subtotal} doesn't match line items sum ${items_sum}",
+            "field": "subtotal",
+            "correction": {"original": subtotal, "corrected": items_sum, "reason": "sum mismatch"}
+        }
+    return None
+
+@invoice_validator.add_rule
+def check_date_logic(data: dict) -> Optional[dict]:
+    """Verify due_date is after invoice_date."""
+    inv_date = data.get("invoice_date")
+    due_date = data.get("due_date")
+    if inv_date and due_date:
+        if due_date < inv_date:
+            return {"error": f"Due date {due_date} is before invoice date {inv_date}"}
+    return None
+
+@invoice_validator.add_rule
+def check_tax_calculation(data: dict) -> Optional[dict]:
+    """Cross-reference tax amount with subtotal and total."""
+    subtotal = data.get("subtotal", 0)
+    tax = data.get("tax_amount", 0)
+    total = data.get("total_amount", 0)
+    if subtotal and tax and total:
+        expected_total = round(subtotal + tax, 2)
+        if abs(expected_total - total) > 0.01:
+            return {
+                "warning": f"Total ${total} ≠ subtotal ${subtotal} + tax ${tax} = ${expected_total}",
+                "field": "total_amount",
+                "correction": {"original": total, "corrected": expected_total, "reason": "tax calculation"}
+            }
+    return None
+
+# Usage
+extracted_data = {
+    "invoice_date": "2024-01-15",
+    "due_date": "2024-02-14",
+    "line_items": [
+        {"description": "Widget A", "quantity": 5, "unit_price": 10.0, "total": 50.0},
+        {"description": "Widget B", "quantity": 3, "unit_price": 25.0, "total": 74.0},  # Error!
+    ],
+    "subtotal": 124.0,
+    "tax_amount": 10.23,
+    "total_amount": 134.23
+}
+
+validation = invoice_validator.validate(extracted_data)
+print(f"Valid: {validation.is_valid}")
+for error in validation.errors:
+    print(f"  ❌ {error}")
+for correction_field, fix in validation.corrections.items():
+    print(f"  🔧 {correction_field}: {fix['original']} → {fix['corrected']}")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 10: Full Data Extraction Pipeline -->
+        <section>
+            <h2>🔧 Full Data Extraction Pipeline</h2>
+            <p>Combining all the components into a production-ready extraction pipeline with preprocessing, extraction, validation, and output formatting.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import json
+import hashlib
+from datetime import datetime
+from dataclasses import dataclass, field
+from typing import Any, Optional
+from pydantic import BaseModel
+from enum import Enum
+
+class PipelineStage(str, Enum):
+    PREPROCESS = "preprocess"
+    EXTRACT = "extract"
+    VALIDATE = "validate"
+    ENRICH = "enrich"
+    OUTPUT = "output"
+
+@dataclass
+class PipelineContext:
+    """Carries data through the pipeline stages."""
+    doc_id: str
+    raw_text: str
+    cleaned_text: str = ""
+    extracted_data: dict = field(default_factory=dict)
+    validation_result: dict = field(default_factory=dict)
+    enriched_data: dict = field(default_factory=dict)
+    metadata: dict = field(default_factory=dict)
+    errors: list[str] = field(default_factory=list)
+    current_stage: PipelineStage = PipelineStage.PREPROCESS
+
+class DataExtractionPipeline:
+    """End-to-end data extraction pipeline."""
+    
+    def __init__(self, schema: type[BaseModel], model: str = "gpt-4o"):
+        self.schema = schema
+        self.model = model
+        self.validators: list[DataValidator] = []
+        self.preprocessors: list[callable] = []
+        self.enrichers: list[callable] = []
+    
+    def add_preprocessor(self, fn):
+        self.preprocessors.append(fn)
+        return fn
+    
+    def add_validator(self, validator: DataValidator):
+        self.validators.append(validator)
+    
+    def add_enricher(self, fn):
+        self.enrichers.append(fn)
+        return fn
+    
+    def preprocess(self, ctx: PipelineContext) -> PipelineContext:
+        """Clean and prepare text for extraction."""
+        ctx.current_stage = PipelineStage.PREPROCESS
+        text = ctx.raw_text
+        
+        for preprocessor in self.preprocessors:
+            text = preprocessor(text)
+        
+        ctx.cleaned_text = text
+        ctx.metadata["char_count"] = len(text)
+        ctx.metadata["word_count"] = len(text.split())
+        ctx.metadata["doc_hash"] = hashlib.md5(text.encode()).hexdigest()
+        return ctx
+    
+    def extract(self, ctx: PipelineContext) -> PipelineContext:
+        """Run LLM extraction."""
+        ctx.current_stage = PipelineStage.EXTRACT
+        
+        try:
+            response = client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    {
+                        "role": "system",
+                        "content": f"""Extract data from the document into this schema:
+{json.dumps(self.schema.model_json_schema(), indent=2)}
+
+Rules:
+- Return valid JSON matching the schema exactly
+- Use null for fields not present in the document
+- Normalize dates to ISO format
+- Normalize currencies to numeric values
+- Include all items found, don't truncate"""
+                    },
+                    {"role": "user", "content": ctx.cleaned_text}
+                ],
+                response_format={"type": "json_object"},
+                temperature=0
+            )
+            
+            ctx.extracted_data = json.loads(response.choices[0].message.content)
+            ctx.metadata["extraction_model"] = self.model
+            ctx.metadata["extraction_timestamp"] = datetime.now().isoformat()
+            
+        except Exception as e:
+            ctx.errors.append(f"Extraction failed: {str(e)}")
+        
+        return ctx
+    
+    def validate(self, ctx: PipelineContext) -> PipelineContext:
+        """Run all validators."""
+        ctx.current_stage = PipelineStage.VALIDATE
+        
+        all_errors = []
+        all_warnings = []
+        all_corrections = {}
+        
+        for validator in self.validators:
+            result = validator.validate(ctx.extracted_data)
+            all_errors.extend(result.errors)
+            all_warnings.extend(result.warnings)
+            all_corrections.update(result.corrections)
+        
+        ctx.validation_result = {
+            "is_valid": len(all_errors) == 0,
+            "errors": all_errors,
+            "warnings": all_warnings,
+            "corrections": all_corrections
+        }
+        
+        # Auto-apply corrections
+        for field_path, correction in all_corrections.items():
+            self._apply_correction(ctx.extracted_data, field_path, correction["corrected"])
+        
+        return ctx
+    
+    def enrich(self, ctx: PipelineContext) -> PipelineContext:
+        """Add derived fields and enrichments."""
+        ctx.current_stage = PipelineStage.ENRICH
+        ctx.enriched_data = ctx.extracted_data.copy()
+        
+        for enricher in self.enrichers:
+            ctx.enriched_data = enricher(ctx.enriched_data)
+        
+        return ctx
+    
+    def _apply_correction(self, data: dict, field_path: str, value: Any):
+        """Apply a correction to a nested field path."""
+        import re
+        parts = re.split(r'[\.\[\]]', field_path)
+        parts = [p for p in parts if p]
+        
+        obj = data
+        for part in parts[:-1]:
+            if part.isdigit():
+                obj = obj[int(part)]
+            else:
+                obj = obj[part]
+        
+        last = parts[-1]
+        if last.isdigit():
+            obj[int(last)] = value
+        else:
+            obj[last] = value
+    
+    def run(self, doc_id: str, raw_text: str) -> PipelineContext:
+        """Execute the full pipeline."""
+        ctx = PipelineContext(doc_id=doc_id, raw_text=raw_text)
+        
+        ctx = self.preprocess(ctx)
+        if ctx.errors:
+            return ctx
+        
+        ctx = self.extract(ctx)
+        if ctx.errors:
+            return ctx
+        
+        ctx = self.validate(ctx)
+        ctx = self.enrich(ctx)
+        ctx.current_stage = PipelineStage.OUTPUT
+        
+        return ctx
+
+# --- Build the pipeline ---
+pipeline = DataExtractionPipeline(schema=InvoiceData)
+
+# Add preprocessors
+@pipeline.add_preprocessor
+def normalize_whitespace(text: str) -> str:
+    import re
+    return re.sub(r'\s+', ' ', text).strip()
+
+@pipeline.add_preprocessor
+def remove_headers_footers(text: str) -> str:
+    lines = text.split('\n')
+    # Remove common footer patterns
+    cleaned = [l for l in lines if not l.strip().startswith('Page ')]
+    return '\n'.join(cleaned)
+
+# Add validators
+pipeline.add_validator(invoice_validator)
+
+# Add enrichers
+@pipeline.add_enricher
+def add_payment_status(data: dict) -> dict:
+    if data.get("due_date"):
+        due = datetime.fromisoformat(data["due_date"])
+        data["is_overdue"] = due < datetime.now()
+        data["days_until_due"] = (due - datetime.now()).days
+    return data
+
+# Run the pipeline
+result = pipeline.run("INV-001", invoice_text)
+print(f"Stage: {result.current_stage.value}")
+print(f"Valid: {result.validation_result.get('is_valid')}")
+print(f"Data: {json.dumps(result.enriched_data, indent=2, default=str)[:200]}...")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Production Tip</div>
+                Store pipeline results with full metadata (timestamps, model version, validation results) so you can audit extractions, retrain prompts on failures, and measure accuracy over time.
+            </div>
+        </section>
+
+        <!-- Section 11: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🎯</div>
+                    <h4>No Schema Enforcement</h4>
+                    <p>Letting the LLM return free-form JSON without a strict schema</p>
+                    <div class="card-detail">
+                        Without a Pydantic model or JSON Schema, the LLM may return inconsistent field names, types, or structures across different documents. Always define your output schema explicitly and validate the response against it before processing. Use <code>response_format={"type": "json_object"}</code> to ensure valid JSON.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔢</div>
+                    <h4>Trusting LLM Arithmetic</h4>
+                    <p>Assuming the LLM correctly calculates totals and derived values</p>
+                    <div class="card-detail">
+                        LLMs frequently make arithmetic errors, especially with multi-step calculations like tax amounts or cumulative totals. Always validate computed fields programmatically after extraction. Use your validation layer to recalculate derived values and flag discrepancies rather than trusting the LLM's math.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📦</div>
+                    <h4>No Batch Error Handling</h4>
+                    <p>Failing the entire batch when one document extraction fails</p>
+                    <div class="card-detail">
+                        In batch processing, individual documents may fail due to format issues, API errors, or ambiguous content. Implement per-document error handling with retry logic and partial success tracking. Use the ExtractionStatus pattern to track each document independently and generate summary reports showing success rates.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🌡️</div>
+                    <h4>High Temperature for Extraction</h4>
+                    <p>Using creative temperature settings for deterministic extraction tasks</p>
+                    <div class="card-detail">
+                        Data extraction requires deterministic, consistent outputs — always use <code>temperature=0</code>. Higher temperatures introduce randomness that causes the same document to produce different results on each run. This makes debugging difficult and undermines confidence in your pipeline. Reserve creative temperatures for generation tasks, not extraction.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>🎓 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📐</div>
+                    <h4>Schema-First Design</h4>
+                    <p>Define your output structure before writing extraction logic</p>
+                    <div class="card-detail">
+                        Start every extraction project by defining Pydantic models for your expected output. This gives you type safety, automatic validation, clear documentation, and a schema you can pass directly to the LLM. The schema IS your specification — it tells the LLM exactly what to extract and in what format.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>Validate Everything</h4>
+                    <p>Never trust raw LLM output — validate with multiple layers</p>
+                    <div class="card-detail">
+                        Implement validation at three levels: (1) Schema validation via Pydantic to catch type/format errors, (2) Business rule validation for domain logic like date ordering and arithmetic checks, (3) Cross-reference validation comparing extracted values against each other and external sources. Auto-correct where possible, flag for review otherwise.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📊</div>
+                    <h4>Confidence-Driven Routing</h4>
+                    <p>Use confidence scores to determine human vs. automated processing</p>
+                    <div class="card-detail">
+                        Not every extraction needs human review. By having the LLM provide confidence scores and reasoning, you can automatically route high-confidence extractions to downstream systems while flagging uncertain ones for human verification. This dramatically reduces manual work while maintaining accuracy where it matters most.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">⚡</div>
+                    <h4>Pipeline Architecture</h4>
+                    <p>Build modular, stage-based pipelines for production extraction</p>
+                    <div class="card-detail">
+                        Production extraction systems need preprocessing (cleaning, chunking), extraction (LLM calls), validation (rules, cross-checks), enrichment (derived fields, lookups), and output formatting. Each stage should be independently testable and configurable. Use async processing for batch workloads and track full metadata for auditability.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a <strong>Data Extraction Assistant</strong> that can process real-world documents:</p>
+
+            <h3>Requirements</h3>
+            <ol>
+                <li><strong>Multi-Format Support:</strong> Handle at least 3 document types (invoices, receipts, contracts, emails, or resumes)</li>
+                <li><strong>Schema Definition:</strong> Create Pydantic models for each document type with appropriate field types and optional fields</li>
+                <li><strong>Confidence Scoring:</strong> Each extracted field must include a confidence score (0.0–1.0) with reasoning</li>
+                <li><strong>Validation Layer:</strong> Implement at least 3 custom validation rules (arithmetic checks, date logic, cross-field consistency)</li>
+                <li><strong>Batch Processing:</strong> Process 5+ documents concurrently with per-document error handling and status tracking</li>
+                <li><strong>Output Report:</strong> Generate a summary showing extraction success rates, confidence distribution, and validation findings</li>
+            </ol>
+
+            <h3>Bonus Challenges</h3>
+            <ul>
+                <li>Add an auto-correction system that fixes common extraction errors (arithmetic, date formatting)</li>
+                <li>Implement a feedback loop where failed validations are used to refine the extraction prompt</li>
+                <li>Build a simple CLI or Streamlit UI for uploading documents and viewing extraction results</li>
+                <li>Add caching so repeated extractions of the same document (by content hash) return cached results</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">💡 Evaluation Criteria</div>
+                Your solution will be evaluated on: schema design quality, validation coverage, error handling robustness, confidence score calibration, and clean pipeline architecture. Aim for >90% extraction accuracy on well-formatted documents.
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-26/day-26-teaching.html">← Day 26: Code Explanation</a>
+            <a href="../day-28/day-28-teaching.html">Day 28: Week 4 Mini-Project →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 27 of 60 — Data Extraction Assistant</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const code = pre.querySelector('code') || pre;
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,307 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>chess game</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Chess Game</h1>
+<h2>Problem Statement</h2>
+<p>Design a two-player chess game with:</p>
+<ul>
+<li>Standard 8×8 board with all piece types</li>
+<li>Valid move enforcement per piece type</li>
+<li>Check, checkmate, and stalemate detection</li>
+<li>Turn-based gameplay</li>
+</ul>
+<h2>Class Design</h2>
+<pre><code>┌─────────────┐       ┌────────────┐       ┌──────────┐
+│    Game      │──────▶│   Board    │──────▶│   Cell   │
+│  players[]   │       │  cells[][] │       │  piece?  │
+│  currentTurn │       │  movePiece │       │  row,col │
+│  status      │       │  isValid   │       └──────────┘
+└─────────────┘       └────────────┘
+                             │
+                             ▼
+                      ┌────────────┐
+                      │   Piece    │ (abstract)
+                      │  color     │
+                      │  canMove() │
+                      └─────┬──────┘
+        ┌───────┬───────┬───┴───┬────────┬────────┐
+        ▼       ▼       ▼       ▼        ▼        ▼
+      King    Queen   Rook   Bishop   Knight    Pawn</code></pre>
+<h2>Implementation</h2>
+<pre><code class="language-java">public enum Color { WHITE, BLACK }
+public enum GameStatus { ACTIVE, WHITE_WINS, BLACK_WINS, STALEMATE, FORFEIT }
+
+public class Cell {
+    private final int row, col;
+    private Piece piece;
+    
+    public Cell(int row, int col) { this.row = row; this.col = col; }
+    public boolean isOccupied() { return piece != null; }
+    // getters/setters
+}
+
+public abstract class Piece {
+    protected Color color;
+    protected boolean hasMoved = false;
+    
+    public Piece(Color color) { this.color = color; }
+    public abstract boolean canMove(Board board, Cell from, Cell to);
+    public abstract char getSymbol();
+}
+
+public class King extends Piece {
+    public King(Color color) { super(color); }
+    
+    @Override
+    public boolean canMove(Board board, Cell from, Cell to) {
+        int rowDiff = Math.abs(to.getRow() - from.getRow());
+        int colDiff = Math.abs(to.getCol() - from.getCol());
+        
+        // Normal king move: one step in any direction
+        if (rowDiff &lt;= 1 &amp;&amp; colDiff &lt;= 1 &amp;&amp; (rowDiff + colDiff &gt; 0)) {
+            return !isFriendlyPiece(to);
+        }
+        // Castling: king moves 2 squares horizontally
+        if (rowDiff == 0 &amp;&amp; colDiff == 2 &amp;&amp; !hasMoved) {
+            return canCastle(board, from, to);
+        }
+        return false;
+    }
+    
+    private boolean canCastle(Board board, Cell from, Cell to) {
+        int dir = to.getCol() &gt; from.getCol() ? 1 : -1;
+        int rookCol = dir == 1 ? 7 : 0;
+        Cell rookCell = board.getCell(from.getRow(), rookCol);
+        if (rookCell.getPiece() == null || rookCell.getPiece().hasMoved) return false;
+        
+        // Check path is clear and not through check
+        for (int c = from.getCol() + dir; c != rookCol; c += dir) {
+            if (board.getCell(from.getRow(), c).isOccupied()) return false;
+        }
+        return !board.isInCheck(color); // can&#39;t castle out of check
+    }
+}
+
+public class Knight extends Piece {
+    @Override
+    public boolean canMove(Board board, Cell from, Cell to) {
+        int rowDiff = Math.abs(to.getRow() - from.getRow());
+        int colDiff = Math.abs(to.getCol() - from.getCol());
+        // L-shape: 2+1 or 1+2
+        if ((rowDiff == 2 &amp;&amp; colDiff == 1) || (rowDiff == 1 &amp;&amp; colDiff == 2)) {
+            return !isFriendlyPiece(to);
+        }
+        return false;
+    }
+}
+
+public class Rook extends Piece {
+    @Override
+    public boolean canMove(Board board, Cell from, Cell to) {
+        if (from.getRow() != to.getRow() &amp;&amp; from.getCol() != to.getCol()) return false;
+        return isPathClear(board, from, to) &amp;&amp; !isFriendlyPiece(to);
+    }
+}
+
+public class Bishop extends Piece {
+    @Override
+    public boolean canMove(Board board, Cell from, Cell to) {
+        int rowDiff = Math.abs(to.getRow() - from.getRow());
+        int colDiff = Math.abs(to.getCol() - from.getCol());
+        if (rowDiff != colDiff || rowDiff == 0) return false;
+        return isPathClear(board, from, to) &amp;&amp; !isFriendlyPiece(to);
+    }
+}
+
+public class Queen extends Piece {
+    // Combines Rook + Bishop movement
+    @Override
+    public boolean canMove(Board board, Cell from, Cell to) {
+        return new Rook(color).canMove(board, from, to) || 
+               new Bishop(color).canMove(board, from, to);
+    }
+}
+
+public class Pawn extends Piece {
+    @Override
+    public boolean canMove(Board board, Cell from, Cell to) {
+        int dir = (color == Color.WHITE) ? -1 : 1; // white moves up (row decreases)
+        int rowDiff = to.getRow() - from.getRow();
+        int colDiff = Math.abs(to.getCol() - from.getCol());
+        
+        // Forward one step
+        if (colDiff == 0 &amp;&amp; rowDiff == dir &amp;&amp; !to.isOccupied()) return true;
+        // Forward two steps (first move)
+        if (colDiff == 0 &amp;&amp; rowDiff == 2 * dir &amp;&amp; !hasMoved &amp;&amp; !to.isOccupied()
+            &amp;&amp; !board.getCell(from.getRow() + dir, from.getCol()).isOccupied()) return true;
+        // Diagonal capture
+        if (colDiff == 1 &amp;&amp; rowDiff == dir &amp;&amp; to.isOccupied() &amp;&amp; to.getPiece().getColor() != color)
+            return true;
+        return false;
+    }
+}
+
+public class Board {
+    private Cell[][] cells = new Cell[8][8];
+    
+    public Board() {
+        initializeCells();
+        placePieces();
+    }
+    
+    public boolean movePiece(Cell from, Cell to) {
+        Piece piece = from.getPiece();
+        if (piece == null) return false;
+        if (!piece.canMove(this, from, to)) return false;
+        
+        // Simulate move and check if own king is in check
+        Piece captured = to.getPiece();
+        to.setPiece(piece);
+        from.setPiece(null);
+        
+        if (isInCheck(piece.getColor())) {
+            // Undo — illegal move (leaves king in check)
+            from.setPiece(piece);
+            to.setPiece(captured);
+            return false;
+        }
+        
+        piece.setHasMoved(true);
+        return true;
+    }
+    
+    public boolean isInCheck(Color color) {
+        Cell kingCell = findKing(color);
+        Color opponent = (color == Color.WHITE) ? Color.BLACK : Color.WHITE;
+        // Check if any opponent piece can attack king&#39;s position
+        for (int r = 0; r &lt; 8; r++)
+            for (int c = 0; c &lt; 8; c++) {
+                Piece p = cells[r][c].getPiece();
+                if (p != null &amp;&amp; p.getColor() == opponent &amp;&amp; p.canMove(this, cells[r][c], kingCell))
+                    return true;
+            }
+        return false;
+    }
+    
+    public boolean isCheckmate(Color color) {
+        if (!isInCheck(color)) return false;
+        return !hasAnyLegalMove(color);
+    }
+    
+    public boolean isStalemate(Color color) {
+        if (isInCheck(color)) return false;
+        return !hasAnyLegalMove(color);
+    }
+}
+
+public class Game {
+    private Board board;
+    private Player[] players;
+    private int currentTurn = 0; // 0 = white, 1 = black
+    private GameStatus status = GameStatus.ACTIVE;
+    
+    public boolean makeMove(int fromRow, int fromCol, int toRow, int toCol) {
+        if (status != GameStatus.ACTIVE) return false;
+        Cell from = board.getCell(fromRow, fromCol);
+        Cell to = board.getCell(toRow, toCol);
+        
+        Piece piece = from.getPiece();
+        if (piece == null || piece.getColor() != getCurrentColor()) return false;
+        
+        if (!board.movePiece(from, to)) return false;
+        
+        // Check game end conditions
+        Color opponent = getOpponentColor();
+        if (board.isCheckmate(opponent)) {
+            status = (currentTurn == 0) ? GameStatus.WHITE_WINS : GameStatus.BLACK_WINS;
+        } else if (board.isStalemate(opponent)) {
+            status = GameStatus.STALEMATE;
+        }
+        
+        currentTurn = 1 - currentTurn;
+        return true;
+    }
+}</code></pre>
+<h2>Key Design Decisions</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Reasoning</th>
+</tr></thead><tbody>
+<tr>
+<td>Piece as abstract class</td>
+<td>Each piece has unique movement logic</td>
+</tr>
+<tr>
+<td>Board validates after move</td>
+<td>Simulates move, checks legality, undoes if needed</td>
+</tr>
+<tr>
+<td>Cell holds optional Piece</td>
+<td>Null = empty square, simplifies board operations</td>
+</tr>
+<tr>
+<td>canMove on Piece (not Board)</td>
+<td>Single Responsibility — piece knows its own rules</td>
+</tr>
+<tr>
+<td>Color enum</td>
+<td>Type-safe, avoids magic booleans</td>
+</tr>
+</tbody></table></div>
+<h2>Key Interview Points</h2>
+<ul>
+<li><strong>Strategy Pattern</strong>: Each piece type is a strategy for movement validation</li>
+<li><strong>Composition over inheritance</strong>: Board composed of Cells composed of Pieces</li>
+<li><strong>Check validation</strong>: Must simulate move before committing (king safety)</li>
+<li><strong>Extensibility</strong>: Adding new rules (en passant, promotion) = modify specific Piece subclass</li>
+<li><strong>Not over-engineered</strong>: No undo stack, no AI — those are separate concerns if asked</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

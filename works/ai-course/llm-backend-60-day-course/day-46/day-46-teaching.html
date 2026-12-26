@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 46 - Auth & Rate Limiting | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 46 of 60 — Week 7: Backend Development</div>
+<h1>Auth & Rate Limiting</h1>
+<div class="subtitle">JWT, API Keys, Token-Based Rate Limiting & Usage Tracking</div>
+<div class="progress-bar"><div class="progress-fill" style="width:77%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>An unprotected LLM API is a financial disaster waiting to happen — one leaked endpoint can cost you $10,000/hour in GPU compute. Today: authentication strategies for LLM APIs, API key management, JWT for session auth, token-based rate limiting (not just request-based), usage tracking for billing, and building a system that's secure without being painful to use.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>API Key Authentication</h3><span class="chevron">▼</span></div>
+<p class="summary">The standard for LLM API access</p>
+<div class="details">
+<p><strong>Why API keys (not OAuth) for LLM APIs:</strong></p>
+<p>• Simple: one header per request (Authorization: Bearer sk-xxx)</p>
+<p>• Stateless: no session management needed</p>
+<p>• Machine-friendly: SDKs just need one config value</p>
+<p>• Rotatable: issue new key, revoke old one</p>
+<p><strong>API key format (OpenAI pattern):</strong></p>
+<p>• Prefix: sk- (identifies as secret key)</p>
+<p>• Random: 48 chars of cryptographic randomness</p>
+<p>• Example: sk-proj-abc123...xyz789</p>
+<p>• Prefix variants: sk-proj- (project), sk-svc- (service account)</p>
+<p><strong>Storage:</strong></p>
+<p>• NEVER store raw keys in database</p>
+<p>• Store: hash(key) → user_id, permissions, limits</p>
+<p>• Show full key only once at creation (then only last 4 chars)</p>
+<p>• Hash with SHA-256 (fast lookup, one-way)</p>
+<p><strong>Key management features:</strong></p>
+<p>• Create: generate new key, assign to user/project</p>
+<p>• List: show user's keys (masked, last 4 chars only)</p>
+<p>• Revoke: immediately invalidate a key</p>
+<p>• Rotate: create new key + revoke old with grace period</p>
+<p>• Expiration: optional TTL on keys</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Token-Based Rate Limiting</h3><span class="chevron">▼</span></div>
+<p class="summary">Rate limiting by token consumption, not just requests</p>
+<div class="details">
+<p><strong>Why request-based limiting isn't enough:</strong></p>
+<p>• 1 request with 100K input tokens ≠ 1 request with 10 tokens</p>
+<p>• A user at "60 RPM" could send 60 × 100K = 6M tokens/minute</p>
+<p>• GPU cost is proportional to tokens, not requests</p>
+<p><strong>Multi-dimensional rate limiting:</strong></p>
+<p>• RPM (Requests Per Minute): cap request volume</p>
+<p>• TPM (Tokens Per Minute): cap token throughput</p>
+<p>• Concurrent: max simultaneous in-flight requests</p>
+<p>• Daily: total tokens per day (spending cap)</p>
+<p><strong>Token bucket algorithm for TPM:</strong></p>
+<p>• Bucket capacity: 100K tokens</p>
+<p>• Refill rate: 100K tokens per minute</p>
+<p>• Each request: estimate tokens needed, deduct from bucket</p>
+<p>• If bucket empty: 429 Too Many Requests</p>
+<p>• After response: adjust for actual token usage</p>
+<p><strong>Pre-request vs post-request accounting:</strong></p>
+<p>• Pre-request: estimate input tokens, check limit</p>
+<p>• Post-request: count actual output tokens, deduct from quota</p>
+<p>• Over-estimation buffer: allow slight over-limit to avoid rejected valid requests</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Usage Tracking & Billing</h3><span class="chevron">▼</span></div>
+<p class="summary">Metering every token for accurate billing</p>
+<div class="details">
+<p><strong>What to track per request:</strong></p>
+<p>• api_key_id: who made the request</p>
+<p>• model: which model was used</p>
+<p>• prompt_tokens: input token count</p>
+<p>• completion_tokens: output token count</p>
+<p>• timestamp: when request was made</p>
+<p>• latency_ms: how long it took</p>
+<p>• status: success/error/timeout</p>
+<p><strong>Billing models:</strong></p>
+<p>• Per-token: $X per 1K input tokens, $Y per 1K output tokens</p>
+<p>• Per-request: flat fee per request (simpler but less fair)</p>
+<p>• Subscription: monthly quota included, overage at per-token rate</p>
+<p>• Reserved capacity: pay for guaranteed throughput</p>
+<p><strong>Implementation architecture:</strong></p>
+<p>• Hot path: increment counters in Redis (real-time tracking)</p>
+<p>• Async: write usage events to Kafka/queue</p>
+<p>• Cold path: aggregate in data warehouse (daily billing)</p>
+<p>• Never block requests on billing writes</p>
+<p><strong>Usage dashboard data:</strong></p>
+<p>• Total tokens used (by day, by model)</p>
+<p>• Cost breakdown (input vs output tokens)</p>
+<p>• Rate limit hits (how often they're throttled)</p>
+<p>• Average latency per model</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>JWT for Web Sessions</h3><span class="chevron">▼</span></div>
+<p class="summary">When API keys aren't enough — web app authentication</p>
+<div class="details">
+<p><strong>When to use JWT vs API keys:</strong></p>
+<p>• API keys: server-to-server, SDKs, CLI tools</p>
+<p>• JWT: web apps, browser-based chat, mobile apps</p>
+<p>• Often both: JWT for user auth, API key for organization billing</p>
+<p><strong>JWT flow for LLM chat app:</strong></p>
+<p>1. User logs in → server issues JWT (short-lived, 15 min)</p>
+<p>2. JWT contains: user_id, org_id, permissions, expiry</p>
+<p>3. Each API request: include JWT in Authorization header</p>
+<p>4. Server validates JWT signature + expiry</p>
+<p>5. Extract user_id → look up rate limits, model access</p>
+<p><strong>Refresh token pattern:</strong></p>
+<p>• Access token: 15 minutes (short, limits damage if leaked)</p>
+<p>• Refresh token: 7 days (stored securely, used to get new access token)</p>
+<p>• On expiry: client uses refresh token to get new access token</p>
+<p><strong>JWT claims for LLM access:</strong></p>
+<p>• models: ["gpt-4", "gpt-3.5-turbo"] (allowed models)</p>
+<p>• tier: "pro" (rate limit tier)</p>
+<p>• org_id: "org-xxx" (billing organization)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Permission & Access Control</h3><span class="chevron">▼</span></div>
+<p class="summary">Who can use which models with what parameters</p>
+<div class="details">
+<p><strong>Access control dimensions:</strong></p>
+<p>• Model access: which models this key can use</p>
+<p>• Parameter limits: max_tokens cap per tier</p>
+<p>• Feature access: streaming, function calling, image generation</p>
+<p>• Endpoint access: which API endpoints are available</p>
+<p><strong>Tier-based permissions:</strong></p>
+<p>• Free: GPT-3.5 only, 10 RPM, 10K TPM, no streaming</p>
+<p>• Pro: GPT-4 + GPT-3.5, 100 RPM, 100K TPM, streaming</p>
+<p>• Enterprise: all models, 1000 RPM, 1M TPM, priority</p>
+<p><strong>Organization-level controls:</strong></p>
+<p>• Admin creates API keys for team members</p>
+<p>• Budget caps per project (prevent runaway costs)</p>
+<p>• Usage visibility across organization</p>
+<p>• Key permissions: some keys are read-only (models list only)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Security Best Practices</h3><span class="chevron">▼</span></div>
+<p class="summary">Protecting your API from abuse and attacks</p>
+<div class="details">
+<p><strong>Key security:</strong></p>
+<p>• Hash keys in storage (SHA-256)</p>
+<p>• Show full key only at creation time</p>
+<p>• Rotate keys periodically (or on suspected compromise)</p>
+<p>• Separate keys per environment (dev/staging/prod)</p>
+<p><strong>Request validation:</strong></p>
+<p>• Validate all input before reaching inference server</p>
+<p>• Size limits: max request body size (prevent 100MB prompts)</p>
+<p>• Content validation: reject known prompt injection patterns</p>
+<p>• IP allowlisting: optional for enterprise customers</p>
+<p><strong>Abuse detection:</strong></p>
+<p>• Spike detection: sudden 10× increase in usage → alert</p>
+<p>• Pattern detection: same prompt repeated 1000 times → flag</p>
+<p>• Geographic anomaly: key used from unusual location</p>
+<p>• Auto-disable: if key exceeds 5× normal usage, pause + alert</p>
+<p><strong>Logging for security:</strong></p>
+<p>• Log: key_id, IP, timestamp, model, tokens (not content!)</p>
+<p>• Never log: API keys, message content, user data</p>
+<p>• Retain security logs: 90 days minimum</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Rate Limiting Architecture</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Token Bucket Algorithm</h3><span class="chevron">▼</span></div>
+<p class="summary">The industry standard for smooth rate limiting</p>
+<div class="details">
+<p><strong>How it works:</strong></p>
+<p>• Bucket has capacity C (e.g., 100K tokens)</p>
+<p>• Tokens refill at rate R per second (e.g., 1667 tokens/sec = 100K/min)</p>
+<p>• Each request consumes N tokens from bucket</p>
+<p>• If bucket has < N tokens: reject (429)</p>
+<p>• Allows bursts up to C, but sustained rate capped at R</p>
+<p><strong>Why token bucket for LLMs:</strong></p>
+<p>• Allows burst: first request can use full bucket</p>
+<p>• Smooth recovery: refills continuously, not at window boundary</p>
+<p>• Fair: heavy request = more tokens consumed = longer recovery</p>
+<p><strong>Redis implementation:</strong></p>
+<p>• Key: rate_limit:{api_key_id}:tokens</p>
+<p>• Value: {available_tokens, last_refill_timestamp}</p>
+<p>• On request: calculate refill since last check, deduct request tokens</p>
+<p>• Atomic: use Redis Lua script for race-free updates</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Sliding Window Counter</h3><span class="chevron">▼</span></div>
+<p class="summary">Accurate rate limiting without burst edge cases</p>
+<div class="details">
+<p><strong>Fixed window problem:</strong></p>
+<p>• Window: 0:00 - 1:00, limit: 100 requests</p>
+<p>• User sends 100 requests at 0:59</p>
+<p>• User sends 100 requests at 1:01</p>
+<p>• 200 requests in 2 seconds! (at window boundary)</p>
+<p><strong>Sliding window solution:</strong></p>
+<p>• Track requests in smaller buckets (per-second or per-10-seconds)</p>
+<p>• Count = current bucket + (weighted previous bucket)</p>
+<p>• Weight = % of previous window still in sliding range</p>
+<p><strong>Example:</strong></p>
+<p>• Limit: 100/minute. At 1:15:</p>
+<p>• Previous window (0:00-1:00): 80 requests</p>
+<p>• Current window (1:00-2:00): 20 requests (so far)</p>
+<p>• Weight for previous: (60-15)/60 = 0.75</p>
+<p>• Estimated count: 80×0.75 + 20 = 80 requests</p>
+<p>• Under limit! Request allowed.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Distributed Rate Limiting</h3><span class="chevron">▼</span></div>
+<p class="summary">Rate limiting across multiple API gateway instances</p>
+<div class="details">
+<p><strong>The problem:</strong></p>
+<p>• 5 API gateway instances behind load balancer</p>
+<p>• Each instance has its own counter → total limit is 5×</p>
+<p>• User can exceed limit by hitting different instances</p>
+<p><strong>Centralized counter (Redis):</strong></p>
+<p>• All instances check/update same Redis counter</p>
+<p>• Pro: perfectly accurate</p>
+<p>• Con: Redis becomes bottleneck + single point of failure</p>
+<p><strong>Local + sync approach:</strong></p>
+<p>• Each instance tracks locally</p>
+<p>• Periodically sync to central store</p>
+<p>• Pro: fast, no Redis per-request</p>
+<p>• Con: slightly inaccurate during sync intervals</p>
+<p><strong>Recommended for LLM APIs:</strong></p>
+<p>• Use Redis with Lua scripts (atomic operations)</p>
+<p>• Redis is already in your stack (for sessions, caching)</p>
+<p>• The slight latency (~1ms) is negligible vs LLM generation time</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Rate Limit Headers</h3><span class="chevron">▼</span></div>
+<p class="summary">Communicating limits to clients transparently</p>
+<div class="details">
+<p><strong>Standard headers (OpenAI pattern):</strong></p>
+<p>• x-ratelimit-limit-requests: 100 (RPM limit)</p>
+<p>• x-ratelimit-limit-tokens: 100000 (TPM limit)</p>
+<p>• x-ratelimit-remaining-requests: 95 (remaining this window)</p>
+<p>• x-ratelimit-remaining-tokens: 87000 (remaining tokens)</p>
+<p>• x-ratelimit-reset-requests: 2024-01-01T00:01:00Z</p>
+<p>• x-ratelimit-reset-tokens: 2024-01-01T00:00:30Z</p>
+<p><strong>On 429 response:</strong></p>
+<p>• Retry-After: 5 (seconds to wait)</p>
+<p>• Body: {"error": {"type": "rate_limit_exceeded", "message": "..."}}</p>
+<p>• Include which limit was hit (RPM vs TPM)</p>
+<p><strong>Why this matters:</strong></p>
+<p>• SDKs use these headers for automatic retry with backoff</p>
+<p>• Developers can proactively slow down before hitting limit</p>
+<p>• Transparency builds trust (users know their limits)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Spending Caps & Budget Alerts</h3><span class="chevron">▼</span></div>
+<p class="summary">Preventing unexpected bills with hard and soft limits</p>
+<div class="details">
+<p><strong>Soft limits (alerts):</strong></p>
+<p>• At 80% of monthly budget → email notification</p>
+<p>• At 90% → urgent notification + dashboard warning</p>
+<p>• Let requests continue but user is informed</p>
+<p><strong>Hard limits (stop):</strong></p>
+<p>• At 100% of budget → 429 all requests</p>
+<p>• Clear error message: "Monthly budget exceeded"</p>
+<p>• Admin can increase limit to resume</p>
+<p><strong>Implementation:</strong></p>
+<p>• Daily aggregation: sum tokens consumed today</p>
+<p>• Monthly rollup: sum daily totals</p>
+<p>• Real-time counter: Redis INCRBY for current period</p>
+<p>• Webhook: notify on threshold crossings</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Key Rotation & Revocation</h3><span class="chevron">▼</span></div>
+<p class="summary">Managing the lifecycle of API keys securely</p>
+<div class="details">
+<p><strong>Rotation without downtime:</strong></p>
+<p>1. Generate new key</p>
+<p>2. Both old and new key work (grace period: 24h)</p>
+<p>3. Client updates to new key</p>
+<p>4. Old key auto-revoked after grace period</p>
+<p><strong>Immediate revocation scenarios:</strong></p>
+<p>• Key leaked publicly (GitHub, logs)</p>
+<p>• Account compromised</p>
+<p>• Employee leaves organization</p>
+<p>• Suspicious activity detected</p>
+<p><strong>Implementation:</strong></p>
+<p>• Revocation list in Redis (fast lookup)</p>
+<p>• Check revocation on every request (O(1) lookup)</p>
+<p>• Eventual consistency: revocation propagates within seconds</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Auth & Billing</h2>
+<div class="analogy-box">
+<h4>🎫 The Theme Park Analogy</h4>
+<p><strong>API key = your park ticket.</strong> It gets you through the gate (authentication). Your ticket type (tier) determines which rides you can access (model access). The park has capacity limits (rate limiting) — even VIP tickets wait if all seats are full. And your ticket tracks which rides you used (usage tracking) for the season pass billing.</p>
+</div>
+
+<div class="analogy-box">
+<h4>💧 The Water Meter Analogy</h4>
+<p><strong>Token-based rate limiting is like a water meter, not a request counter.</strong> You don't limit how many times someone turns on the faucet (requests). You limit how much water flows through (tokens). Someone filling a swimming pool (100K token request) uses more than someone getting a glass of water (10 token request) — and should be billed accordingly.</p>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 Auth & Billing Architecture Summary</h4>
+<ul>
+<li>API keys for programmatic access, JWT for web sessions</li>
+<li>Rate limit by TOKENS (TPM) in addition to requests (RPM)</li>
+<li>Track every request: key_id, model, tokens, timestamp</li>
+<li>Never store raw API keys — hash with SHA-256</li>
+<li>Include rate limit headers in every response (transparency)</li>
+<li>Hard spending caps prevent surprise $10K bills</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">Token-Based Rate Limiter</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> redis
+<span class="keyword">import</span> time
+<span class="keyword">import</span> hashlib
+<span class="keyword">from</span> fastapi <span class="keyword">import</span> HTTPException, Security
+<span class="keyword">from</span> fastapi.security <span class="keyword">import</span> HTTPBearer, HTTPAuthorizationCredentials
+
+security = HTTPBearer()
+r = redis.Redis(host=<span class="string">"localhost"</span>, decode_responses=<span class="keyword">True</span>)
+
+<span class="comment"># Rate limit config per tier</span>
+TIERS = {
+    <span class="string">"free"</span>:       {<span class="string">"rpm"</span>: 10,   <span class="string">"tpm"</span>: 10000,   <span class="string">"models"</span>: [<span class="string">"llama-8b"</span>]},
+    <span class="string">"pro"</span>:        {<span class="string">"rpm"</span>: 100,  <span class="string">"tpm"</span>: 100000,  <span class="string">"models"</span>: [<span class="string">"llama-8b"</span>, <span class="string">"llama-70b"</span>]},
+    <span class="string">"enterprise"</span>: {<span class="string">"rpm"</span>: 1000, <span class="string">"tpm"</span>: 1000000, <span class="string">"models"</span>: [<span class="string">"llama-8b"</span>, <span class="string">"llama-70b"</span>, <span class="string">"mixtral"</span>]},
+}
+
+<span class="keyword">def</span> <span class="function">authenticate</span>(credentials: HTTPAuthorizationCredentials = Security(security)):
+    <span class="string">"""Validate API key and return user info."""</span>
+    api_key = credentials.credentials
+    key_hash = hashlib.sha256(api_key.encode()).hexdigest()
+    
+    <span class="comment"># Look up key in database</span>
+    user_info = r.hgetall(f<span class="string">"api_key:{key_hash}"</span>)
+    <span class="keyword">if not</span> user_info:
+        <span class="keyword">raise</span> HTTPException(status_code=401, detail=<span class="string">"Invalid API key"</span>)
+    
+    <span class="comment"># Check if revoked</span>
+    <span class="keyword">if</span> r.sismember(<span class="string">"revoked_keys"</span>, key_hash):
+        <span class="keyword">raise</span> HTTPException(status_code=401, detail=<span class="string">"API key revoked"</span>)
+    
+    <span class="keyword">return</span> user_info
+
+<span class="keyword">def</span> <span class="function">check_rate_limit</span>(key_id: str, tier: str, estimated_tokens: int):
+    <span class="string">"""Check both RPM and TPM limits."""</span>
+    limits = TIERS[tier]
+    now = int(time.time())
+    window_start = now - 60  <span class="comment"># 1-minute window</span>
+    
+    <span class="comment"># Check RPM</span>
+    rpm_key = f<span class="string">"ratelimit:{key_id}:rpm"</span>
+    current_rpm = r.zcount(rpm_key, window_start, now)
+    <span class="keyword">if</span> current_rpm >= limits[<span class="string">"rpm"</span>]:
+        <span class="keyword">raise</span> HTTPException(
+            status_code=429,
+            detail={<span class="string">"error"</span>: {<span class="string">"type"</span>: <span class="string">"rate_limit_exceeded"</span>, <span class="string">"message"</span>: <span class="string">"RPM limit reached"</span>}},
+            headers={<span class="string">"Retry-After"</span>: <span class="string">"5"</span>}
+        )
+    
+    <span class="comment"># Check TPM</span>
+    tpm_key = f<span class="string">"ratelimit:{key_id}:tpm"</span>
+    current_tpm = int(r.get(tpm_key) <span class="keyword">or</span> 0)
+    <span class="keyword">if</span> current_tpm + estimated_tokens > limits[<span class="string">"tpm"</span>]:
+        <span class="keyword">raise</span> HTTPException(
+            status_code=429,
+            detail={<span class="string">"error"</span>: {<span class="string">"type"</span>: <span class="string">"rate_limit_exceeded"</span>, <span class="string">"message"</span>: <span class="string">"TPM limit reached"</span>}},
+            headers={<span class="string">"Retry-After"</span>: <span class="string">"10"</span>}
+        )
+    
+    <span class="comment"># Record request</span>
+    r.zadd(rpm_key, {str(now): now})
+    r.expire(rpm_key, 120)
+    r.incrby(tpm_key, estimated_tokens)
+    r.expire(tpm_key, 60)</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">API Key Authentication</span><p class="activity-desc">Design key format, hashing, storage. Build authentication middleware. Demo: create key, authenticate request, revoke key. "Never store raw keys. If your database leaks, hashes are useless to attackers."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Token-Based Rate Limiting</span><p class="activity-desc">Implement token bucket for TPM. Add RPM limiting. Show: 1 huge request vs 100 tiny requests consume differently. Redis atomic operations with Lua scripts.</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Usage Tracking & Billing</span><p class="activity-desc">Log every request: tokens, model, timestamp. Aggregate for billing. Build usage dashboard API. Show: monthly cost breakdown by model and key.</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Access Control & Tiers</span><p class="activity-desc">Implement tier-based permissions. Model access control. Spending caps with alerts. "The free tier user shouldn't be able to reach GPT-4, period."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Security Hardening</span><p class="activity-desc">Abuse detection patterns. Key rotation flow. Audit logging. "Tomorrow: vector store integration for RAG pipelines."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Storing API keys in plain text</h4><p>If your database is breached, all API keys are immediately usable. Hash with SHA-256 before storage. Show the key only once at creation. This is non-negotiable security hygiene.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Rate limiting only by requests</h4><p>One request with a 100K token prompt costs 100× more GPU than a 100-token request. Rate limit by tokens (TPM) in addition to requests (RPM). Without TPM limits, one user can monopolize your GPU with a few large requests.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: No spending caps</h4><p>A misconfigured client loop can rack up $10,000 in an hour. Always implement hard spending caps. Send alerts at 80% and 90%. Stop requests at 100%. Users will thank you when their script goes haywire.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Logging message content</h4><p>Logging user prompts and responses creates massive liability: privacy regulations, data breach exposure, legal discovery. Log metadata (tokens, model, latency) but NEVER log content in production without explicit consent and proper security.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: No rate limit headers in responses</h4><p>Without rate limit headers, clients can't implement smart retry logic. They either hammer your API blindly or implement overly conservative delays. Always include remaining quota and reset time in response headers.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Separate Keys per Environment</h4><p>Issue different keys for development, staging, and production. Dev keys have low limits (cheap mistakes). Production keys have proper limits. If a dev key leaks, production is unaffected.</p></div>
+<div class="tip-card"><h4>⚡ Pre-count Tokens at Gateway</h4><p>Use tiktoken at the API gateway to count input tokens BEFORE forwarding to inference. This lets you reject over-budget requests instantly without wasting GPU time starting generation.</p></div>
+<div class="tip-card"><h4>📊 Usage Webhooks</h4><p>Offer webhooks for usage milestones: 50%, 80%, 100% of quota. Enterprise clients integrate these into their own monitoring. Better than them polling your usage API every minute.</p></div>
+<div class="tip-card"><h4>🔄 Grace Period on Rotation</h4><p>When rotating keys, keep old key active for 24 hours. This prevents outages during key rotation. Send deprecation warnings in response headers when old key is used.</p></div>
+<div class="tip-card"><h4>🛡️ IP-Based Fallback Limiting</h4><p>Even without a valid API key, rate limit by IP to prevent brute-force key guessing. 10 failed auth attempts per minute per IP → temporary block. Protects against credential stuffing.</p></div>
+<div class="tip-card"><h4>🚀 Burst Tokens for Good Customers</h4><p>Allow customers with good payment history to temporarily exceed limits (burst). If they've been under 50% usage for a month, let them burst to 2× for 5 minutes. Builds goodwill and handles legitimate spikes.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-45/day-45-teaching.html" class="nav-prev">&larr; Day 45: Conversation Memory & State</a>
+<a href="../day-47/day-47-teaching.html" class="nav-next">Day 47: Vector Store Integration &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 46: Auth & Rate Limiting</p><p style="margin-top:.5rem;">Week 7 of 9 | <a href="../day-47/day-47-teaching.html">Next: Vector Store Integration →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

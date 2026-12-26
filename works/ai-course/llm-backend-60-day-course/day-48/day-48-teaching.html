@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 48 - Caching & Queue-Based Processing | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 48 of 60 — Week 7: Backend Development</div>
+<h1>Caching & Queue-Based Processing</h1>
+<div class="subtitle">Semantic Caching, Redis Patterns, Task Queues & Async Processing</div>
+<div class="progress-bar"><div class="progress-fill" style="width:80%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>LLM inference is expensive: $0.01-$0.10 per request, 1-10 seconds latency. Caching identical or similar requests can save 30-50% of costs and provide instant responses. For non-real-time workloads, queue-based processing lets you batch efficiently, handle load spikes, and decouple your API from GPU availability. Today: building both systems.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Exact Match Caching</h3><span class="chevron">▼</span></div>
+<p class="summary">Cache responses for identical requests</p>
+<div class="details">
+<p><strong>How it works:</strong></p>
+<p>• Hash the request (model + messages + parameters)</p>
+<p>• Check cache for this hash</p>
+<p>• Hit: return cached response instantly</p>
+<p>• Miss: forward to LLM, cache the response</p>
+<p><strong>Cache key design:</strong></p>
+<p>• Key = SHA-256(model + messages_json + temperature + max_tokens)</p>
+<p>• Include all parameters that affect output</p>
+<p>• Exclude: stream flag (same content, different delivery)</p>
+<p><strong>When exact caching works:</strong></p>
+<p>• Automated pipelines: same system prompt + structured input</p>
+<p>• Classification tasks: "Is this spam?" for same email</p>
+<p>• Extraction: same document → same extracted data</p>
+<p>• Temperature=0: deterministic output (always same result)</p>
+<p><strong>When it doesn't work:</strong></p>
+<p>• Creative tasks (temperature > 0): different each time</p>
+<p>• Conversational: each message changes the full context</p>
+<p>• One-shot questions: unlikely to repeat exactly</p>
+<p><strong>Cache hit rates (typical):</strong></p>
+<p>• Automated pipelines: 40-60% hit rate</p>
+<p>• Chat applications: 5-15% hit rate</p>
+<p>• Search/RAG: 20-30% hit rate (same questions common)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Semantic Caching</h3><span class="chevron">▼</span></div>
+<p class="summary">Cache responses for semantically similar requests</p>
+<div class="details">
+<p><strong>The insight:</strong></p>
+<p>• "What's the capital of France?" and "France's capital city?" are the same question</p>
+<p>• Exact match misses these → semantic match catches them</p>
+<p>• Use embeddings to find "close enough" cached responses</p>
+<p><strong>How semantic caching works:</strong></p>
+<p>1. Embed the incoming query</p>
+<p>2. Search cache (vector store) for similar past queries</p>
+<p>3. If similarity > threshold (e.g., 0.95): return cached response</p>
+<p>4. If no match: forward to LLM, cache query embedding + response</p>
+<p><strong>Threshold tuning:</strong></p>
+<p>• 0.99: very conservative (near-identical queries only)</p>
+<p>• 0.95: moderate (paraphrased questions match)</p>
+<p>• 0.90: aggressive (related questions might match)</p>
+<p>• Too low: wrong answers served (dangerous!)</p>
+<p><strong>Pros:</strong></p>
+<p>• Much higher hit rate than exact caching</p>
+<p>• Handles natural language variation</p>
+<p>• "How do I reset my password?" = "password reset steps?"</p>
+<p><strong>Cons:</strong></p>
+<p>• Extra latency: embedding + vector search per request</p>
+<p>• Risk of serving wrong cached answer if threshold too low</p>
+<p>• More complex to implement and debug</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Cache Invalidation</h3><span class="chevron">▼</span></div>
+<p class="summary">When cached answers become stale or wrong</p>
+<div class="details">
+<p><strong>TTL-based expiration:</strong></p>
+<p>• Set TTL based on content volatility</p>
+<p>• Factual content: 24 hours (facts don't change fast)</p>
+<p>• Real-time data: 5 minutes (stock prices, weather)</p>
+<p>• Static knowledge: 7 days (definitions, explanations)</p>
+<p><strong>Event-based invalidation:</strong></p>
+<p>• Document updated → invalidate all RAG cache entries for that doc</p>
+<p>• Model updated → clear entire cache (different model = different answers)</p>
+<p>• System prompt changed → invalidate affected cache</p>
+<p><strong>Manual invalidation:</strong></p>
+<p>• Admin: "this cached answer is wrong" → delete entry</p>
+<p>• User feedback: thumbs down → potentially invalidate</p>
+<p><strong>Cache size management:</strong></p>
+<p>• LRU eviction: remove least recently used entries</p>
+<p>• Hit-rate based: keep entries with high hit rates longer</p>
+<p>• Max size: cap total cache size (memory budget)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Task Queues for LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Decoupling API requests from GPU processing</p>
+<div class="details">
+<p><strong>Why queues for LLM workloads:</strong></p>
+<p>• GPU capacity is limited and expensive</p>
+<p>• Traffic spikes: 10× normal load for 5 minutes</p>
+<p>• Without queue: requests fail with 503 during spikes</p>
+<p>• With queue: requests wait gracefully, processed when GPU available</p>
+<p><strong>Queue architecture:</strong></p>
+<p>• Producer: API server enqueues LLM requests</p>
+<p>• Queue: Redis, RabbitMQ, or SQS holds pending requests</p>
+<p>• Consumer: GPU workers dequeue and process</p>
+<p>• Result: stored in Redis, client polls or gets webhook</p>
+<p><strong>Queue patterns for LLMs:</strong></p>
+<p>• Priority queue: paid users processed before free users</p>
+<p>• Fair queue: round-robin across users (prevent monopolization)</p>
+<p>• Batch queue: accumulate requests, process as optimal batch</p>
+<p><strong>When to use queues:</strong></p>
+<p>• Batch processing (not real-time): reports, summaries, embeddings</p>
+<p>• Background tasks: document ingestion, bulk classification</p>
+<p>• Load leveling: smooth out traffic spikes</p>
+<p>• When latency is acceptable (seconds to minutes, not milliseconds)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Async Processing Patterns</h3><span class="chevron">▼</span></div>
+<p class="summary">Submit now, get results later</p>
+<div class="details">
+<p><strong>Submit + Poll pattern:</strong></p>
+<p>• POST /jobs → returns {job_id: "abc123", status: "queued"}</p>
+<p>• GET /jobs/abc123 → {status: "processing", progress: 40%}</p>
+<p>• GET /jobs/abc123 → {status: "completed", result: {...}}</p>
+<p><strong>Submit + Webhook pattern:</strong></p>
+<p>• POST /jobs → {job_id: "abc123"} + webhook_url in request</p>
+<p>• When done: POST to webhook_url with result</p>
+<p>• No polling needed (more efficient)</p>
+<p><strong>Submit + WebSocket pattern:</strong></p>
+<p>• Submit job via REST</p>
+<p>• Connect WebSocket for real-time status updates</p>
+<p>• Get progress, partial results, completion notification</p>
+<p><strong>OpenAI Batch API approach:</strong></p>
+<p>• Upload JSONL file of requests</p>
+<p>• Process async (24h window, 50% cheaper)</p>
+<p>• Download results when complete</p>
+<p>• Best for: bulk processing thousands of requests</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Redis Architecture for LLMs</h3><span class="chevron">▼</span></div>
+<p class="summary">Redis as the central cache and queue infrastructure</p>
+<div class="details">
+<p><strong>Redis roles in LLM backend:</strong></p>
+<p>• Response cache: exact match caching</p>
+<p>• Rate limiting: token bucket counters</p>
+<p>• Session storage: conversation history</p>
+<p>• Job queue: task queue for async processing</p>
+<p>• Pub/sub: real-time notifications</p>
+<p><strong>Redis data structures for LLMs:</strong></p>
+<p>• String: cached responses (with TTL)</p>
+<p>• Sorted Set: rate limit windows, priority queues</p>
+<p>• Hash: session data, user metadata</p>
+<p>• List: FIFO job queue (LPUSH/RPOP)</p>
+<p>• Stream: event log, message bus</p>
+<p><strong>Memory management:</strong></p>
+<p>• LLM responses are large (1-10KB each)</p>
+<p>• 100K cached responses = 100MB-1GB</p>
+<p>• Set maxmemory + eviction policy (allkeys-lru)</p>
+<p>• Monitor: redis-cli INFO memory</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Advanced Caching & Queues</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Prompt Prefix Caching</h3><span class="chevron">▼</span></div>
+<p class="summary">Caching KV-cache for shared system prompts</p>
+<div class="details">
+<p><strong>The optimization:</strong></p>
+<p>• 100 requests with same system prompt → same KV-cache for system tokens</p>
+<p>• Compute system prompt KV-cache once, reuse for all requests</p>
+<p>• Saves: system_prompt_tokens × generation_cost per request</p>
+<p><strong>How it works (vLLM/TGI):</strong></p>
+<p>• Automatic prefix caching in vLLM</p>
+<p>• Shares KV-cache pages across requests with common prefix</p>
+<p>• No code changes needed — happens at engine level</p>
+<p><strong>Impact:</strong></p>
+<p>• 500-token system prompt shared across 100 concurrent requests</p>
+<p>• Without: 50,000 tokens of KV-cache computed</p>
+<p>• With: 500 tokens computed once + 100 per-request portions</p>
+<p>• 100× reduction in system prompt processing</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Worker Pool Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">Managing GPU workers for queue processing</p>
+<div class="details">
+<p><strong>Worker design:</strong></p>
+<p>• Each worker = one GPU (or fraction of GPU)</p>
+<p>• Worker pulls from queue → processes → stores result</p>
+<p>• Multiple workers for horizontal scaling</p>
+<p><strong>Celery + Redis pattern:</strong></p>
+<p>• Celery task: decorated function that calls LLM</p>
+<p>• Redis as broker: holds task queue</p>
+<p>• Redis as backend: stores results</p>
+<p>• Worker: Celery process with GPU access</p>
+<p><strong>Scaling strategies:</strong></p>
+<p>• Fixed pool: always N workers running</p>
+<p>• Auto-scale: add workers when queue depth > threshold</p>
+<p>• Scheduled: more workers during peak hours</p>
+<p>• Serverless: spin up GPU on demand (expensive but elastic)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Priority Queues for LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Processing important requests first</p>
+<div class="details">
+<p><strong>Priority levels:</strong></p>
+<p>• P0 (real-time): user-facing chat, instant response needed</p>
+<p>• P1 (near-real-time): API requests, <5s expected</p>
+<p>• P2 (background): batch processing, minutes OK</p>
+<p>• P3 (best-effort): analytics, hours OK</p>
+<p><strong>Implementation with Redis:</strong></p>
+<p>• Separate queues per priority: queue:p0, queue:p1, queue:p2</p>
+<p>• Workers: always drain P0 first, then P1, then P2</p>
+<p>• Starvation prevention: process 1 P2 for every 10 P0</p>
+<p><strong>Dynamic priority:</strong></p>
+<p>• Paid users: bump priority by 1 level</p>
+<p>• Long-waiting requests: escalate priority over time</p>
+<p>• Retries: keep same priority (don't penalize failures)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Request Deduplication</h3><span class="chevron">▼</span></div>
+<p class="summary">Don't process the same request twice</p>
+<div class="details">
+<p><strong>The problem:</strong></p>
+<p>• User double-clicks submit → 2 identical requests</p>
+<p>• Client retries after timeout → duplicate processing</p>
+<p>• Both waste GPU and double-bill the user</p>
+<p><strong>Request coalescing:</strong></p>
+<p>• If identical request is already in-flight: wait for its result</p>
+<p>• Don't start a new generation — share the existing one</p>
+<p>• Multiple clients get same response from single GPU run</p>
+<p><strong>Implementation:</strong></p>
+<p>• Hash incoming request</p>
+<p>• Check: is this hash currently being processed?</p>
+<p>• Yes: subscribe to result (don't process again)</p>
+<p>• No: process normally, broadcast result to all subscribers</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Embedding Cache</h3><span class="chevron">▼</span></div>
+<p class="summary">Caching embeddings to avoid recomputation</p>
+<div class="details">
+<p><strong>Why cache embeddings:</strong></p>
+<p>• Same text embedded multiple times (repeated queries)</p>
+<p>• Embedding API costs money ($0.0001 per 1K tokens)</p>
+<p>• Self-hosted embedding: still costs GPU time</p>
+<p><strong>Cache strategy:</strong></p>
+<p>• Key: hash(text + model_name)</p>
+<p>• Value: embedding vector (binary, 6KB for 1536 dims)</p>
+<p>• TTL: long (embeddings are deterministic, don't change)</p>
+<p><strong>Impact on RAG:</strong></p>
+<p>• Popular queries: embedding served from cache (1ms vs 50ms)</p>
+<p>• Document re-processing: skip already-embedded chunks</p>
+<p>• Typical savings: 30-50% of embedding API costs</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Cost-Benefit Analysis</h3><span class="chevron">▼</span></div>
+<p class="summary">When caching pays for itself</p>
+<div class="details">
+<p><strong>Caching costs:</strong></p>
+<p>• Redis memory: ~$50/month per GB</p>
+<p>• Semantic cache: embedding model + vector DB</p>
+<p>• Development time: implementation + maintenance</p>
+<p><strong>Caching savings (example):</strong></p>
+<p>• 100K requests/day × $0.01/request = $1,000/day in LLM costs</p>
+<p>• 30% cache hit rate = $300/day saved</p>
+<p>• Redis cost: ~$100/month</p>
+<p>• ROI: pays for itself in 1 day</p>
+<p><strong>Decision framework:</strong></p>
+<p>• High volume + repetitive queries → cache aggressively</p>
+<p>• Low volume + unique queries → skip caching</p>
+<p>• Real-time freshness needed → short TTL or no cache</p>
+<p>• Cost-sensitive → cache even at slight accuracy risk</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Patterns</h2>
+<div class="analogy-box">
+<h4>🍳 The Restaurant Kitchen Analogy</h4>
+<p><strong>Caching = pre-made items on the warmer.</strong> If every customer orders the same popular dish, why cook it fresh each time? Keep finished plates ready. Exact caching = same exact order. Semantic caching = "I'll have what they had" (close enough). TTL = how long food stays fresh on the warmer.</p>
+<p><strong>Queue = the ticket rail.</strong> Orders come in faster than chefs can cook. The rail (queue) holds tickets in order. Priority: VIP tables get cooked first. During a rush, the rail gets long but nobody is turned away — they just wait longer.</p>
+</div>
+
+<div class="analogy-box">
+<h4>📬 The Post Office Analogy for Async</h4>
+<p><strong>Synchronous = standing at the counter waiting for your package to be processed.</strong> You can't leave until it's done. Async = dropping off your package and getting a tracking number. Check status online later. When it's delivered, you get a notification (webhook). You used your waiting time productively.</p>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 Caching & Queue Architecture Summary</h4>
+<ul>
+<li>Exact caching: hash(request) → response, best for deterministic tasks</li>
+<li>Semantic caching: embed(query) → similar cached response, higher hit rate</li>
+<li>Queue for non-real-time: decouple API from GPU, handle spikes gracefully</li>
+<li>Priority queues: paid users and real-time requests processed first</li>
+<li>Request deduplication: don't process identical concurrent requests twice</li>
+<li>Always measure: cache hit rate, cost savings, latency improvement</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">LLM Response Cache with Redis</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> redis
+<span class="keyword">import</span> json
+<span class="keyword">import</span> hashlib
+<span class="keyword">from</span> typing <span class="keyword">import</span> Optional
+
+r = redis.Redis(host=<span class="string">"localhost"</span>, decode_responses=<span class="keyword">True</span>)
+
+<span class="keyword">class</span> <span class="function">LLMCache</span>:
+    <span class="string">"""Exact-match cache for LLM responses."""</span>
+    
+    <span class="keyword">def</span> <span class="function">_make_key</span>(self, model: str, messages: list, **params) -> str:
+        <span class="string">"""Create deterministic cache key from request."""</span>
+        <span class="comment"># Include all parameters that affect output</span>
+        cache_input = json.dumps({
+            <span class="string">"model"</span>: model,
+            <span class="string">"messages"</span>: messages,
+            <span class="string">"temperature"</span>: params.get(<span class="string">"temperature"</span>, 1.0),
+            <span class="string">"max_tokens"</span>: params.get(<span class="string">"max_tokens"</span>, 1024),
+            <span class="string">"top_p"</span>: params.get(<span class="string">"top_p"</span>, 1.0),
+        }, sort_keys=<span class="keyword">True</span>)
+        <span class="keyword">return</span> f<span class="string">"llm_cache:{hashlib.sha256(cache_input.encode()).hexdigest()}"</span>
+    
+    <span class="keyword">def</span> <span class="function">get</span>(self, model: str, messages: list, **params) -> Optional[dict]:
+        <span class="string">"""Check cache for existing response."""</span>
+        key = self._make_key(model, messages, **params)
+        cached = r.get(key)
+        <span class="keyword">if</span> cached:
+            r.incr(f<span class="string">"{key}:hits"</span>)  <span class="comment"># Track hit count</span>
+            <span class="keyword">return</span> json.loads(cached)
+        <span class="keyword">return</span> <span class="keyword">None</span>
+    
+    <span class="keyword">def</span> <span class="function">set</span>(self, model: str, messages: list, response: dict, ttl: int = 3600, **params):
+        <span class="string">"""Cache a response with TTL."""</span>
+        key = self._make_key(model, messages, **params)
+        r.setex(key, ttl, json.dumps(response))
+
+<span class="comment"># Usage in API handler</span>
+cache = LLMCache()
+
+<span class="keyword">async def</span> <span class="function">chat_completion</span>(request):
+    <span class="comment"># Check cache first</span>
+    cached = cache.get(request.model, request.messages, temperature=request.temperature)
+    <span class="keyword">if</span> cached:
+        <span class="keyword">return</span> cached  <span class="comment"># Instant response!</span>
+    
+    <span class="comment"># Cache miss — call LLM</span>
+    response = <span class="keyword">await</span> call_llm(request)
+    
+    <span class="comment"># Cache if deterministic (temperature=0)</span>
+    <span class="keyword">if</span> request.temperature == 0:
+        cache.set(request.model, request.messages, response, ttl=86400)
+    
+    <span class="keyword">return</span> response</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Exact Match Caching</span><p class="activity-desc">Build Redis-based response cache. Design cache keys. Implement TTL and eviction. Show: repeated request → instant response (1ms vs 3 seconds). "The best LLM call is the one you don't make."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Semantic Caching</span><p class="activity-desc">Add embedding-based similarity cache. Tune threshold for accuracy vs hit rate. Compare hit rates: exact vs semantic. "Semantic cache catches paraphrases that exact cache misses."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Task Queue Setup</span><p class="activity-desc">Implement Celery + Redis queue for async LLM processing. Priority levels. Worker pool configuration. Show: 100 requests → queued → processed at GPU capacity.</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Async API Patterns</span><p class="activity-desc">Build submit/poll API for batch jobs. Add webhook notification. Request deduplication. "Not every LLM request needs a real-time response."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Cost Analysis & Monitoring</span><p class="activity-desc">Calculate cache ROI. Monitor hit rates, savings, staleness. Dashboard for cache performance. "Tomorrow: Week 7 project — putting it all together."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Caching non-deterministic responses</h4><p>If temperature > 0, the same input produces different outputs. Caching these means users always get the same "random" response. Only cache temperature=0 responses. For creative tasks, consider caching the first response and serving it as a "default" with option to regenerate.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Semantic cache threshold too low</h4><p>Setting similarity threshold at 0.85 means "What's the refund policy?" might match "What's the privacy policy?" — completely wrong answer served confidently. Start conservative (0.95+), lower only with extensive testing and monitoring.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: No cache invalidation strategy</h4><p>Cached answer says "Our office is at 123 Main St" but you moved offices. Without invalidation, wrong info served for entire TTL. Have manual invalidation for critical content and event-driven invalidation for document updates.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Queue without timeout</h4><p>Request sits in queue for 5 minutes because GPU is busy. User has long since given up. Always set queue TTL: if request isn't processed within 30 seconds, expire it. Don't waste GPU on abandoned requests.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Ignoring cache memory costs</h4><p>LLM responses are large (1-10KB each). 1M cached responses = 1-10GB Redis memory = $50-500/month. Always set maxmemory with LRU eviction. Monitor memory usage and set alerts before OOM.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Cache at Multiple Layers</h4><p>Layer 1: Exact match (fastest, highest confidence). Layer 2: Semantic match (if exact misses). Layer 3: Prefix cache at inference level (KV-cache sharing). Each layer catches different patterns.</p></div>
+<div class="tip-card"><h4>⚡ Warm Cache Proactively</h4><p>If you know common questions (from analytics), pre-compute answers and cache them. New deployment? Warm the cache with top-100 queries before routing traffic. Prevents cold-start latency spike.</p></div>
+<div class="tip-card"><h4>📊 Monitor Cache Metrics</h4><p>Track: hit rate, miss rate, eviction rate, memory usage, avg response size. Dashboard these metrics. Alert if hit rate drops below baseline (might indicate cache misconfiguration or traffic pattern change).</p></div>
+<div class="tip-card"><h4>🔄 Stale-While-Revalidate</h4><p>On cache hit with TTL nearly expired: serve cached response immediately (fast!), but trigger background refresh. User gets instant response, cache stays fresh. Best of both worlds.</p></div>
+<div class="tip-card"><h4>🛡️ Queue Dead Letter</h4><p>If a queued job fails 3 times, move to dead letter queue (not lost, not retried). Alert on dead letter queue growth. Investigate failures without blocking the main queue.</p></div>
+<div class="tip-card"><h4>🚀 Batch for Efficiency</h4><p>If 10 requests arrive in 100ms window, batch them into one LLM call (if model supports batching). vLLM does this automatically for continuous batching. For queue processing, explicitly batch for throughput.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-47/day-47-teaching.html" class="nav-prev">&larr; Day 47: Vector Store Integration</a>
+<a href="../day-49/day-49-teaching.html" class="nav-next">Day 49: Week 7 Project: Complete LLM Backend &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 48: Caching & Queue-Based Processing</p><p style="margin-top:.5rem;">Week 7 of 9 | <a href="../day-49/day-49-teaching.html">Next: Week 7 Project — Complete LLM Backend →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 21 - Week 3 Project: Train a Small LM | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 21 of 60 — Week 3 Project Day</div>
+<h1>Week 3 Project: Train a Small Language Model</h1>
+<div class="subtitle">Putting It All Together — GPU, Mixed Precision, Distributed Training, Checkpointing</div>
+<div class="progress-bar"><div class="progress-fill" style="width:35%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Architecture</button>
+<button class="nav-btn" onclick="showSection('realworld')">Setup</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Project Overview</h2>
+<div class="key-box">
+<h3>🎯 Project Goal</h3>
+<p>Train a 125M parameter GPT-2 style language model from scratch using everything learned this week. You'll implement: BF16 mixed precision training, multi-GPU data parallelism (FSDP or DDP), proper checkpointing with resume capability, GPU profiling and utilization monitoring, and a complete training pipeline that handles failures gracefully. The result: a working language model that generates coherent text, trained with production-quality infrastructure.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ What This Project Teaches</h4>
+<ul>
+<li><strong>End-to-end training pipeline:</strong> From raw data → tokenization → training → checkpoint → deploy</li>
+<li><strong>Real GPU utilization:</strong> You'll measure MFU and see how optimization choices affect throughput</li>
+<li><strong>Mixed precision in action:</strong> See BF16 vs FP32 speed difference on your actual model</li>
+<li><strong>Distributed training mechanics:</strong> Watch gradient synchronization happen across GPUs</li>
+<li><strong>Failure recovery:</strong> Kill training mid-run, resume from checkpoint, verify continuity</li>
+<li><strong>Production patterns:</strong> Logging, monitoring, validation — not just "make loss go down"</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🏎️ Building a Race Car vs Driving Someone Else's</h4>
+<p>Fine-tuning (which we'll do starting Week 4) is like modifying someone else's car — you take a working engine and adjust it. Pre-training from scratch (this project) is like BUILDING the car — you understand every component because you assembled it.</p>
+<p>We're training a small model (125M) not because it'll be useful for production, but because it's small enough to train in hours on 1-2 GPUs while teaching you EXACTLY how the infrastructure works. The skills transfer directly to training/fine-tuning 7B-70B models.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Project Requirements</h3><span class="chevron">▼</span></div>
+<p class="summary">What you'll build and the acceptance criteria</p>
+<div class="details">
+<p><strong>Deliverables:</strong></p>
+<p>1. Training script (train.py) with full configuration</p>
+<p>2. Model architecture (GPT-2 125M config)</p>
+<p>3. Data pipeline (tokenized dataset with efficient loading)</p>
+<p>4. Checkpoint system (save/resume/validate)</p>
+<p>5. Monitoring dashboard (GPU utilization, loss curves, throughput)</p>
+<p>6. Generated text samples at different training stages</p>
+<p><strong>Technical requirements:</strong></p>
+<p>• BF16 mixed precision with torch.autocast</p>
+<p>• DDP or FSDP for multi-GPU (works on 1 GPU too)</p>
+<p>• Gradient checkpointing for memory efficiency</p>
+<p>• Checkpoint every 1000 steps with rotation (keep last 3)</p>
+<p>• Resume from checkpoint (verified by killing and restarting)</p>
+<p>• Cosine learning rate schedule with warmup</p>
+<p>• Gradient clipping (max_norm=1.0)</p>
+<p>• Wandb or TensorBoard logging</p>
+<p><strong>Success criteria:</strong></p>
+<p>• Training loss decreases from ~10.5 (random) to <4.0 (coherent)</p>
+<p>• Model generates recognizable English text (not gibberish)</p>
+<p>• Can kill and resume training without loss of progress</p>
+<p>• GPU utilization >60% during training</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Model Architecture: GPT-2 125M</h3><span class="chevron">▼</span></div>
+<p class="summary">The transformer architecture we'll train — small enough for quick iteration</p>
+<div class="details">
+<p><strong>GPT-2 125M Configuration:</strong></p>
+<p>• Vocabulary: 50,257 tokens (GPT-2 tokenizer)</p>
+<p>• Hidden dimension: 768</p>
+<p>• Number of layers: 12</p>
+<p>• Attention heads: 12 (head_dim = 64)</p>
+<p>• FFN dimension: 3072 (4× hidden)</p>
+<p>• Max sequence length: 1024 tokens</p>
+<p>• Total parameters: ~125 million</p>
+<p><strong>Memory requirements:</strong></p>
+<p>• Model (BF16): 250 MB</p>
+<p>• Optimizer (Adam FP32): 1 GB</p>
+<p>• Gradients (BF16): 250 MB</p>
+<p>• Activations (batch=16, seq=1024): ~2 GB</p>
+<p>• Total: ~3.5 GB — fits easily on any modern GPU!</p>
+<p><strong>Why 125M?</strong></p>
+<p>• Trains in 2-4 hours on 1× A100 (fast iteration)</p>
+<p>• Small enough to experiment with different configs</p>
+<p>• Large enough to produce readable text when trained well</p>
+<p>• Same architecture as production models (just fewer layers/smaller dims)</p>
+<p>• All infrastructure patterns (mixed precision, distributed, checkpointing) work identically on 7B — just scale up the numbers</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Training Dataset: OpenWebText</h3><span class="chevron">▼</span></div>
+<p class="summary">Clean web text for language model pre-training</p>
+<div class="details">
+<p><strong>Dataset choice: openwebtext (HuggingFace datasets)</strong></p>
+<p>• ~8 million web pages (38 GB of text)</p>
+<p>• Cleaned and deduplicated</p>
+<p>• Good quality English text (similar to GPT-2's training data)</p>
+<p>• Available via: datasets.load_dataset("openwebtext")</p>
+<p><strong>Data pipeline:</strong></p>
+<p>1. Load raw text from dataset</p>
+<p>2. Tokenize with GPT-2 tokenizer (50,257 vocab)</p>
+<p>3. Concatenate all tokens into one long sequence</p>
+<p>4. Split into chunks of 1024 tokens (model's context length)</p>
+<p>5. Save as memory-mapped file (efficient loading during training)</p>
+<p><strong>For this project (time-constrained):</strong></p>
+<p>• Use a subset: first 100K documents (~2 GB text)</p>
+<p>• Produces ~500M tokens after tokenization</p>
+<p>• Training for 10K steps × batch_size 32 × 1024 tokens = 327M tokens seen</p>
+<p>• Enough for the model to learn basic English grammar and common patterns</p>
+<p><strong>Alternative (if limited compute):</strong></p>
+<p>• Use wikitext-103 (smaller, ~500MB) for a quick proof of concept</p>
+<p>• Or TinyStories for training very small models to generate stories</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Training Configuration</h3><span class="chevron">▼</span></div>
+<p class="summary">Hyperparameters chosen for a 125M model on 1-8 GPUs</p>
+<div class="details">
+<p><strong>Recommended hyperparameters:</strong></p>
+<p>• Learning rate: 6e-4 (standard for 125M GPT-2)</p>
+<p>• Warmup steps: 2000 (gradual LR increase)</p>
+<p>• Total steps: 10,000 - 50,000 (depending on compute budget)</p>
+<p>• Batch size per GPU: 16 sequences × 1024 tokens</p>
+<p>• Gradient accumulation: 2 (effective batch: 32 per GPU)</p>
+<p>• Weight decay: 0.1 (applied to non-bias, non-layernorm params)</p>
+<p>• Gradient clipping: 1.0</p>
+<p>• LR schedule: cosine decay to 10% of peak</p>
+<p><strong>Optimizer: AdamW</strong></p>
+<p>• beta1=0.9, beta2=0.95 (GPT-style — more aggressive than default 0.999)</p>
+<p>• eps=1e-8</p>
+<p><strong>Scaling to multiple GPUs:</strong></p>
+<p>• 1 GPU: batch=16, accumulation=2, effective=32</p>
+<p>• 4 GPUs: batch=16, accumulation=2, effective=128 (scale LR by sqrt(4)=2×)</p>
+<p>• 8 GPUs: batch=16, accumulation=1, effective=128</p>
+<p><strong>Expected training dynamics:</strong></p>
+<p>• Step 0: loss ~10.5 (log(vocab_size) ≈ random)</p>
+<p>• Step 1000: loss ~6.0 (learning basic token frequencies)</p>
+<p>• Step 5000: loss ~4.5 (learning grammar and common phrases)</p>
+<p>• Step 10000: loss ~3.8 (generating semi-coherent text)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Monitoring and Evaluation</h3><span class="chevron">▼</span></div>
+<p class="summary">Tracking training health and measuring model quality</p>
+<div class="details">
+<p><strong>Metrics to track:</strong></p>
+<p>• Training loss (per step and smoothed)</p>
+<p>• Validation loss (every 500 steps)</p>
+<p>• Perplexity = exp(loss) — intuitive quality metric</p>
+<p>• Tokens per second (throughput)</p>
+<p>• GPU utilization and memory usage</p>
+<p>• Learning rate (verify schedule is correct)</p>
+<p>• Gradient norm (detect instabilities)</p>
+<p><strong>Text generation evaluation:</strong></p>
+<p>• Every 2000 steps, generate text from fixed prompts</p>
+<p>• Prompts: "The meaning of life is", "In the year 2050,", "The best way to learn programming is"</p>
+<p>• Observe: early = random gibberish, middle = grammatical but incoherent, late = readable English</p>
+<p><strong>GPU profiling (from Day 17):</strong></p>
+<p>• nvidia-smi monitoring during training</p>
+<p>• torch.cuda.max_memory_allocated() at peak</p>
+<p>• TFLOPS achieved vs theoretical peak (MFU calculation)</p>
+<p>• Compare: with vs without gradient checkpointing, BF16 vs FP32</p>
+<p><strong>Logging with W&B or TensorBoard:</strong></p>
+<p>• Real-time loss curves</p>
+<p>• System metrics (GPU temp, power, utilization)</p>
+<p>• Generated text samples at checkpoints</p>
+<p>• Hyperparameter comparison across runs</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Project Extensions (Stretch Goals)</h3><span class="chevron">▼</span></div>
+<p class="summary">Optional enhancements for those wanting a deeper challenge</p>
+<div class="details">
+<p><strong>Extension 1: Compare precision modes</strong></p>
+<p>• Train 2000 steps in FP32, BF16, and measure: speed (tokens/sec), memory, final loss</p>
+<p>• Verify BF16 matches FP32 quality at 2× speed</p>
+<p><strong>Extension 2: Multi-GPU scaling study</strong></p>
+<p>• Train on 1, 2, 4, 8 GPUs. Measure throughput.</p>
+<p>• Calculate scaling efficiency: ideal = Nx speedup with N GPUs</p>
+<p>• Identify when communication becomes the bottleneck</p>
+<p><strong>Extension 3: Implement training resume test</strong></p>
+<p>• Train 5000 steps → save checkpoint → kill process</p>
+<p>• Resume from checkpoint → train 5000 more steps</p>
+<p>• Compare with a fresh 10000-step run: losses should be identical</p>
+<p><strong>Extension 4: Hyperparameter sweep</strong></p>
+<p>• Try different learning rates (1e-4, 3e-4, 6e-4, 1e-3)</p>
+<p>• Try different batch sizes (effective: 16, 32, 64, 128)</p>
+<p>• Find the optimal configuration for fastest convergence</p>
+<p><strong>Extension 5: Custom dataset</strong></p>
+<p>• Train on a domain-specific dataset (code, medical, legal)</p>
+<p>• Observe how the model generates domain-appropriate text</p>
+<p>• Compare perplexity on in-domain vs out-of-domain text</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ARCHITECTURE -->
+<section id="concepts" class="section">
+<h2>Model Architecture Details</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Transformer Decoder Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">The building blocks of a GPT-style language model</p>
+<div class="details">
+<p><strong>Overall structure:</strong></p>
+<p>Input tokens → Token Embedding + Position Embedding → 12× Transformer Blocks → Layer Norm → Linear (vocab projection) → Logits</p>
+<p><strong>Each Transformer Block:</strong></p>
+<p>1. Layer Norm (pre-norm style, like GPT-2)</p>
+<p>2. Multi-Head Self-Attention (12 heads, causal mask)</p>
+<p>3. Residual connection (input + attention output)</p>
+<p>4. Layer Norm</p>
+<p>5. Feed-Forward Network (768 → 3072 → 768 with GELU)</p>
+<p>6. Residual connection (input + FFN output)</p>
+<p><strong>Key design choices:</strong></p>
+<p>• Pre-norm (LayerNorm before attention/FFN) — more stable training than post-norm</p>
+<p>• Causal attention mask — model can only see past tokens (autoregressive)</p>
+<p>• Tied embeddings — input embedding matrix = output projection matrix (saves parameters)</p>
+<p>• Learned positional embeddings (not rotary — keeping it classic GPT-2)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Data Pipeline Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">Efficient data loading that keeps the GPU fed</p>
+<div class="details">
+<p><strong>Preprocessing (done once):</strong></p>
+<p>1. Load text documents from dataset</p>
+<p>2. Tokenize each document: text → token IDs (list of integers)</p>
+<p>3. Concatenate ALL token sequences with EOS separator</p>
+<p>4. Save as numpy memory-mapped array (fast random access)</p>
+<p><strong>Training data loading:</strong></p>
+<p>1. Memory-map the preprocessed token file</p>
+<p>2. Random offset: pick a random starting position</p>
+<p>3. Slice 1024 consecutive tokens (input)</p>
+<p>4. Labels = same tokens shifted by 1 (predict next token)</p>
+<p>5. Batch together with DataLoader (num_workers=4)</p>
+<p><strong>Why this approach:</strong></p>
+<p>• No padding waste (all sequences are exactly 1024 tokens)</p>
+<p>• Random access across entire dataset (good shuffling)</p>
+<p>• Memory-mapped: doesn't load entire dataset into RAM</p>
+<p>• Fast: no on-the-fly tokenization during training</p>
+<p><strong>DataLoader optimization:</strong></p>
+<p>• num_workers=4 (CPU workers prepare next batch while GPU trains)</p>
+<p>• pin_memory=True (faster CPU→GPU transfer)</p>
+<p>• prefetch_factor=2 (keep 2 batches ready ahead of time)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Training Loop Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">The complete training loop with all production features</p>
+<div class="details">
+<p><strong>High-level training loop:</strong></p>
+<p>for step in range(total_steps):</p>
+<p>&nbsp;&nbsp;1. Get batch from DataLoader</p>
+<p>&nbsp;&nbsp;2. Forward pass (with autocast BF16)</p>
+<p>&nbsp;&nbsp;3. Compute loss (cross-entropy, in FP32)</p>
+<p>&nbsp;&nbsp;4. Backward pass (gradients computed)</p>
+<p>&nbsp;&nbsp;5. Gradient accumulation check (sync only every N steps)</p>
+<p>&nbsp;&nbsp;6. Gradient clipping (max_norm=1.0)</p>
+<p>&nbsp;&nbsp;7. Optimizer step (AdamW updates FP32 master weights)</p>
+<p>&nbsp;&nbsp;8. LR scheduler step (cosine decay)</p>
+<p>&nbsp;&nbsp;9. Logging (loss, LR, throughput, GPU stats)</p>
+<p>&nbsp;&nbsp;10. Checkpoint (if step % save_steps == 0)</p>
+<p>&nbsp;&nbsp;11. Evaluation (if step % eval_steps == 0)</p>
+<p>&nbsp;&nbsp;12. Generate samples (if step % sample_steps == 0)</p>
+<p><strong>Error handling:</strong></p>
+<p>• Catch NaN loss → log warning, skip step</p>
+<p>• OOM recovery → reduce batch size, retry</p>
+<p>• SIGTERM handling → emergency checkpoint save</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Learning Rate Schedule</h3><span class="chevron">▼</span></div>
+<p class="summary">Cosine decay with linear warmup — the standard LLM schedule</p>
+<div class="details">
+<p><strong>Phase 1: Linear warmup (first 2000 steps)</strong></p>
+<p>• LR ramps from 0 to peak (6e-4) linearly</p>
+<p>• Why: prevents instability from large initial updates to randomly initialized weights</p>
+<p>• 2000 steps = ~65M tokens seen before reaching full LR</p>
+<p><strong>Phase 2: Cosine decay (step 2000 to end)</strong></p>
+<p>• LR follows cosine curve from peak (6e-4) down to min (6e-5 = 10% of peak)</p>
+<p>• Smooth decay — no sudden LR drops</p>
+<p>• More time at high LR than linear decay (helps later training)</p>
+<p><strong>Why cosine?</strong></p>
+<p>• Empirically best for language model pre-training</p>
+<p>• Used by: GPT-3, Llama, Mistral, Phi, Gemma — all major LLMs</p>
+<p>• The slow initial decay gives more effective training at high LR</p>
+<p>• The rapid final decay allows fine convergence at the end</p>
+<p><strong>Implementation:</strong></p>
+<p>• torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=total_steps-warmup, eta_min=min_lr)</p>
+<p>• Combined with linear warmup via get_cosine_schedule_with_warmup from transformers</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Weight Initialization</h3><span class="chevron">▼</span></div>
+<p class="summary">How to initialize a model for stable training from scratch</p>
+<div class="details">
+<p><strong>GPT-2 initialization strategy:</strong></p>
+<p>• Linear layers: N(0, 0.02) — normal distribution with std 0.02</p>
+<p>• Embedding layers: N(0, 0.02)</p>
+<p>• Residual projections: N(0, 0.02/√(2*num_layers)) — scaled down to prevent gradient explosion in deep networks</p>
+<p>• LayerNorm: gamma=1, beta=0 (standard)</p>
+<p>• Bias: zeros</p>
+<p><strong>Why std=0.02?</strong></p>
+<p>• Balances between too-small (gradients vanish) and too-large (gradients explode)</p>
+<p>• With 12 layers of residual connections, the std at the output stays reasonable</p>
+<p>• The residual projection scaling (1/√(2*N)) further prevents deep residual connections from blowing up</p>
+<p><strong>Initial loss check:</strong></p>
+<p>• Random model should have loss ≈ ln(vocab_size) ≈ ln(50257) ≈ 10.8</p>
+<p>• If initial loss is much different → initialization bug</p>
+<p>• This is a quick sanity check before starting any training run</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Project File Structure</h3><span class="chevron">▼</span></div>
+<p class="summary">How to organize the training codebase</p>
+<div class="details">
+<p><strong>Recommended directory layout:</strong></p>
+<p>train-gpt/</p>
+<p>├── config.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Model + training hyperparameters</p>
+<p>├── model.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# GPT-2 model definition</p>
+<p>├── data.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Dataset + DataLoader</p>
+<p>├── train.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Main training loop</p>
+<p>├── utils.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Checkpoint, logging, generation</p>
+<p>├── prepare_data.py &nbsp;# One-time data preprocessing</p>
+<p>├── eval.py &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;# Evaluation + generation</p>
+<p>├── ds_config.json &nbsp;&nbsp;# DeepSpeed config (optional)</p>
+<p>├── requirements.txt</p>
+<p>└── checkpoints/ &nbsp;&nbsp;&nbsp;&nbsp;# Saved checkpoints</p>
+<p><strong>Key separation of concerns:</strong></p>
+<p>• config.py: all hyperparameters in one place (easy to modify for experiments)</p>
+<p>• model.py: clean model definition, reusable</p>
+<p>• train.py: orchestration — should be readable at a high level</p>
+<p>• utils.py: checkpoint save/load, text generation, GPU monitoring</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- SETUP -->
+<section id="realworld" class="section">
+<h2>Project Setup</h2>
+<div class="callout callout-example">
+<h4>🔧 Environment Setup</h4>
+<ul>
+<li><strong>Hardware:</strong> 1× GPU minimum (A100/H100 ideal, T4/V100 OK for smaller runs)</li>
+<li><strong>Python:</strong> 3.10+</li>
+<li><strong>PyTorch:</strong> 2.2+ (for latest FSDP, torch.compile)</li>
+<li><strong>Key packages:</strong> transformers, datasets, wandb, numpy, tqdm</li>
+<li><strong>Storage:</strong> ~10 GB for preprocessed data + checkpoints</li>
+<li><strong>Time estimate:</strong> 2-4 hours training on 1× A100, 8-12 hours on T4</li>
+</ul>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Step-by-Step Project Execution</h4>
+<ul>
+<li><strong>Step 1 (15 min):</strong> Install dependencies, verify GPU access</li>
+<li><strong>Step 2 (30 min):</strong> Preprocess data (download, tokenize, save memory-mapped)</li>
+<li><strong>Step 3 (45 min):</strong> Implement model architecture + verify with random forward pass</li>
+<li><strong>Step 4 (60 min):</strong> Implement training loop with all features (AMP, checkpointing, logging)</li>
+<li><strong>Step 5 (2-4 hrs):</strong> Train! Monitor GPU utilization, loss curves, generated samples</li>
+<li><strong>Step 6 (30 min):</strong> Kill and resume test. Final evaluation. Generate text samples.</li>
+<li><strong>Step 7 (30 min):</strong> Export model to HuggingFace format. Push to Hub (optional).</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Common Setup Issues</h4>
+<ul>
+<li><strong>CUDA version mismatch:</strong> PyTorch CUDA version must match system CUDA. Check: torch.version.cuda vs nvidia-smi CUDA version.</li>
+<li><strong>OOM on data preprocessing:</strong> Tokenizing 8M documents at once uses lots of RAM. Process in chunks of 10K documents.</li>
+<li><strong>Slow data loading:</strong> If GPU utilization drops periodically, DataLoader is too slow. Increase num_workers or ensure data is on SSD (not HDD).</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Code</h2>
+
+<h3 style="margin-top:1.5rem;">1. Model Definition (model.py)</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">import</span> torch.nn <span class="keyword">as</span> nn
+<span class="keyword">import</span> math
+
+<span class="keyword">class</span> <span class="function">GPTConfig</span>:
+    <span class="string">"""GPT-2 125M configuration."""</span>
+    vocab_size: int = 50257
+    block_size: int = 1024   <span class="comment"># max sequence length</span>
+    n_layer: int = 12
+    n_head: int = 12
+    n_embd: int = 768
+    dropout: float = 0.0     <span class="comment"># no dropout for pre-training</span>
+    bias: bool = <span class="keyword">True</span>
+
+<span class="keyword">class</span> <span class="function">CausalSelfAttention</span>(nn.Module):
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config):
+        super().__init__()
+        self.c_attn = nn.Linear(config.n_embd, 3 * config.n_embd, bias=config.bias)
+        self.c_proj = nn.Linear(config.n_embd, config.n_embd, bias=config.bias)
+        self.n_head = config.n_head
+        self.n_embd = config.n_embd
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x):
+        B, T, C = x.size()
+        qkv = self.c_attn(x)
+        q, k, v = qkv.split(self.n_embd, dim=2)
+        q = q.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)
+        k = k.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)
+        v = v.view(B, T, self.n_head, C // self.n_head).transpose(1, 2)
+        <span class="comment"># Flash Attention (PyTorch 2.0+)</span>
+        y = torch.nn.functional.scaled_dot_product_attention(
+            q, k, v, is_causal=<span class="keyword">True</span>
+        )
+        y = y.transpose(1, 2).contiguous().view(B, T, C)
+        <span class="keyword">return</span> self.c_proj(y)
+
+<span class="keyword">class</span> <span class="function">MLP</span>(nn.Module):
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config):
+        super().__init__()
+        self.c_fc = nn.Linear(config.n_embd, 4 * config.n_embd, bias=config.bias)
+        self.gelu = nn.GELU()
+        self.c_proj = nn.Linear(4 * config.n_embd, config.n_embd, bias=config.bias)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x):
+        <span class="keyword">return</span> self.c_proj(self.gelu(self.c_fc(x)))
+
+<span class="keyword">class</span> <span class="function">Block</span>(nn.Module):
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config):
+        super().__init__()
+        self.ln_1 = nn.LayerNorm(config.n_embd)
+        self.attn = CausalSelfAttention(config)
+        self.ln_2 = nn.LayerNorm(config.n_embd)
+        self.mlp = MLP(config)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x):
+        x = x + self.attn(self.ln_1(x))
+        x = x + self.mlp(self.ln_2(x))
+        <span class="keyword">return</span> x
+
+<span class="keyword">class</span> <span class="function">GPT</span>(nn.Module):
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config):
+        super().__init__()
+        self.config = config
+        self.transformer = nn.ModuleDict(dict(
+            wte=nn.Embedding(config.vocab_size, config.n_embd),
+            wpe=nn.Embedding(config.block_size, config.n_embd),
+            h=nn.ModuleList([Block(config) <span class="keyword">for</span> _ <span class="keyword">in</span> range(config.n_layer)]),
+            ln_f=nn.LayerNorm(config.n_embd),
+        ))
+        self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=<span class="keyword">False</span>)
+        <span class="comment"># Weight tying</span>
+        self.transformer.wte.weight = self.lm_head.weight
+        self.<span class="function">apply</span>(self._init_weights)
+    
+    <span class="keyword">def</span> <span class="function">_init_weights</span>(self, module):
+        <span class="keyword">if</span> isinstance(module, nn.Linear):
+            torch.nn.init.normal_(module.weight, mean=0.0, std=0.02)
+            <span class="keyword">if</span> module.bias <span class="keyword">is not None</span>:
+                torch.nn.init.zeros_(module.bias)
+        <span class="keyword">elif</span> isinstance(module, nn.Embedding):
+            torch.nn.init.normal_(module.weight, mean=0.0, std=0.02)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, idx, targets=<span class="keyword">None</span>):
+        B, T = idx.size()
+        pos = torch.arange(0, T, device=idx.device)
+        x = self.transformer.wte(idx) + self.transformer.wpe(pos)
+        <span class="keyword">for</span> block <span class="keyword">in</span> self.transformer.h:
+            x = block(x)
+        x = self.transformer.ln_f(x)
+        logits = self.lm_head(x)
+        
+        loss = <span class="keyword">None</span>
+        <span class="keyword">if</span> targets <span class="keyword">is not None</span>:
+            loss = torch.nn.functional.cross_entropy(
+                logits.view(-1, logits.size(-1)), targets.view(-1)
+            )
+        <span class="keyword">return</span> logits, loss</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Training Loop (train.py)</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">from</span> torch.nn.parallel <span class="keyword">import</span> DistributedDataParallel <span class="keyword">as</span> DDP
+<span class="keyword">import</span> torch.distributed <span class="keyword">as</span> dist
+<span class="keyword">import</span> os, time
+
+<span class="keyword">def</span> <span class="function">train</span>():
+    <span class="comment"># Setup distributed (works with 1 GPU too via torchrun)</span>
+    dist.init_process_group(backend=<span class="string">"nccl"</span>)
+    rank = dist.get_rank()
+    world_size = dist.get_world_size()
+    device = f<span class="string">"cuda:{rank}"</span>
+    torch.cuda.set_device(device)
+    
+    <span class="comment"># Model</span>
+    config = GPTConfig()
+    model = GPT(config).to(device)
+    model = DDP(model, device_ids=[rank])
+    
+    <span class="comment"># Optimizer</span>
+    optimizer = torch.optim.AdamW(
+        model.parameters(), lr=6e-4, betas=(0.9, 0.95),
+        weight_decay=0.1
+    )
+    
+    <span class="comment"># LR Schedule (cosine with warmup)</span>
+    scheduler = get_cosine_schedule_with_warmup(
+        optimizer, num_warmup_steps=2000, num_training_steps=10000
+    )
+    
+    <span class="comment"># Data</span>
+    dataset = TokenDataset(<span class="string">"data/train_tokens.bin"</span>, block_size=1024)
+    sampler = torch.utils.data.distributed.DistributedSampler(dataset)
+    dataloader = torch.utils.data.DataLoader(
+        dataset, batch_size=16, sampler=sampler,
+        num_workers=4, pin_memory=<span class="keyword">True</span>
+    )
+    
+    <span class="comment"># Resume from checkpoint if exists</span>
+    start_step = 0
+    ckpt_path = <span class="string">"checkpoints/latest.pt"</span>
+    <span class="keyword">if</span> os.path.exists(ckpt_path):
+        start_step = load_checkpoint(ckpt_path, model, optimizer, scheduler)
+        <span class="keyword">if</span> rank == 0:
+            print(f<span class="string">"Resumed from step {start_step}"</span>)
+    
+    <span class="comment"># Training loop</span>
+    model.train()
+    step = start_step
+    
+    <span class="keyword">for</span> epoch <span class="keyword">in</span> range(100):  <span class="comment"># Large number; we stop by step count</span>
+        sampler.set_epoch(epoch)
+        <span class="keyword">for</span> batch <span class="keyword">in</span> dataloader:
+            t0 = time.time()
+            input_ids = batch[<span class="string">"input_ids"</span>].to(device)
+            targets = batch[<span class="string">"targets"</span>].to(device)
+            
+            <span class="comment"># Forward pass with BF16 autocast</span>
+            <span class="keyword">with</span> torch.autocast(device_type=<span class="string">"cuda"</span>, dtype=torch.bfloat16):
+                logits, loss = model(input_ids, targets)
+            
+            <span class="comment"># Backward</span>
+            loss.backward()
+            
+            <span class="comment"># Gradient clipping</span>
+            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+            
+            <span class="comment"># Optimizer step</span>
+            optimizer.step()
+            scheduler.step()
+            optimizer.zero_grad(set_to_none=<span class="keyword">True</span>)
+            
+            <span class="comment"># Logging (rank 0 only)</span>
+            <span class="keyword">if</span> rank == 0 <span class="keyword">and</span> step % 10 == 0:
+                dt = time.time() - t0
+                tokens_per_sec = 16 * 1024 * world_size / dt
+                print(f<span class="string">"step {step} | loss {loss.item():.4f} | "</span>
+                      f<span class="string">"lr {scheduler.get_last_lr()[0]:.2e} | "</span>
+                      f<span class="string">"{tokens_per_sec:.0f} tok/s"</span>)
+            
+            <span class="comment"># Checkpoint</span>
+            <span class="keyword">if</span> step % 1000 == 0 <span class="keyword">and</span> step > 0:
+                <span class="keyword">if</span> rank == 0:
+                    save_checkpoint(model, optimizer, scheduler, step)
+            
+            step += 1
+            <span class="keyword">if</span> step >= 10000:
+                <span class="keyword">break</span>
+        <span class="keyword">if</span> step >= 10000:
+            <span class="keyword">break</span>
+    
+    dist.destroy_process_group()
+
+<span class="comment"># Launch: torchrun --nproc_per_node=NUM_GPUS train.py</span></pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Project Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">Phase 1: Setup (45 min)</span><br><span class="activity">Environment and Data Preparation</span><p class="activity-desc">Install dependencies. Download dataset subset. Tokenize and save as memory-mapped file. Verify: load a batch, check shapes, check token IDs are valid. This phase should be done before the main coding session.</p></div>
+<div class="timeline-item"><span class="time">Phase 2: Model (45 min)</span><br><span class="activity">Implement and Verify Architecture</span><p class="activity-desc">Code the GPT model (or use HuggingFace GPT2Config + GPT2LMHeadModel). Verify: random forward pass produces correct output shape. Check parameter count matches 125M. Verify initial loss ≈ 10.8 (ln(50257)).</p></div>
+<div class="timeline-item"><span class="time">Phase 3: Training Loop (60 min)</span><br><span class="activity">Full Training Pipeline</span><p class="activity-desc">Implement the training loop with: BF16 autocast, DDP/FSDP, gradient clipping, LR schedule, checkpointing, logging. Run 100 steps to verify loss decreases. This is the bulk of the engineering work.</p></div>
+<div class="timeline-item"><span class="time">Phase 4: Train (2-4 hrs)</span><br><span class="activity">Full Training Run</span><p class="activity-desc">Launch full training (10K steps). Monitor: loss curve, GPU utilization, generated samples. At step 5000, kill the process. Resume from checkpoint. Verify loss continuity. Continue to step 10000.</p></div>
+<div class="timeline-item"><span class="time">Phase 5: Evaluate (30 min)</span><br><span class="activity">Generate and Assess Quality</span><p class="activity-desc">Generate text from multiple prompts. Compare outputs at step 2000, 5000, 10000. Compute perplexity on held-out data. Document: what the model learned, what it didn't, how quality evolved during training.</p></div>
+<div class="timeline-item"><span class="time">Phase 6: Export (30 min)</span><br><span class="activity">Convert to HuggingFace Format</span><p class="activity-desc">Export the trained model to HuggingFace format (safetensors). Load with AutoModelForCausalLM. Optionally push to HuggingFace Hub. This model becomes your artifact for future experiments.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Project Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Skipping the initial loss sanity check</h4><p>If your initial loss is not ~10.8 (ln(vocab_size)), something is wrong with the model or loss computation. Could be: wrong vocab size, label shifting error, or architecture bug. Always verify this before training!</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Not using set_epoch() with DistributedSampler</h4><p>Without sampler.set_epoch(epoch), the data order is the same every epoch across all workers. This creates subtle data bias. Always call set_epoch before each epoch to ensure proper shuffling.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Learning rate too high without warmup</h4><p>Starting with lr=6e-4 on a randomly initialized model often causes immediate divergence (loss goes to NaN in first 10 steps). The warmup phase (starting from ~0 and ramping to 6e-4 over 2000 steps) prevents this.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Forgetting weight tying</h4><p>The input embedding and output projection share the same weight matrix in GPT-2. If you create them separately without tying, you have 38M extra parameters (50257 × 768) that learn redundant representations. Always tie: self.lm_head.weight = self.transformer.wte.weight</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not using pin_memory=True in DataLoader</h4><p>Without pin_memory, every batch copy from CPU to GPU allocates new page-locked memory, adding 1-5ms per step. With pin_memory=True, the transfer uses pre-allocated memory and is 2-3× faster. Free optimization.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🚀 Use torch.compile for Free Speed</h4><p>After your model works correctly, add model = torch.compile(model) before training. This can give 20-40% speedup by fusing operations. Don't use during debugging (compilation errors are confusing), but always use for the real training run.</p></div>
+<div class="tip-card"><h4>📊 Log Everything You Might Need Later</h4><p>Log: loss (per step + smoothed), learning rate, gradient norm, tokens/second, GPU memory, GPU utilization. You'll be glad you have these when debugging why training quality differs between runs.</p></div>
+<div class="tip-card"><h4>🔍 Generate Samples During Training</h4><p>Every 2000 steps, generate text from fixed prompts and log it. This gives you qualitative signal that's often more informative than loss numbers. You can SEE the model improving from gibberish to English.</p></div>
+<div class="tip-card"><h4>⚡ Start Small, Then Scale</h4><p>First verify everything works with: 2 layers, batch=2, 50 steps. Then scale to full config. Debugging a 12-layer model training for 10K steps is much harder than debugging a 2-layer model for 50 steps.</p></div>
+<div class="tip-card"><h4>💾 Test Checkpoint Resume EARLY</h4><p>Don't wait until step 5000 to test resume. Save at step 100, kill, resume at step 100, verify loss at step 101 matches what it would have been. This takes 2 minutes and validates your entire checkpoint system.</p></div>
+<div class="tip-card"><h4>🔮 Next Week: Fine-Tuning</h4><p>This week you trained FROM SCRATCH. Starting next week (Day 22), we switch to FINE-TUNING existing models: SFT, LoRA, QLoRA. Same infrastructure skills, but starting from a pre-trained model instead of random initialization.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-20/day-20-teaching.html" class="nav-prev">&larr; Day 20: Checkpointing and Recovery</a>
+<a href="../day-22/day-22-teaching.html" class="nav-next">Day 22: Supervised Fine-Tuning (SFT) &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 21: Week 3 Project</p><p style="margin-top:.5rem;">Week 3 of 9 — Training Fundamentals (Project Day)</p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const h=document.documentElement,b=document.querySelector('.theme-toggle');if(h.getAttribute('data-theme')==='dark'){h.setAttribute('data-theme','light');b.innerHTML='☀️';localStorage.setItem('theme','light')}else{h.setAttribute('data-theme','dark');b.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const s=localStorage.getItem('theme');if(s==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.theme-toggle');if(b)b.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

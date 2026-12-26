@@ -1,0 +1,331 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ecommerce</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: E-Commerce Platform (Amazon-scale)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Product catalog (search, browse, filter)</li>
+<li>Shopping cart</li>
+<li>Order placement and payment</li>
+<li>Inventory management</li>
+<li>Order tracking</li>
+<li>Reviews and ratings</li>
+<li>Recommendations ("customers also bought")</li>
+<li>Flash sales / deals</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>99.99% availability (especially during sales events)</li>
+<li>Low latency search (< 200ms)</li>
+<li>Strong consistency for inventory (no overselling)</li>
+<li>Eventual consistency for reviews/ratings</li>
+<li>Scale: 100M products, 50M DAU, 10M orders/day</li>
+<li>Handle 10-100x traffic spikes (Black Friday)</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Products: 100M listings
+Orders: 10M/day ≈ 115 orders/sec (peak: 10x = 1150/sec)
+Search: 50M users &#215; 5 searches/session = 250M searches/day ≈ 3000/sec
+Cart operations: 50M &#215; 10 actions = 500M/day ≈ 6000/sec
+
+Storage:
+- Product catalog: 100M &#215; 5KB = 500GB
+- Orders: 10M/day &#215; 2KB &#215; 365 = 7.3TB/year
+- Images: 100M products &#215; 5 images &#215; 500KB = 250TB
+- Reviews: 1B reviews &#215; 500 bytes = 500GB
+
+Payment: 10M transactions/day → strong consistency required</code></pre>
+<h2>3. API Design</h2>
+<pre><code>-- Product
+GET /api/v1/products?q=laptop&amp;category=electronics&amp;page=1&amp;sort=relevance
+GET /api/v1/products/{id}
+
+-- Cart
+GET /api/v1/cart
+POST /api/v1/cart/items  Body: { &quot;product_id&quot;: &quot;...&quot;, &quot;quantity&quot;: 2 }
+PUT /api/v1/cart/items/{id}  Body: { &quot;quantity&quot;: 3 }
+DELETE /api/v1/cart/items/{id}
+
+-- Order
+POST /api/v1/orders  Body: { &quot;cart_id&quot;: &quot;...&quot;, &quot;shipping_address_id&quot;: &quot;...&quot;, &quot;payment_method_id&quot;: &quot;...&quot; }
+GET /api/v1/orders/{id}
+GET /api/v1/orders?status=shipped
+
+-- Inventory (internal)
+POST /api/v1/inventory/reserve  Body: { &quot;product_id&quot;: &quot;...&quot;, &quot;quantity&quot;: 1, &quot;order_id&quot;: &quot;...&quot; }
+POST /api/v1/inventory/release  Body: { &quot;reservation_id&quot;: &quot;...&quot; }</code></pre>
+<h2>4. Data Model</h2>
+<pre><code class="language-sql">products:
+  id: uuid (PK)
+  seller_id: bigint
+  title: text
+  description: text
+  category_id: int
+  price: decimal(10,2)
+  images: text[]
+  attributes: jsonb
+  rating_avg: decimal(3,2)
+  rating_count: int
+  status: enum(&#39;active&#39;, &#39;inactive&#39;)
+  created_at: timestamp
+
+inventory:
+  product_id: uuid (PK)
+  warehouse_id: int (PK)
+  available_quantity: int
+  reserved_quantity: int
+  version: int (optimistic locking)
+
+orders:
+  id: uuid (PK)
+  user_id: bigint (INDEX)
+  status: enum(&#39;pending&#39;, &#39;confirmed&#39;, &#39;shipping&#39;, &#39;delivered&#39;, &#39;cancelled&#39;)
+  total_amount: decimal(12,2)
+  shipping_address: jsonb
+  payment_id: uuid
+  created_at: timestamp
+
+order_items:
+  id: uuid (PK)
+  order_id: uuid (FK)
+  product_id: uuid
+  quantity: int
+  unit_price: decimal(10,2)
+  status: enum(&#39;pending&#39;, &#39;shipped&#39;, &#39;delivered&#39;)
+
+cart:
+  id: uuid (PK)
+  user_id: bigint (UNIQUE INDEX)
+  items: jsonb  -- [{ product_id, quantity, added_at }]
+  updated_at: timestamp</code></pre>
+<h2>5. High-Level Architecture</h2>
+<pre><code>┌──────────┐     ┌──────────────┐
+│  Client  │────▶│ API Gateway  │
+└──────────┘     │ + CDN        │
+                 └──────────────┘
+                        │
+        ┌───────────────┼───────────────────────┐
+        ▼               ▼               ▼       ▼
+┌──────────────┐ ┌────────────┐ ┌──────────┐ ┌──────────────┐
+│ Product      │ │ Cart       │ │ Order    │ │ Payment      │
+│ Service      │ │ Service    │ │ Service  │ │ Service      │
+└──────────────┘ └────────────┘ └──────────┘ └──────────────┘
+        │               │               │           │
+        ▼               ▼               ▼           ▼
+┌──────────────┐ ┌────────────┐ ┌──────────┐ ┌──────────────┐
+│ Elasticsearch│ │ Redis      │ │PostgreSQL│ │ Payment GW   │
+│ (search)     │ │ (cart/cache)│ │(orders)  │ │ (Stripe)     │
+└──────────────┘ └────────────┘ └──────────┘ └──────────────┘
+                                      │
+                                      ▼
+                              ┌──────────────────┐
+                              │ Inventory Service │
+                              │ (PostgreSQL +     │
+                              │  Distributed Lock)│
+                              └──────────────────┘</code></pre>
+<h2>6. Key Design: Inventory Management</h2>
+<h3>The Overselling Problem</h3>
+<pre><code>10 items in stock, 100 concurrent buyers during flash sale
+
+WRONG approach:
+1. Check quantity (10 &gt; 0? yes)
+2. Place order
+3. Decrement quantity
+-- Race condition: 50 orders placed for 10 items!
+
+CORRECT approaches:</code></pre>
+<h3>Solution 1: Optimistic Locking</h3>
+<pre><code class="language-sql">-- Read current state
+SELECT available_quantity, version FROM inventory WHERE product_id = ? AND warehouse_id = ?;
+-- version = 5, quantity = 10
+
+-- Update with version check
+UPDATE inventory 
+SET available_quantity = available_quantity - 1, version = version + 1
+WHERE product_id = ? AND warehouse_id = ? AND version = 5 AND available_quantity &gt;= 1;
+-- If 0 rows affected → retry (someone else updated first)</code></pre>
+<h3>Solution 2: Reservation Pattern</h3>
+<pre><code>1. Reserve: Decrement available, increment reserved (atomic)
+2. Confirm: On payment success, decrement reserved
+3. Release: On timeout/failure, decrement reserved, increment available
+
+Reservation TTL: 15 minutes (auto-release if not confirmed)</code></pre>
+<h3>Solution 3: Distributed Lock (for flash sales)</h3>
+<pre><code>1. Acquire Redis lock: SET inventory_lock:{product_id} {order_id} NX EX 5
+2. Check + update inventory
+3. Release lock
+4. If lock acquisition fails → queue and retry</code></pre>
+<h2>7. Order Placement Flow (Saga Pattern)</h2>
+<pre><code>┌─────────────┐     ┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│ 1. Reserve  │────▶│ 2. Process  │────▶│ 3. Create   │────▶│ 4. Confirm  │
+│ Inventory   │     │ Payment     │     │ Order       │     │ Reservation │
+└─────────────┘     └─────────────┘     └─────────────┘     └─────────────┘
+       │                    │                   │
+       │ (failure)          │ (failure)         │ (failure)
+       ▼                    ▼                   ▼
+┌─────────────┐     ┌─────────────┐     ┌─────────────┐
+│ (no-op)     │     │ Release     │     │ Refund +    │
+│             │     │ Inventory   │     │ Release     │
+└─────────────┘     └─────────────┘     └─────────────┘
+
+Orchestration: Order Service coordinates via event bus
+Each step is idempotent (safe to retry)
+Compensation actions for each step</code></pre>
+<h2>8. Search Architecture</h2>
+<pre><code>Product data → Kafka → Elasticsearch indexer → ES Cluster
+
+Search pipeline:
+1. Query understanding: Spell check, synonym expansion, category detection
+2. Retrieval: ES query with filters (category, price range, rating, etc.)
+3. Ranking: Relevance + popularity + seller score + sponsored
+4. Personalization: Boost based on user preferences
+
+Index structure:
+- Primary index: Full product data (search + display)
+- Autocomplete index: N-gram analyzer for type-ahead
+- Category-specific indexes (electronics, books, etc.)
+
+ES cluster:
+- 50 nodes, 3 replicas per shard
+- Index size: 500GB → 20 shards &#215; 3 replicas = 60 shard copies
+- Refresh interval: 1 second (near-real-time)</code></pre>
+<h2>9. Flash Sale Design</h2>
+<pre><code>Challenge: 100K users trying to buy 100 items in 1 second
+
+Architecture:
+1. Pre-warm: Load inventory count into Redis before sale
+2. Rate limiting: Queueing system limits concurrent checkout attempts
+3. Token bucket: First N users get purchase tokens
+4. Async processing: Token holders complete purchase asynchronously
+5. Result notification: Push notification / polling for result
+
+Flow:
+┌─────────┐     ┌──────────────┐     ┌─────────────────┐
+│ 100K    │────▶│ Rate Limiter │────▶│ Token Service   │
+│ Users   │     │ (first 1000) │     │ (100 tokens)    │
+└─────────┘     └──────────────┘     └─────────────────┘
+                                              │
+                                              ▼
+                                     ┌─────────────────┐
+                                     │ Order Queue     │
+                                     │ (process 100)   │
+                                     └─────────────────┘
+
+Redis atomic counter:
+DECR flash_sale:{product_id}:remaining
+If result &gt;= 0 → give token
+If result &lt; 0 → sold out (return remaining to 0)</code></pre>
+<h2>10. Scaling & Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Component</th>
+<th>Scaling Strategy</th>
+</tr></thead><tbody>
+<tr>
+<td>Product catalog</td>
+<td>Read replicas + Elasticsearch</td>
+</tr>
+<tr>
+<td>Cart</td>
+<td>Redis (in-memory, fast)</td>
+</tr>
+<tr>
+<td>Orders</td>
+<td>Sharded PostgreSQL (by user_id)</td>
+</tr>
+<tr>
+<td>Inventory</td>
+<td>Sharded by product, strong consistency</td>
+</tr>
+<tr>
+<td>Search</td>
+<td>ES cluster horizontal scaling</td>
+</tr>
+<tr>
+<td>Images</td>
+<td>S3 + CDN</td>
+</tr>
+<tr>
+<td>Payments</td>
+<td>Idempotent, at-most-once semantics</td>
+</tr>
+</tbody></table></div>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Trade-off</th>
+<th>Decision</th>
+</tr></thead><tbody>
+<tr>
+<td>Consistency vs availability (inventory)</td>
+<td>Strong consistency (can't oversell)</td>
+</tr>
+<tr>
+<td>Consistency vs availability (reviews)</td>
+<td>Eventual consistency (acceptable)</td>
+</tr>
+<tr>
+<td>Price accuracy vs cache</td>
+<td>Short TTL (30s) for product cache</td>
+</tr>
+<tr>
+<td>Cart persistence vs speed</td>
+<td>Redis primary + async DB backup</td>
+</tr>
+<tr>
+<td>Monolith vs microservices</td>
+<td>Services per domain (order, inventory, product)</td>
+</tr>
+<tr>
+<td>SQL vs NoSQL (orders)</td>
+<td>SQL (transactions, joins for reporting)</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 9 — User Messages & Conversation Design | 60-Day GenAI Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
+                0 4px 6px -4px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --code-bg: #1e1e2e;
+            --code-text: #cdd6f4;
+            --code-header-bg: #313244;
+            --callout-tip-bg: #f0fdf4;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #eff6ff;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #fffbeb;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #fef2f2;
+            --callout-danger-border: #ef4444;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
+                0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4),
+                0 4px 6px -4px rgba(0, 0, 0, 0.3);
+            --code-bg: #11111b;
+            --code-header-bg: #1e1e2e;
+            --callout-tip-bg: #052e16;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #172554;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #451a03;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #450a0a;
+            --callout-danger-border: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+            font-weight: 300;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            padding: 0.6rem;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-size: 1.3rem;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .section ul,
+        .section ol {
+            color: var(--text-secondary);
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            border-radius: var(--radius);
+            overflow: hidden;
+            margin: 1.5rem 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            background: var(--code-header-bg);
+            padding: 0.6rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #a6adc8;
+        }
+
+        .code-header span {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #a6adc8;
+            padding: 0.3rem 0.7rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #cdd6f4;
+        }
+
+        .code-body {
+            background: var(--code-bg);
+            padding: 1.2rem;
+            overflow-x: auto;
+        }
+
+        .code-body pre {
+            margin: 0;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--code-text);
+        }
+
+        .callout {
+            border-left: 4px solid;
+            border-radius: var(--radius);
+            padding: 1.2rem 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .callout.tip {
+            background: var(--callout-tip-bg);
+            border-color: var(--callout-tip-border);
+        }
+
+        .callout.info {
+            background: var(--callout-info-bg);
+            border-color: var(--callout-info-border);
+        }
+
+        .callout.warning {
+            background: var(--callout-warning-bg);
+            border-color: var(--callout-warning-border);
+        }
+
+        .callout.danger {
+            background: var(--callout-danger-bg);
+            border-color: var(--callout-danger-border);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout p {
+            margin: 0;
+            color: var(--text-secondary);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+        .concept-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .concept-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .concept-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .concept-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .concept-card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .concept-card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        code {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85em;
+            background: var(--bg-secondary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 2rem;
+            padding: 1.5rem 0;
+            border-top: 1px solid var(--border-color);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .nav-footer a:hover {
+            border-color: var(--gradient-start);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .header-subtitle {
+                font-size: 1rem;
+            }
+
+            .meta-row {
+                gap: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+
+    <header class="header">
+        <div class="header-badge">DAY 9 OF 60</div>
+        <h1>User Messages &amp; Conversation Design</h1>
+        <p class="header-subtitle">Mastering the art of multi-turn conversations, message roles, and context window management</p>
+        <div class="meta-row">
+            <span class="meta-item">⏱️ 50 minutes</span>
+            <span class="meta-item">📅 Week 2: Prompt Engineering &amp; Structured Output</span>
+            <span class="meta-item">💬 Conversation Design</span>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Explain the three message roles (system, user, assistant) and how they work together</li>
+                <li>Build multi-turn conversations that maintain context across multiple exchanges</li>
+                <li>Implement conversation history management with truncation and summarization strategies</li>
+                <li>Understand context window limits and how to work within them effectively</li>
+                <li>Design structured user inputs that produce better AI responses</li>
+                <li>Handle ambiguous user queries with clarification strategies</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: The Passing Notes Analogy -->
+        <div class="section">
+            <h2>📬 How Conversations Work — The "Passing Notes" Analogy</h2>
+            <p>LLMs don't have memory. Every single API call is stateless — the model starts fresh with zero context. So how do conversations work?</p>
+
+            <div class="callout info">
+                <div class="callout-title">💡 The Analogy</div>
+                <p>Imagine having a conversation where you pass notes back and forth — but your partner has amnesia. Every time they respond, they forget everything. To continue the conversation, you must <strong>include all previous notes</strong> in each new message. That's exactly how LLM conversations work: you send the entire history every single time.</p>
+            </div>
+
+            <h3>The Message Array</h3>
+            <p>Every API call sends an array of messages. The model reads them all, treats them as context, and generates the next response:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>message_array_concept.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre># This is what ACTUALLY gets sent to the API every time
+messages = [
+    {"role": "system", "content": "You are a helpful Python tutor."},
+    {"role": "user", "content": "What is a list?"},
+    {"role": "assistant", "content": "A list is an ordered, mutable collection..."},
+    {"role": "user", "content": "How do I add items to it?"},  # NEW message
+    # The model generates the next "assistant" response based on ALL of the above
+]</pre>
+                </div>
+            </div>
+
+            <p>Key insight: <strong>you</strong> manage this array. The API doesn't remember previous calls. If you don't include the history, the model has no context of what came before.</p>
+        </div>
+
+        <!-- Section 3: Message Roles Explained -->
+        <div class="section">
+            <h2>🎭 The Three Message Roles</h2>
+            <p>Every message in the conversation has a role that tells the model how to interpret it:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔧 System Role</h4>
+                    <p>Developer instructions — sets behavior, invisible to end users</p>
+                    <div class="card-detail">The system message is sent at the very beginning and shapes all subsequent responses. It's your backstage instructions: personality, rules, format, constraints. Most APIs give system messages special priority — the model treats them as authoritative instructions rather than conversational content.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>👤 User Role</h4>
+                    <p>Messages from the human — questions, data, requests</p>
+                    <div class="card-detail">User messages represent the end user's input. They can contain questions, data to process, instructions, or even multi-part requests. The model treats user messages as the "task" to respond to, influenced by the system prompt's rules. Quality of user messages directly impacts response quality.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🤖 Assistant Role</h4>
+                    <p>The model's previous responses — included for context continuity</p>
+                    <div class="card-detail">Assistant messages are the model's own previous responses, sent back as context so it knows what it already said. This prevents contradictions and enables follow-up references like "as I mentioned above." You can also pre-fill assistant messages to steer the model's behavior (called "prefilling").</div>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Role</th>
+                        <th>Who Creates It</th>
+                        <th>Purpose</th>
+                        <th>Typical Count</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>system</code></td>
+                        <td>Developer</td>
+                        <td>Configure behavior, rules, personality</td>
+                        <td>1 (at the start)</td>
+                    </tr>
+                    <tr>
+                        <td><code>user</code></td>
+                        <td>End user (or app)</td>
+                        <td>Ask questions, provide data, make requests</td>
+                        <td>1 per turn</td>
+                    </tr>
+                    <tr>
+                        <td><code>assistant</code></td>
+                        <td>Model (saved by app)</td>
+                        <td>Previous responses for context continuity</td>
+                        <td>1 per turn</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Section 4: Multi-Turn Conversation -->
+        <div class="section">
+            <h2>🔄 Code: Building a Multi-Turn Conversation</h2>
+            <p>Here's how to build a proper multi-turn conversation, managing the message history yourself:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>multi_turn_conversation.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from openai import OpenAI
+
+client = OpenAI()
+
+# Start with just the system message
+conversation_history = [
+    {
+        "role": "system",
+        "content": (
+            "You are a friendly cooking assistant. "
+            "You help users plan meals and provide recipes. "
+            "Keep responses concise (2-4 sentences). "
+            "Always ask a follow-up question to continue the conversation."
+        ),
+    }
+]
+
+def chat(user_message: str) -&gt; str:
+    """Send a message and get a response, maintaining history."""
+    # Add user's message to history
+    conversation_history.append({"role": "user", "content": user_message})
+
+    # Send ENTIRE history to the API
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=conversation_history,  # All messages sent every time!
+    )
+
+    # Extract assistant's reply
+    assistant_message = response.choices[0].message.content
+
+    # Save assistant's reply to history for next turn
+    conversation_history.append({"role": "assistant", "content": assistant_message})
+
+    return assistant_message
+
+# Simulate a multi-turn conversation
+print(chat("I want to cook something Italian tonight"))
+# "Great choice! Italian cuisine is wonderfully versatile.
+#  Are you in the mood for pasta, risotto, or something lighter like a salad?"
+
+print(chat("Pasta sounds good, but I'm vegetarian"))
+# "Perfect! How about a classic Cacio e Pepe or a roasted vegetable penne?
+#  Do you have any specific vegetables you'd like to use?"
+
+print(chat("I have mushrooms and spinach"))
+# "Wonderful! I'd suggest a creamy mushroom and spinach pasta with garlic
+#  and parmesan. Would you like the full recipe with quantities?"
+
+# At this point, conversation_history has 7 messages:
+# system + 3 user + 3 assistant
+print(f"History length: {len(conversation_history)} messages")</pre>
+                </div>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Critical Concept</div>
+                <p>Every call sends the <strong>entire</strong> history. As the conversation grows, you send more tokens (and pay more). A 50-message conversation means sending all 50 messages on every single API call. This is why context window management matters!</p>
+            </div>
+        </div>
+
+        <!-- Section 5: Multi-Turn with Pydantic AI -->
+        <div class="section">
+            <h2>🤖 Code: Multi-Turn with Pydantic AI</h2>
+            <p>Pydantic AI handles conversation history elegantly through its <code>message_history</code> parameter:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>pydantic_ai_multi_turn.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+
+# Create a conversational agent
+tutor = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt=(
+        'You are a Python tutor. Build on previous answers. '
+        'If the student asks a follow-up, reference what you already explained. '
+        'Keep answers concise (3-4 sentences).'
+    ),
+)
+
+# First turn — no history
+result1 = tutor.run_sync('What is a dictionary in Python?')
+print(f"Turn 1: {result1.data}\n")
+
+# Second turn — pass previous messages as history!
+result2 = tutor.run_sync(
+    'How is it different from a list?',
+    message_history=result1.all_messages(),  # Pass history here!
+)
+print(f"Turn 2: {result2.data}\n")
+
+# Third turn — chain the history forward
+result3 = tutor.run_sync(
+    'Can you show me a quick example of each?',
+    message_history=result2.all_messages(),  # Cumulative history
+)
+print(f"Turn 3: {result3.data}\n")
+
+# Check how many messages we've accumulated
+print(f"Total messages after 3 turns: {len(result3.all_messages())}")</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Pydantic AI Advantage</div>
+                <p>Pydantic AI's <code>all_messages()</code> returns properly typed message objects, not raw dictionaries. This makes it easy to serialize, filter, or transform conversation history. You can also use <code>new_messages()</code> to get only the messages from the most recent turn.</p>
+            </div>
+        </div>
+
+        <!-- Section 6: Context Window Limits -->
+        <div class="section">
+            <h2>📏 Context Window Limits</h2>
+            <p>Every model has a finite context window — the maximum number of tokens it can process in a single request. This includes system prompt + all history + the new user message + the model's response:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Model</th>
+                        <th>Context Window</th>
+                        <th>Approx. Words</th>
+                        <th>Practical Limit</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>GPT-4o-mini</td>
+                        <td>128K tokens</td>
+                        <td>~96,000 words</td>
+                        <td>~100K for history</td>
+                    </tr>
+                    <tr>
+                        <td>GPT-4o</td>
+                        <td>128K tokens</td>
+                        <td>~96,000 words</td>
+                        <td>~100K for history</td>
+                    </tr>
+                    <tr>
+                        <td>Claude 3.5 Sonnet</td>
+                        <td>200K tokens</td>
+                        <td>~150,000 words</td>
+                        <td>~160K for history</td>
+                    </tr>
+                    <tr>
+                        <td>Gemini 1.5 Flash</td>
+                        <td>1M tokens</td>
+                        <td>~750,000 words</td>
+                        <td>~800K for history</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 What Happens When You Exceed the Limit</div>
+                <p>If your messages exceed the context window, the API returns an error (usually HTTP 400 with "context_length_exceeded"). Your application crashes unless you handle this. You MUST implement a truncation strategy before this happens.</p>
+            </div>
+
+            <h3>Token Counting Rule of Thumb</h3>
+            <ul>
+                <li>1 token ≈ 4 characters in English (or ~¾ of a word)</li>
+                <li>A typical message: 50-200 tokens</li>
+                <li>A long code block: 500-2000 tokens</li>
+                <li>System prompt: usually 200-800 tokens</li>
+                <li>Always leave room for the model's response (reserve ~2000-4000 tokens)</li>
+            </ul>
+        </div>
+
+        <!-- Section 7: Truncation Strategies -->
+        <div class="section">
+            <h2>✂️ Code: Conversation Truncation Strategies</h2>
+            <p>When conversations grow too long, you need to trim them. Here are three common approaches:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>truncation_strategies.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>import tiktoken
+
+# Initialize token counter for GPT-4o
+encoding = tiktoken.encoding_for_model("gpt-4o")
+
+def count_tokens(messages: list[dict]) -&gt; int:
+    """Count total tokens in a message list."""
+    total = 0
+    for msg in messages:
+        total += len(encoding.encode(msg["content"])) + 4  # +4 for role overhead
+    return total
+
+# ─── STRATEGY 1: Sliding Window (keep last N messages) ────────
+def sliding_window(messages: list[dict], max_messages: int = 20) -&gt; list[dict]:
+    """Keep system prompt + last N messages."""
+    system = [m for m in messages if m["role"] == "system"]
+    history = [m for m in messages if m["role"] != "system"]
+
+    # Keep only the most recent messages
+    trimmed = history[-max_messages:]
+    return system + trimmed
+
+# ─── STRATEGY 2: Token Budget (stay within token limit) ───────
+def token_budget(messages: list[dict], max_tokens: int = 100000) -&gt; list[dict]:
+    """Remove oldest messages until under token budget."""
+    system = [m for m in messages if m["role"] == "system"]
+    history = [m for m in messages if m["role"] != "system"]
+
+    # Remove from the front (oldest) until within budget
+    while count_tokens(system + history) &gt; max_tokens and len(history) &gt; 2:
+        history.pop(0)  # Remove oldest non-system message
+
+    return system + history
+
+# ─── STRATEGY 3: Summarize + Keep Recent ──────────────────────
+def summarize_and_trim(messages: list[dict], client, keep_recent: int = 6) -&gt; list[dict]:
+    """Summarize old messages, keep recent ones verbatim."""
+    system = [m for m in messages if m["role"] == "system"]
+    history = [m for m in messages if m["role"] != "system"]
+
+    if len(history) &lt;= keep_recent:
+        return messages  # No trimming needed
+
+    # Split into old (to summarize) and recent (to keep)
+    old_messages = history[:-keep_recent]
+    recent_messages = history[-keep_recent:]
+
+    # Ask the model to summarize the old conversation
+    summary_prompt = "Summarize this conversation in 2-3 bullet points, capturing key decisions and context:\n"
+    for msg in old_messages:
+        summary_prompt += f"\n{msg['role']}: {msg['content']}"
+
+    summary_response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": summary_prompt}],
+    )
+    summary = summary_response.choices[0].message.content
+
+    # Insert summary as a system-level context note
+    context_note = {"role": "system", "content": f"Previous conversation summary: {summary}"}
+
+    return system + [context_note] + recent_messages
+
+# Usage example
+print(f"Original: {count_tokens(conversation_history)} tokens")
+trimmed = sliding_window(conversation_history, max_messages=10)
+print(f"After sliding window: {count_tokens(trimmed)} tokens")</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Best Practice</div>
+                <p>Use <strong>Strategy 3 (Summarize + Keep Recent)</strong> for the best user experience. The summary preserves important context while the recent messages keep the immediate conversation fresh. This gives the model both long-term memory and short-term precision.</p>
+            </div>
+        </div>
+
+        <!-- Section 8: Structured User Inputs -->
+        <div class="section">
+            <h2>📐 Structured User Inputs</h2>
+            <p>Better user messages produce better AI responses. Instead of sending raw user text, structure it for the model:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>structured_inputs.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+
+class BugReport(BaseModel):
+    """Structured input from the user."""
+    title: str
+    steps_to_reproduce: list[str]
+    expected_behavior: str
+    actual_behavior: str
+    environment: str
+
+# Instead of: "my app crashes sometimes when I click the button"
+# Structure it:
+bug = BugReport(
+    title="App crashes on submit",
+    steps_to_reproduce=[
+        "1. Open the form page",
+        "2. Fill in all fields",
+        "3. Click Submit rapidly 3 times",
+    ],
+    expected_behavior="Form submits once, shows success message",
+    actual_behavior="App crashes with TypeError: Cannot read property 'id' of null",
+    environment="Chrome 120, macOS 14.2, React 18.2",
+)
+
+# Send structured data as the user message
+analyst = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt=(
+        'You are a bug triage specialist. '
+        'Analyze bug reports, identify root cause, suggest severity and fix.'
+    ),
+)
+
+# Format the structured data into a clear user message
+user_message = f"""
+## Bug Report: {bug.title}
+
+**Steps to Reproduce:**
+{chr(10).join(bug.steps_to_reproduce)}
+
+**Expected:** {bug.expected_behavior}
+**Actual:** {bug.actual_behavior}
+**Environment:** {bug.environment}
+
+Please analyze this bug and suggest a fix.
+"""
+
+result = analyst.run_sync(user_message)
+print(result.data)</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Why This Works Better</div>
+                <p>Structured inputs give the model clear, organized information to work with. Compared to rambling free-text ("my app crashes sometimes"), structured data eliminates ambiguity, provides complete context, and enables the model to give precise, actionable responses.</p>
+            </div>
+        </div>
+
+        <!-- Section 9: Handling Ambiguous Queries -->
+        <div class="section">
+            <h2>❓ Code: Handling Ambiguous User Queries</h2>
+            <p>When users send vague messages, the AI should ask for clarification rather than guessing. Here's a pattern for this:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>clarification_pattern.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+from typing import Optional
+
+class ResponseDecision(BaseModel):
+    """Agent decides whether to answer or ask for clarification."""
+    needs_clarification: bool = Field(
+        description="True if the query is too vague to answer well"
+    )
+    clarifying_questions: Optional[list[str]] = Field(
+        default=None,
+        description="Questions to ask if clarification needed (1-3 questions)"
+    )
+    answer: Optional[str] = Field(
+        default=None,
+        description="The answer if query is clear enough"
+    )
+    confidence: float = Field(
+        ge=0.0, le=1.0,
+        description="How confident the agent is in understanding the query"
+    )
+
+smart_agent = Agent(
+    model='openai:gpt-4o-mini',
+    result_type=ResponseDecision,
+    system_prompt="""
+You are a helpful assistant that prioritizes giving accurate answers.
+
+## Rules
+- If a query is clear (confidence &gt; 0.7), answer directly.
+- If a query is ambiguous (confidence &lt; 0.7), ask 1-3 clarifying questions.
+- Never guess when stakes are high (code deployment, data deletion, etc.)
+- Clarifying questions should be specific and multiple-choice when possible.
+
+## Examples of ambiguous queries:
+- "Fix my code" (what code? what's wrong?)
+- "Make it better" (what aspect? performance? readability?)
+- "Deploy it" (which service? which environment? when?)
+""",
+)
+
+# Test with vague query
+result = smart_agent.run_sync("Can you help me with my database?")
+decision = result.data
+
+if decision.needs_clarification:
+    print("I need a bit more context:")
+    for q in decision.clarifying_questions:
+        print(f"  • {q}")
+else:
+    print(f"Answer: {decision.answer}")
+
+print(f"Confidence: {decision.confidence}")
+
+# Test with clear query
+result2 = smart_agent.run_sync(
+    "How do I add an index to the 'email' column in my PostgreSQL users table?"
+)
+decision2 = result2.data
+print(f"\nClear query - Confidence: {decision2.confidence}")
+print(f"Answer: {decision2.answer}")</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 10: Message Formatting Best Practices -->
+        <div class="section">
+            <h2>✨ Message Formatting Best Practices</h2>
+            <p>How you format user messages significantly impacts response quality. Here are proven patterns:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📋 Use Markdown Structure</h4>
+                    <p>Headers, lists, and code blocks help the model parse complex inputs</p>
+                    <div class="card-detail">Instead of a wall of text, use Markdown: ## headers for sections, bullet points for lists, ``` for code blocks, **bold** for emphasis. LLMs are trained on Markdown-heavy data and parse structured input much better than unformatted prose. This is especially important for long or multi-part user messages.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🏷️ Label Your Data</h4>
+                    <p>Explicitly tell the model what each piece of information is</p>
+                    <div class="card-detail">Don't just paste code — say "Here is the Python function that's failing:" before it. Don't paste an error — say "Error message:" first. Labels remove ambiguity about what the model should focus on or treat as context vs. the actual question.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🎯 One Question Per Message</h4>
+                    <p>Split complex multi-part questions into separate turns</p>
+                    <div class="card-detail">If you ask "What's X, how do I use Y, and why is Z better?" the model often answers the first question well and rushes the rest. Better: ask one clear question per turn and use the multi-turn pattern. This produces more thorough, focused answers.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📌 Put the Question Last</h4>
+                    <p>Context first, then your actual question at the end</p>
+                    <div class="card-detail">Models pay most attention to the beginning and end of messages (primacy/recency bias). Put background context at the start, and your actual question at the very end. The last sentence is what the model focuses on answering, so make it your clearest, most specific question.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 11: Conversation Memory Patterns -->
+        <div class="section">
+            <h2>🧠 Code: Conversation Memory Patterns</h2>
+            <p>For production applications, you need persistent conversation memory. Here's a clean pattern using Pydantic AI:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>conversation_memory.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic_ai.messages import ModelMessage
+from dataclasses import dataclass, field
+import json
+from pathlib import Path
+
+@dataclass
+class ConversationManager:
+    """Manages conversation history with persistence and truncation."""
+    agent: Agent
+    max_history_messages: int = 30
+    storage_path: Path = Path("conversations")
+    conversation_id: str = "default"
+    _history: list[ModelMessage] = field(default_factory=list)
+
+    def __post_init__(self):
+        self.storage_path.mkdir(exist_ok=True)
+        self._load_history()
+
+    def chat(self, user_message: str) -&gt; str:
+        """Send a message and return the response."""
+        # Run with current history
+        result = self.agent.run_sync(
+            user_message,
+            message_history=self._history if self._history else None,
+        )
+
+        # Update history with all messages from this run
+        self._history = list(result.all_messages())
+
+        # Truncate if too long (keep system + last N)
+        if len(self._history) &gt; self.max_history_messages:
+            # Keep first message (system) and last N messages
+            self._history = self._history[:1] + self._history[-(self.max_history_messages - 1):]
+
+        # Persist to disk
+        self._save_history()
+
+        return result.data
+
+    def _save_history(self):
+        """Save conversation to JSON file."""
+        path = self.storage_path / f"{self.conversation_id}.json"
+        # Serialize messages (simplified — real impl would use proper serialization)
+        data = [msg.model_dump() for msg in self._history if hasattr(msg, 'model_dump')]
+        path.write_text(json.dumps(data, indent=2, default=str))
+
+    def _load_history(self):
+        """Load conversation from disk if exists."""
+        path = self.storage_path / f"{self.conversation_id}.json"
+        if path.exists():
+            # In production, deserialize back to ModelMessage objects
+            pass  # Simplified for demonstration
+
+    def clear(self):
+        """Reset the conversation."""
+        self._history = []
+        path = self.storage_path / f"{self.conversation_id}.json"
+        path.unlink(missing_ok=True)
+
+# Usage
+agent = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt='You are a helpful project planning assistant. Remember context from earlier in the conversation.',
+)
+
+manager = ConversationManager(agent=agent, conversation_id="project-alpha")
+print(manager.chat("I'm building a REST API for a todo app"))
+print(manager.chat("What database should I use?"))
+print(manager.chat("Let's go with PostgreSQL. What's my next step?"))</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Common Mistakes -->
+        <div class="section">
+            <h2>⚠️ Common Mistakes</h2>
+            <p>Avoid these conversation design pitfalls:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Not Managing History Length</h4>
+                    <p>Letting conversations grow unbounded until they hit the context limit</p>
+                    <div class="card-detail">Without truncation, a chatbot conversation eventually exceeds the context window and crashes. Always implement a truncation strategy (sliding window, token budget, or summarization). Add it from day one — retrofitting is painful because users already expect long conversations to work.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Losing Context on Truncation</h4>
+                    <p>Blindly chopping old messages and losing critical context</p>
+                    <div class="card-detail">If the user established preferences or important context in message #3, and you truncate messages 1-10, the AI suddenly forgets key information. Fix: use summarization before truncation, or maintain a "key facts" field that persists across truncations.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Sending Raw Unstructured Input</h4>
+                    <p>Passing user text directly without formatting or context</p>
+                    <div class="card-detail">Raw text like "fix this" gives the model nothing to work with. Before sending to the API, wrap user input with context: what page they're on, what they were doing, relevant data. The user message sent to the API should be richer than what the user typed.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Ignoring Token Costs</h4>
+                    <p>Not realizing that sending full history means paying for it every turn</p>
+                    <div class="card-detail">In a 50-message conversation, you're paying for all 50 messages on every API call — even though the model only generates 1 new response. A conversation with 10K tokens of history costs 10K input tokens per turn. Monitor costs and use truncation aggressively for cost-sensitive applications.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>📝 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🧠 LLMs Have No Memory</h4>
+                    <p>Every API call is stateless — you must send the full history each time</p>
+                    <div class="card-detail">This is the most important concept to internalize. LLMs don't "remember" previous conversations. What appears as memory is simply you re-sending all previous messages on every call. Your application is the memory system, not the model.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>✂️ Truncate Proactively</h4>
+                    <p>Implement context management before you hit limits, not after</p>
+                    <div class="card-detail">Choose a truncation strategy (sliding window for simple apps, summarization for complex ones) and implement it from the start. Set your budget at 70% of the model's context window to leave room for the system prompt and response generation.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📐 Structure Your Messages</h4>
+                    <p>Formatted, labeled inputs produce dramatically better outputs</p>
+                    <div class="card-detail">Use Markdown, label data sections, put the question last, and keep messages focused on one topic. The quality of your user messages is a multiplier on the system prompt's effectiveness. Garbage in, garbage out applies directly to LLMs.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>💰 History = Cost</h4>
+                    <p>Every token of history is re-sent and re-billed on every API call</p>
+                    <div class="card-detail">For cost-sensitive applications, aggressive truncation and summarization aren't just nice-to-have — they're essential for sustainability. Monitor your token usage per conversation and set up alerts. Consider using cheaper models for summarization tasks.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📋 Assignment</h2>
+            <p>Build these conversation systems to practice today's concepts:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 1: Build a Multi-Turn Chatbot</h4>
+                    <p>Create a chatbot that maintains conversation history properly</p>
+                    <div class="card-detail">Build a command-line chatbot using Pydantic AI that: (1) maintains conversation history using message_history, (2) implements sliding window truncation at 20 messages, (3) shows the token count after each turn, and (4) demonstrates that it remembers context from earlier in the conversation. Test with a 10+ turn conversation.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 2: Implement Summarization Strategy</h4>
+                    <p>Build a conversation that summarizes old messages to save tokens</p>
+                    <div class="card-detail">Create a conversation manager that: when history exceeds 10 messages, summarizes messages 1-7 into a 2-sentence summary, keeps messages 8-10 verbatim, and continues from there. Verify the AI still "remembers" key facts from the summarized portion. Compare token usage with vs without summarization.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 3: Clarification Agent</h4>
+                    <p>Build an agent that asks for clarification on vague inputs</p>
+                    <div class="card-detail">Create an agent with a structured result type that includes needs_clarification, clarifying_questions, and answer fields. Test it with: (1) "help me" (should ask what with), (2) "fix my code" (should ask which code), (3) "create an index on my users table in PostgreSQL for the email column" (should answer directly). Verify the confidence threshold works.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 4: Persistent Conversations</h4>
+                    <p>Save and load conversation history from disk</p>
+                    <div class="card-detail">Extend the ConversationManager example to: (1) properly serialize/deserialize Pydantic AI message objects, (2) support multiple conversation IDs, (3) implement a "resume" command that continues a previous conversation, and (4) add a "clear" command that resets the conversation. Verify persistence survives script restarts.</div>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Submission Checklist</div>
+                <p>For each task: include runnable code, demonstrate multi-turn context retention, show token counts, and explain your truncation strategy choice. Bonus: add a cost calculator that estimates API cost per conversation.</p>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-08/day-08-teaching.html">← Day 8: System Prompts Deep Dive</a>
+            <a href="../day-10/day-10-teaching.html">Day 10: Few-Shot Prompting Patterns →</a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>60-Day GenAI Mastery Course — Week 2: Prompt Engineering & Structured Output — Day 9 of 60</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('pre').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+
+        document.querySelectorAll('.concept-card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

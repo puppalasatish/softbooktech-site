@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 1 - Attention Mechanism Fundamentals | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* Header */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* Navigation */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* Cards */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* Key Box */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* Callout Boxes */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+
+/* Code blocks */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* Tips */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* Analogy Section */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* Footer */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* Responsive */
+@media(max-width:768px){
+.header h1{font-size:1.8rem}
+.container{padding:1.5rem 1rem}
+.concept-grid{grid-template-columns:1fr}
+.nav-bar{gap:.4rem}
+.nav-btn{padding:.4rem .8rem;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 1 of 60 — Week 1: Transformer Architecture</div>
+<h1>Attention Mechanism Fundamentals</h1>
+<div class="subtitle">Understanding the Heart of Every Modern LLM</div>
+<div class="progress-bar"><div class="progress-fill" style="width:2%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW SECTION ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>The <strong>attention mechanism</strong> is the heart of every modern Large Language Model (LLM). Today, we understand why transformers replaced older models (RNNs), build the attention mechanism from scratch, and learn how a single word "pays attention" to all other words in a sentence to understand meaning and context.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters</h4>
+<p>Every time you use ChatGPT, Claude, Gemini, or any AI chatbot — the attention mechanism is running behind the scenes. It decides which words in your prompt are important and how they relate to each other. Without understanding attention, you cannot understand how LLMs work, how to optimize them, or how to build backend systems that serve them efficiently.</p>
+<p><strong>As a backend engineer:</strong> Understanding attention helps you predict memory usage, optimize inference latency, debug model behavior, and design efficient serving architectures. This isn't just theory — it directly impacts how you build production systems.</p>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Explain why transformers completely replaced RNNs (and why that matters for performance)</li>
+<li>Understand Query, Key, Value (Q, K, V) — the three ingredients of attention</li>
+<li>Implement scaled dot-product attention from scratch in Python/PyTorch</li>
+<li>Explain multi-head attention and why one "head" isn't enough</li>
+<li>Understand positional encoding — how models know word order</li>
+<li>Implement causal masking for text generation</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 Simple Explanation: What is Attention?</h4>
+<p><strong>Imagine you're reading a book and you come across the sentence:</strong> "The cat sat on the mat because <em>it</em> was tired."</p>
+<p>When you read the word "it", your brain instantly knows "it" refers to "the cat" (not "the mat"). You don't read the sentence word by word like a machine — your brain jumps back and connects "it" with "cat".</p>
+<p><strong>That's exactly what the attention mechanism does.</strong> It allows each word to look at ALL other words in the sentence and decide: "Which words are most relevant to understanding ME?"</p>
+<p>Before attention was invented, AI models read sentences one word at a time (left to right) and often forgot what came earlier. Attention fixed this by letting every word see every other word simultaneously.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Why Transformers Replaced RNNs</h3><span class="chevron">▼</span></div>
+<p class="summary">Parallelism and long-range understanding solved the RNN bottleneck</p>
+<div class="details">
+<p><strong>The Old Way (RNNs):</strong> Imagine a factory assembly line where only ONE worker can work at a time. Worker 1 must finish before Worker 2 can start. If you have 1000 words, the model processes them one by one. This is incredibly slow.</p>
+<p><strong>The Problem:</strong> By the time the model reaches word 100, it has nearly forgotten word 1. It's like the game of "telephone" — information gets lost as it passes through many steps.</p>
+<p><strong>The Transformer Solution:</strong> Instead of one worker at a time, imagine 1000 workers ALL working simultaneously, and each one can see what every other worker is doing. That's parallel processing with attention.</p>
+<p><strong>Real impact:</strong> GPT-3 would have taken YEARS to train with RNNs. With transformers, it took weeks. This single architectural change enabled the entire LLM revolution we see today.</p>
+<p><strong>Key takeaway:</strong> Transformers are fast (parallel) AND have perfect memory (every token sees every other token). RNNs were slow (sequential) AND forgetful (information decays over distance).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Query, Key, Value Framework</h3><span class="chevron">▼</span></div>
+<p class="summary">The Q, K, V system — like searching in a smart library</p>
+<div class="details">
+<p><strong>The Library Analogy:</strong> Imagine you walk into a library with a question (that's your <strong>Query</strong>). You look at book titles on shelves (those are the <strong>Keys</strong>). You find matching books and read their content (that's the <strong>Values</strong>).</p>
+<p><strong>How it works in the model:</strong></p>
+<p>• <strong>Query (Q):</strong> "What am I looking for?" — Each word asks this question</p>
+<p>• <strong>Key (K):</strong> "What do I contain?" — Each word advertises its content</p>
+<p>• <strong>Value (V):</strong> "Here's my actual information" — The real content to share</p>
+<p><strong>The process:</strong> Each word creates a Query, then checks it against every other word's Key. If there's a strong match (high score), it pulls in that word's Value. The result is a new representation that blends information from all relevant words.</p>
+<p><strong>Why three separate things?</strong> Because what you're LOOKING for (Q) might be different from what you're ADVERTISING (K) and what you're SHARING (V). A word might be relevant to many different queries in different ways.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Scaled Dot-Product Attention</h3><span class="chevron">▼</span></div>
+<p class="summary">The exact math: softmax(QK<sup>T</sup> / √d<sub>k</sub>) × V</p>
+<div class="details">
+<p><strong>Step by step:</strong></p>
+<p>1. <strong>Multiply Q × K<sup>T</sup></strong> — Check how similar each query is to each key (like checking book titles against your question)</p>
+<p>2. <strong>Divide by √d<sub>k</sub></strong> — Scale down the numbers so they don't get too big (prevents math problems during training)</p>
+<p>3. <strong>Apply softmax</strong> — Convert raw scores into probabilities (they sum to 1.0, like percentages)</p>
+<p>4. <strong>Multiply by V</strong> — Use those probabilities to create a weighted mix of all values</p>
+<p><strong>Why scale by √d<sub>k</sub>?</strong> Think of it this way: if you add up 512 random numbers, the sum will be much bigger than if you add up 4 random numbers. Without scaling, the attention scores grow with the dimension size, causing the softmax to produce extremely peaked distributions (one word gets 99.99% attention). Scaling prevents this.</p>
+<p><strong>Result:</strong> Each word gets a new representation that is a smart blend of information from all other relevant words. Words that are more relevant contribute more to the blend.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Multi-Head Attention</h3><span class="chevron">▼</span></div>
+<p class="summary">Multiple attention "eyes" looking for different types of relationships</p>
+<div class="details">
+<p><strong>The Problem with One Head:</strong> A single attention mechanism can only focus on ONE type of relationship at a time. But language has many simultaneous relationships — grammar, meaning, references, proximity, etc.</p>
+<p><strong>The Solution:</strong> Run 8, 16, or 32 attention mechanisms IN PARALLEL. Each one (called a "head") learns to look for a different type of relationship.</p>
+<p><strong>Real-world analogy:</strong> Imagine 8 editors reviewing the same document simultaneously. One checks grammar, another checks facts, another checks tone, another checks references. Together they catch everything. One editor alone would miss things.</p>
+<p><strong>What heads actually learn:</strong></p>
+<p>• Head 1 might learn: subject-verb agreement ("The dogs <em>run</em>")</p>
+<p>• Head 2 might learn: adjective-noun pairs ("the <em>big red</em> ball")</p>
+<p>• Head 3 might learn: long-distance references ("John... <em>he</em>")</p>
+<p>• Head 4 might learn: nearby context (words close together)</p>
+<p><strong>How it works:</strong> Split the model's dimensions into groups (one per head), run attention independently on each group, then combine the results back together.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Positional Encoding</h3><span class="chevron">▼</span></div>
+<p class="summary">Teaching the model about word order — "cat sat mat" ≠ "mat sat cat"</p>
+<div class="details">
+<p><strong>The Problem:</strong> Attention treats input as a SET (like a bag of words). "The cat sat on the mat" and "The mat sat on the cat" would produce IDENTICAL attention scores without positional information. But order clearly matters in language!</p>
+<p><strong>The Solution:</strong> Add a unique "position signal" to each word's embedding before feeding it into attention. Now the model knows "this is the 1st word", "this is the 5th word", etc.</p>
+<p><strong>Analogy:</strong> It's like numbering seats in a theater. Without seat numbers, you just have a group of chairs. With seat numbers, each chair has a unique identity and you know the relationships (seat 5 is between seats 4 and 6).</p>
+<p><strong>Methods:</strong></p>
+<p>• <strong>Sinusoidal (original):</strong> Uses math functions (sine/cosine) to create unique patterns for each position</p>
+<p>• <strong>RoPE (modern):</strong> Rotates the Q and K vectors by their position. This naturally makes nearby words have stronger connections and allows models to handle longer texts than they were trained on.</p>
+<p><strong>Key insight:</strong> Position information is ADD to the word embeddings. The model learns to use both the word's meaning AND its position together.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Causal (Masked) Attention</h3><span class="chevron">▼</span></div>
+<p class="summary">No peeking at future words! Essential for text generation.</p>
+<div class="details">
+<p><strong>The Rule:</strong> When predicting the next word, the model must NOT look at future words. It can only look at words that came BEFORE the current position.</p>
+<p><strong>Analogy:</strong> Imagine taking a test where you must answer questions in order. You can look back at previous answers, but you absolutely cannot peek ahead at future questions. That's causal masking.</p>
+<p><strong>How it works:</strong></p>
+<p>1. Create a triangular mask (lower triangle = visible, upper triangle = blocked)</p>
+<p>2. Set blocked positions to -infinity (negative infinity)</p>
+<p>3. After softmax, -infinity becomes exactly 0 (zero attention to future tokens)</p>
+<p><strong>Why "causal"?</strong> Because information only flows in one direction — from past to present. Like cause and effect: past events cause present events, not the other way around.</p>
+<p><strong>During training:</strong> The mask lets us compute predictions for ALL positions simultaneously (fast!), while still preventing cheating.</p>
+<p><strong>During inference:</strong> The mask is natural because future tokens literally don't exist yet when we're generating one token at a time.</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>Attention = a smart way for words to share information with each other.</strong> Each word asks "what's relevant to me?" (Query), other words advertise their relevance (Key), and then share their information (Value). Multiple heads do this simultaneously for different types of relationships. Causal masking prevents looking at future words during generation. This simple mechanism powers every LLM you use today.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 Going Deeper</h3>
+<p>Now that you understand the big picture, let's dive into the details. This section covers the step-by-step computation, why attention works so well, and the computational cost you'll deal with in production.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Self-Attention: Step by Step</h3><span class="chevron">▼</span></div>
+<p class="summary">Tracing the exact computation from input to output</p>
+<div class="details">
+<p><strong>Starting point:</strong> You have a sentence like "I love coding" represented as numbers (embeddings). Each word is a vector of 512 numbers (or whatever the model's dimension is).</p>
+<p><strong>Step 1 — Create Q, K, V:</strong> Multiply each word's embedding by three learned weight matrices (W_Q, W_K, W_V). This transforms each word into three different views of itself.</p>
+<p><strong>Step 2 — Compute attention scores:</strong> Multiply Q × K^T. This gives you a grid where entry [i,j] says "how much should word i pay attention to word j?" If there are 3 words, you get a 3×3 grid of scores.</p>
+<p><strong>Step 3 — Scale and normalize:</strong> Divide all scores by √d_k (usually √64 = 8). Then apply softmax to each row so they sum to 1.0. Now you have probabilities.</p>
+<p><strong>Step 4 — Weighted sum:</strong> Multiply the probability grid by V. Each word's output is now a weighted average of ALL other words' values. Words with high attention scores contribute more.</p>
+<p><strong>Result:</strong> Each word now has a new representation that incorporates context from the entire sentence. "Bank" in "river bank" will have nature-related context; "bank" in "bank account" will have finance-related context.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Attention as Smart Information Routing</h3><span class="chevron">▼</span></div>
+<p class="summary">Dynamically deciding where information flows</p>
+<div class="details">
+<p><strong>Traditional approaches (CNNs):</strong> Fixed patterns — always look at neighboring words within a window. Like wearing blinders that only let you see 3 words ahead and behind.</p>
+<p><strong>Attention approach:</strong> Dynamic routing based on CONTENT. The model decides where to look based on what the words actually say, not based on fixed rules.</p>
+<p><strong>Analogy — Smart Spotlight:</strong> Imagine a spotlight on a stage that's controlled by the content of the speech. When the actor says "as I mentioned earlier," the spotlight automatically jumps back to the earlier scene. When the actor says "look over there," it points to a new location. The spotlight (attention) follows meaning, not fixed patterns.</p>
+<p><strong>Layer stacking enables multi-hop reasoning:</strong> In layer 1, word A gets info from word B. In layer 2, word C gets info from word A (which now contains B's info). Result: C effectively got information from B through a two-hop path, even if B was far away.</p>
+<p><strong>This is why deep transformers are powerful:</strong> Each layer allows information to flow one more hop. 32 layers = information can flow up to 32 hops, connecting extremely distant concepts.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>The O(n²) Problem — Why Context Length is Hard</h3><span class="chevron">▼</span></div>
+<p class="summary">The quadratic cost that limits how much text a model can process</p>
+<div class="details">
+<p><strong>The math:</strong> The attention matrix is (sequence_length × sequence_length). If you have 1000 tokens, that's 1,000,000 entries. If you have 100,000 tokens, that's 10,000,000,000 entries!</p>
+<p><strong>Real-world impact:</strong></p>
+<p>• 4K tokens (GPT-3 era): 16 million computations — no problem</p>
+<p>• 32K tokens (early GPT-4): 1 billion computations — manageable</p>
+<p>• 128K tokens (GPT-4 Turbo): 16 billion computations — requires optimization</p>
+<p>• 1M tokens (Gemini): 1 trillion computations — needs special architectures</p>
+<p><strong>Memory problem:</strong> You also need to STORE this entire matrix. At 128K tokens with FP16, that's about 32GB per layer per head. This is why GPUs run out of memory with long contexts.</p>
+<p><strong>Solutions you'll learn later in this course:</strong></p>
+<p>• Flash Attention (Day 3): Computes attention without storing the full matrix</p>
+<p>• Sliding window attention: Only attend to nearby tokens (Mistral)</p>
+<p>• Sparse attention: Only compute some entries, not all</p>
+<p><strong>Backend implication:</strong> As a backend engineer, you'll need to manage memory, set context length limits, and choose serving strategies based on this quadratic cost.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>The Paper That Started Everything</h3><span class="chevron">▼</span></div>
+<p class="summary">"Attention Is All You Need" — Vaswani et al., 2017</p>
+<div class="details">
+<p><strong>The story:</strong> A team at Google was working on machine translation (English → French). They wondered: what if we remove ALL the recurrent parts and use ONLY attention? Everyone expected it to fail. It didn't just work — it crushed every previous approach.</p>
+<p><strong>What the paper introduced:</strong></p>
+<p>• Multi-head self-attention (the core mechanism we studied today)</p>
+<p>• Positional encoding (to preserve word order)</p>
+<p>• Encoder-decoder architecture (for translation)</p>
+<p>• The specific training recipe that made it work (Adam optimizer, learning rate warmup, dropout)</p>
+<p><strong>Why the title matters:</strong> "Attention Is All You Need" was bold. Previous models combined attention WITH recurrence. This paper said: throw away recurrence entirely. Attention alone is sufficient.</p>
+<p><strong>The ripple effect:</strong></p>
+<p>• 2018: BERT (encoder-only transformer) → revolutionized NLP</p>
+<p>• 2019: GPT-2 (decoder-only transformer) → text generation</p>
+<p>• 2020: GPT-3 → showed scaling works</p>
+<p>• 2022: ChatGPT → mainstream AI revolution</p>
+<p>• Today: ALL major AI models (text, image, video, audio) use transformers</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Softmax Temperature — Controlling Focus</h3><span class="chevron">▼</span></div>
+<p class="summary">How sharply the model focuses on specific words</p>
+<div class="details">
+<p><strong>What is softmax?</strong> It converts a list of numbers into probabilities that sum to 1.0. For example: [2.0, 1.0, 0.5] → [0.58, 0.24, 0.18]</p>
+<p><strong>Temperature controls sharpness:</strong></p>
+<p>• <strong>Low temperature (T &lt; 1):</strong> Makes the distribution very "peaky" — one word gets almost all the attention. Like a laser beam focused on one spot.</p>
+<p>• <strong>High temperature (T &gt; 1):</strong> Makes the distribution more "spread out" — attention is distributed more evenly. Like a floodlight illuminating everything equally.</p>
+<p><strong>Analogy — Camera Focus:</strong> Low temperature = close-up photo with blurry background (sharp focus on one thing). High temperature = landscape photo where everything is in focus (spread attention).</p>
+<p><strong>In attention:</strong> The 1/√d_k factor is effectively a temperature that prevents attention from becoming too peaked as dimensions increase.</p>
+<p><strong>At inference time:</strong> When you set "temperature=0.7" in an API call, you're using the SAME concept but applied to the final word prediction (vocabulary distribution). Low temp = predictable/focused output. High temp = creative/diverse output.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>From Math to Working Code</h3><span class="chevron">▼</span></div>
+<p class="summary">The complete attention mechanism in ~10 lines of Python</p>
+<div class="details">
+<p><strong>The beautiful thing about attention:</strong> Despite being the foundation of trillion-dollar AI companies, the actual implementation is just matrix multiplications and a softmax. That's it.</p>
+<p><strong>Core operations:</strong></p>
+<p>1. Three matrix multiplications (to get Q, K, V)</p>
+<p>2. One matrix multiplication (Q × K^T for scores)</p>
+<p>3. One division (scaling by √d_k)</p>
+<p>4. One softmax (to get probabilities)</p>
+<p>5. One matrix multiplication (probabilities × V for output)</p>
+<p><strong>Why GPUs love attention:</strong> Matrix multiplication is what GPUs are designed for. Unlike RNNs (which need sequential steps), all attention computations can happen at the same time on thousands of GPU cores. This is why transformers train orders of magnitude faster.</p>
+<p><strong>Implementation challenge:</strong> The math is simple, but getting the tensor shapes right is tricky. Batch dimension, head dimension, sequence dimension, feature dimension — keeping these straight is the main coding challenge.</p>
+<p><strong>See the Code tab</strong> for the complete working implementation.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD EXAMPLES ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>🏪 Attention is Like a Smart Search Engine</h4>
+<p><strong>Think of Google Search:</strong> You type a query (your Query). Google has billions of web pages, each with a title (their Key). Google scores how relevant each page's title is to your query. Then it shows you the content (Values) of the most relevant pages, ranked by relevance score.</p>
+<p>That's EXACTLY what attention does — but for words in a sentence. Each word "searches" all other words and "retrieves" the most relevant information.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🍕 Multi-Head Attention is Like a Restaurant Kitchen</h4>
+<p><strong>Imagine a restaurant kitchen preparing a complex dish:</strong></p>
+<p>• <strong>Head 1 (Sous Chef):</strong> Focuses on which ingredients go together (semantic relationships)</p>
+<p>• <strong>Head 2 (Sauce Chef):</strong> Focuses on flavor balance (grammatical agreement)</p>
+<p>• <strong>Head 3 (Presentation Chef):</strong> Focuses on how things look on the plate (proximity and ordering)</p>
+<p>• <strong>Head 4 (Head Chef):</strong> Focuses on the overall coherence of the dish (long-distance dependencies)</p>
+<p>Each chef looks at the SAME ingredients but pays attention to DIFFERENT aspects. Together, they create a perfect dish that no single chef could achieve alone. That's multi-head attention.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🎭 Causal Masking is Like Writing a Mystery Novel</h4>
+<p><strong>Imagine you're writing a murder mystery:</strong> When writing Chapter 3, you can reference anything from Chapters 1 and 2 (the past), but you CANNOT reveal information from Chapters 4-10 (the future). Each chapter must logically follow from only what came before.</p>
+<p>Causal masking enforces this rule in AI: each word can only "know about" words that appeared before it, never after. This is what makes text generation possible — the model predicts the next word based only on what it has seen so far.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🏢 Positional Encoding is Like Office Floor Numbers</h4>
+<p><strong>Imagine a company building:</strong> If you just say "marketing department" and "engineering department," you don't know their relationship. But add floor numbers: "marketing on floor 3" and "engineering on floor 7" — now you know engineering is above marketing, with 4 floors between them.</p>
+<p>Positional encoding adds these "floor numbers" to words. Without it, "dog bites man" and "man bites dog" look identical to the model. With position numbers, the model knows which word came first and preserves meaning.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Production Example: How ChatGPT Uses Attention</h4>
+<p>When you ask ChatGPT: "Based on our earlier discussion about Python, can you write a function that sorts a list?"</p>
+<p><strong>Here's what attention does:</strong></p>
+<ul>
+<li>The word "earlier" attends to the actual earlier messages in the conversation (long-range dependency)</li>
+<li>The word "Python" attends to programming-related context (semantic matching)</li>
+<li>The word "function" attends to "Python" and "sorts" (understanding what kind of function)</li>
+<li>The phrase "sorts a list" attends to common sorting patterns in Python (knowledge retrieval)</li>
+</ul>
+<p>All of this happens simultaneously across 32+ attention heads in a single forward pass that takes milliseconds.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ Backend Engineering Implication</h4>
+<p>Understanding attention helps you answer critical production questions:</p>
+<ul>
+<li><strong>Memory planning:</strong> "How much GPU memory does a 128K context request need?" → You can calculate: 2 × layers × heads × d_head × seq_len × dtype_size for KV cache</li>
+<li><strong>Latency estimation:</strong> "Why is the first token slower than subsequent tokens?" → First token computes attention over the entire prompt; subsequent tokens only add one row</li>
+<li><strong>Batching strategy:</strong> "Why can't I batch a 100-token request with a 10,000-token request efficiently?" → Quadratic attention means the long request dominates compute</li>
+<li><strong>Caching decisions:</strong> "What is KV cache and why does it save time?" → After computing K and V once, you reuse them for every new token generated</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation: Attention from Scratch</h2>
+
+<div class="callout callout-info">
+<h4>💻 Learning by Building</h4>
+<p>The best way to understand attention is to implement it. Below is the complete, working code with detailed comments explaining every line. You can copy this into a Python file and run it immediately.</p>
+</div>
+
+<h3 style="margin-top:1.5rem;">Complete Scaled Dot-Product Attention</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">import</span> torch.nn.functional <span class="keyword">as</span> F
+<span class="keyword">import</span> math
+
+<span class="keyword">def</span> <span class="function">scaled_dot_product_attention</span>(Q, K, V, mask=None):
+    <span class="string">"""
+    The core attention mechanism.
+    
+    Args:
+        Q: Query tensor - shape (batch, heads, seq_len, d_k)
+        K: Key tensor   - shape (batch, heads, seq_len, d_k)
+        V: Value tensor - shape (batch, heads, seq_len, d_k)
+        mask: Optional causal mask
+    
+    Returns:
+        output: Weighted sum of values
+        attention_weights: The attention probability matrix
+    """</span>
+    <span class="comment"># Step 1: Compute similarity scores between queries and keys</span>
+    <span class="comment"># Matrix multiply Q and K-transposed</span>
+    <span class="comment"># Result shape: (batch, heads, seq_len, seq_len)</span>
+    d_k = Q.size(-1)
+    scores = torch.matmul(Q, K.transpose(-2, -1))
+    
+    <span class="comment"># Step 2: Scale down to prevent extremely large values</span>
+    <span class="comment"># Without this, softmax becomes too "peaky" (one value dominates)</span>
+    scores = scores / math.sqrt(d_k)
+    
+    <span class="comment"># Step 3: Apply causal mask (optional - for text generation)</span>
+    <span class="comment"># Masked positions get -infinity, which becomes 0 after softmax</span>
+    <span class="keyword">if</span> mask <span class="keyword">is not</span> None:
+        scores = scores.masked_fill(mask == 0, float(<span class="string">'-inf'</span>))
+    
+    <span class="comment"># Step 4: Convert scores to probabilities (each row sums to 1.0)</span>
+    attention_weights = F.softmax(scores, dim=-1)
+    
+    <span class="comment"># Step 5: Weighted sum of values using the probabilities</span>
+    output = torch.matmul(attention_weights, V)
+    
+    <span class="keyword">return</span> output, attention_weights</pre>
+</div>
+
+<h3 style="margin-top:2rem;">Multi-Head Attention Module</h3>
+<div class="code-block">
+<pre><span class="keyword">class</span> <span class="function">MultiHeadAttention</span>(torch.nn.Module):
+    <span class="string">"""
+    Multi-head attention: runs multiple attention operations in parallel.
+    Each head learns to look for different types of relationships.
+    """</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_model=512, num_heads=8):
+        super().__init__()
+        self.num_heads = num_heads
+        self.d_k = d_model // num_heads  <span class="comment"># Each head gets a portion</span>
+        
+        <span class="comment"># Learned projection matrices (this is where the model learns</span>
+        <span class="comment"># WHAT to look for, WHAT to advertise, and WHAT to share)</span>
+        self.W_Q = torch.nn.Linear(d_model, d_model)
+        self.W_K = torch.nn.Linear(d_model, d_model)
+        self.W_V = torch.nn.Linear(d_model, d_model)
+        self.W_O = torch.nn.Linear(d_model, d_model)  <span class="comment"># Output projection</span>
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x, mask=None):
+        batch_size, seq_len, d_model = x.shape
+        
+        <span class="comment"># Project input into Q, K, V</span>
+        Q = self.W_Q(x)  <span class="comment"># (batch, seq_len, d_model)</span>
+        K = self.W_K(x)
+        V = self.W_V(x)
+        
+        <span class="comment"># Reshape to separate heads: (batch, seq_len, d_model) →</span>
+        <span class="comment"># (batch, num_heads, seq_len, d_k)</span>
+        Q = Q.view(batch_size, seq_len, self.num_heads, self.d_k).transpose(1, 2)
+        K = K.view(batch_size, seq_len, self.num_heads, self.d_k).transpose(1, 2)
+        V = V.view(batch_size, seq_len, self.num_heads, self.d_k).transpose(1, 2)
+        
+        <span class="comment"># Run attention on all heads simultaneously (GPU parallelism!)</span>
+        attn_output, weights = scaled_dot_product_attention(Q, K, V, mask)
+        
+        <span class="comment"># Recombine heads: (batch, heads, seq, d_k) → (batch, seq, d_model)</span>
+        attn_output = attn_output.transpose(1, 2).contiguous()
+        attn_output = attn_output.view(batch_size, seq_len, d_model)
+        
+        <span class="comment"># Final linear projection</span>
+        output = self.W_O(attn_output)
+        <span class="keyword">return</span> output</pre>
+</div>
+
+<h3 style="margin-top:2rem;">Creating a Causal Mask</h3>
+<div class="code-block">
+<pre><span class="keyword">def</span> <span class="function">create_causal_mask</span>(seq_len):
+    <span class="string">"""
+    Creates a lower-triangular mask for autoregressive generation.
+    Position i can attend to positions 0, 1, ..., i (but NOT i+1, i+2, ...)
+    
+    Example for seq_len=4:
+    [[1, 0, 0, 0],   ← token 0 can only see itself
+     [1, 1, 0, 0],   ← token 1 can see tokens 0,1
+     [1, 1, 1, 0],   ← token 2 can see tokens 0,1,2
+     [1, 1, 1, 1]]   ← token 3 can see all tokens
+    """</span>
+    mask = torch.tril(torch.ones(seq_len, seq_len))
+    <span class="keyword">return</span> mask
+
+<span class="comment"># Quick test</span>
+mha = MultiHeadAttention(d_model=512, num_heads=8)
+x = torch.randn(1, 10, 512)  <span class="comment"># 1 sentence, 10 words, 512-dim embeddings</span>
+mask = create_causal_mask(10)  <span class="comment"># 10x10 lower-triangular mask</span>
+output = mha(x, mask)
+print(f<span class="string">"Input shape: {x.shape}"</span>)   <span class="comment"># (1, 10, 512)</span>
+print(f<span class="string">"Output shape: {output.shape}"</span>)  <span class="comment"># (1, 10, 512) - same shape!</span></pre>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Code Takeaway</h4>
+<p>The entire attention mechanism is just 5 operations: project (×3), score, scale, softmax, and weighted sum. Multi-head attention simply runs this in parallel and combines results. The code above is production-representative — real models like LLaMA use essentially this same logic, just with more optimization (Flash Attention, fused kernels, etc.).</p>
+</div>
+</section>
+
+<!-- ============ TIMELINE SECTION ============ -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+
+<div class="callout callout-info">
+<h4>⏱️ Session Plan (60 minutes)</h4>
+<p>This session is designed to build understanding progressively — starting with intuition, then math, then code, then application. Each section builds on the previous one.</p>
+</div>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 – 0:08</span><br>
+<span class="activity">Why Transformers? The RNN Problem</span>
+<p class="activity-desc">Start with a story: before 2017, everyone used RNNs. Explain the sequential bottleneck using the "assembly line" analogy. Show a visual comparison of RNN (one-at-a-time) vs Transformer (all-at-once) processing. Ask students: "If you have 1000 words and each takes 1ms, how long does each approach take?"</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:08 – 0:20</span><br>
+<span class="activity">Query, Key, Value — The Library Analogy</span>
+<p class="activity-desc">Introduce Q, K, V using the library analogy. Walk through what happens when the word "it" in "The cat sat because it was tired" tries to figure out what it refers to. Show the math step by step: Q×K^T → scale → softmax → ×V. Use a whiteboard/slides with a 4-word example.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:20 – 0:35</span><br>
+<span class="activity">Live Coding: Implement Attention from Scratch</span>
+<p class="activity-desc">Open PyTorch and code scaled_dot_product_attention() live. Test with a toy 4-token sentence. Visualize the attention weights as a heatmap — students should SEE which words attend to which. Show what happens with and without the √d_k scaling.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:35 – 0:48</span><br>
+<span class="activity">Multi-Head Attention & Positional Encoding</span>
+<p class="activity-desc">Explain multi-head using the "restaurant kitchen" analogy. Show how splitting into heads works (reshape, run attention, concatenate). Then add positional encoding — demonstrate that without it, "dog bites man" = "man bites dog" (same attention scores!).</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:48 – 1:00</span><br>
+<span class="activity">Causal Masking & Full Pipeline Walkthrough</span>
+<p class="activity-desc">Implement the causal mask (lower triangular matrix). Show what happens when you remove the mask — the model "cheats" by seeing future tokens. Trace one complete token through the full pipeline: embedding → position → attention → output. Wrap up with: "Tomorrow, we add FFN and LayerNorm to complete the transformer block."</p>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES SECTION ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes & Misconceptions</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: "Attention means the model UNDERSTANDS meaning"</h4>
+<p><strong>Reality:</strong> Attention is a mathematical operation — it computes weighted averages. It doesn't "understand" anything. High attention between two words means they have similar Q/K projections, not that the model comprehends their relationship like humans do.</p>
+<p><strong>Why this matters:</strong> Don't anthropomorphize the model. When debugging, look at the math (attention weights, logits), not your intuition about what the model "should" understand.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: "More attention heads = better model"</h4>
+<p><strong>Reality:</strong> There's a sweet spot. Too few heads (1-2) limits the types of relationships captured. Too many heads (128+) makes each head's dimension too small to be useful. Modern LLMs typically use 32-64 heads.</p>
+<p><strong>The real trade-off:</strong> More heads with same d_model = each head has smaller dimension. Head dimension d_k = d_model / num_heads. If d_k gets too small (< 32), each head can't represent enough information.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: "Attention is expensive because of computation"</h4>
+<p><strong>Reality:</strong> During generation (inference), attention is actually MEMORY-bound, not compute-bound. The GPU sits idle waiting for data to transfer. The KV cache (stored keys and values) is the real bottleneck.</p>
+<p><strong>Backend implication:</strong> This is why techniques like KV cache quantization (reducing memory), and batching (using idle compute) dramatically improve serving throughput. You'll learn these in Week 6.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: "The attention matrix is always fully computed"</h4>
+<p><strong>Reality:</strong> Flash Attention (which we cover on Day 3) computes attention WITHOUT materializing the full n×n matrix. It uses a tiled approach that processes blocks at a time, saving massive amounts of memory. In production, you NEVER compute the full matrix.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: Confusing "self-attention" with "cross-attention"</h4>
+<p><strong>Self-attention:</strong> Q, K, V all come from the SAME input (a sentence attending to itself). Used in GPT, LLaMA.</p>
+<p><strong>Cross-attention:</strong> Q comes from one input (e.g., decoder), K and V come from ANOTHER input (e.g., encoder). Used in translation models, Stable Diffusion (text→image).</p>
+<p><strong>For LLM backend work:</strong> You'll mostly deal with self-attention (GPT-style models). Cross-attention appears in multi-modal systems (text+image).</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Common Debugging Issue: Shape Mismatches</h4>
+<p>The #1 bug when implementing attention is tensor shape errors. Remember the shapes:</p>
+<ul>
+<li><strong>Input:</strong> (batch, seq_len, d_model)</li>
+<li><strong>After head split:</strong> (batch, num_heads, seq_len, d_k)</li>
+<li><strong>Attention scores:</strong> (batch, num_heads, seq_len, seq_len)</li>
+<li><strong>Output:</strong> (batch, seq_len, d_model)</li>
+</ul>
+<p><strong>Pro tip:</strong> Always print tensor shapes while developing. Add assert statements for expected shapes. This will save you hours of debugging.</p>
+</div>
+</section>
+
+<!-- ============ TIPS SECTION ============ -->
+<section id="tips" class="section">
+<h2>Teaching Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎯 Start with the Library Analogy</h4>
+<p>"You walk into a library with a question (Query). You check book titles (Keys). You find matches and read the content (Values)." This makes Q/K/V intuitive before ANY math. Students remember this analogy for months.</p>
+</div>
+
+<div class="tip-card">
+<h4>📊 Visualize Attention Weights</h4>
+<p>Use a simple 4-word sentence: "The cat sat here." Show the attention matrix as a colored heatmap using matplotlib. Students instantly SEE which words attend to which. This single visualization is worth 1000 words of explanation.</p>
+</div>
+
+<div class="tip-card">
+<h4>💻 Code First, Math Second</h4>
+<p>Show the working 5-line PyTorch code first. Let students run it. THEN explain the math behind each line. Working code is 10x more motivating than starting with abstract equations. "Look, this is the entire attention mechanism — just 5 lines!"</p>
+</div>
+
+<div class="tip-card">
+<h4>📜 Tell the Historical Story</h4>
+<p>The 2017 paper was "just" for translation. Nobody predicted it would replace EVERYTHING — NLP, vision, audio, robotics. Share this story to motivate why understanding attention is foundational. It's like learning about transistors — it powers everything built on top.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔗 Connect to Production Reality</h4>
+<p>After explaining the theory, immediately connect to reality: "This is why ChatGPT has a context length limit." "This is why longer prompts cost more." "This is why streaming responses is important." Make theory practical.</p>
+</div>
+
+<div class="tip-card">
+<h4>❓ Check Understanding with Questions</h4>
+<p>Ask: "If a model has 32 heads and d_model=4096, what is d_k?" (Answer: 128). "If context doubles from 4K to 8K tokens, how much more memory does attention need?" (Answer: 4x). These quick checks verify comprehension.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎓 End-of-Day Summary for Students</h4>
+<p>Today you learned the single most important mechanism in all of modern AI. Every LLM — GPT-4, Claude, Gemini, LLaMA — uses attention at its core. You can now:</p>
+<ul>
+<li>✅ Explain attention using simple analogies (library, search engine)</li>
+<li>✅ Trace the math step by step (Q×K^T → scale → softmax → ×V)</li>
+<li>✅ Implement it from scratch in PyTorch (~10 lines)</li>
+<li>✅ Understand why multi-head attention captures diverse relationships</li>
+<li>✅ Explain causal masking and why it's necessary for text generation</li>
+<li>✅ Connect attention theory to production implications (memory, latency, cost)</li>
+</ul>
+<p><strong>Tomorrow (Day 2):</strong> We add the second half of the transformer block — Feed-Forward Networks and Layer Normalization. Together with attention, these form the complete building block that's stacked 32-80 times to create models like LLaMA.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<span></span>
+<a href="../day-02/day-02-teaching.html" class="nav-next">Day 2: Feed-Forward Networks & Layer Normalization &rarr;</a>
+</div>
+<footer class="footer">
+<p>LLM Backend Engineering Course — Day 1: Attention Mechanism Fundamentals</p>
+<p style="margin-top:.5rem;">Week 1 of 9 — Transformer Architecture</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

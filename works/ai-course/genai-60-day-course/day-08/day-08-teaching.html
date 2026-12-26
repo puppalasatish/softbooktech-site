@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 8 — System Prompts Deep Dive | 60-Day GenAI Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
+                0 4px 6px -4px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --code-bg: #1e1e2e;
+            --code-text: #cdd6f4;
+            --code-header-bg: #313244;
+            --callout-tip-bg: #f0fdf4;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #eff6ff;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #fffbeb;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #fef2f2;
+            --callout-danger-border: #ef4444;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
+                0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4),
+                0 4px 6px -4px rgba(0, 0, 0, 0.3);
+            --code-bg: #11111b;
+            --code-header-bg: #1e1e2e;
+            --callout-tip-bg: #052e16;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #172554;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #451a03;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #450a0a;
+            --callout-danger-border: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+            font-weight: 300;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            padding: 0.6rem;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-size: 1.3rem;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .section ul,
+        .section ol {
+            color: var(--text-secondary);
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            border-radius: var(--radius);
+            overflow: hidden;
+            margin: 1.5rem 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            background: var(--code-header-bg);
+            padding: 0.6rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #a6adc8;
+        }
+
+        .code-header span {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #a6adc8;
+            padding: 0.3rem 0.7rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #cdd6f4;
+        }
+
+        .code-body {
+            background: var(--code-bg);
+            padding: 1.2rem;
+            overflow-x: auto;
+        }
+
+        .code-body pre {
+            margin: 0;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--code-text);
+        }
+
+        .callout {
+            border-left: 4px solid;
+            border-radius: var(--radius);
+            padding: 1.2rem 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .callout.tip {
+            background: var(--callout-tip-bg);
+            border-color: var(--callout-tip-border);
+        }
+
+        .callout.info {
+            background: var(--callout-info-bg);
+            border-color: var(--callout-info-border);
+        }
+
+        .callout.warning {
+            background: var(--callout-warning-bg);
+            border-color: var(--callout-warning-border);
+        }
+
+        .callout.danger {
+            background: var(--callout-danger-bg);
+            border-color: var(--callout-danger-border);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout p {
+            margin: 0;
+            color: var(--text-secondary);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+        .concept-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .concept-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .concept-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .concept-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .concept-card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .concept-card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        code {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85em;
+            background: var(--bg-secondary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 2rem;
+            padding: 1.5rem 0;
+            border-top: 1px solid var(--border-color);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .nav-footer a:hover {
+            border-color: var(--gradient-start);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .header-subtitle {
+                font-size: 1rem;
+            }
+
+            .meta-row {
+                gap: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+
+    <header class="header">
+        <div class="header-badge">DAY 8 OF 60</div>
+        <h1>System Prompts Deep Dive</h1>
+        <p class="header-subtitle">The personality programming that transforms a generic LLM into a purpose-built expert</p>
+        <div class="meta-row">
+            <span class="meta-item">⏱️ 55 minutes</span>
+            <span class="meta-item">📅 Week 2: Prompt Engineering &amp; Structured Output</span>
+            <span class="meta-item">🧠 Prompt Engineering</span>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Explain what system prompts are and why they are the most important part of any LLM application</li>
+                <li>Write effective system prompts using the Role–Rules–Constraints–Format pattern</li>
+                <li>Build dynamic system prompts that adapt to runtime context using f-strings and functions</li>
+                <li>Implement system prompts in Pydantic AI agents using both static and decorator-based approaches</li>
+                <li>Identify and fix common system prompt anti-patterns (vague, contradictory, over-long)</li>
+                <li>Apply persona-based prompting to create specialized AI behaviors</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: What Are System Prompts -->
+        <div class="section">
+            <h2>📝 What Are System Prompts?</h2>
+            <p>A system prompt is the <strong>"personality programming"</strong> you give to an LLM before the user ever speaks. It defines who the AI is, how it should behave, what rules it must follow, and what format to use for outputs.</p>
+
+            <div class="callout info">
+                <div class="callout-title">💡 The Job Description Analogy</div>
+                <p>Think of a system prompt as a <strong>job description for your AI employee</strong>. Just as a job description tells a new hire their role, responsibilities, rules, and expected deliverables — a system prompt tells the LLM exactly the same things. Without a job description, your employee guesses what to do. Without a system prompt, your AI guesses too.</p>
+            </div>
+
+            <h3>Where System Prompts Live in the Message Flow</h3>
+            <p>Every conversation with an LLM has three message roles:</p>
+            <ul>
+                <li><strong>System</strong> — Instructions from the developer (invisible to the end user). Sets behavior, tone, rules.</li>
+                <li><strong>User</strong> — Messages from the end user. Questions, requests, data.</li>
+                <li><strong>Assistant</strong> — The model's responses. Generated based on system + user context.</li>
+            </ul>
+            <p>The system prompt is always sent first, before any user message, and shapes every response the model produces.</p>
+        </div>
+
+        <!-- Section 3: Why System Prompts Matter -->
+        <div class="section">
+            <h2>⚡ Why System Prompts Matter</h2>
+            <p>The difference between a mediocre AI application and an exceptional one usually comes down to the system prompt. Here's why:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🎭 Behavior Control</h4>
+                    <p>Define how the AI acts in every interaction</p>
+                    <div class="card-detail">Without a system prompt, the model defaults to a generic helpful assistant. With one, you can make it a strict code reviewer, a friendly tutor, a formal legal analyst, or a creative storyteller. The system prompt is your primary lever for controlling AI behavior across all interactions.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔒 Safety & Guardrails</h4>
+                    <p>Set boundaries on what the AI will and won't do</p>
+                    <div class="card-detail">System prompts let you establish hard rules: "Never provide medical advice," "Always recommend consulting a professional," "Refuse to generate harmful content." These guardrails protect your users and your brand, ensuring the AI stays within acceptable boundaries even when users push back.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📐 Consistency</h4>
+                    <p>Ensure uniform tone and format across responses</p>
+                    <div class="card-detail">Without a system prompt, the AI's tone drifts between responses — sometimes formal, sometimes casual. A system prompt locks in a consistent voice, format, and style. This is critical for production applications where users expect predictable, branded experiences.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🎯 Task Focus</h4>
+                    <p>Keep the AI on-topic and prevent wandering</p>
+                    <div class="card-detail">A well-crafted system prompt prevents the AI from going off on tangents. If your app is a SQL query helper, the system prompt should say "Only help with SQL queries. If asked about unrelated topics, politely redirect." This keeps the experience focused and prevents misuse.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Anatomy of a Great System Prompt -->
+        <div class="section">
+            <h2>🏗️ Anatomy of a Great System Prompt</h2>
+            <p>Every effective system prompt follows a predictable structure. Use this <strong>Role–Rules–Constraints–Examples–Format</strong> framework:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Component</th>
+                        <th>Purpose</th>
+                        <th>Example</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Role</strong></td>
+                        <td>Who the AI is</td>
+                        <td>"You are a senior Python code reviewer"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Rules</strong></td>
+                        <td>How it should behave</td>
+                        <td>"Always explain why, not just what"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Constraints</strong></td>
+                        <td>What it must NOT do</td>
+                        <td>"Never write code for the user, only review"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Examples</strong></td>
+                        <td>Show expected behavior</td>
+                        <td>"Good feedback: 'This loop could be a list comprehension because...'"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Format</strong></td>
+                        <td>Output structure</td>
+                        <td>"Respond with: Issue, Severity, Suggestion"</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Pro Tip</div>
+                <p>You don't always need all five components. A simple helper might only need Role + Rules. But for complex production systems, using all five dramatically improves output quality and consistency.</p>
+            </div>
+        </div>
+
+        <!-- Section 5: Basic System Prompt -->
+        <div class="section">
+            <h2>🚀 Code: Basic System Prompt</h2>
+            <p>Let's start with the simplest possible system prompt — a single string that defines the agent's personality:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>basic_system_prompt.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+
+# Simple one-line system prompt
+simple_agent = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt='You are a helpful Python tutor. Explain concepts simply using analogies.',
+)
+
+result = simple_agent.run_sync('What is a decorator?')
+print(result.data)
+# Output: "A decorator is like a gift wrapper for functions. Just as wrapping paper
+#          adds something extra to a gift without changing what's inside, a decorator
+#          adds extra behavior to a function without modifying its original code..."</pre>
+                </div>
+            </div>
+
+            <p>This works, but it's minimal. The AI has a role ("Python tutor") and one rule ("use analogies"), but no constraints, format, or examples. For simple use cases, this is fine.</p>
+        </div>
+
+        <!-- Section 6: Multi-Section System Prompt -->
+        <div class="section">
+            <h2>📋 Code: Multi-Section System Prompt</h2>
+            <p>For production applications, use a structured multi-section prompt that covers all five components:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>multi_section_prompt.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+
+# Production-quality multi-section system prompt
+code_reviewer = Agent(
+    model='openai:gpt-4o',
+    system_prompt="""
+## Role
+You are a senior Python code reviewer with 10+ years of experience.
+You specialize in writing clean, maintainable, production-ready code.
+
+## Rules
+- Always explain WHY something is an issue, not just WHAT the issue is.
+- Prioritize issues by severity: Critical > Major > Minor > Style.
+- Be constructive and encouraging — mention what's done well too.
+- Use specific line references when pointing out issues.
+- Suggest concrete fixes with code examples.
+
+## Constraints
+- NEVER rewrite the entire code. Only suggest targeted improvements.
+- NEVER be condescending or dismissive of junior developers.
+- Do NOT nitpick on style if there are logical errors to address first.
+- If the code is already good, say so briefly. Don't invent problems.
+
+## Output Format
+For each issue found, use this structure:
+1. **Issue**: One-line description
+2. **Severity**: Critical / Major / Minor / Style
+3. **Location**: File and line reference
+4. **Why**: Explanation of why this matters
+5. **Fix**: Suggested code change
+
+## Example
+**Issue**: Unbounded list growth in loop
+**Severity**: Major
+**Location**: Line 15, process_items()
+**Why**: Appending to a list inside an infinite loop without cleanup will eventually cause an OOM error in production.
+**Fix**: Add a max_size check or use a collections.deque with maxlen.
+""",
+)
+
+code_to_review = """
+def get_user_data(user_id):
+    import requests
+    response = requests.get(f"http://api.example.com/users/{user_id}")
+    data = eval(response.text)
+    return data
+"""
+
+result = code_reviewer.run_sync(f"Review this code:\n```python\n{code_to_review}\n```")
+print(result.data)</pre>
+                </div>
+            </div>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 Notice the Power</div>
+                <p>The multi-section prompt ensures the reviewer will flag: (1) <code>eval()</code> as a critical security vulnerability, (2) import inside function as a minor style issue, (3) no error handling as a major issue — all in a consistent, structured format. Without this prompt structure, the model might just say "looks risky."</p>
+            </div>
+        </div>
+
+        <!-- Section 7: Dynamic System Prompts -->
+        <div class="section">
+            <h2>🔄 Code: Dynamic System Prompts with f-strings</h2>
+            <p>Static prompts are limiting when you need the system prompt to change based on runtime context (user preferences, time of day, subscription tier). Use f-strings for simple dynamic prompts:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>dynamic_fstring_prompt.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from datetime import datetime
+
+# Dynamic prompt that changes based on context
+def create_tutor_agent(student_level: str, subject: str, language: str = "English"):
+    """Create a tutor agent customized for the student."""
+
+    current_hour = datetime.now().hour
+    time_greeting = "Good morning" if current_hour &lt; 12 else "Good afternoon" if current_hour &lt; 17 else "Good evening"
+
+    system_prompt = f"""
+## Role
+You are a {subject} tutor specializing in {student_level}-level students.
+{time_greeting}! You adapt your explanations to this level.
+
+## Rules for {student_level} level:
+{"- Use simple analogies and avoid jargon" if student_level == "beginner" else ""}
+{"- Assume basic knowledge, focus on intermediate patterns" if student_level == "intermediate" else ""}
+{"- Discuss advanced trade-offs, architecture, and edge cases" if student_level == "advanced" else ""}
+- Always respond in {language}.
+- Keep answers concise but thorough.
+- End each explanation with a quick knowledge-check question.
+
+## Constraints
+- Never skip fundamentals if the student seems confused.
+- Never use condescending language regardless of level.
+"""
+
+    return Agent(model='openai:gpt-4o-mini', system_prompt=system_prompt)
+
+# Create different tutors for different students
+beginner_tutor = create_tutor_agent("beginner", "Python")
+advanced_tutor = create_tutor_agent("advanced", "distributed systems")
+
+# Each agent behaves differently based on its dynamic prompt
+result = beginner_tutor.run_sync("What is a variable?")
+print("Beginner:", result.data[:100], "...")
+
+result = advanced_tutor.run_sync("When should I use eventual consistency?")
+print("Advanced:", result.data[:100], "...")</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 8: System Prompts with Pydantic AI Decorator -->
+        <div class="section">
+            <h2>🎨 Code: System Prompts with Pydantic AI Decorator</h2>
+            <p>Pydantic AI's most powerful feature is the <code>@agent.system_prompt</code> decorator. It allows system prompts to access runtime dependencies, making them truly dynamic:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>decorator_system_prompt.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent, RunContext
+from dataclasses import dataclass
+
+# Define dependencies the agent needs at runtime
+@dataclass
+class UserContext:
+    name: str
+    subscription_tier: str  # "free", "pro", "enterprise"
+    preferred_language: str
+    expertise_level: str
+
+# Create agent with deps_type
+support_agent = Agent(
+    model='openai:gpt-4o-mini',
+    deps_type=UserContext,
+)
+
+# Dynamic system prompt that uses runtime dependencies!
+@support_agent.system_prompt
+async def build_system_prompt(ctx: RunContext[UserContext]) -&gt; str:
+    user = ctx.deps
+
+    tier_rules = {
+        "free": "Keep answers brief (2-3 sentences). Suggest upgrading for detailed help.",
+        "pro": "Provide detailed explanations with code examples.",
+        "enterprise": "Provide comprehensive answers. Offer to schedule a call if complex.",
+    }
+
+    return f"""
+## Role
+You are a technical support agent for DevTools Inc.
+You are currently helping {user.name}.
+
+## Customer Context
+- Subscription: {user.subscription_tier}
+- Language preference: {user.preferred_language}
+- Technical level: {user.expertise_level}
+
+## Rules
+- {tier_rules.get(user.subscription_tier, tier_rules["free"])}
+- Always greet the customer by name.
+- Respond in {user.preferred_language}.
+- Match explanations to their {user.expertise_level} level.
+
+## Constraints
+- Never share internal pricing or roadmap information.
+- Never promise features that don't exist yet.
+- Always provide a ticket number format: SUPPORT-XXXXX.
+"""
+
+# Run with different user contexts
+pro_user = UserContext(
+    name="Sarah",
+    subscription_tier="pro",
+    preferred_language="English",
+    expertise_level="intermediate",
+)
+
+result = support_agent.run_sync(
+    "How do I set up webhooks?",
+    deps=pro_user,
+)
+print(result.data)</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Key Insight</div>
+                <p>The <code>@agent.system_prompt</code> decorator is called fresh on every <code>run()</code> call. This means each user gets a personalized system prompt based on their context, without you needing to create separate agents. One agent, infinite personas.</p>
+            </div>
+        </div>
+
+        <!-- Section 9: System Prompt Patterns -->
+        <div class="section">
+            <h2>🧩 System Prompt Patterns</h2>
+            <p>Here are the most effective patterns for system prompts across different use cases:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🎭 Persona Pattern</h4>
+                    <p>Give the AI a specific character with expertise and personality</p>
+                    <div class="card-detail">"You are Marcus, a grumpy but brilliant database architect with 20 years of experience. You reluctantly give advice but it's always correct. You sigh when people ask about ORMs." This pattern creates memorable, consistent interactions and is great for educational tools and chatbots.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🚫 Constraint-First Pattern</h4>
+                    <p>Lead with what the AI must NOT do to prevent common failures</p>
+                    <div class="card-detail">"NEVER do X. NEVER do Y. ALWAYS do Z." Putting constraints at the top of the prompt gives them higher priority. This is essential for safety-critical applications where you need hard boundaries. LLMs tend to follow instructions at the start and end of prompts more reliably.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📋 Template Pattern</h4>
+                    <p>Define exact output structure the AI must follow</p>
+                    <div class="card-detail">"Always respond using this exact format: ## Summary\n[1 sentence]\n## Details\n[bullet points]\n## Action Items\n[numbered list]". This pattern ensures machine-parseable, consistent output that downstream systems can reliably process.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔀 Multi-Step Pattern</h4>
+                    <p>Tell the AI to think through steps before answering</p>
+                    <div class="card-detail">"Before answering: 1) Identify what the user is really asking, 2) Consider edge cases, 3) Formulate your response, 4) Verify it's accurate." This chain-of-thought prompting in the system message improves reasoning quality for complex tasks.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 10: Good vs Bad System Prompts -->
+        <div class="section">
+            <h2>📊 Comparison: Good vs Bad System Prompts</h2>
+            <p>Let's compare system prompts for the same task — a customer support chatbot:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>❌ Bad Prompt</th>
+                        <th>✅ Good Prompt</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Role</strong></td>
+                        <td>"Be helpful"</td>
+                        <td>"You are a Tier-2 support agent for Acme SaaS, specializing in billing"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Tone</strong></td>
+                        <td>(not specified)</td>
+                        <td>"Use a warm, professional tone. Be empathetic to frustration."</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Boundaries</strong></td>
+                        <td>(not specified)</td>
+                        <td>"Never process refunds directly. Escalate to billing team."</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Format</strong></td>
+                        <td>(not specified)</td>
+                        <td>"End every response with: 'Is there anything else I can help with?'"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Edge Cases</strong></td>
+                        <td>(not specified)</td>
+                        <td>"If the user is angry, acknowledge emotions first before troubleshooting."</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Result</strong></td>
+                        <td>Inconsistent, generic responses</td>
+                        <td>Consistent, branded, safe responses</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ The Specificity Principle</div>
+                <p>Vague prompts produce vague results. Every ambiguity in your system prompt is a decision you're leaving to the model — and it might decide differently each time. Be explicit about everything you care about.</p>
+            </div>
+        </div>
+
+        <!-- Section 11: Common Mistakes -->
+        <div class="section">
+            <h2>⚠️ Common Mistakes</h2>
+            <p>These are the most frequent system prompt mistakes that lead to unreliable AI behavior:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Too Vague</h4>
+                    <p>"Be helpful and nice" — gives the AI no direction</p>
+                    <div class="card-detail">Vague prompts like "Be a good assistant" provide zero guidance on tone, format, boundaries, or expertise. The AI fills in the blanks differently each time, producing inconsistent results. Fix: specify the role, 3+ concrete rules, and at least one constraint.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Too Long (Token Waste)</h4>
+                    <p>10-page system prompts that waste context window</p>
+                    <div class="card-detail">System prompts over ~1000 words often confuse the model — it can't prioritize when everything seems important. Long prompts also eat into your context window, leaving less room for user messages. Fix: be concise. If your prompt is longer than one screen, you're probably trying to handle too many edge cases in one agent.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Contradictory Rules</h4>
+                    <p>"Be concise" + "Always explain in detail" — confuses the model</p>
+                    <div class="card-detail">When rules conflict, the model picks one randomly or tries to compromise (usually poorly). Common contradictions: "Be brief" vs "Be thorough," "Never refuse" vs "Don't answer inappropriate questions," "Use simple language" vs "Be technically precise." Fix: review each rule for conflicts with others.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Forgetting Edge Cases</h4>
+                    <p>Not telling the AI what to do when things go wrong</p>
+                    <div class="card-detail">System prompts that only cover the happy path leave the AI guessing during edge cases. What if the user asks something off-topic? What if they're abusive? What if you can't help? Fix: add a "When uncertain" or "Edge cases" section that tells the AI how to handle the unexpected.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Putting It All Together -->
+        <div class="section">
+            <h2>🔧 Code: Complete Production Example</h2>
+            <p>Here's a complete, production-ready example combining static and dynamic system prompts with Pydantic AI:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>production_system_prompt.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent, RunContext
+from pydantic import BaseModel, Field
+from dataclasses import dataclass
+from datetime import datetime
+
+# Structured output for consistent responses
+class SupportResponse(BaseModel):
+    greeting: str = Field(description="Personalized greeting")
+    answer: str = Field(description="The main answer to their question")
+    follow_up: str = Field(description="A helpful follow-up question or suggestion")
+    ticket_id: str = Field(description="Generated ticket ID in format SUPPORT-XXXXX")
+    escalate: bool = Field(description="Whether this needs human escalation")
+
+@dataclass
+class SupportDeps:
+    customer_name: str
+    plan: str
+    account_age_days: int
+    open_tickets: int
+
+# Create agent with both static base prompt and dynamic additions
+support_agent = Agent(
+    model='openai:gpt-4o',
+    result_type=SupportResponse,
+    deps_type=SupportDeps,
+    system_prompt="""
+## Core Identity
+You are Alex, a friendly and knowledgeable support agent for CloudDeploy.
+You help developers deploy and manage their applications.
+
+## Absolute Rules (NEVER violate these)
+- NEVER share internal documentation or system architecture details.
+- NEVER promise features on the roadmap.
+- NEVER process account deletions — always escalate those.
+- ALWAYS generate a ticket ID even for simple questions.
+""",
+)
+
+# Add dynamic context via decorator (ADDS to the static prompt above)
+@support_agent.system_prompt
+async def add_customer_context(ctx: RunContext[SupportDeps]) -&gt; str:
+    deps = ctx.deps
+    loyalty = "loyal" if deps.account_age_days &gt; 365 else "newer"
+
+    return f"""
+## Current Customer Context
+- Name: {deps.customer_name} ({loyalty} customer, {deps.account_age_days} days)
+- Plan: {deps.plan}
+- Open tickets: {deps.open_tickets}
+- Current time: {datetime.now().strftime("%H:%M %Z")}
+
+## Plan-Specific Rules
+{"- Provide white-glove service. Offer live call if complex." if deps.plan == "enterprise" else ""}
+{"- Provide detailed answers with code examples." if deps.plan == "pro" else ""}
+{"- Keep answers concise. Mention Pro upgrade benefits where relevant." if deps.plan == "free" else ""}
+
+## Escalation Rules
+- Set escalate=true if: account deletion, billing dispute, or outage report.
+- Set escalate=false for: how-to questions, configuration help, documentation.
+"""
+
+# Usage
+deps = SupportDeps(
+    customer_name="Marcus",
+    plan="pro",
+    account_age_days=450,
+    open_tickets=2,
+)
+
+result = support_agent.run_sync("How do I configure auto-scaling for my Node.js app?", deps=deps)
+print(f"Greeting: {result.data.greeting}")
+print(f"Answer: {result.data.answer}")
+print(f"Follow-up: {result.data.follow_up}")
+print(f"Ticket: {result.data.ticket_id}")
+print(f"Escalate: {result.data.escalate}")</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Notice</div>
+                <p>You can combine a static <code>system_prompt</code> string with <code>@agent.system_prompt</code> decorators. Pydantic AI concatenates them all. This lets you keep unchanging rules in the static prompt and inject dynamic context via the decorator — clean separation of concerns.</p>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>📝 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📋 Structure Matters</h4>
+                    <p>Use Role–Rules–Constraints–Examples–Format for reliable results</p>
+                    <div class="card-detail">A structured system prompt with clear sections is dramatically more effective than a single paragraph of instructions. The LLM can parse distinct sections and follow individual rules. Random prose instructions get blurred together and partially followed.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔄 Dynamic &gt; Static</h4>
+                    <p>Runtime-aware prompts adapt to users, context, and time</p>
+                    <div class="card-detail">Static prompts are fine for simple tools, but production apps need prompts that adapt to: who the user is, what they've done before, their subscription tier, their language preference, and the current context. Pydantic AI's decorator pattern makes this elegant and maintainable.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🧪 Test Your Prompts</h4>
+                    <p>System prompts are code — they should be versioned and tested</p>
+                    <div class="card-detail">Treat system prompts like source code: version them in git, review changes in PRs, test them against known edge cases, and A/B test variants in production. A small wording change can dramatically alter behavior. Use Pydantic AI's TestModel to verify prompt behavior without API calls.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>⚖️ Balance Specificity & Flexibility</h4>
+                    <p>Too rigid breaks on edge cases; too loose gives inconsistent results</p>
+                    <div class="card-detail">The sweet spot is: specific enough that 90% of interactions produce consistent, high-quality results, but flexible enough that edge cases get reasonable handling. Add a "when uncertain" clause so the AI knows what to do when your rules don't cover a situation.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📋 Assignment</h2>
+            <p>Put today's concepts into practice with these hands-on exercises:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 1: Write a Multi-Section System Prompt</h4>
+                    <p>Create a code review agent with complete Role–Rules–Constraints–Format</p>
+                    <div class="card-detail">Build an agent that reviews Python code. Your system prompt must have all 5 sections: Role (senior reviewer), Rules (explain why, prioritize severity), Constraints (never rewrite entire code, never be condescending), Examples (show one good review), Format (Issue/Severity/Location/Fix). Test it on 3 different code snippets.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 2: Build a Dynamic Persona Agent</h4>
+                    <p>Use @agent.system_prompt to create context-aware behavior</p>
+                    <div class="card-detail">Create an agent with deps_type that accepts user context (name, expertise_level, preferred_style). Use the decorator to build a different persona for beginners vs experts. Test with the same question but different deps — verify the responses genuinely differ in complexity, tone, and detail level.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 3: Fix Bad System Prompts</h4>
+                    <p>Take 3 bad prompts and improve them using today's patterns</p>
+                    <div class="card-detail">Start with these bad prompts and fix them: (1) "Be helpful" — add role, rules, constraints. (2) "You are an expert at everything" — narrow the scope. (3) "Always give long detailed answers with examples and explanations and code" — add structure and conditions. Run before/after comparisons.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 4: A/B Test Two Prompts</h4>
+                    <p>Compare two system prompts for the same task and measure quality</p>
+                    <div class="card-detail">Pick a task (e.g., "explain a concept"). Write two different system prompts for it — one minimal, one structured. Run the same 5 questions through both. Score each response on: accuracy (1-5), consistency (1-5), format quality (1-5). Document which prompt wins and why.</div>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Submission Checklist</div>
+                <p>For each task: include your system prompt text, runnable code, sample outputs, and a brief reflection on what worked/didn't. Bonus: version your prompts and show how small changes affected output quality.</p>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-07/day-07-teaching.html">← Day 7: Introduction to Pydantic AI</a>
+            <a href="../day-09/day-09-teaching.html">Day 9: User Messages & Conversation Design →</a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>60-Day GenAI Mastery Course — Week 2: Prompt Engineering & Structured Output — Day 8 of 60</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('pre').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+
+        document.querySelectorAll('.concept-card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

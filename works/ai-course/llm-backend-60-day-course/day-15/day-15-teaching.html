@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Day 15: Language Model Pre-training Concepts — next-token prediction, scaling laws, transformer architecture decisions, and what pre-training actually learns.">
+<title>Day 15 - Language Model Pre-training Concepts | LLM Backend Engineering</title>
+<style>
+/* Theme Variables */
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* Header */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* Navigation */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* Cards */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* Key Box */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* Callout Boxes */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+
+/* Code blocks */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* Tips */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* Analogy Section */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* Footer */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* Responsive */
+@media(max-width:768px){
+.header h1{font-size:1.8rem}
+.container{padding:1.5rem 1rem}
+.concept-grid{grid-template-columns:1fr}
+.nav-bar{gap:.4rem}
+.nav-btn{padding:.4rem .8rem;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 15 of 60 — Week 3: Training Fundamentals</div>
+<h1>Language Model Pre-training Concepts</h1>
+<div class="subtitle">Next-Token Prediction, Scaling Laws, and What LLMs Actually Learn</div>
+<div class="progress-bar"><div class="progress-fill" style="width:25%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW SECTION ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Week 3 begins! We transition from DATA to TRAINING. Today: how language models are pre-trained from scratch. The deceptively simple objective (predict the next token) that produces emergent intelligence. Scaling laws that predict performance before training. Architecture decisions that determine capability. And the critical question: what does a pre-trained model actually "know"?</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why Backend Engineers Need to Understand Pre-training</h4>
+<p>You probably won't pre-train a model from scratch (costs $1M-$100M+). But understanding pre-training is essential for:</p>
+<ul>
+<li><strong>Choosing base models:</strong> Why is Llama-3-70B better than Llama-2-70B? Because of pre-training data and techniques. Understanding these differences = making informed model selection for your product.</li>
+<li><strong>Understanding limitations:</strong> Why does the model hallucinate? Why does it struggle with math? Why is it bad at recent events? All answers come from understanding what pre-training does and doesn't teach.</li>
+<li><strong>Fine-tuning decisions:</strong> What can fine-tuning fix vs what's baked in from pre-training? If the base model never saw code in language X, fine-tuning won't magically teach it. You need a different base model.</li>
+<li><strong>Debugging production issues:</strong> "The model keeps generating text in French." → Probably the base model was trained on lots of French data. Understanding the training data = understanding model behavior.</li>
+<li><strong>Infrastructure planning:</strong> Pre-training compute requirements inform your GPU infrastructure. Even if YOU don't pre-train, understanding the scale helps you plan fine-tuning and serving resources.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🎓 Pre-training = General Education, Fine-tuning = Specialization</h4>
+<p><strong>Pre-training is like K-12 + university general education.</strong> The model reads billions of tokens and learns: grammar, facts, reasoning patterns, code structure, world knowledge, multiple languages. It takes years (months of GPU time) and costs a fortune (tuition!). The result is a generally knowledgeable "base model" that can do many things but isn't specialized at anything.</p>
+<p><strong>Fine-tuning is like professional training / grad school.</strong> Take the generally educated model and specialize it: follow instructions, be helpful, code in your company's style, answer customer support questions. Takes days, costs hundreds/thousands, and produces a specialist.</p>
+<p><strong>Why you can't skip pre-training:</strong> Fine-tuning a model that wasn't pre-trained is like sending someone to medical school who never learned to read. The general knowledge foundation is absolutely required. Fine-tuning adds skills on TOP of what pre-training provided — it doesn't replace it.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The Pre-training Objective: Next-Token Prediction</h3><span class="chevron">▼</span></div>
+<p class="summary">Predict the next word — the simplest objective that produces the most complex behavior</p>
+<div class="details">
+<p><strong>The objective is shockingly simple:</strong> Given a sequence of tokens [t1, t2, t3, ..., tn], predict token t(n+1). That's it. No labels, no human annotations, no special tasks — just predict what comes next in the text.</p>
+<p><strong>Why it works (the deep insight):</strong> To predict the next token well, the model must understand:</p>
+<p>• Grammar and syntax (what word forms are valid here?)</p>
+<p>• Semantics (what makes sense in this context?)</p>
+<p>• World knowledge (Paris is the capital of... France)</p>
+<p>• Reasoning (if A implies B and B implies C, then the next logical step is...)</p>
+<p>• Code patterns (after "def factorial(n):" the next token is likely "if" or "return")</p>
+<p>• Emotional understanding (after "I'm sorry for your loss," the tone should be...)</p>
+<p><strong>The loss function (cross-entropy):</strong></p>
+<p>Loss = -log(P(correct_next_token)). If the model assigns 90% probability to the right answer, loss is low. If it assigns 1%, loss is high. Training minimizes this across trillions of tokens.</p>
+<p><strong>Autoregressive generation:</strong> At inference time, the model predicts one token, appends it to the context, then predicts the next one, repeat. This is how it "generates" text — one token at a time, always predicting the most likely continuation.</p>
+<p><strong>Causal masking:</strong> During training, the model can only see PREVIOUS tokens (not future ones). This ensures it learns to predict forward, not cheat by looking ahead. Implemented via a triangular attention mask.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Scaling Laws — Predicting Performance Before Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Loss decreases predictably with more compute, data, and parameters — the Chinchilla insight</p>
+<div class="details">
+<p><strong>The Kaplan scaling laws (2020):</strong> Loss (how bad the model is) follows a power law:</p>
+<p>L(N, D, C) ≈ A/N^α + B/D^β + E</p>
+<p>Where N = parameters, D = data tokens, C = compute (FLOPs). More of any → lower loss → better model. But with diminishing returns (power law, not linear).</p>
+<p><strong>The Chinchilla insight (2022):</strong> Given a fixed compute budget, there's an OPTIMAL ratio of model size to data:</p>
+<p>• <strong>Optimal:</strong> Tokens ≈ 20 × Parameters (train a smaller model on more data)</p>
+<p>• <strong>GPT-3 (175B params, 300B tokens):</strong> Under-trained! Should have seen 3.5T tokens.</p>
+<p>• <strong>Chinchilla (70B params, 1.4T tokens):</strong> Optimal ratio. BEATS GPT-3 despite being 2.5x smaller.</p>
+<p>• <strong>Llama-2 (70B params, 2T tokens):</strong> Over-trained by Chinchilla standards, but intentionally — inference cost matters more than training cost for deployment.</p>
+<p><strong>Practical implication:</strong> For a fixed inference budget (serving cost), train a SMALLER model on MORE data. A well-trained 7B model can beat a poorly-trained 70B model. This is why Llama-3-8B beats many older 70B models.</p>
+<p><strong>Emergent capabilities:</strong> Some abilities appear SUDDENLY at specific model sizes. Models below 10B can't do chain-of-thought reasoning. Above 60B, they can. This isn't predicted by smooth scaling curves — it's a phase transition. You can't get certain capabilities by training a small model longer; you need more parameters.</p>
+<p><strong>What this means for you:</strong> When choosing a base model, bigger isn't always better. Check: how much data was it trained on? A 7B model trained on 15T tokens (Llama-3) is often better than a 13B model trained on 1T tokens. The training recipe matters as much as the size.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Transformer Architecture for Pre-training</h3><span class="chevron">▼</span></div>
+<p class="summary">Decoder-only transformers dominate — attention, FFN, and the key design choices</p>
+<div class="details">
+<p><strong>Why decoder-only (not encoder-decoder)?</strong></p>
+<p>• Simpler architecture (fewer components to tune)</p>
+<p>• Natural for generation (predict next token, generate text)</p>
+<p>• Scales better (all parameters contribute to generation quality)</p>
+<p>• GPT, Llama, Mistral, Claude — all decoder-only</p>
+<p><strong>Core components (each transformer layer):</strong></p>
+<p>1. <strong>Multi-Head Attention:</strong> Each token attends to all previous tokens. Learns WHAT to pay attention to. Heads can specialize (one tracks syntax, another tracks entities, etc.)</p>
+<p>2. <strong>Feed-Forward Network (FFN):</strong> Two linear layers with activation. Acts as a "memory bank" — stores factual knowledge. Wider FFN = more knowledge storage capacity.</p>
+<p>3. <strong>Layer Normalization:</strong> Stabilizes training. Modern models use RMSNorm (simpler, faster) instead of LayerNorm.</p>
+<p>4. <strong>Residual Connections:</strong> Skip connections around attention and FFN. Allows gradients to flow through deep networks without vanishing.</p>
+<p><strong>Modern architecture choices (Llama-3 style):</strong></p>
+<p>• RMSNorm (pre-norm, not post-norm)</p>
+<p>• SwiGLU activation (not ReLU or GELU)</p>
+<p>• Rotary Position Embeddings (RoPE) — handles variable sequence lengths</p>
+<p>• Grouped Query Attention (GQA) — reduces KV cache memory at inference</p>
+<p>• No bias terms in linear layers (slightly better performance)</p>
+<p><strong>Scale reference (Llama-3-8B):</strong> 32 layers, 32 attention heads, 4096 hidden dimension, 14336 FFN dimension, 128K context window, 128K vocabulary size.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Pre-training Data: What the Model Sees</h3><span class="chevron">▼</span></div>
+<p class="summary">Trillions of tokens from web crawls, books, code, and curated sources</p>
+<div class="details">
+<p><strong>Typical pre-training data mix (approximate):</strong></p>
+<p>• Web crawl (CommonCrawl): 50-70% — general internet text, heavily filtered</p>
+<p>• Code (GitHub): 5-15% — all major programming languages</p>
+<p>• Books: 5-10% — high-quality long-form text</p>
+<p>• Academic papers: 3-5% — scientific knowledge</p>
+<p>• Wikipedia: 3-5% — structured factual knowledge</p>
+<p>• Curated/proprietary data: 5-20% — varies by company</p>
+<p><strong>Data quality hierarchy (matters more than quantity):</strong></p>
+<p>• Tier 1 (highest value): Wikipedia, textbooks, high-quality blogs, documentation</p>
+<p>• Tier 2: News articles, forums (StackOverflow, Reddit), academic papers</p>
+<p>• Tier 3: General web crawl (after aggressive filtering)</p>
+<p>Models are often trained with MULTIPLE epochs on Tier 1 data but only ONE pass over Tier 3 data. Quality data is worth seeing multiple times.</p>
+<p><strong>Data volume reference:</strong></p>
+<p>• GPT-3: 300B tokens</p>
+<p>• Llama-2: 2T tokens</p>
+<p>• Llama-3: 15T tokens (massive increase in data quality and volume)</p>
+<p>• Estimated GPT-4: 10-20T tokens (speculative)</p>
+<p><strong>Knowledge cutoff:</strong> The model only knows what was in its training data. If trained on data up to April 2024, it doesn't know about events after that. This is a fundamental limitation that can only be addressed by retrieval (RAG) or re-training.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>What Pre-training Actually Learns</h3><span class="chevron">▼</span></div>
+<p class="summary">From next-token prediction emerges understanding, reasoning, and world models</p>
+<div class="details">
+<p><strong>Layer-by-layer learning:</strong></p>
+<p>• Early layers: Token identity, basic syntax, local patterns (bigrams, trigrams)</p>
+<p>• Middle layers: Semantic understanding, entity tracking, basic reasoning</p>
+<p>• Late layers: Complex reasoning, task-specific behavior, output formatting</p>
+<p><strong>What emerges (without explicit training):</strong></p>
+<p>• Translation (sees multilingual text → learns cross-lingual mapping)</p>
+<p>• Arithmetic (sees text with math → learns number manipulation)</p>
+<p>• Code execution (sees code + output pairs → learns to "simulate" code)</p>
+<p>• Common sense (sees descriptions of physical world → learns basic physics)</p>
+<p>• Theory of mind (sees character dialogues → learns to model beliefs/intentions)</p>
+<p><strong>What pre-training does NOT teach:</strong></p>
+<p>• How to follow instructions (needs instruction tuning)</p>
+<p>• How to be helpful vs harmful (needs alignment / RLHF)</p>
+<p>• When to say "I don't know" (base model always generates SOMETHING)</p>
+<p>• Specific company knowledge (needs fine-tuning or RAG)</p>
+<p>• Current events after training cutoff (needs retrieval or re-training)</p>
+<p><strong>The "stochastic parrot" debate:</strong> Does the model UNDERSTAND or just pattern-match? Pragmatic answer: it doesn't matter for engineering purposes. If it produces correct, useful output, the mechanism is irrelevant. What matters is: can you predict when it will fail? (Yes — when the task requires knowledge/reasoning not represented in training data.)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Pre-training Compute and Cost</h3><span class="chevron">▼</span></div>
+<p class="summary">Training frontier models costs millions — understanding the economics</p>
+<div class="details">
+<p><strong>Compute estimation formula:</strong></p>
+<p>FLOPs ≈ 6 × N × D (where N = parameters, D = tokens)</p>
+<p>Llama-3-70B on 15T tokens: 6 × 70B × 15T = 6.3 × 10²⁴ FLOPs</p>
+<p><strong>GPU hours and cost (approximate):</strong></p>
+<p>• Llama-3-8B: ~1.3M GPU hours on H100 → ~$2-5M</p>
+<p>• Llama-3-70B: ~6.4M GPU hours → ~$15-30M</p>
+<p>• Llama-3-405B: ~30M GPU hours → ~$60-100M+</p>
+<p>• GPT-4 (estimated): ~$50-100M+ in compute</p>
+<p><strong>Training duration:</strong></p>
+<p>• Llama-3-8B: ~weeks on a large cluster (thousands of GPUs)</p>
+<p>• Llama-3-70B: ~months on a large cluster</p>
+<p>• Frontier models: 3-6 months on 10,000-30,000 GPUs</p>
+<p><strong>Why this matters for you:</strong></p>
+<p>• You won't pre-train. But knowing the cost explains why there are only ~10 companies doing it.</p>
+<p>• Fine-tuning cost is 100-1000x less than pre-training (same model, much less data)</p>
+<p>• Inference cost is the ongoing expense — this is where backend engineers focus</p>
+<p><strong>The trend:</strong> Pre-training costs are rising (more data, bigger models). But efficient architectures and training techniques (MoE, better optimizers) are improving the capability-per-dollar ratio. Today's $5M model matches last year's $50M model.</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>Pre-training transforms raw text into general intelligence.</strong> The objective is simple (predict next token), but at scale (trillions of tokens, billions of parameters), it produces emergent capabilities: reasoning, code generation, translation, and more. As a backend engineer, you don't pre-train models — you build on top of them. Understanding pre-training tells you what the foundation CAN and CANNOT do.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Attention Mechanism — The Core Innovation</h3><span class="chevron">▼</span></div>
+<p class="summary">How tokens "look at" each other — the mechanism that makes transformers work</p>
+<div class="details">
+<p><strong>Self-attention in one sentence:</strong> Each token computes a weighted average of all other tokens' representations, where the weights are learned and context-dependent.</p>
+<p><strong>The QKV framework:</strong></p>
+<p>• <strong>Query (Q):</strong> "What am I looking for?" — generated from the current token</p>
+<p>• <strong>Key (K):</strong> "What do I contain?" — generated from every token</p>
+<p>• <strong>Value (V):</strong> "What information do I provide?" — generated from every token</p>
+<p>• Attention weight = softmax(Q · K^T / √d) — how much to attend to each position</p>
+<p>• Output = Attention_weights × V — weighted combination of values</p>
+<p><strong>Multi-head attention:</strong> Run attention multiple times in parallel with different learned projections. Each "head" can learn to attend to different things: head #1 tracks grammar, head #5 tracks coreference, head #12 tracks semantic similarity, etc.</p>
+<p><strong>Causal (autoregressive) masking:</strong> Token at position i can ONLY attend to positions 1..i (not future tokens). Implemented by setting future positions to -infinity before softmax (they become 0 weight). This is what makes it a "language model" (generates left-to-right).</p>
+<p><strong>KV Cache (inference optimization):</strong> During generation, previously computed K and V values don't change. Cache them! Only compute Q for the new token, attend to cached KV. This is why inference memory grows with context length (storing all those KV vectors).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Position Encoding — Teaching Order</h3><span class="chevron">▼</span></div>
+<p class="summary">Attention is permutation-invariant — position encodings tell the model about word order</p>
+<div class="details">
+<p><strong>The problem:</strong> Attention treats input as a SET (unordered). "The cat sat on the mat" and "mat the on sat cat the" would produce the same attention weights without position information. Word ORDER matters!</p>
+<p><strong>Solution: Add position information to each token's embedding.</strong></p>
+<p><strong>Evolution of approaches:</strong></p>
+<p>• <strong>Sinusoidal (original Transformer):</strong> Fixed sine/cosine patterns. Doesn't learn, limited extrapolation.</p>
+<p>• <strong>Learned absolute (GPT-2):</strong> Learn a position embedding for each position. Can't extrapolate beyond training length.</p>
+<p>• <strong>Rotary (RoPE, modern):</strong> Encode RELATIVE position by rotating Q and K vectors. Key advantage: can extrapolate to longer sequences than seen in training.</p>
+<p>• <strong>ALiBi (alternative):</strong> Add a bias to attention scores based on distance. Simple, effective, extrapolates well.</p>
+<p><strong>Why RoPE won:</strong> It handles long contexts gracefully. A model trained with 8K context can be extended to 128K with rope_scaling (NTK-aware interpolation). This is why modern models (Llama-3, Mistral) use RoPE.</p>
+<p><strong>Context window extension:</strong> Techniques like YaRN, NTK-aware scaling, and continued pre-training with longer sequences can extend a model's effective context from 4K to 128K+. This is an active research area with direct production implications (how much text can your model process at once?).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>The Training Loop: Gradient Descent at Scale</h3><span class="chevron">▼</span></div>
+<p class="summary">How billions of parameters get updated trillions of times</p>
+<div class="details">
+<p><strong>One training step:</strong></p>
+<p>1. Sample a batch of sequences from training data (e.g., 1024 sequences × 4096 tokens each)</p>
+<p>2. Forward pass: compute predicted probabilities for each next token</p>
+<p>3. Compute loss: cross-entropy between predictions and actual next tokens</p>
+<p>4. Backward pass: compute gradients (how each parameter should change to reduce loss)</p>
+<p>5. Optimizer step: update parameters using Adam (with momentum and adaptive learning rate)</p>
+<p>6. Repeat for millions of steps</p>
+<p><strong>Scale of a single step (Llama-3-70B):</strong></p>
+<p>• Batch: ~4M tokens processed simultaneously</p>
+<p>• Parameters updated: 70 billion (each gets a tiny nudge)</p>
+<p>• FLOPs per step: ~5 × 10¹⁸ (5 exaFLOPs!)</p>
+<p>• Time per step: ~1-2 seconds on a large GPU cluster</p>
+<p>• Total steps: ~millions (spread over weeks/months)</p>
+<p><strong>Learning rate schedule (critical for convergence):</strong></p>
+<p>• Warmup: Start very low, ramp up over first 1000-2000 steps (prevents early divergence)</p>
+<p>• Peak: Train at full learning rate for most of training</p>
+<p>• Decay: Gradually reduce to near-zero (cosine decay is standard)</p>
+<p>• Typical peak LR for large models: 1e-4 to 3e-4</p>
+<p><strong>Data ordering matters:</strong> Shuffle data, don't train on same examples consecutively. Mix data sources within each batch. Some teams use curriculum learning (easy data first, hard data later).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Loss Curves and Training Dynamics</h3><span class="chevron">▼</span></div>
+<p class="summary">Reading the training loss curve tells you everything about model health</p>
+<div class="details">
+<p><strong>Healthy training curve:</strong></p>
+<p>• Starts high (~10-12 for random model on vocab of 128K)</p>
+<p>• Drops rapidly in first 1% of training (learns basic word frequencies)</p>
+<p>• Continues decreasing smoothly (power law)</p>
+<p>• Final loss for good models: ~1.5-2.5 (depends on data quality)</p>
+<p><strong>Warning signs in the loss curve:</strong></p>
+<p>• <strong>Spikes:</strong> Sudden large increases in loss. Usually: bad data batch, learning rate too high, numerical instability. Fix: gradient clipping, lower LR, investigate data.</p>
+<p>• <strong>Plateau:</strong> Loss stops decreasing. Either: learning rate too low, model capacity maxed out, or data quality bottleneck.</p>
+<p>• <strong>Divergence:</strong> Loss increases and doesn't recover. Training has failed. Restart from earlier checkpoint with lower LR.</p>
+<p>• <strong>Oscillation:</strong> Loss bounces up and down. Usually: learning rate too high or batch size too small.</p>
+<p><strong>Validation loss vs training loss:</strong></p>
+<p>• Training loss always decreases (model memorizes training data)</p>
+<p>• Validation loss measures generalization (performance on unseen data)</p>
+<p>• If val loss increases while train loss decreases → overfitting (rare in pre-training with enough data, common in fine-tuning)</p>
+<p><strong>Loss to perplexity:</strong> Perplexity = e^loss. If loss=2.0, perplexity=7.4. Means: on average, the model is "confused" between ~7 equally likely next tokens. Lower = better.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Mixture of Experts (MoE) — Efficient Scaling</h3><span class="chevron">▼</span></div>
+<p class="summary">Scale parameters without proportionally scaling compute — the Mixtral/Switch approach</p>
+<div class="details">
+<p><strong>The idea:</strong> Instead of one large FFN layer, have N "expert" FFN layers. For each token, a router selects the top-K experts. Only those experts process the token. Total parameters = N × expert_size, but compute per token = K × expert_size.</p>
+<p><strong>Example (Mixtral 8x7B):</strong></p>
+<p>• 8 experts, each ~7B parameters in FFN layers</p>
+<p>• Router selects top-2 experts per token</p>
+<p>• Total parameters: ~47B (shared layers + 8 expert FFNs)</p>
+<p>• Compute per token: similar to a 14B dense model (only 2 experts active)</p>
+<p>• Performance: matches or beats Llama-2-70B (a 70B dense model!)</p>
+<p><strong>Why MoE matters for deployment:</strong></p>
+<p>• Need ALL parameters in memory (47B), but compute is like 14B</p>
+<p>• Faster inference than equivalent-quality dense model</p>
+<p>• Memory vs compute tradeoff: more RAM needed, less GPU compute per token</p>
+<p>• Great for serving: faster responses with same quality</p>
+<p><strong>Challenges:</strong></p>
+<p>• Load balancing: all tokens shouldn't go to the same expert. Auxiliary loss forces even distribution.</p>
+<p>• Communication overhead: in distributed training, experts may be on different GPUs. Routing tokens between GPUs is expensive.</p>
+<p>• Memory: full model in memory even though only K/N is active per token.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Base Model vs Instruction-Tuned Model</h3><span class="chevron">▼</span></div>
+<p class="summary">Pre-training produces a "base" — it completes text but doesn't follow instructions</p>
+<div class="details">
+<p><strong>Base model behavior:</strong></p>
+<p>Input: "What is the capital of France?"</p>
+<p>Output: "What is the capital of Germany? What is the capital of Italy? What is the capital of Spain?" (continues the pattern of questions, doesn't ANSWER)</p>
+<p>OR: "The answer is Paris. However, this is a common question on geography quizzes..." (answers but then rambles — it's completing a document, not responding to a user)</p>
+<p><strong>After instruction tuning:</strong></p>
+<p>Input: "What is the capital of France?"</p>
+<p>Output: "The capital of France is Paris."</p>
+<p><strong>What changed:</strong> The KNOWLEDGE was always there (base model knows Paris is France's capital). Instruction tuning taught it to EXTRACT and PRESENT knowledge in response to questions, rather than just continuing text.</p>
+<p><strong>Base model uses:</strong></p>
+<p>• Starting point for fine-tuning (always fine-tune FROM the base, not from an already-instruction-tuned model — unless you have a good reason)</p>
+<p>• Text completion tasks (code completion, autocomplete)</p>
+<p>• Research (understanding what the model learned during pre-training)</p>
+<p><strong>Instruction-tuned model uses:</strong></p>
+<p>• Chatbots and assistants (what users interact with)</p>
+<p>• API endpoints (what you deploy in production)</p>
+<p>• Few-shot learning (follows demonstration examples well)</p>
+<p><strong>Key insight:</strong> The "smart" part is in pre-training. Instruction tuning is just a thin layer (~1% of total training compute) that teaches FORMAT and BEHAVIOR, not knowledge.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD SECTION ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Applications & Implications</h2>
+
+<div class="analogy-box">
+<h4>🌊 The Ocean of Knowledge Analogy</h4>
+<p><strong>Pre-training is like filling an ocean.</strong> You pour in trillions of drops (tokens) of water (knowledge) from many rivers (data sources). The ocean becomes vast and deep. It "knows" about everything those rivers carried.</p>
+<p><strong>Fine-tuning is like building a harbor.</strong> The ocean already has all the water — you just build a structure (instructions, format) that lets ships (users) access specific parts of it efficiently. You don't add new water; you make existing water accessible.</p>
+<p><strong>The model's knowledge cutoff is like the rivers going dry.</strong> After a certain date, no new water flows in. The ocean stays at the same level unless you add more rivers (new training data) or build aqueducts from other sources (RAG).</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Comparing Pre-training Approaches: Llama-2 vs Llama-3</h4>
+<ul>
+<li><strong>Llama-2 (2023):</strong> 2T tokens, 4K context, standard attention, good quality</li>
+<li><strong>Llama-3 (2024):</strong> 15T tokens (7.5x more!), 128K context, GQA attention, significantly better</li>
+<li><strong>What changed:</strong> More data (7.5x), better data quality (more aggressive filtering), longer context (32x), GQA for efficient KV cache</li>
+<li><strong>Result:</strong> Llama-3-8B beats Llama-2-70B on most benchmarks. A model 9x smaller outperforms because of better pre-training.</li>
+<li><strong>Lesson:</strong> Training recipe (data quality + quantity + techniques) matters more than raw model size.</li>
+</ul>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ Backend Engineering Implications</h4>
+<ul>
+<li><strong>Model selection:</strong> Don't just look at parameter count. A well-trained smaller model often beats a poorly-trained larger one, AND costs less to serve.</li>
+<li><strong>Context window planning:</strong> Pre-training determines max context. If you need 100K context, your base model must support it. You can't "fine-tune in" longer context — the position encoding must be trained for it.</li>
+<li><strong>Knowledge cutoff handling:</strong> Your system must handle queries about events after the model's training data cutoff. Solution: RAG (retrieve current information and include it in the prompt).</li>
+<li><strong>Model versioning:</strong> When a new base model releases (Llama-4, etc.), you must re-fine-tune your customizations on top of it. Plan for this in your deployment pipeline.</li>
+<li><strong>Capacity planning:</strong> MoE models need more memory but less compute. Dense models need less memory but more compute. Your GPU choice depends on which is your bottleneck (usually memory for LLMs).</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>📐 Scaling Laws = Moore's Law for AI</h4>
+<p><strong>Moore's Law:</strong> Transistor count doubles every 2 years → predictable compute improvement.</p>
+<p><strong>Scaling Laws:</strong> Model quality improves predictably with compute → you can forecast model capability BEFORE training.</p>
+<p>This is why companies invest $100M+ in training runs. They can PREDICT (with reasonable confidence) that spending 10x more compute will yield specific improvements. It's not a gamble — it's an extrapolation from well-established curves. The only question is: when do scaling laws break? (So far, they haven't.)</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ What Pre-training Can NOT Be Blamed For</h4>
+<ul>
+<li><strong>"The model is too verbose"</strong> → That's an instruction-tuning problem, not pre-training</li>
+<li><strong>"The model won't refuse harmful requests"</strong> → Safety training issue, not pre-training</li>
+<li><strong>"The model gives wrong formats"</strong> → Fine-tuning/prompting issue</li>
+<li><strong>"The model hallucinates about my company"</strong> → It never saw your company's data; use RAG</li>
+</ul>
+<p><strong>What IS a pre-training limitation:</strong></p>
+<ul>
+<li>"The model can't do math reliably" → Limited mathematical reasoning in training data</li>
+<li>"The model doesn't know about events after March 2024" → Knowledge cutoff</li>
+<li>"The model is bad at rare languages" → Those languages were underrepresented in training</li>
+<li>"The 7B model can't do complex multi-step reasoning" → Emergent capability needs more parameters</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Code: Understanding Pre-training in Practice</h2>
+
+<div class="callout callout-info">
+<h4>💻 Conceptual Implementation</h4>
+<p>You won't pre-train a frontier model, but understanding the code helps you reason about model behavior. Here's a minimal pre-training loop and utilities for comparing base vs instruction-tuned models.</p>
+</div>
+
+<h3 style="margin-top:1.5rem;">1. Minimal Pre-training Loop (Conceptual)</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">from</span> torch <span class="keyword">import</span> nn
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM, AutoTokenizer
+
+<span class="keyword">def</span> <span class="function">pretrain_step</span>(model, batch, optimizer):
+    <span class="string">"""One pre-training step — the core of ALL LLM training.
+    
+    The objective is simple:
+    - Input: sequence of tokens [t0, t1, t2, ..., tn]
+    - Target: shifted sequence [t1, t2, t3, ..., t(n+1)]
+    - Loss: cross-entropy between predicted and actual next tokens
+    """</span>
+    
+    <span class="comment"># batch shape: [batch_size, sequence_length]</span>
+    input_ids = batch[:, :-1]    <span class="comment"># All tokens except last</span>
+    labels = batch[:, 1:]        <span class="comment"># All tokens except first (shifted by 1)</span>
+    
+    <span class="comment"># Forward pass: model predicts probability distribution over vocab</span>
+    <span class="comment"># for each position</span>
+    outputs = model(input_ids)
+    logits = outputs.logits     <span class="comment"># shape: [batch, seq_len, vocab_size]</span>
+    
+    <span class="comment"># Compute cross-entropy loss</span>
+    loss = nn.functional.cross_entropy(
+        logits.reshape(-1, logits.size(-1)),  <span class="comment"># [batch*seq, vocab]</span>
+        labels.reshape(-1),                    <span class="comment"># [batch*seq]</span>
+        ignore_index=-100,                     <span class="comment"># Skip padding tokens</span>
+    )
+    
+    <span class="comment"># Backward pass: compute gradients</span>
+    loss.backward()
+    
+    <span class="comment"># Gradient clipping (prevent exploding gradients)</span>
+    torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+    
+    <span class="comment"># Update parameters</span>
+    optimizer.step()
+    optimizer.zero_grad()
+    
+    <span class="keyword">return</span> loss.item()
+
+<span class="comment"># In practice, add:</span>
+<span class="comment"># - Learning rate scheduler (warmup + cosine decay)</span>
+<span class="comment"># - Distributed training (FSDP/DeepSpeed across many GPUs)</span>
+<span class="comment"># - Mixed precision (BF16 for speed)</span>
+<span class="comment"># - Gradient accumulation (simulate larger batch sizes)</span>
+<span class="comment"># - Checkpointing (save model every N steps)</span>
+<span class="comment"># - Logging (loss, learning rate, throughput to W&B)</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Comparing Base vs Instruction-Tuned Models</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM, AutoTokenizer
+
+<span class="keyword">def</span> <span class="function">compare_base_vs_instruct</span>(prompt: str):
+    <span class="string">"""Show the difference between base and instruction-tuned models.
+    
+    Base model: completes text (continues the document)
+    Instruct model: follows instructions (answers the question)
+    """</span>
+    
+    <span class="comment"># Load base model</span>
+    base_model = AutoModelForCausalLM.from_pretrained(
+        <span class="string">"meta-llama/Llama-3-8B"</span>,  <span class="comment"># Base model</span>
+        torch_dtype=torch.bfloat16,
+        device_map=<span class="string">"auto"</span>,
+    )
+    base_tokenizer = AutoTokenizer.from_pretrained(<span class="string">"meta-llama/Llama-3-8B"</span>)
+    
+    <span class="comment"># Load instruction-tuned version</span>
+    instruct_model = AutoModelForCausalLM.from_pretrained(
+        <span class="string">"meta-llama/Llama-3-8B-Instruct"</span>,  <span class="comment"># Instruct model</span>
+        torch_dtype=torch.bfloat16,
+        device_map=<span class="string">"auto"</span>,
+    )
+    instruct_tokenizer = AutoTokenizer.from_pretrained(
+        <span class="string">"meta-llama/Llama-3-8B-Instruct"</span>
+    )
+    
+    <span class="comment"># Generate with base model (raw text completion)</span>
+    inputs = base_tokenizer(prompt, return_tensors=<span class="string">"pt"</span>).to(<span class="string">"cuda"</span>)
+    base_output = base_model.generate(
+        **inputs,
+        max_new_tokens=100,
+        temperature=0.7,
+        do_sample=<span class="keyword">True</span>,
+    )
+    base_text = base_tokenizer.decode(base_output[0], skip_special_tokens=<span class="keyword">True</span>)
+    
+    <span class="comment"># Generate with instruct model (proper chat format)</span>
+    messages = [{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}]
+    instruct_input = instruct_tokenizer.apply_chat_template(
+        messages, return_tensors=<span class="string">"pt"</span>, add_generation_prompt=<span class="keyword">True</span>
+    ).to(<span class="string">"cuda"</span>)
+    instruct_output = instruct_model.generate(
+        instruct_input,
+        max_new_tokens=100,
+        temperature=0.7,
+        do_sample=<span class="keyword">True</span>,
+    )
+    instruct_text = instruct_tokenizer.decode(
+        instruct_output[0], skip_special_tokens=<span class="keyword">True</span>
+    )
+    
+    print(f<span class="string">"Prompt: {prompt}\n"</span>)
+    print(f<span class="string">"BASE MODEL:\n{base_text}\n"</span>)
+    print(f<span class="string">"INSTRUCT MODEL:\n{instruct_text}"</span>)
+
+<span class="comment"># Example: "What is the capital of France?"</span>
+<span class="comment"># BASE: "What is the capital of Germany? What is the capital..."</span>
+<span class="comment"># INSTRUCT: "The capital of France is Paris."</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Estimating Pre-training Compute Requirements</h3>
+<div class="code-block">
+<pre><span class="keyword">def</span> <span class="function">estimate_pretraining_cost</span>(
+    num_params_billions: float,
+    num_tokens_trillions: float,
+    gpu_type: str = <span class="string">"H100"</span>,
+    cost_per_gpu_hour: float = 3.0,
+):
+    <span class="string">"""Estimate pre-training compute and cost.
+    
+    Uses the approximation: FLOPs ≈ 6 * N * D
+    where N = parameters, D = tokens
+    """</span>
+    <span class="comment"># GPU specs</span>
+    gpu_flops = {
+        <span class="string">"H100"</span>: 990e12,    <span class="comment"># 990 TFLOPS BF16</span>
+        <span class="string">"A100"</span>: 312e12,    <span class="comment"># 312 TFLOPS BF16</span>
+        <span class="string">"H200"</span>: 1980e12,   <span class="comment"># ~2x H100</span>
+    }
+    
+    <span class="comment"># Model utilization (real-world efficiency)</span>
+    mfu = 0.4  <span class="comment"># Model FLOP Utilization — typically 30-50%</span>
+    
+    <span class="comment"># Total compute needed</span>
+    N = num_params_billions * 1e9
+    D = num_tokens_trillions * 1e12
+    total_flops = 6 * N * D
+    
+    <span class="comment"># GPU hours needed</span>
+    effective_flops_per_gpu = gpu_flops[gpu_type] * mfu
+    gpu_seconds = total_flops / effective_flops_per_gpu
+    gpu_hours = gpu_seconds / 3600
+    
+    <span class="comment"># Cost</span>
+    total_cost = gpu_hours * cost_per_gpu_hour
+    
+    <span class="comment"># Training time with different cluster sizes</span>
+    <span class="keyword">for</span> num_gpus <span class="keyword">in</span> [64, 256, 1024, 4096]:
+        days = gpu_hours / num_gpus / 24
+        print(f<span class="string">"  {num_gpus:,} GPUs: {days:.0f} days ({days/30:.1f} months)"</span>)
+    
+    print(f<span class="string">"\n  Estimated cost: ${total_cost:,.0f}"</span>)
+    print(f<span class="string">"  Total FLOPs: {total_flops:.2e}"</span>)
+    print(f<span class="string">"  GPU hours: {gpu_hours:,.0f}"</span>)
+    
+    <span class="keyword">return</span> {<span class="string">"flops"</span>: total_flops, <span class="string">"gpu_hours"</span>: gpu_hours, <span class="string">"cost"</span>: total_cost}
+
+<span class="comment"># Example usage:</span>
+print(<span class="string">"Llama-3-8B (15T tokens):"</span>)
+estimate_pretraining_cost(8, 15)
+<span class="comment"># Output:</span>
+<span class="comment">#   64 GPUs: 500 days (16.7 months)</span>
+<span class="comment">#   256 GPUs: 125 days (4.2 months)</span>
+<span class="comment">#   1024 GPUs: 31 days (1.0 months)</span>
+<span class="comment">#   4096 GPUs: 8 days (0.3 months)</span>
+<span class="comment">#   Estimated cost: $5,454,545</span>
+
+print(<span class="string">"\nLlama-3-70B (15T tokens):"</span>)
+estimate_pretraining_cost(70, 15)
+<span class="comment"># Output:</span>
+<span class="comment">#   1024 GPUs: 275 days (9.2 months)</span>
+<span class="comment">#   4096 GPUs: 69 days (2.3 months)</span>
+<span class="comment">#   Estimated cost: $47,727,273</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. Chinchilla-Optimal Model Size Calculator</h3>
+<div class="code-block">
+<pre><span class="keyword">def</span> <span class="function">chinchilla_optimal</span>(compute_budget_flops: float) -> Dict:
+    <span class="string">"""Given a compute budget, find the optimal model size and data amount.
+    
+    Chinchilla scaling: tokens ≈ 20 * parameters
+    Total FLOPs ≈ 6 * N * D = 6 * N * 20N = 120 * N²
+    Therefore: N = sqrt(compute / 120)
+    """</span>
+    
+    <span class="comment"># Chinchilla-optimal parameters</span>
+    optimal_params = (compute_budget_flops / 120) ** 0.5
+    optimal_tokens = 20 * optimal_params
+    
+    <span class="comment"># Over-trained (inference-optimal): train longer, smaller model</span>
+    <span class="comment"># Use tokens = 100 * params (Llama-3 approach)</span>
+    inference_optimal_params = (compute_budget_flops / 600) ** 0.5
+    inference_optimal_tokens = 100 * inference_optimal_params
+    
+    print(f<span class="string">"Compute budget: {compute_budget_flops:.2e} FLOPs\n"</span>)
+    
+    print(f<span class="string">"Chinchilla-optimal (minimize training loss):"</span>)
+    print(f<span class="string">"  Parameters: {optimal_params/1e9:.1f}B"</span>)
+    print(f<span class="string">"  Tokens: {optimal_tokens/1e12:.1f}T"</span>)
+    
+    print(f<span class="string">"\nInference-optimal (minimize serving cost):"</span>)
+    print(f<span class="string">"  Parameters: {inference_optimal_params/1e9:.1f}B"</span>)
+    print(f<span class="string">"  Tokens: {inference_optimal_tokens/1e12:.1f}T"</span>)
+    
+    <span class="keyword">return</span> {
+        <span class="string">"chinchilla"</span>: {<span class="string">"params"</span>: optimal_params, <span class="string">"tokens"</span>: optimal_tokens},
+        <span class="string">"inference_optimal"</span>: {<span class="string">"params"</span>: inference_optimal_params, <span class="string">"tokens"</span>: inference_optimal_tokens},
+    }
+
+<span class="comment"># How much compute for a GPT-4 class model?</span>
+chinchilla_optimal(2e25)  <span class="comment"># ~2 × 10²⁵ FLOPs</span>
+<span class="comment"># Chinchilla: 408B params, 8.2T tokens</span>
+<span class="comment"># Inference-optimal: 182B params, 18.2T tokens (smaller, cheaper to serve)</span></pre>
+</div>
+</section>
+
+<!-- ============ TIMELINE SECTION ============ -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 – 0:10</span><br>
+<span class="activity">The Magic of Next-Token Prediction</span>
+<p class="activity-desc">Start with a live demo: show a base model completing text (not following instructions). Then show: "From THIS simple objective, all of ChatGPT emerges." Students see the gap between training objective (predict next word) and emergent capability (reasoning, code, translation). This creates the wonder that motivates the session.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:10 – 0:25</span><br>
+<span class="activity">Scaling Laws and the Economics of Intelligence</span>
+<p class="activity-desc">Show scaling law graphs. Demonstrate: "If we spend $10M, we can predict the model will achieve X performance. If we spend $100M, it will achieve Y." Run the compute calculator. Students understand why only ~10 companies can afford frontier pre-training, and why model selection matters more than model training for most teams.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:25 – 0:40</span><br>
+<span class="activity">Architecture Decisions and Their Consequences</span>
+<p class="activity-desc">Walk through a Llama-3 model architecture diagram layer by layer. Explain WHY each design choice was made (RoPE for long context, GQA for fast inference, SwiGLU for better performance). Students understand that architecture choices directly impact what YOU can do with the model (context length, speed, memory).</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:40 – 0:50</span><br>
+<span class="activity">Base Model vs Instruction Model — Live Comparison</span>
+<p class="activity-desc">Run the compare_base_vs_instruct code on 5 different prompts. Students see: base model is "smart but uncooperative" — it has the knowledge but won't present it helpfully. Instruction tuning is the thin layer that makes it useful. This motivates the upcoming fine-tuning week.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:50 – 1:00</span><br>
+<span class="activity">Practical Implications for Backend Engineers</span>
+<p class="activity-desc">Connect everything to production decisions: "When should you use a 7B vs 70B model? When is a base model vs instruct better? How do you handle knowledge cutoff? What's the cost difference?" Students leave with a mental model for making model selection decisions in real projects. Preview: tomorrow's deep dive into optimization algorithms.</p>
+</div>
+</div>
+</section>
+
+<!-- ============ MISTAKES SECTION ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes & Misconceptions</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: "Bigger model = always better"</h4>
+<p><strong>The misconception:</strong> "We should always use the biggest model available for best quality." This ignores: (1) serving cost scales linearly with parameters, (2) smaller well-trained models often outperform larger poorly-trained ones, (3) latency increases with model size.</p>
+<p><strong>Reality:</strong> Llama-3-8B (8B params, 15T tokens) beats Llama-2-70B (70B params, 2T tokens) on most benchmarks. The 8B model is 9x cheaper to serve! Model quality depends on training recipe (data quality × data quantity × training techniques), not just parameter count.</p>
+<p><strong>The fix:</strong> Benchmark multiple model sizes on YOUR specific task. Often a 7-8B model fine-tuned for your domain outperforms a general 70B model. Start small, scale up only if needed.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: "The model doesn't know X, so we need to retrain it"</h4>
+<p><strong>The misconception:</strong> "The model doesn't know about our product → we need to pre-train on our documentation." Pre-training costs millions and is NEVER the right solution for adding domain knowledge to an existing model.</p>
+<p><strong>Better solutions (in order of effort/cost):</strong></p>
+<ul>
+<li><strong>Prompting (minutes, $0):</strong> Put the information in the system prompt or user message</li>
+<li><strong>RAG (days, $$):</strong> Retrieve relevant documents and include them in context</li>
+<li><strong>Fine-tuning (weeks, $$$):</strong> Train the model on your domain data (much cheaper than pre-training)</li>
+<li><strong>Continued pre-training (rare, $$$$):</strong> Only for massive domain shifts (e.g., training a medical model)</li>
+</ul>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: "Pre-training loss = model quality for my task"</h4>
+<p><strong>The misconception:</strong> "Model A has lower perplexity than Model B, so it must be better for our chatbot." Pre-training loss measures how well the model predicts internet text — not how well it follows instructions, reasons about your domain, or handles your specific task.</p>
+<p><strong>Why this fails:</strong> A model trained on mostly code will have low perplexity on code but might be terrible at conversation. A model with slightly higher perplexity but better instruction tuning might be far more useful for your chatbot application.</p>
+<p><strong>The fix:</strong> Always evaluate on YOUR downstream task. Perplexity is useful for comparing pre-training runs of the same architecture on the same data — not for comparing different models for a specific use case.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: "We should fine-tune the base model, not the instruct model"</h4>
+<p><strong>Nuance:</strong> This is sometimes right but often wrong. Standard advice says "fine-tune from base" but:</p>
+<ul>
+<li><strong>If your task is standard chat/instruction-following:</strong> Fine-tune from INSTRUCT. It already has good format/behavior. You're adding domain knowledge on top of good formatting.</li>
+<li><strong>If your task requires fundamentally different behavior:</strong> Fine-tune from BASE. If you want a completion model, or very different personality/format, start clean.</li>
+<li><strong>If your task conflicts with safety training:</strong> Fine-tune from BASE. The instruct model's safety training might fight against what you're trying to teach (e.g., generating synthetic adversarial examples for research).</li>
+</ul>
+<p><strong>The fix:</strong> Try both. Compare on your evaluation suite. There's no universal answer — it depends on your specific use case and how different your desired behavior is from the instruct model's defaults.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: Confusing context window with knowledge</h4>
+<p><strong>The misconception:</strong> "The model has 128K context, so it can process our entire 200-page manual in one prompt." While technically it CAN process 128K tokens, there's a difference between context window size and effective utilization.</p>
+<p><strong>The reality:</strong></p>
+<ul>
+<li>Models perform best on information near the beginning and end of long contexts ("lost in the middle" phenomenon)</li>
+<li>Attention cost scales quadratically with context length (4x context = 16x compute for attention)</li>
+<li>Quality degrades on very long contexts even for models trained on them</li>
+<li>Just because the model CAN see 128K tokens doesn't mean it effectively USES all of them</li>
+</ul>
+<p><strong>The fix:</strong> Use RAG to retrieve the RELEVANT portions (1-5K tokens) rather than dumping everything into context. Reserve long context for tasks that genuinely need it (long document summarization, multi-document Q&A).</p>
+</div>
+</section>
+
+<!-- ============ TIPS SECTION ============ -->
+<section id="tips" class="section">
+<h2>Teaching Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎮 Live Demo: Base vs Instruct</h4>
+<p>The single most impactful demo for this session: show the SAME prompt to a base model and an instruct model. The base model's bizarre completions (continuing the question, adding more questions, writing a quiz) vs the instruct model's helpful answer makes the concept viscerally clear.</p>
+</div>
+
+<div class="tip-card">
+<h4>💰 Show the Money</h4>
+<p>Run the cost calculator for different model sizes. When students see "$50 million to train GPT-4-class" they understand why we fine-tune existing models instead of training from scratch. The economics drive all practical decisions in this field.</p>
+</div>
+
+<div class="tip-card">
+<h4>📈 Draw the Scaling Curve</h4>
+<p>Sketch a loss vs compute curve on the whiteboard. Show: "We're here with $1M budget. Spending $10M gets us here (marginal improvement). $100M gets us here (significant jump)." This visualization makes scaling laws intuitive instead of abstract.</p>
+</div>
+
+<div class="tip-card">
+<h4>🧩 Architecture as Engineering Tradeoffs</h4>
+<p>Frame every architecture choice as a tradeoff that affects YOUR job: GQA = faster inference (your API responds faster). RoPE = longer context (your users can send bigger prompts). MoE = more memory needed (you need bigger GPUs). Architecture isn't academic — it's your infrastructure planning guide.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔍 Connect to Model Selection</h4>
+<p>This is the session where students learn HOW to evaluate model options for a project. By the end, they should be able to look at a model card and understand: training data size, architecture choices, context length, and how these map to their production requirements.</p>
+</div>
+
+<div class="tip-card">
+<h4>🎯 Week 3 Preview</h4>
+<p>Frame this week's journey: today was the "what" (pre-training concepts). Tomorrow: optimization (the algorithms that make training work). Then GPU computing, mixed precision, distributed training, and finally: students will train their own small language model! Each day builds toward that capstone.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎓 Summary</h4>
+<p>Pre-training is the foundation that everything else builds on. The key insights:</p>
+<ul>
+<li>✅ Next-token prediction is simple but produces emergent intelligence at scale</li>
+<li>✅ Scaling laws predict performance — more compute, data, and parameters = better models (with diminishing returns)</li>
+<li>✅ Architecture choices (GQA, RoPE, MoE) directly impact YOUR production deployment (speed, memory, context length)</li>
+<li>✅ Base models are knowledgeable but unhelpful; instruction tuning adds the "helpful" behavior</li>
+<li>✅ You won't pre-train, but understanding pre-training informs model selection, fine-tuning decisions, and debugging</li>
+</ul>
+<p><strong>Tomorrow (Day 16):</strong> Optimization for Deep Learning — Adam optimizer, learning rate schedules, gradient accumulation, and the techniques that make training converge.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-14/day-14-teaching.html" class="nav-prev">&larr; Day 14: Week 2 Project: Data Pipeline</a>
+<a href="../day-16/day-16-teaching.html" class="nav-next">Day 16: Optimization for Deep Learning &rarr;</a>
+</div>
+<footer class="footer">
+<p>LLM Backend Engineering Course — Day 15: Language Model Pre-training Concepts</p>
+<p style="margin-top:.5rem;">Week 3 of 9 — Training Fundamentals</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1896 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 22 — FAQ Assistant Pattern | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .demo-output {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin: 1.25rem 0;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--text-secondary);
+        }
+
+        .demo-output .user-msg {
+            color: var(--gradient-start);
+            font-weight: 600;
+        }
+
+        .demo-output .assistant-msg {
+            color: var(--success-text);
+            font-weight: 600;
+        }
+
+        .demo-output .tool-call {
+            color: var(--warning-text);
+            font-style: italic;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 22 OF 60</span>
+        <h1>FAQ Assistant Pattern</h1>
+        <p>Week 4: Real-World Agent Patterns — Build an AI assistant that answers questions from a structured knowledge base</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of today's lesson, you'll be able to build a complete FAQ Assistant that retrieves relevant answers from a knowledge base and generates natural-language responses with citations.</p>
+            <ul>
+                <li>Design a structured FAQ data model using Pydantic</li>
+                <li>Load FAQ data from JSON and YAML sources</li>
+                <li>Implement keyword-based similarity search for FAQ retrieval</li>
+                <li>Build an agent tool that searches the FAQ knowledge base</li>
+                <li>Generate answers with source citations and confidence indicators</li>
+                <li>Handle "I don't know" cases gracefully when FAQs don't cover the question</li>
+                <li>Test edge cases: ambiguous queries, empty results, multi-topic questions</li>
+            </ul>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Skill</th>
+                        <th>Description</th>
+                        <th>Level</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Data Modeling</td>
+                        <td>Pydantic models for Q&A pairs</td>
+                        <td>Intermediate</td>
+                    </tr>
+                    <tr>
+                        <td>Retrieval</td>
+                        <td>Keyword &amp; embedding-based search</td>
+                        <td>Intermediate</td>
+                    </tr>
+                    <tr>
+                        <td>Tool Design</td>
+                        <td>Agent tool for FAQ lookup</td>
+                        <td>Intermediate</td>
+                    </tr>
+                    <tr>
+                        <td>Prompt Engineering</td>
+                        <td>Answer generation with citations</td>
+                        <td>Advanced</td>
+                    </tr>
+                    <tr>
+                        <td>Robustness</td>
+                        <td>Graceful fallback for unknown questions</td>
+                        <td>Intermediate</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 2: What is an FAQ Assistant -->
+        <section>
+            <h2>📖 What is an FAQ Assistant?</h2>
+            <p>An FAQ Assistant is a pattern that combines a <strong>structured knowledge base</strong> with <strong>AI-powered retrieval and generation</strong>. Instead of the LLM answering from its training data (which may be outdated or hallucinated), it searches a curated set of question-answer pairs and synthesizes responses grounded in verified information.</p>
+
+            <h3>Why This Pattern Matters</h3>
+            <ul>
+                <li><strong>Accuracy:</strong> Answers come from verified, curated content — not model imagination</li>
+                <li><strong>Updatability:</strong> Change the FAQ data and the assistant immediately reflects updates</li>
+                <li><strong>Auditability:</strong> Every answer can cite its source Q&A pair</li>
+                <li><strong>Cost-effective:</strong> Simpler than full RAG with vector databases for small-to-medium knowledge bases</li>
+                <li><strong>Controllable:</strong> You decide exactly what the assistant can and cannot answer</li>
+            </ul>
+
+            <h3>FAQ Assistant vs. Full RAG</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Feature</th>
+                        <th>FAQ Assistant</th>
+                        <th>Full RAG System</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Data Source</td>
+                        <td>Structured Q&A pairs</td>
+                        <td>Unstructured documents</td>
+                    </tr>
+                    <tr>
+                        <td>Setup Complexity</td>
+                        <td>Low (JSON/YAML file)</td>
+                        <td>High (vector DB, chunking, indexing)</td>
+                    </tr>
+                    <tr>
+                        <td>Retrieval Method</td>
+                        <td>Keyword/simple embeddings</td>
+                        <td>Semantic vector search</td>
+                    </tr>
+                    <tr>
+                        <td>Best For</td>
+                        <td>50–500 known questions</td>
+                        <td>Large document collections</td>
+                    </tr>
+                    <tr>
+                        <td>Maintenance</td>
+                        <td>Edit a JSON file</td>
+                        <td>Re-index pipeline</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout">
+                <div class="callout-title">💡 Pattern Overview</div>
+                The FAQ Assistant pattern is a stepping stone to full RAG. Master this first — the concepts of retrieval, grounding, and citation transfer directly to more advanced architectures.
+            </div>
+        </section>
+
+        <!-- Section 3: Architecture -->
+        <section>
+            <h2>🏗️ Architecture: FAQ Store → Retrieval → Answer Generation</h2>
+            <p>The FAQ Assistant follows a three-stage pipeline. The user's question flows through retrieval, then relevant FAQ pairs are fed to the LLM along with generation instructions.</p>
+
+            <div class="ascii-art">
+┌─────────────────────────────────────────────────────────────────┐
+│                        USER QUESTION                             │
+│                "How do I reset my password?"                     │
+└────────────────────────────┬────────────────────────────────────┘
+                             │
+                             ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    RETRIEVAL ENGINE                               │
+│                                                                  │
+│   ┌──────────────────┐    ┌────────────────────────────────┐    │
+│   │  Query Processing │───▶│  Similarity Search (keyword /  │    │
+│   │  (normalize, stem)│    │  embedding cosine similarity)  │    │
+│   └──────────────────┘    └──────────────┬─────────────────┘    │
+│                                           │                      │
+│                                           ▼                      │
+│                           ┌──────────────────────────────┐       │
+│                           │  Top-K FAQ Pairs (ranked)     │       │
+│                           │  + confidence scores          │       │
+│                           └──────────────┬───────────────┘       │
+└──────────────────────────────────────────┼───────────────────────┘
+                                           │
+                                           ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    LLM ANSWER GENERATION                          │
+│                                                                  │
+│   System Prompt:                                                 │
+│   "Answer using ONLY the provided FAQ context.                   │
+│    Cite sources as [FAQ-ID]. If not covered, say so."            │
+│                                                                  │
+│   Context: [Top-K FAQ pairs with IDs]                            │
+│   Question: "How do I reset my password?"                        │
+│                                                                  │
+│   ┌──────────────────────────────────────────────────────────┐   │
+│   │  Generated Answer with Citations                          │   │
+│   │  "To reset your password, go to Settings > Security >     │   │
+│   │   Reset Password and follow the prompts. [FAQ-042]"       │   │
+│   └──────────────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────┘</div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Key Insight</div>
+                The LLM never invents an answer from scratch. It always works from retrieved FAQ content, which makes responses verifiable and trustworthy.
+            </div>
+        </section>
+
+        <!-- Section 4: FAQ Data Structure -->
+        <section>
+            <h2>📦 Step 1: FAQ Data Structure</h2>
+            <p>We start by defining our data models with Pydantic. Each FAQ entry has a question, answer, category, tags for search, and a unique ID for citations.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel, Field
+from typing import Optional
+from datetime import datetime
+import uuid
+
+
+class FAQEntry(BaseModel):
+    """A single FAQ question-answer pair."""
+    id: str = Field(default_factory=lambda: str(uuid.uuid4())[:8])
+    question: str = Field(..., description="The frequently asked question")
+    answer: str = Field(..., description="The verified answer")
+    category: str = Field(..., description="Topic category (e.g., 'billing', 'account')")
+    tags: list[str] = Field(default_factory=list, description="Search keywords")
+    last_updated: datetime = Field(default_factory=datetime.now)
+    source: Optional[str] = Field(None, description="Where this answer came from")
+    
+    @property
+    def searchable_text(self) -> str:
+        """Combined text for keyword search."""
+        return f"{self.question} {self.answer} {' '.join(self.tags)}".lower()
+
+
+class FAQKnowledgeBase(BaseModel):
+    """Collection of FAQ entries with metadata."""
+    name: str = Field(..., description="Knowledge base name")
+    version: str = Field(default="1.0.0")
+    entries: list[FAQEntry] = Field(default_factory=list)
+    
+    @property
+    def categories(self) -> list[str]:
+        """Get all unique categories."""
+        return list(set(entry.category for entry in self.entries))
+    
+    def get_by_category(self, category: str) -> list[FAQEntry]:
+        """Filter entries by category."""
+        return [e for e in self.entries if e.category == category]
+    
+    def get_by_id(self, faq_id: str) -> Optional[FAQEntry]:
+        """Look up a single FAQ by its ID."""
+        for entry in self.entries:
+            if entry.id == faq_id:
+                return entry
+        return None</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Design Decision</div>
+                We use short 8-character UUIDs for FAQ IDs. They're human-readable in citations (e.g., [FAQ-a1b2c3d4]) while still being unique enough for hundreds of entries.
+            </div>
+        </section>
+
+        <!-- Section 5: FAQ Loader -->
+        <section>
+            <h2>📂 Step 2: FAQ Loader (JSON/YAML)</h2>
+            <p>FAQ data needs to be loadable from multiple formats. Here we support both JSON and YAML — teams can choose whichever fits their workflow. The loader validates data against our Pydantic models on import.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import json
+from pathlib import Path
+from typing import Union
+
+# Optional YAML support
+try:
+    import yaml
+    YAML_AVAILABLE = True
+except ImportError:
+    YAML_AVAILABLE = False
+
+
+class FAQLoader:
+    """Load FAQ knowledge bases from JSON or YAML files."""
+    
+    @staticmethod
+    def from_json(path: Union[str, Path]) -> FAQKnowledgeBase:
+        """Load FAQ data from a JSON file."""
+        path = Path(path)
+        if not path.exists():
+            raise FileNotFoundError(f"FAQ file not found: {path}")
+        
+        with open(path, 'r', encoding='utf-8') as f:
+            data = json.load(f)
+        
+        return FAQKnowledgeBase(**data)
+    
+    @staticmethod
+    def from_yaml(path: Union[str, Path]) -> FAQKnowledgeBase:
+        """Load FAQ data from a YAML file."""
+        if not YAML_AVAILABLE:
+            raise ImportError("PyYAML required: pip install pyyaml")
+        
+        path = Path(path)
+        if not path.exists():
+            raise FileNotFoundError(f"FAQ file not found: {path}")
+        
+        with open(path, 'r', encoding='utf-8') as f:
+            data = yaml.safe_load(f)
+        
+        return FAQKnowledgeBase(**data)
+    
+    @classmethod
+    def load(cls, path: Union[str, Path]) -> FAQKnowledgeBase:
+        """Auto-detect format and load."""
+        path = Path(path)
+        suffix = path.suffix.lower()
+        
+        if suffix == '.json':
+            return cls.from_json(path)
+        elif suffix in ('.yaml', '.yml'):
+            return cls.from_yaml(path)
+        else:
+            raise ValueError(f"Unsupported format: {suffix}. Use .json or .yaml")
+    
+    @staticmethod
+    def save_json(kb: FAQKnowledgeBase, path: Union[str, Path]) -> None:
+        """Save knowledge base to JSON."""
+        path = Path(path)
+        with open(path, 'w', encoding='utf-8') as f:
+            json.dump(kb.model_dump(mode='json'), f, indent=2, default=str)</code></pre>
+            </div>
+
+            <h3>Example FAQ Data (JSON)</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>{
+  "name": "Product Support FAQ",
+  "version": "1.2.0",
+  "entries": [
+    {
+      "id": "faq-001",
+      "question": "How do I reset my password?",
+      "answer": "Go to Settings > Security > Reset Password. Click 'Send Reset Link' and check your email. The link expires in 24 hours.",
+      "category": "account",
+      "tags": ["password", "reset", "security", "login", "forgot"],
+      "source": "Help Center v3.1"
+    },
+    {
+      "id": "faq-002",
+      "question": "What payment methods do you accept?",
+      "answer": "We accept Visa, Mastercard, American Express, PayPal, and bank transfers. Crypto payments available in select regions.",
+      "category": "billing",
+      "tags": ["payment", "credit card", "paypal", "billing", "methods"],
+      "source": "Billing FAQ Page"
+    },
+    {
+      "id": "faq-003",
+      "question": "How do I cancel my subscription?",
+      "answer": "Navigate to Account > Subscription > Cancel Plan. Your access continues until the end of the current billing period. No refunds for partial months.",
+      "category": "billing",
+      "tags": ["cancel", "subscription", "refund", "billing", "unsubscribe"],
+      "source": "Subscription Policy v2.0"
+    }
+  ]
+}</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Security Note</div>
+                Always use <code>yaml.safe_load()</code> instead of <code>yaml.load()</code>. The unsafe version can execute arbitrary Python code from YAML files — a critical vulnerability if FAQ data comes from untrusted sources.
+            </div>
+        </section>
+
+        <!-- Section 6: Similarity Search -->
+        <section>
+            <h2>🔍 Step 3: Similarity Search</h2>
+            <p>The retrieval engine finds the most relevant FAQ entries for a given query. We start with keyword matching (simple and effective for most FAQ use cases), then show how to upgrade to embedding-based search.</p>
+
+            <h3>Keyword-Based Search</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import re
+from dataclasses import dataclass
+
+
+@dataclass
+class SearchResult:
+    """A single search result with score."""
+    entry: FAQEntry
+    score: float  # 0.0 to 1.0
+    matched_terms: list[str]
+
+
+class FAQSearchEngine:
+    """Search engine for FAQ knowledge base."""
+    
+    def __init__(self, knowledge_base: FAQKnowledgeBase):
+        self.kb = knowledge_base
+        self._stop_words = {
+            'the', 'a', 'an', 'is', 'are', 'was', 'were', 'do', 'does',
+            'did', 'will', 'would', 'could', 'should', 'may', 'might',
+            'i', 'you', 'we', 'they', 'he', 'she', 'it', 'my', 'your',
+            'how', 'what', 'when', 'where', 'why', 'who', 'which',
+            'to', 'of', 'in', 'for', 'on', 'with', 'at', 'by', 'from',
+            'can', 'have', 'has', 'had', 'be', 'been', 'being'
+        }
+    
+    def _tokenize(self, text: str) -> list[str]:
+        """Tokenize and normalize text."""
+        # Lowercase and split on non-alphanumeric
+        tokens = re.findall(r'\b[a-z0-9]+\b', text.lower())
+        # Remove stop words
+        return [t for t in tokens if t not in self._stop_words]
+    
+    def _calculate_score(
+        self, query_tokens: list[str], entry: FAQEntry
+    ) -> tuple[float, list[str]]:
+        """Calculate relevance score for an entry."""
+        entry_text = entry.searchable_text
+        entry_tokens = set(self._tokenize(entry_text))
+        
+        if not query_tokens:
+            return 0.0, []
+        
+        matched = [t for t in query_tokens if t in entry_tokens]
+        
+        # Base score: fraction of query terms found
+        base_score = len(matched) / len(query_tokens)
+        
+        # Bonus: exact phrase match in question (higher relevance)
+        query_str = ' '.join(query_tokens)
+        if query_str in entry.question.lower():
+            base_score = min(1.0, base_score + 0.3)
+        
+        # Bonus: match in tags (explicit keywords)
+        tag_matches = [t for t in query_tokens if t in entry.tags]
+        if tag_matches:
+            base_score = min(1.0, base_score + 0.1 * len(tag_matches))
+        
+        return round(base_score, 3), matched
+    
+    def search(
+        self,
+        query: str,
+        top_k: int = 3,
+        min_score: float = 0.1,
+        category: str | None = None
+    ) -> list[SearchResult]:
+        """Search FAQ entries by relevance to query."""
+        query_tokens = self._tokenize(query)
+        
+        if not query_tokens:
+            return []
+        
+        # Filter by category if specified
+        entries = (
+            self.kb.get_by_category(category)
+            if category
+            else self.kb.entries
+        )
+        
+        # Score all entries
+        results = []
+        for entry in entries:
+            score, matched = self._calculate_score(query_tokens, entry)
+            if score >= min_score:
+                results.append(SearchResult(
+                    entry=entry,
+                    score=score,
+                    matched_terms=matched
+                ))
+        
+        # Sort by score descending, take top_k
+        results.sort(key=lambda r: r.score, reverse=True)
+        return results[:top_k]</code></pre>
+            </div>
+
+            <h3>Upgrade Path: Embedding-Based Search</h3>
+            <p>For larger FAQ sets (100+ entries) or when keyword matching isn't sufficient, you can upgrade to embedding-based semantic search:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import numpy as np
+from openai import OpenAI
+
+
+class EmbeddingSearchEngine:
+    """Semantic search using OpenAI embeddings (upgrade path)."""
+    
+    def __init__(self, knowledge_base: FAQKnowledgeBase):
+        self.kb = knowledge_base
+        self.client = OpenAI()
+        self._embeddings: dict[str, list[float]] = {}
+    
+    def build_index(self) -> None:
+        """Pre-compute embeddings for all FAQ entries."""
+        texts = [entry.searchable_text for entry in self.kb.entries]
+        
+        response = self.client.embeddings.create(
+            model="text-embedding-3-small",
+            input=texts
+        )
+        
+        for entry, emb_data in zip(self.kb.entries, response.data):
+            self._embeddings[entry.id] = emb_data.embedding
+    
+    def _cosine_similarity(self, a: list[float], b: list[float]) -> float:
+        """Compute cosine similarity between two vectors."""
+        a_arr, b_arr = np.array(a), np.array(b)
+        return float(np.dot(a_arr, b_arr) / (
+            np.linalg.norm(a_arr) * np.linalg.norm(b_arr)
+        ))
+    
+    def search(self, query: str, top_k: int = 3) -> list[SearchResult]:
+        """Semantic search using cosine similarity."""
+        # Embed the query
+        response = self.client.embeddings.create(
+            model="text-embedding-3-small",
+            input=[query]
+        )
+        query_embedding = response.data[0].embedding
+        
+        # Compare against all entries
+        results = []
+        for entry in self.kb.entries:
+            if entry.id not in self._embeddings:
+                continue
+            score = self._cosine_similarity(
+                query_embedding, self._embeddings[entry.id]
+            )
+            results.append(SearchResult(
+                entry=entry, score=score, matched_terms=[]
+            ))
+        
+        results.sort(key=lambda r: r.score, reverse=True)
+        return results[:top_k]</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 When to Upgrade</div>
+                Stick with keyword search for &lt;100 FAQs. Switch to embeddings when users ask questions in ways that don't match your FAQ wording (e.g., "can't get in" → "password reset").
+            </div>
+        </section>
+
+        <!-- Section 7: Agent with FAQ Tool -->
+        <section>
+            <h2>🤖 Step 4: Agent with FAQ Tool</h2>
+            <p>Now we wire the search engine into a PydanticAI agent as a tool. The agent can call <code>search_faq</code> to retrieve relevant entries, then use them to compose an answer.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic_ai import Agent, RunContext
+from dataclasses import dataclass
+
+
+@dataclass
+class FAQDependencies:
+    """Dependencies injected into the FAQ agent."""
+    search_engine: FAQSearchEngine
+    knowledge_base: FAQKnowledgeBase
+    max_results: int = 3
+    min_confidence: float = 0.2
+
+
+# Create the FAQ agent
+faq_agent = Agent(
+    'openai:gpt-4o-mini',
+    deps_type=FAQDependencies,
+    system_prompt="""You are a helpful FAQ assistant. Your role is to answer 
+user questions using ONLY information from the FAQ knowledge base.
+
+Rules:
+1. ALWAYS use the search_faq tool to find relevant answers
+2. ONLY answer based on FAQ results — never make up information
+3. Cite your sources using [FAQ-ID] format
+4. If no relevant FAQ is found, clearly state you don't have that information
+5. Be concise but complete — include all relevant details from matched FAQs
+6. If multiple FAQs are relevant, synthesize them into a coherent answer
+"""
+)
+
+
+@faq_agent.tool
+async def search_faq(
+    ctx: RunContext[FAQDependencies],
+    query: str,
+    category: str | None = None
+) -> str:
+    """Search the FAQ knowledge base for answers to the user's question.
+    
+    Args:
+        query: The search query (user's question or keywords)
+        category: Optional category filter (e.g., 'billing', 'account', 'technical')
+    
+    Returns:
+        Formatted search results with FAQ IDs, questions, and answers.
+    """
+    results = ctx.deps.search_engine.search(
+        query=query,
+        top_k=ctx.deps.max_results,
+        min_score=ctx.deps.min_confidence,
+        category=category
+    )
+    
+    if not results:
+        return "NO_RESULTS: No FAQ entries matched the query."
+    
+    # Format results for the LLM
+    formatted = []
+    for r in results:
+        formatted.append(
+            f"[{r.entry.id}] (score: {r.score:.2f})\n"
+            f"  Q: {r.entry.question}\n"
+            f"  A: {r.entry.answer}\n"
+            f"  Category: {r.entry.category}\n"
+            f"  Source: {r.entry.source or 'N/A'}"
+        )
+    
+    return f"Found {len(results)} relevant FAQ(s):\n\n" + "\n\n".join(formatted)</code></pre>
+            </div>
+
+            <h3>Running the Agent</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Usage example
+import asyncio
+
+
+async def main():
+    # Load knowledge base
+    kb = FAQLoader.load("faq_data.json")
+    search_engine = FAQSearchEngine(kb)
+    
+    # Create dependencies
+    deps = FAQDependencies(
+        search_engine=search_engine,
+        knowledge_base=kb,
+        max_results=3,
+        min_confidence=0.2
+    )
+    
+    # Ask a question
+    result = await faq_agent.run(
+        "How can I change my password?",
+        deps=deps
+    )
+    
+    print(result.data)
+    # Output: "To reset your password, go to Settings > Security > 
+    #          Reset Password. Click 'Send Reset Link' and check your 
+    #          email. The link expires in 24 hours. [faq-001]"
+
+
+asyncio.run(main())</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Tool Design Pattern</div>
+                The <code>search_faq</code> tool returns formatted text (not raw objects). This gives the LLM structured information it can directly reference in its answer, including FAQ IDs for citations.
+            </div>
+        </section>
+
+        <!-- Section 8: Answer Generation with Citations -->
+        <section>
+            <h2>📝 Step 5: Answer Generation with Citations</h2>
+            <p>For more control over citation formatting, we can add a structured result model that ensures citations are always included in responses.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel, Field
+
+
+class FAQAnswer(BaseModel):
+    """Structured FAQ response with citations."""
+    answer: str = Field(
+        ..., description="The natural language answer to the user's question"
+    )
+    citations: list[str] = Field(
+        default_factory=list,
+        description="List of FAQ IDs used to generate this answer"
+    )
+    confidence: str = Field(
+        ..., description="'high', 'medium', or 'low' based on match quality"
+    )
+    category: str = Field(
+        ..., description="Primary category of the answer"
+    )
+
+
+# Create a structured-output agent
+faq_structured_agent = Agent(
+    'openai:gpt-4o-mini',
+    deps_type=FAQDependencies,
+    result_type=FAQAnswer,
+    system_prompt="""You are a precise FAQ assistant. Answer questions using 
+ONLY the FAQ knowledge base. Always include citations.
+
+Confidence levels:
+- "high": Direct FAQ match with score > 0.7
+- "medium": Partial match, answer synthesized from multiple FAQs  
+- "low": Weak match, answer may not fully address the question
+
+If no FAQ matches, set confidence to "low" and explain the limitation."""
+)
+
+
+# Register the same tool
+@faq_structured_agent.tool
+async def search_faq(
+    ctx: RunContext[FAQDependencies],
+    query: str,
+    category: str | None = None
+) -> str:
+    """Search the FAQ knowledge base for relevant answers."""
+    results = ctx.deps.search_engine.search(
+        query=query,
+        top_k=ctx.deps.max_results,
+        min_score=ctx.deps.min_confidence,
+        category=category
+    )
+    
+    if not results:
+        return "NO_RESULTS: No FAQ entries matched the query."
+    
+    formatted = []
+    for r in results:
+        formatted.append(
+            f"[{r.entry.id}] (score: {r.score:.2f})\n"
+            f"  Q: {r.entry.question}\n"
+            f"  A: {r.entry.answer}\n"
+            f"  Category: {r.entry.category}"
+        )
+    
+    return "\n\n".join(formatted)
+
+
+# Usage with structured output
+async def ask_faq(question: str, deps: FAQDependencies) -> FAQAnswer:
+    """Ask the FAQ agent and get a structured response."""
+    result = await faq_structured_agent.run(question, deps=deps)
+    return result.data  # Returns FAQAnswer instance
+
+
+# Example output:
+# FAQAnswer(
+#     answer="To reset your password, navigate to Settings > Security > 
+#             Reset Password and click 'Send Reset Link'. Check your 
+#             email — the link expires in 24 hours.",
+#     citations=["faq-001"],
+#     confidence="high",
+#     category="account"
+# )</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Structured Output Benefits</div>
+                Using <code>result_type=FAQAnswer</code> ensures the LLM always returns properly formatted citations. You can use the <code>confidence</code> field to trigger different UI behaviors — e.g., showing a "Contact Support" button for low-confidence answers.
+            </div>
+        </section>
+
+        <!-- Section 9: Handling I Don't Know -->
+        <section>
+            <h2>🤷 Step 6: Handling "I Don't Know"</h2>
+            <p>A critical aspect of FAQ assistants is knowing when <strong>not</strong> to answer. When the knowledge base doesn't cover a question, the assistant must gracefully decline rather than hallucinate.</p>
+
+            <h3>Strategy: Score Thresholds + Fallback Responses</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic_ai import Agent, RunContext
+
+
+class FAQAssistantWithFallback:
+    """FAQ assistant that gracefully handles unknown questions."""
+    
+    def __init__(self, deps: FAQDependencies):
+        self.deps = deps
+        self.agent = Agent(
+            'openai:gpt-4o-mini',
+            deps_type=FAQDependencies,
+            system_prompt=self._build_system_prompt()
+        )
+        self._register_tools()
+    
+    def _build_system_prompt(self) -> str:
+        categories = ', '.join(self.deps.knowledge_base.categories)
+        return f"""You are a helpful FAQ assistant for our product.
+
+Available FAQ categories: {categories}
+
+IMPORTANT RULES:
+1. Use search_faq to find relevant answers
+2. If search returns NO_RESULTS or all scores are below 0.3:
+   - Clearly state you don't have information on that topic
+   - Suggest contacting support or checking documentation
+   - NEVER make up an answer
+3. If results are partial (scores 0.3-0.5):
+   - Provide what you found but note it may not fully answer the question
+4. Always cite sources with [FAQ-ID]
+"""
+    
+    def _register_tools(self):
+        @self.agent.tool
+        async def search_faq(
+            ctx: RunContext[FAQDependencies], query: str
+        ) -> str:
+            results = ctx.deps.search_engine.search(
+                query=query, top_k=3, min_score=0.1
+            )
+            
+            if not results:
+                return (
+                    "NO_RESULTS: The FAQ knowledge base does not contain "
+                    "information about this topic. Available categories: "
+                    f"{', '.join(ctx.deps.knowledge_base.categories)}"
+                )
+            
+            # Flag low-confidence results
+            max_score = results[0].score
+            confidence_note = ""
+            if max_score < 0.3:
+                confidence_note = (
+                    "\n⚠️ LOW CONFIDENCE: Best match score is only "
+                    f"{max_score:.2f}. These results may not be relevant.\n"
+                )
+            
+            formatted = [confidence_note] if confidence_note else []
+            for r in results:
+                formatted.append(
+                    f"[{r.entry.id}] (score: {r.score:.2f})\n"
+                    f"  Q: {r.entry.question}\n"
+                    f"  A: {r.entry.answer}"
+                )
+            
+            return "\n\n".join(formatted)
+    
+    async def ask(self, question: str) -> str:
+        """Ask the FAQ assistant a question."""
+        result = await self.agent.run(question, deps=self.deps)
+        return result.data</code></pre>
+            </div>
+
+            <h3>Example "I Don't Know" Responses</h3>
+            <div class="demo-output">
+                <p><span class="user-msg">User:</span> What's the meaning of life?</p>
+                <p><span class="tool-call">  ⚡ search_faq("meaning of life")</span></p>
+                <p><span class="tool-call">  → NO_RESULTS</span></p>
+                <p><span class="assistant-msg">🤖 Assistant:</span> I don't have information about that topic in my knowledge base. I can help with questions about accounts, billing, and technical support. For other questions, please contact our team at support@example.com.</p>
+            </div>
+
+            <div class="demo-output">
+                <p><span class="user-msg">User:</span> Do you offer enterprise plans?</p>
+                <p><span class="tool-call">  ⚡ search_faq("enterprise plans")</span></p>
+                <p><span class="tool-call">  → [faq-012] (score: 0.28) "Pricing tiers available"</span></p>
+                <p><span class="assistant-msg">🤖 Assistant:</span> I found some related information about pricing tiers [faq-012], but I don't have specific details about enterprise plans in my FAQ. I'd recommend contacting our sales team for enterprise inquiries.</p>
+            </div>
+
+            <div class="callout danger">
+                <div class="callout-title">❌ Never Do This</div>
+                Never let your FAQ assistant answer questions outside its knowledge base. An assistant that says "I don't know" is far more trustworthy than one that confidently gives wrong answers.
+            </div>
+        </section>
+
+        <!-- Section 10: Full Working Example -->
+        <section>
+            <h2>🚀 Full Working Example</h2>
+            <p>Here's the complete implementation combining all components into a working FAQ assistant you can run immediately.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>"""
+FAQ Assistant — Complete Implementation
+Day 22: GenAI 60-Day Course
+
+Usage:
+    python faq_assistant.py
+
+Requirements:
+    pip install pydantic-ai pydantic
+"""
+
+import asyncio
+import json
+import re
+import uuid
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+from typing import Optional, Union
+
+from pydantic import BaseModel, Field
+from pydantic_ai import Agent, RunContext
+
+
+# ─── Data Models ───────────────────────────────────────────────
+
+class FAQEntry(BaseModel):
+    id: str = Field(default_factory=lambda: str(uuid.uuid4())[:8])
+    question: str
+    answer: str
+    category: str
+    tags: list[str] = Field(default_factory=list)
+    last_updated: datetime = Field(default_factory=datetime.now)
+    source: Optional[str] = None
+
+    @property
+    def searchable_text(self) -> str:
+        return f"{self.question} {self.answer} {' '.join(self.tags)}".lower()
+
+
+class FAQKnowledgeBase(BaseModel):
+    name: str
+    version: str = "1.0.0"
+    entries: list[FAQEntry] = Field(default_factory=list)
+
+    @property
+    def categories(self) -> list[str]:
+        return list(set(e.category for e in self.entries))
+
+    def get_by_id(self, faq_id: str) -> Optional[FAQEntry]:
+        return next((e for e in self.entries if e.id == faq_id), None)
+
+
+# ─── Search Engine ─────────────────────────────────────────────
+
+@dataclass
+class SearchResult:
+    entry: FAQEntry
+    score: float
+    matched_terms: list[str]
+
+
+class FAQSearchEngine:
+    STOP_WORDS = {
+        'the', 'a', 'an', 'is', 'are', 'do', 'does', 'did', 'will',
+        'i', 'you', 'we', 'they', 'my', 'your', 'how', 'what', 'when',
+        'where', 'why', 'who', 'to', 'of', 'in', 'for', 'on', 'with',
+        'can', 'have', 'has', 'had', 'be', 'been', 'it', 'this', 'that'
+    }
+
+    def __init__(self, kb: FAQKnowledgeBase):
+        self.kb = kb
+
+    def _tokenize(self, text: str) -> list[str]:
+        tokens = re.findall(r'\b[a-z0-9]+\b', text.lower())
+        return [t for t in tokens if t not in self.STOP_WORDS]
+
+    def search(
+        self, query: str, top_k: int = 3,
+        min_score: float = 0.1, category: str | None = None
+    ) -> list[SearchResult]:
+        tokens = self._tokenize(query)
+        if not tokens:
+            return []
+
+        entries = (
+            [e for e in self.kb.entries if e.category == category]
+            if category else self.kb.entries
+        )
+
+        results = []
+        for entry in entries:
+            entry_tokens = set(self._tokenize(entry.searchable_text))
+            matched = [t for t in tokens if t in entry_tokens]
+            if not matched:
+                continue
+
+            score = len(matched) / len(tokens)
+            # Bonus for tag matches
+            tag_hits = [t for t in tokens if t in entry.tags]
+            score = min(1.0, score + 0.1 * len(tag_hits))
+
+            if score >= min_score:
+                results.append(SearchResult(entry=entry, score=round(score, 3), matched_terms=matched))
+
+        results.sort(key=lambda r: r.score, reverse=True)
+        return results[:top_k]
+
+
+# ─── Agent Setup ───────────────────────────────────────────────
+
+@dataclass
+class FAQDeps:
+    search_engine: FAQSearchEngine
+    knowledge_base: FAQKnowledgeBase
+
+
+faq_agent = Agent(
+    'openai:gpt-4o-mini',
+    deps_type=FAQDeps,
+    system_prompt=(
+        "You are a helpful FAQ assistant. Answer ONLY from FAQ search results. "
+        "Always cite sources as [FAQ-ID]. If no results match, clearly state "
+        "you don't have that information and suggest contacting support."
+    )
+)
+
+
+@faq_agent.tool
+async def search_faq(
+    ctx: RunContext[FAQDeps], query: str, category: str | None = None
+) -> str:
+    """Search the FAQ knowledge base for relevant answers."""
+    results = ctx.deps.search_engine.search(
+        query=query, top_k=3, min_score=0.15, category=category
+    )
+    if not results:
+        return (
+            f"NO_RESULTS: No FAQ entries match this query. "
+            f"Available categories: {', '.join(ctx.deps.knowledge_base.categories)}"
+        )
+
+    lines = [f"Found {len(results)} result(s):\n"]
+    for r in results:
+        lines.append(
+            f"[{r.entry.id}] (score: {r.score})\n"
+            f"  Q: {r.entry.question}\n"
+            f"  A: {r.entry.answer}\n"
+        )
+    return "\n".join(lines)
+
+
+# ─── Sample Data & Main ───────────────────────────────────────
+
+SAMPLE_FAQ_DATA = {
+    "name": "Acme Product Support",
+    "version": "1.0.0",
+    "entries": [
+        {
+            "id": "faq-001",
+            "question": "How do I reset my password?",
+            "answer": "Go to Settings > Security > Reset Password. Click 'Send Reset Link' and check your email.",
+            "category": "account",
+            "tags": ["password", "reset", "security", "login"]
+        },
+        {
+            "id": "faq-002",
+            "question": "What payment methods do you accept?",
+            "answer": "We accept Visa, Mastercard, AmEx, PayPal, and bank transfers.",
+            "category": "billing",
+            "tags": ["payment", "credit card", "paypal", "billing"]
+        },
+        {
+            "id": "faq-003",
+            "question": "How do I cancel my subscription?",
+            "answer": "Go to Account > Subscription > Cancel Plan. Access continues until end of billing period.",
+            "category": "billing",
+            "tags": ["cancel", "subscription", "refund", "unsubscribe"]
+        },
+        {
+            "id": "faq-004",
+            "question": "How do I export my data?",
+            "answer": "Navigate to Settings > Data > Export. Choose format (CSV or JSON) and click Export. Download link sent via email.",
+            "category": "technical",
+            "tags": ["export", "data", "download", "csv", "json"]
+        },
+        {
+            "id": "faq-005",
+            "question": "What are your support hours?",
+            "answer": "Live chat: Mon-Fri 9am-6pm EST. Email support: 24/7 with 4-hour response time.",
+            "category": "support",
+            "tags": ["hours", "support", "contact", "chat", "email"]
+        }
+    ]
+}
+
+
+async def main():
+    # Load FAQ data
+    kb = FAQKnowledgeBase(**SAMPLE_FAQ_DATA)
+    engine = FAQSearchEngine(kb)
+    deps = FAQDeps(search_engine=engine, knowledge_base=kb)
+
+    # Example questions
+    questions = [
+        "How can I change my password?",
+        "What credit cards do you take?",
+        "Can I get a refund if I cancel?",
+        "What's the weather like today?",  # Not in FAQ
+    ]
+
+    for q in questions:
+        print(f"\n{'='*60}")
+        print(f"Q: {q}")
+        print(f"{'='*60}")
+        result = await faq_agent.run(q, deps=deps)
+        print(f"A: {result.data}")
+
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 11: Testing & Edge Cases -->
+        <section>
+            <h2>🧪 Testing & Edge Cases</h2>
+            <p>A production FAQ assistant must handle edge cases gracefully. Here's how to test the critical paths.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import pytest
+from unittest.mock import AsyncMock, patch
+
+
+# ─── Unit Tests for Search Engine ──────────────────────────────
+
+class TestFAQSearchEngine:
+    @pytest.fixture
+    def kb(self):
+        return FAQKnowledgeBase(**SAMPLE_FAQ_DATA)
+
+    @pytest.fixture
+    def engine(self, kb):
+        return FAQSearchEngine(kb)
+
+    def test_exact_keyword_match(self, engine):
+        """Should find password FAQ when searching 'password reset'."""
+        results = engine.search("password reset")
+        assert len(results) > 0
+        assert results[0].entry.id == "faq-001"
+        assert results[0].score > 0.5
+
+    def test_no_results_for_unrelated_query(self, engine):
+        """Should return empty for completely unrelated queries."""
+        results = engine.search("quantum physics black holes")
+        assert len(results) == 0
+
+    def test_category_filter(self, engine):
+        """Should only return billing results when filtered."""
+        results = engine.search("cancel", category="billing")
+        assert all(r.entry.category == "billing" for r in results)
+
+    def test_empty_query(self, engine):
+        """Should handle empty/whitespace queries gracefully."""
+        assert engine.search("") == []
+        assert engine.search("   ") == []
+        assert engine.search("the is a an") == []  # Only stop words
+
+    def test_top_k_limit(self, engine):
+        """Should respect the top_k parameter."""
+        results = engine.search("support billing payment", top_k=2)
+        assert len(results) <= 2
+
+    def test_min_score_threshold(self, engine):
+        """Should filter out low-scoring results."""
+        results = engine.search("password", min_score=0.9)
+        assert all(r.score >= 0.9 for r in results)
+
+    def test_special_characters_in_query(self, engine):
+        """Should handle special characters without crashing."""
+        results = engine.search("how do I reset my p@ssw0rd???")
+        # Should still find password FAQ via 'reset'
+        assert len(results) > 0
+
+
+# ─── Integration Tests with Agent ──────────────────────────────
+
+class TestFAQAgent:
+    @pytest.fixture
+    def deps(self):
+        kb = FAQKnowledgeBase(**SAMPLE_FAQ_DATA)
+        engine = FAQSearchEngine(kb)
+        return FAQDeps(search_engine=engine, knowledge_base=kb)
+
+    @pytest.mark.asyncio
+    async def test_agent_cites_sources(self, deps):
+        """Agent should include FAQ IDs in its response."""
+        result = await faq_agent.run("How do I reset my password?", deps=deps)
+        assert "faq-001" in result.data.lower()
+
+    @pytest.mark.asyncio
+    async def test_agent_handles_no_results(self, deps):
+        """Agent should gracefully decline unknown topics."""
+        result = await faq_agent.run(
+            "What is the airspeed velocity of a swallow?", deps=deps
+        )
+        response = result.data.lower()
+        assert any(phrase in response for phrase in [
+            "don't have", "no information", "cannot find",
+            "not available", "contact support"
+        ])
+
+    @pytest.mark.asyncio
+    async def test_agent_multi_topic_query(self, deps):
+        """Agent should handle questions spanning multiple FAQs."""
+        result = await faq_agent.run(
+            "How do I cancel and get my data exported?", deps=deps
+        )
+        # Should reference both billing and technical categories
+        response = result.data.lower()
+        assert "cancel" in response or "faq-003" in response</code></pre>
+            </div>
+
+            <h3>Edge Cases to Consider</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Edge Case</th>
+                        <th>Expected Behavior</th>
+                        <th>Test Strategy</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Empty knowledge base</td>
+                        <td>Always returns "I don't know"</td>
+                        <td>Initialize with 0 entries</td>
+                    </tr>
+                    <tr>
+                        <td>Query is a single stop word</td>
+                        <td>Returns no results gracefully</td>
+                        <td>Search "the" or "is"</td>
+                    </tr>
+                    <tr>
+                        <td>Very long query (500+ chars)</td>
+                        <td>Processes without timeout</td>
+                        <td>Repeat text padding</td>
+                    </tr>
+                    <tr>
+                        <td>Unicode characters in query</td>
+                        <td>Handles without crash</td>
+                        <td>Test with emoji, CJK, etc.</td>
+                    </tr>
+                    <tr>
+                        <td>Duplicate FAQ entries</td>
+                        <td>Deduplicates in results</td>
+                        <td>Add same entry twice</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🚫</div>
+                    <h4>No Fallback for Unknown Questions</h4>
+                    <p>Letting the LLM answer from training data when FAQ doesn't match</p>
+                    <div class="card-detail">
+                        Without a clear "I don't know" path, the LLM will happily generate plausible-sounding but completely fabricated answers. Always check search scores and return NO_RESULTS when below threshold. Your system prompt must explicitly instruct the LLM to decline rather than guess.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔍</div>
+                    <h4>Returning Too Many Results</h4>
+                    <p>Flooding the LLM context with 10+ low-relevance FAQ entries</p>
+                    <div class="card-detail">
+                        More context isn't always better. Returning many low-scoring results confuses the LLM and increases hallucination risk. Stick to top 3 results with a meaningful minimum score threshold (0.2+). Quality of retrieved context matters more than quantity.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📝</div>
+                    <h4>Missing Citations in Prompt</h4>
+                    <p>Not instructing the LLM to cite FAQ IDs in its answers</p>
+                    <div class="card-detail">
+                        Without explicit citation instructions in the system prompt, the LLM will paraphrase FAQ content without attribution. This makes it impossible to verify answers or track which FAQs are most useful. Always include citation format instructions (e.g., "[FAQ-ID]") in your system prompt.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏷️</div>
+                    <h4>Poor Tag/Keyword Design</h4>
+                    <p>Using vague or overly specific tags that miss user phrasing</p>
+                    <div class="card-detail">
+                        Tags should capture how users actually phrase questions, not just technical terms. Include synonyms, common misspellings, and colloquial phrases. For example, a password reset FAQ should be tagged with: "password", "reset", "forgot", "can't login", "locked out", "change password". Analyze actual user queries to refine tags over time.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>🎯 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📚</div>
+                    <h4>Structure Your Knowledge</h4>
+                    <p>Pydantic models ensure FAQ data is validated and consistent</p>
+                    <div class="card-detail">
+                        A well-structured FAQ data model with IDs, categories, tags, and source tracking transforms a simple Q&A list into a searchable, maintainable knowledge base. Use Pydantic validation to catch data issues at load time rather than at query time.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🎯</div>
+                    <h4>Retrieval Before Generation</h4>
+                    <p>Always search first, generate second — never let the LLM guess</p>
+                    <div class="card-detail">
+                        The retrieve-then-generate pattern is the foundation of trustworthy AI assistants. By searching the FAQ first and passing results to the LLM, you ensure answers are grounded in verified information. This simple pattern eliminates most hallucination issues.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🤷</div>
+                    <h4>Embrace "I Don't Know"</h4>
+                    <p>A trustworthy assistant admits its limitations</p>
+                    <div class="card-detail">
+                        Users trust an assistant that honestly says "I can't help with that" far more than one that confidently provides wrong information. Implement clear score thresholds and fallback responses. Direct users to appropriate resources (support team, documentation) when the FAQ doesn't cover their question.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📈</div>
+                    <h4>Start Simple, Scale Later</h4>
+                    <p>Keyword search works for most FAQ use cases — add embeddings when needed</p>
+                    <div class="card-detail">
+                        Don't over-engineer your first implementation. Keyword search with good tags handles 80% of FAQ queries effectively. Upgrade to embedding-based search only when you observe users phrasing questions in ways that keywords miss. Track which queries return NO_RESULTS to identify gaps.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📋 Assignment</h2>
+            <p>Build your own FAQ Assistant with the following requirements:</p>
+
+            <h3>Core Requirements</h3>
+            <ol>
+                <li><strong>Create a FAQ knowledge base</strong> with at least 15 entries across 3+ categories (e.g., a product you use daily)</li>
+                <li><strong>Implement the search engine</strong> with keyword matching and configurable thresholds</li>
+                <li><strong>Build the agent</strong> with a <code>search_faq</code> tool that returns formatted results</li>
+                <li><strong>Handle "I don't know"</strong> — test with 5+ out-of-scope questions</li>
+                <li><strong>Include citations</strong> in every response ([FAQ-ID] format)</li>
+            </ol>
+
+            <h3>Stretch Goals</h3>
+            <ul>
+                <li>Add a <code>list_categories</code> tool so users can discover available topics</li>
+                <li>Implement follow-up detection — if the user says "tell me more," expand on the last cited FAQ</li>
+                <li>Add analytics: track which FAQs are cited most often and which queries get NO_RESULTS</li>
+                <li>Upgrade to embedding search using <code>text-embedding-3-small</code></li>
+                <li>Build a CLI interface with <code>rich</code> for interactive Q&A sessions</li>
+            </ul>
+
+            <h3>Deliverables</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>File</th>
+                        <th>Description</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>models.py</code></td>
+                        <td>Pydantic data models (FAQEntry, FAQKnowledgeBase)</td>
+                    </tr>
+                    <tr>
+                        <td><code>search.py</code></td>
+                        <td>Search engine implementation</td>
+                    </tr>
+                    <tr>
+                        <td><code>agent.py</code></td>
+                        <td>PydanticAI agent with FAQ tool</td>
+                    </tr>
+                    <tr>
+                        <td><code>faq_data.json</code></td>
+                        <td>Your custom FAQ knowledge base (15+ entries)</td>
+                    </tr>
+                    <tr>
+                        <td><code>tests.py</code></td>
+                        <td>Unit and integration tests</td>
+                    </tr>
+                    <tr>
+                        <td><code>main.py</code></td>
+                        <td>Demo script showing the assistant in action</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Success Criteria</div>
+                Your FAQ assistant should correctly answer questions from your knowledge base with citations, gracefully decline out-of-scope questions, and pass all unit tests. Tomorrow we'll extend this pattern into a full Customer Support Bot.
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Navigation Footer -->
+    <div class="container">
+        <div class="nav-footer">
+            <a href="../day-21/day-21-teaching.html">← Day 21: Week 3 Mini-Project</a>
+            <span style="color: var(--text-muted);">Day 22 of 60</span>
+            <a href="../day-23/day-23-teaching.html">Day 23: Customer Support Bot →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Mastery Course &copy; 2025 | Day 22: FAQ Assistant Pattern</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.parentElement.querySelector('code');
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

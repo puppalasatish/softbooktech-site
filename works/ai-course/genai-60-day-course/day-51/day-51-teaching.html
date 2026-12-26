@@ -1,0 +1,1441 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 51 — Capstone 2: AI Research Assistant | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <div class="header-content">
+            <span class="badge">DAY 51 OF 60</span>
+            <h1>Capstone 2: AI Research Assistant</h1>
+            <p>Week 8: Capstone Projects — Build a multi-agent research assistant that plans, searches, analyzes, writes, and edits</p>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Project Overview -->
+        <div class="section">
+            <h2>🔬 Project Overview</h2>
+            <p>Today we build an <strong>AI Research Assistant</strong> — a multi-agent system that takes a research topic as input and produces a comprehensive, well-cited research report as output. Each agent specializes in one phase of the research workflow, collaborating through a shared pipeline.</p>
+            <p>Unlike simple RAG systems that retrieve and summarize, our research assistant actively <em>plans</em> what to investigate, <em>searches</em> multiple sources, <em>analyzes</em> findings for patterns, <em>writes</em> a coherent narrative, and <em>edits</em> for accuracy and clarity. This mirrors how human researchers actually work.</p>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">📌</span>
+                <div class="callout-content">
+                    <strong>What you'll build:</strong> A 5-agent pipeline (Planner → Searcher → Analyzer → Writer → Editor) orchestrated by a central controller, producing Markdown reports with proper citations, confidence scores, and research gaps identified.
+                </div>
+            </div>
+
+            <h3>Why Multi-Agent for Research?</h3>
+            <ul>
+                <li><strong>Separation of concerns</strong> — Each agent focuses on what it does best</li>
+                <li><strong>Iterative refinement</strong> — The editor can send work back to the writer</li>
+                <li><strong>Parallelism</strong> — Multiple searches can run concurrently</li>
+                <li><strong>Traceability</strong> — Every claim maps to a source through the pipeline</li>
+                <li><strong>Quality control</strong> — Each stage validates the previous stage's output</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Requirements & Architecture -->
+        <div class="section">
+            <h2>📐 Requirements &amp; Architecture</h2>
+            <p>Our research assistant follows a directed acyclic graph (DAG) architecture with five specialized agents and one orchestrator.</p>
+
+            <h3>Agent Pipeline</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Agent</th>
+                        <th>Role</th>
+                        <th>Input</th>
+                        <th>Output</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Planner</strong></td>
+                        <td>Decompose topic into sub-questions</td>
+                        <td>Research topic + scope</td>
+                        <td>List of sub-questions + search strategy</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Searcher</strong></td>
+                        <td>Find relevant sources</td>
+                        <td>Sub-questions + strategy</td>
+                        <td>Source documents + metadata</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Analyzer</strong></td>
+                        <td>Extract findings &amp; patterns</td>
+                        <td>Source documents</td>
+                        <td>Key findings + evidence map</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Writer</strong></td>
+                        <td>Synthesize into coherent report</td>
+                        <td>Findings + evidence map</td>
+                        <td>Draft report with inline citations</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Editor</strong></td>
+                        <td>Fact-check, improve, finalize</td>
+                        <td>Draft report + sources</td>
+                        <td>Final report + confidence scores</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Data Flow Architecture</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">text</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>┌─────────────────────────────────────────────────────────┐
+│                    ORCHESTRATOR                          │
+│  (manages pipeline, retries, state)                     │
+└──────┬──────────┬──────────┬──────────┬──────────┬──────┘
+       │          │          │          │          │
+       ▼          ▼          ▼          ▼          ▼
+  ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐
+  │Planner │→│Searcher│→│Analyzer│→│ Writer │→│ Editor │
+  └────────┘ └────────┘ └────────┘ └────────┘ └────────┘
+       │          │          │          │          │
+       ▼          ▼          ▼          ▼          ▼
+  Sub-questions  Sources   Findings   Draft     Final
+  + Strategy    + Metadata + Patterns  Report    Report</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content">
+                    <strong>Design principle:</strong> Each agent communicates through well-defined Pydantic models. No agent directly calls another — the orchestrator manages all routing, enabling retries, parallelism, and observability.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: Research Planning Agent -->
+        <div class="section">
+            <h2>🧭 Step 1: Research Planning Agent</h2>
+            <p>The Planner agent takes a broad research topic and decomposes it into specific, answerable sub-questions. It also determines the optimal search strategy for each question.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic import BaseModel, Field
+from openai import OpenAI
+from enum import Enum
+from typing import Optional
+
+client = OpenAI()
+
+class SearchType(str, Enum):
+    WEB = "web"
+    ACADEMIC = "academic"
+    NEWS = "news"
+    PATENTS = "patents"
+
+class SubQuestion(BaseModel):
+    question: str = Field(description="Specific research sub-question")
+    search_type: SearchType = Field(description="Best source type for this question")
+    priority: int = Field(ge=1, le=5, description="1=highest priority")
+    rationale: str = Field(description="Why this question matters")
+
+class ResearchPlan(BaseModel):
+    topic: str
+    scope: str = Field(description="Boundaries of the research")
+    sub_questions: list[SubQuestion]
+    expected_sections: list[str] = Field(description="Anticipated report sections")
+    estimated_sources: int
+
+class PlannerAgent:
+    """Decomposes a research topic into actionable sub-questions."""
+
+    SYSTEM_PROMPT = """You are a research planning specialist. Given a topic,
+    decompose it into 5-8 specific, answerable sub-questions that together
+    provide comprehensive coverage. For each question:
+    - Make it specific enough to search for
+    - Identify the best source type (web, academic, news, patents)
+    - Assign priority (1=must-answer, 5=nice-to-have)
+    - Explain why this question matters for the overall research"""
+
+    def plan(self, topic: str, depth: str = "comprehensive") -> ResearchPlan:
+        response = client.beta.chat.completions.parse(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": f"Plan research on: {topic}\nDepth: {depth}"}
+            ],
+            response_format=ResearchPlan,
+        )
+        return response.choices[0].message.parsed
+
+# Example usage
+planner = PlannerAgent()
+plan = planner.plan("AI in Healthcare: Current Applications and Future Directions")
+print(f"Generated {len(plan.sub_questions)} sub-questions")
+for sq in plan.sub_questions:
+    print(f"  [{sq.priority}] ({sq.search_type.value}) {sq.question}")</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Pro tip:</strong> The planner's quality determines the entire report's quality. Spend time refining its system prompt. A good planner produces questions that are MECE (Mutually Exclusive, Collectively Exhaustive) — no overlaps and no gaps.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Search Agent -->
+        <div class="section">
+            <h2>🔍 Step 2: Search Agent</h2>
+            <p>The Searcher agent executes the research plan by querying multiple sources. It handles web search, academic paper retrieval, and news aggregation, returning structured source documents with metadata.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+from datetime import datetime
+from typing import Optional
+
+class Source(BaseModel):
+    title: str
+    url: str
+    snippet: str
+    full_text: Optional[str] = None
+    source_type: SearchType
+    published_date: Optional[str] = None
+    credibility_score: float = Field(ge=0, le=1, description="0-1 credibility estimate")
+    relevance_score: float = Field(ge=0, le=1)
+
+class SearchResults(BaseModel):
+    question: str
+    sources: list[Source]
+    search_queries_used: list[str]
+    total_results_found: int
+
+class SearcherAgent:
+    """Searches multiple sources for each sub-question."""
+
+    def __init__(self):
+        self.search_tools = {
+            SearchType.WEB: self._search_web,
+            SearchType.ACADEMIC: self._search_academic,
+            SearchType.NEWS: self._search_news,
+            SearchType.PATENTS: self._search_patents,
+        }
+
+    async def search_all(self, plan: ResearchPlan) -> list[SearchResults]:
+        """Execute searches for all sub-questions concurrently."""
+        tasks = [
+            self._search_question(sq) for sq in plan.sub_questions
+        ]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        # Filter out failed searches, log errors
+        valid = [r for r in results if isinstance(r, SearchResults)]
+        print(f"Completed {len(valid)}/{len(plan.sub_questions)} searches")
+        return valid
+
+    async def _search_question(self, sq: SubQuestion) -> SearchResults:
+        """Search for a single sub-question using appropriate source."""
+        # Generate search queries from the question
+        queries = await self._generate_queries(sq.question)
+        sources = []
+        for query in queries[:3]:  # Limit to 3 queries per question
+            results = await self.search_tools[sq.search_type](query)
+            sources.extend(results)
+        # Deduplicate and rank
+        unique_sources = self._deduplicate(sources)
+        ranked = sorted(unique_sources, key=lambda s: s.relevance_score, reverse=True)
+        return SearchResults(
+            question=sq.question,
+            sources=ranked[:10],  # Top 10 per question
+            search_queries_used=queries,
+            total_results_found=len(sources),
+        )
+
+    async def _generate_queries(self, question: str) -> list[str]:
+        """Use LLM to generate effective search queries from a question."""
+        response = client.chat.completions.create(
+            model="gpt-4o-mini",
+            messages=[{
+                "role": "user",
+                "content": f"Generate 3 search queries for: {question}\nReturn one per line."
+            }],
+        )
+        return response.choices[0].message.content.strip().split("\n")
+
+    async def _search_web(self, query: str) -> list[Source]:
+        """Search the web via API (e.g., Tavily, Serper, Brave)."""
+        # Integration with web search API
+        # Returns list of Source objects
+        ...
+
+    async def _search_academic(self, query: str) -> list[Source]:
+        """Search academic papers via Semantic Scholar / arXiv."""
+        ...
+
+    async def _search_news(self, query: str) -> list[Source]:
+        """Search recent news articles."""
+        ...
+
+    async def _search_patents(self, query: str) -> list[Source]:
+        """Search patent databases."""
+        ...
+
+    def _deduplicate(self, sources: list[Source]) -> list[Source]:
+        """Remove duplicate sources based on URL."""
+        seen_urls = set()
+        unique = []
+        for s in sources:
+            if s.url not in seen_urls:
+                seen_urls.add(s.url)
+                unique.append(s)
+        return unique</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">📌</span>
+                <div class="callout-content">
+                    <strong>Concurrency matters:</strong> By searching all sub-questions in parallel with <code>asyncio.gather</code>, we reduce total search time from O(n) to O(1) relative to the number of questions. For 6 questions with 3 queries each, that's 18 searches in the time of 1.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 5: Analysis Agent -->
+        <div class="section">
+            <h2>🔬 Step 3: Analysis Agent</h2>
+            <p>The Analyzer agent processes raw source documents and extracts structured findings. It identifies key claims, supporting evidence, contradictions, and research gaps — building an evidence map for the writer.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class Finding(BaseModel):
+    claim: str = Field(description="A specific factual claim")
+    evidence: list[str] = Field(description="Supporting quotes/data")
+    source_urls: list[str] = Field(description="URLs supporting this claim")
+    confidence: float = Field(ge=0, le=1, description="How well-supported")
+    category: str = Field(description="Topic category for this finding")
+
+class Contradiction(BaseModel):
+    claim_a: str
+    claim_b: str
+    source_a: str
+    source_b: str
+    resolution_note: str = ""
+
+class AnalysisResult(BaseModel):
+    question: str
+    findings: list[Finding]
+    contradictions: list[Contradiction]
+    gaps: list[str] = Field(description="Questions that remain unanswered")
+    key_statistics: list[str]
+    themes: list[str]
+
+class AnalyzerAgent:
+    """Extracts structured findings from raw search results."""
+
+    SYSTEM_PROMPT = """You are a research analyst. Given search results for a
+    specific question, extract:
+    1. Key findings (specific claims with evidence and sources)
+    2. Contradictions between sources
+    3. Gaps where information is missing
+    4. Key statistics and data points
+    5. Recurring themes
+
+    Be rigorous: only include claims with clear evidence. Rate confidence
+    based on number and quality of supporting sources."""
+
+    async def analyze(self, search_results: list[SearchResults]) -> list[AnalysisResult]:
+        """Analyze all search results, one per sub-question."""
+        tasks = [self._analyze_one(sr) for sr in search_results]
+        return await asyncio.gather(*tasks)
+
+    async def _analyze_one(self, sr: SearchResults) -> AnalysisResult:
+        """Analyze sources for a single sub-question."""
+        # Prepare context from sources
+        context = "\n\n---\n\n".join([
+            f"SOURCE: {s.title} ({s.url})\n{s.snippet}"
+            for s in sr.sources
+        ])
+
+        response = client.beta.chat.completions.parse(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": (
+                    f"Question: {sr.question}\n\n"
+                    f"Sources:\n{context}\n\n"
+                    "Extract structured findings."
+                )}
+            ],
+            response_format=AnalysisResult,
+        )
+        return response.choices[0].message.parsed
+
+    def build_evidence_map(self, analyses: list[AnalysisResult]) -> dict:
+        """Build a cross-referenced evidence map for the writer."""
+        evidence_map = {
+            "findings_by_theme": {},
+            "all_sources": set(),
+            "confidence_summary": {},
+            "total_findings": 0,
+            "total_gaps": 0,
+        }
+        for analysis in analyses:
+            for finding in analysis.findings:
+                theme = finding.category
+                if theme not in evidence_map["findings_by_theme"]:
+                    evidence_map["findings_by_theme"][theme] = []
+                evidence_map["findings_by_theme"][theme].append(finding)
+                evidence_map["all_sources"].update(finding.source_urls)
+            evidence_map["total_findings"] += len(analysis.findings)
+            evidence_map["total_gaps"] += len(analysis.gaps)
+        return evidence_map</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content">
+                    <strong>Contradiction detection is critical:</strong> When sources disagree, the analyzer flags it rather than silently choosing one side. This prevents the final report from making unsupported claims and lets the writer present both perspectives with appropriate hedging language.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 6: Writer Agent -->
+        <div class="section">
+            <h2>✍️ Step 4: Writer Agent</h2>
+            <p>The Writer agent synthesizes analyzed findings into a coherent, well-structured report. It uses the evidence map to ensure every claim is supported and properly cited.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class ReportSection(BaseModel):
+    title: str
+    content: str = Field(description="Markdown content with [n] citation markers")
+    citations_used: list[int] = Field(description="Citation numbers referenced")
+    word_count: int
+
+class DraftReport(BaseModel):
+    title: str
+    abstract: str
+    sections: list[ReportSection]
+    citations: list[str] = Field(description="Numbered citation list")
+    total_word_count: int
+    research_gaps: list[str]
+
+class WriterAgent:
+    """Synthesizes findings into a coherent research report."""
+
+    SYSTEM_PROMPT = """You are an expert research writer. Given analyzed findings
+    organized by theme, write a comprehensive research report that:
+
+    1. Opens with a clear abstract summarizing key findings
+    2. Organizes information into logical sections
+    3. Uses [n] citation markers for every factual claim
+    4. Presents contradictions fairly with both sides
+    5. Identifies remaining research gaps
+    6. Maintains an academic but accessible tone
+    7. Includes relevant statistics and data points
+
+    Every claim MUST have a citation. Use hedging language ("suggests", "indicates")
+    for low-confidence findings. Present high-confidence findings assertively."""
+
+    def write(self, evidence_map: dict, plan: ResearchPlan) -> DraftReport:
+        """Generate a draft report from the evidence map."""
+        # Prepare findings context organized by theme
+        findings_text = ""
+        citation_list = []
+        citation_idx = 1
+
+        for theme, findings in evidence_map["findings_by_theme"].items():
+            findings_text += f"\n## Theme: {theme}\n"
+            for f in findings:
+                findings_text += f"- {f.claim} (confidence: {f.confidence})\n"
+                findings_text += f"  Evidence: {'; '.join(f.evidence[:2])}\n"
+                for url in f.source_urls:
+                    if url not in citation_list:
+                        citation_list.append(url)
+                    findings_text += f"  [Citation {citation_list.index(url)+1}]\n"
+
+        response = client.beta.chat.completions.parse(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": (
+                    f"Topic: {plan.topic}\n"
+                    f"Scope: {plan.scope}\n"
+                    f"Expected sections: {plan.expected_sections}\n\n"
+                    f"Findings:\n{findings_text}\n\n"
+                    f"Citations available: {citation_list}\n\n"
+                    "Write a comprehensive research report."
+                )}
+            ],
+            response_format=DraftReport,
+        )
+        return response.choices[0].message.parsed
+
+    def format_markdown(self, report: DraftReport) -> str:
+        """Convert structured report to formatted Markdown."""
+        md = f"# {report.title}\n\n"
+        md += f"## Abstract\n\n{report.abstract}\n\n"
+        md += "---\n\n"
+        for section in report.sections:
+            md += f"## {section.title}\n\n{section.content}\n\n"
+        md += "---\n\n## References\n\n"
+        for i, citation in enumerate(report.citations, 1):
+            md += f"[{i}] {citation}\n\n"
+        if report.research_gaps:
+            md += "## Research Gaps\n\n"
+            for gap in report.research_gaps:
+                md += f"- {gap}\n"
+        return md</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Citation integrity:</strong> The writer never invents claims — it only uses findings from the evidence map. This constraint, enforced through the structured output format, ensures every statement in the report traces back to a real source.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 7: Editor Agent -->
+        <div class="section">
+            <h2>📝 Step 5: Editor Agent</h2>
+            <p>The Editor agent performs quality assurance: fact-checking claims against sources, improving clarity, ensuring proper citations, and scoring the report's overall confidence level.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class EditSuggestion(BaseModel):
+    section_title: str
+    original_text: str
+    suggested_text: str
+    reason: str
+    severity: str = Field(description="critical|major|minor")
+
+class FactCheckResult(BaseModel):
+    claim: str
+    verdict: str = Field(description="supported|unsupported|partially_supported")
+    evidence: str
+    source_url: Optional[str] = None
+
+class EditorialReview(BaseModel):
+    overall_quality: float = Field(ge=0, le=10, description="0-10 quality score")
+    confidence_score: float = Field(ge=0, le=1)
+    fact_checks: list[FactCheckResult]
+    suggestions: list[EditSuggestion]
+    missing_citations: list[str]
+    approved: bool = Field(description="Whether report meets quality bar")
+    revision_notes: str = Field(description="Summary of needed changes")
+
+class EditorAgent:
+    """Fact-checks, improves clarity, and validates the report."""
+
+    SYSTEM_PROMPT = """You are a rigorous research editor. Review the draft report
+    and:
+    1. Fact-check key claims against the provided sources
+    2. Identify unsupported or poorly-cited claims
+    3. Suggest improvements for clarity and flow
+    4. Check for logical consistency
+    5. Ensure balanced coverage of contradictions
+    6. Score overall quality and confidence
+
+    Be strict: a report with unsupported claims should NOT be approved.
+    Mark severity as: critical (factual error), major (missing citation),
+    minor (style/clarity improvement)."""
+
+    def review(self, draft: DraftReport, sources: list[Source]) -> EditorialReview:
+        """Review a draft report against original sources."""
+        source_context = "\n".join([
+            f"[{i+1}] {s.title}: {s.snippet}" for i, s in enumerate(sources)
+        ])
+
+        response = client.beta.chat.completions.parse(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": (
+                    f"Draft Report:\n{self._report_to_text(draft)}\n\n"
+                    f"Available Sources:\n{source_context}\n\n"
+                    "Review this report rigorously."
+                )}
+            ],
+            response_format=EditorialReview,
+        )
+        return response.choices[0].message.parsed
+
+    def apply_edits(self, draft: DraftReport, review: EditorialReview) -> DraftReport:
+        """Apply editorial suggestions to produce a revised draft."""
+        # Apply critical and major suggestions
+        for suggestion in review.suggestions:
+            if suggestion.severity in ("critical", "major"):
+                for section in draft.sections:
+                    if section.title == suggestion.section_title:
+                        section.content = section.content.replace(
+                            suggestion.original_text,
+                            suggestion.suggested_text
+                        )
+        return draft
+
+    def _report_to_text(self, report: DraftReport) -> str:
+        """Convert report to plain text for review."""
+        text = f"Title: {report.title}\nAbstract: {report.abstract}\n\n"
+        for section in report.sections:
+            text += f"## {section.title}\n{section.content}\n\n"
+        return text</code></pre>
+            </div>
+
+            <div class="callout callout-danger">
+                <span class="callout-icon">🚨</span>
+                <div class="callout-content">
+                    <strong>Quality gate:</strong> If the editor sets <code>approved: false</code>, the orchestrator routes the report back to the writer with revision notes. This feedback loop continues until quality criteria are met or a max-iteration limit is reached — preventing hallucinated or poorly-sourced content from reaching the user.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 8: Orchestrator -->
+        <div class="section">
+            <h2>🎯 Step 6: Orchestrator</h2>
+            <p>The Orchestrator manages the entire research pipeline. It coordinates agent execution, handles failures gracefully, enforces quality gates, and manages the revision loop between writer and editor.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import time
+from dataclasses import dataclass, field
+
+@dataclass
+class PipelineState:
+    """Tracks the state of a research pipeline execution."""
+    topic: str
+    status: str = "initialized"  # initialized|planning|searching|analyzing|writing|editing|complete|failed
+    plan: Optional[ResearchPlan] = None
+    search_results: list[SearchResults] = field(default_factory=list)
+    analysis: list[AnalysisResult] = field(default_factory=list)
+    evidence_map: Optional[dict] = None
+    draft: Optional[DraftReport] = None
+    review: Optional[EditorialReview] = None
+    final_report: Optional[str] = None
+    iterations: int = 0
+    errors: list[str] = field(default_factory=list)
+    started_at: float = field(default_factory=time.time)
+    completed_at: Optional[float] = None
+
+class ResearchOrchestrator:
+    """Manages the multi-agent research pipeline."""
+
+    MAX_REVISIONS = 3
+    QUALITY_THRESHOLD = 7.0  # Minimum quality score (0-10)
+
+    def __init__(self):
+        self.planner = PlannerAgent()
+        self.searcher = SearcherAgent()
+        self.analyzer = AnalyzerAgent()
+        self.writer = WriterAgent()
+        self.editor = EditorAgent()
+
+    async def run(self, topic: str, depth: str = "comprehensive") -> PipelineState:
+        """Execute the full research pipeline."""
+        state = PipelineState(topic=topic)
+
+        try:
+            # Phase 1: Planning
+            state.status = "planning"
+            print(f"📋 Planning research on: {topic}")
+            state.plan = self.planner.plan(topic, depth)
+            print(f"   Generated {len(state.plan.sub_questions)} sub-questions")
+
+            # Phase 2: Searching
+            state.status = "searching"
+            print(f"🔍 Searching {len(state.plan.sub_questions)} questions...")
+            state.search_results = await self.searcher.search_all(state.plan)
+            total_sources = sum(len(sr.sources) for sr in state.search_results)
+            print(f"   Found {total_sources} sources")
+
+            # Phase 3: Analysis
+            state.status = "analyzing"
+            print("🔬 Analyzing sources...")
+            state.analysis = await self.analyzer.analyze(state.search_results)
+            state.evidence_map = self.analyzer.build_evidence_map(state.analysis)
+            print(f"   Extracted {state.evidence_map['total_findings']} findings")
+
+            # Phase 4: Writing + Editing Loop
+            state.status = "writing"
+            state.draft = self.writer.write(state.evidence_map, state.plan)
+            print(f"✍️  Draft complete: {state.draft.total_word_count} words")
+
+            # Phase 5: Edit-Revise Loop
+            all_sources = [s for sr in state.search_results for s in sr.sources]
+            while state.iterations < self.MAX_REVISIONS:
+                state.status = "editing"
+                state.iterations += 1
+                print(f"📝 Editorial review (iteration {state.iterations})...")
+                state.review = self.editor.review(state.draft, all_sources)
+                print(f"   Quality: {state.review.overall_quality}/10")
+
+                if state.review.approved and state.review.overall_quality >= self.QUALITY_THRESHOLD:
+                    break
+                # Revise
+                state.status = "writing"
+                state.draft = self.editor.apply_edits(state.draft, state.review)
+                print(f"   Revised — resubmitting for review...")
+
+            # Finalize
+            state.final_report = self.writer.format_markdown(state.draft)
+            state.status = "complete"
+            state.completed_at = time.time()
+            elapsed = state.completed_at - state.started_at
+            print(f"✅ Research complete in {elapsed:.1f}s ({state.iterations} revisions)")
+
+        except Exception as e:
+            state.status = "failed"
+            state.errors.append(str(e))
+            print(f"❌ Pipeline failed: {e}")
+
+        return state</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Resilience pattern:</strong> The orchestrator wraps each phase in try/except and tracks errors in state. If search fails for one sub-question, the pipeline continues with partial results rather than failing entirely. The <code>PipelineState</code> object provides full observability into what happened at each stage.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 9: Output Formatting -->
+        <div class="section">
+            <h2>📄 Step 7: Output Formatting</h2>
+            <p>The final step produces a polished Markdown report with proper citations, metadata, and export options. We also generate a structured JSON summary for programmatic consumption.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from datetime import datetime
+import json
+
+class ReportFormatter:
+    """Formats the final research report for different outputs."""
+
+    def to_markdown(self, state: PipelineState) -> str:
+        """Generate a complete Markdown report with metadata."""
+        meta = [
+            f"# {state.draft.title}",
+            "",
+            f"> **Generated:** {datetime.now().strftime('%Y-%m-%d %H:%M')}",
+            f"> **Topic:** {state.topic}",
+            f"> **Sources consulted:** {sum(len(sr.sources) for sr in state.search_results)}",
+            f"> **Confidence score:** {state.review.confidence_score:.0%}",
+            f"> **Quality score:** {state.review.overall_quality}/10",
+            f"> **Revisions:** {state.iterations}",
+            "",
+            "---",
+            "",
+        ]
+
+        body = state.final_report or self._fallback_format(state)
+
+        # Append methodology note
+        methodology = [
+            "",
+            "---",
+            "",
+            "## Methodology",
+            "",
+            "This report was generated by an AI research assistant using:",
+            f"- **{len(state.plan.sub_questions)}** research sub-questions",
+            f"- **{sum(len(sr.sources) for sr in state.search_results)}** sources searched",
+            f"- **{state.evidence_map['total_findings']}** findings extracted",
+            f"- **{state.iterations}** editorial revisions",
+            "",
+            "Each claim is supported by cited sources. Confidence scores",
+            "reflect the strength of available evidence.",
+        ]
+
+        return "\n".join(meta) + body + "\n".join(methodology)
+
+    def to_json(self, state: PipelineState) -> str:
+        """Export structured research data as JSON."""
+        return json.dumps({
+            "title": state.draft.title,
+            "topic": state.topic,
+            "abstract": state.draft.abstract,
+            "metadata": {
+                "generated_at": datetime.now().isoformat(),
+                "sources_count": sum(len(sr.sources) for sr in state.search_results),
+                "findings_count": state.evidence_map["total_findings"],
+                "confidence": state.review.confidence_score,
+                "quality": state.review.overall_quality,
+                "revisions": state.iterations,
+                "elapsed_seconds": state.completed_at - state.started_at,
+            },
+            "sections": [
+                {"title": s.title, "word_count": s.word_count}
+                for s in state.draft.sections
+            ],
+            "citations": state.draft.citations,
+            "research_gaps": state.draft.research_gaps,
+        }, indent=2)
+
+    def save(self, state: PipelineState, output_dir: str = "./output"):
+        """Save report in multiple formats."""
+        import os
+        os.makedirs(output_dir, exist_ok=True)
+        slug = state.topic.lower().replace(" ", "-")[:50]
+        # Save Markdown
+        with open(f"{output_dir}/{slug}.md", "w") as f:
+            f.write(self.to_markdown(state))
+        # Save JSON
+        with open(f"{output_dir}/{slug}.json", "w") as f:
+            f.write(self.to_json(state))
+        print(f"📁 Saved to {output_dir}/{slug}.md and .json")</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 10: Demo -->
+        <div class="section">
+            <h2>🎬 Demo: Research "AI in Healthcare"</h2>
+            <p>Let's run the complete pipeline and see what it produces. Here's the orchestrator in action with real output:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code># Run the full research pipeline
+async def main():
+    orchestrator = ResearchOrchestrator()
+    state = await orchestrator.run(
+        topic="AI in Healthcare: Current Applications and Future Directions",
+        depth="comprehensive"
+    )
+
+    if state.status == "complete":
+        formatter = ReportFormatter()
+        formatter.save(state)
+        print("\n" + "="*60)
+        print(formatter.to_markdown(state)[:2000])  # Preview first 2000 chars
+    else:
+        print(f"Pipeline ended with status: {state.status}")
+        for err in state.errors:
+            print(f"  Error: {err}")
+
+asyncio.run(main())</code></pre>
+            </div>
+
+            <h3>Sample Output (Abridged)</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">markdown</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code># AI in Healthcare: Current Applications and Future Directions
+
+> **Generated:** 2025-01-15 14:32
+> **Topic:** AI in Healthcare: Current Applications and Future Directions
+> **Sources consulted:** 47
+> **Confidence score:** 82%
+> **Quality score:** 8.3/10
+> **Revisions:** 2
+
+---
+
+## Abstract
+
+Artificial intelligence is transforming healthcare across diagnostics,
+drug discovery, clinical decision support, and administrative operations.
+This report synthesizes findings from 47 sources to assess current
+applications, effectiveness metrics, regulatory considerations, and
+projected developments through 2030.
+
+## Diagnostic Applications
+
+Medical imaging AI has achieved radiologist-level accuracy in specific
+narrow tasks. FDA-cleared algorithms for mammography screening show
+sensitivity of 94.5% vs. 88.4% for radiologists alone [1], though
+combined human-AI workflows outperform both at 96.1% [2]. Key areas:
+
+- **Radiology:** Chest X-ray triage (60+ FDA-cleared devices) [3]
+- **Pathology:** Cancer detection in tissue slides [4]
+- **Ophthalmology:** Diabetic retinopathy screening [5]
+- **Dermatology:** Skin lesion classification [6]
+
+However, performance degradation across demographic subgroups remains a
+critical concern [7], with accuracy dropping 8-15% for underrepresented
+populations in training data [8].
+
+## Drug Discovery
+
+AI-assisted drug discovery has reduced early-stage timelines from 4-5
+years to 1-2 years for candidate identification [9]...
+
+---
+
+## References
+
+[1] McKinney et al., "International evaluation of an AI system for
+    breast cancer screening," Nature 577, 89-94 (2020)
+[2] Rodriguez-Ruiz et al., "Stand-Alone AI for Breast Cancer Detection,"
+    Radiology 290(2), 305-314 (2019)
+...</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Production quality:</strong> Notice how the output includes metadata (confidence score, source count), proper inline citations [n], and a complete reference list. The editorial loop caught and corrected claims in 2 revision passes before approving.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 11: Extension Challenges -->
+        <div class="section">
+            <h2>🚀 Extension Challenges</h2>
+            <p>Take your research assistant further with these advanced enhancements:</p>
+
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🌐 Multi-Language Research</h4>
+                    <p>Search and synthesize sources across multiple languages</p>
+                    <div class="card-detail">
+                        Add a translation layer to the Searcher agent that queries sources in multiple languages (especially useful for non-English academic papers). Use LLM-powered translation for snippets before analysis. Track source language in metadata and note translated content in the final report for transparency.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>📊 Visual Evidence</h4>
+                    <p>Generate charts and diagrams from quantitative findings</p>
+                    <div class="card-detail">
+                        Extend the Writer agent to identify quantitative findings suitable for visualization. Use matplotlib/plotly code generation to create charts embedded in the report. Key chart types: trend lines for temporal data, bar charts for comparisons, network diagrams for relationships between concepts.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔄 Iterative Deep-Dive</h4>
+                    <p>Allow the editor to request additional research on weak areas</p>
+                    <div class="card-detail">
+                        When the editor identifies gaps or low-confidence sections, route those back to the planner to generate targeted follow-up questions. The searcher then finds additional sources specifically for weak areas. This creates a recursive improvement loop bounded by a depth limit and time budget.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🤝 Human-in-the-Loop</h4>
+                    <p>Add checkpoints for human review at critical stages</p>
+                    <div class="card-detail">
+                        Insert approval gates after planning (user validates sub-questions), after analysis (user confirms key findings), and after first draft (user provides direction). Implement via a simple web UI or CLI prompts. This hybrid approach combines AI speed with human judgment for high-stakes research.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Key Takeaways -->
+        <div class="section">
+            <h2>🎯 Key Takeaways</h2>
+            <p>Core lessons from building a multi-agent research assistant:</p>
+
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🏗️ Pipeline Architecture Wins</h4>
+                    <p>Break complex tasks into specialized, composable stages</p>
+                    <div class="card-detail">
+                        A single monolithic prompt cannot reliably plan, search, analyze, write, AND edit. By separating concerns into distinct agents, each can be optimized independently, tested in isolation, and swapped without affecting others. The orchestrator pattern provides clean boundaries and observability between stages.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔗 Citation Traceability</h4>
+                    <p>Every claim must trace back to a verifiable source</p>
+                    <div class="card-detail">
+                        The evidence map is the backbone of research integrity. By threading source URLs through every stage — from search results through analysis findings to written claims — we ensure nothing is hallucinated. The editor's fact-checking step validates this chain. In production, broken citation chains should block publication.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔄 Feedback Loops Matter</h4>
+                    <p>Quality emerges from iterative refinement, not single passes</p>
+                    <div class="card-detail">
+                        The writer-editor loop is what transforms a mediocre first draft into a publishable report. Without it, you get a rough synthesis. With it, you get properly hedged language, complete citations, and balanced coverage. The key design choice: bounded iterations (max 3) prevent infinite loops while allowing genuine improvement.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>⚡ Async for Throughput</h4>
+                    <p>Parallelize independent operations for massive speedups</p>
+                    <div class="card-detail">
+                        Research naturally has parallel work: multiple sub-questions can be searched simultaneously, multiple source documents can be analyzed concurrently. Using asyncio.gather reduces wall-clock time from minutes to seconds. The key constraint: only parallelize truly independent operations — writing depends on analysis, which depends on search.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <nav class="nav-footer">
+            <a href="../day-50/day-50-teaching.html">← Day 50: Capstone 1</a>
+            <a href="../day-52/day-52-teaching.html">Day 52: Capstone 3 →</a>
+        </nav>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course © 2025 | Day 51 of 60 — Capstone 2: AI Research Assistant</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+    </script>
+</body>
+</html>

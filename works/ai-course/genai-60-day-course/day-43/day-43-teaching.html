@@ -1,0 +1,1566 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 43 — Logging and Observability | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark/light mode">🌙</button>
+        <div class="badge">DAY 43 OF 60</div>
+        <h1>Logging and Observability</h1>
+        <p>Week 7: Production Readiness — You can't fix what you can't see</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Implement structured logging for AI applications using <code>structlog</code></li>
+                <li>Capture and log LLM call metadata (tokens, latency, costs)</li>
+                <li>Trace multi-agent workflows using correlation IDs and spans</li>
+                <li>Set up OpenTelemetry for distributed tracing</li>
+                <li>Build dashboards that surface the metrics that matter</li>
+                <li>Configure alerting for cost spikes, latency degradation, and error rates</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: Why Observability for AI Apps -->
+        <section>
+            <h2>🔍 Why Observability for AI Apps</h2>
+            <p>Traditional web apps have predictable behavior — the same input produces the same output. AI applications are fundamentally different: LLM responses are non-deterministic, costs scale with usage unpredictably, and failures can be subtle (a model returning plausible-sounding nonsense).</p>
+
+            <div class="callout">
+                <div class="callout-title">💡 Core Principle</div>
+                <p><strong>You can't fix what you can't see.</strong> Without observability, you're flying blind — you won't know if your AI app is hallucinating, burning money, or silently failing until users complain.</p>
+            </div>
+
+            <h3>The Three Pillars of Observability</h3>
+            <ul>
+                <li><strong>Logs</strong> — Discrete events: what happened, when, and in what context</li>
+                <li><strong>Metrics</strong> — Aggregated measurements: token usage, latency percentiles, error rates</li>
+                <li><strong>Traces</strong> — End-to-end request flow across services and agents</li>
+            </ul>
+
+            <h3>AI-Specific Observability Needs</h3>
+            <ul>
+                <li><strong>Token tracking</strong> — Every API call costs money; you need per-request cost visibility</li>
+                <li><strong>Prompt versioning</strong> — Correlate prompt changes with quality/cost shifts</li>
+                <li><strong>Hallucination detection</strong> — Log confidence scores and flag low-quality responses</li>
+                <li><strong>Multi-agent coordination</strong> — Trace how agents hand off work and where bottlenecks form</li>
+                <li><strong>Rate limit awareness</strong> — Know when you're approaching provider limits before hitting them</li>
+            </ul>
+        </section>
+
+        <!-- Section 3: Python Logging Basics -->
+        <section>
+            <h2>📝 Python Logging Basics with structlog</h2>
+            <p>The built-in <code>logging</code> module produces unstructured text. For production AI apps, you need <strong>structured logging</strong> — machine-parseable JSON that can be queried, filtered, and aggregated.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import structlog
+import logging
+import sys
+
+def configure_logging(env: str = "production"):
+    """Configure structured logging for the application."""
+
+    # Shared processors for all environments
+    shared_processors = [
+        structlog.contextvars.merge_contextvars,
+        structlog.stdlib.add_log_level,
+        structlog.stdlib.add_logger_name,
+        structlog.processors.TimeStamper(fmt="iso"),
+        structlog.processors.StackInfoRenderer(),
+        structlog.processors.UnicodeDecoder(),
+    ]
+
+    if env == "development":
+        # Human-readable colored output for local dev
+        renderer = structlog.dev.ConsoleRenderer(colors=True)
+    else:
+        # JSON output for production (parseable by log aggregators)
+        renderer = structlog.processors.JSONRenderer()
+
+    structlog.configure(
+        processors=[
+            *shared_processors,
+            structlog.stdlib.ProcessorFormatter.wrap_events_in_dict(),
+        ],
+        logger_factory=structlog.stdlib.LoggerFactory(),
+        wrapper_class=structlog.stdlib.BoundLogger,
+        cache_logger_on_first_use=True,
+    )
+
+    # Configure stdlib logging to use structlog formatting
+    formatter = structlog.stdlib.ProcessorFormatter(
+        processors=[
+            structlog.stdlib.ProcessorFormatter.remove_processors_meta,
+            renderer,
+        ]
+    )
+
+    handler = logging.StreamHandler(sys.stdout)
+    handler.setFormatter(formatter)
+
+    root_logger = logging.getLogger()
+    root_logger.addHandler(handler)
+    root_logger.setLevel(logging.INFO)
+
+    return structlog.get_logger()
+
+
+# Usage
+logger = configure_logging(env="production")
+logger.info("app_started", version="1.2.0", environment="production")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Why structlog?</div>
+                <p>structlog outputs JSON by default in production, making it trivial to ingest into Elasticsearch, Datadog, or CloudWatch. Every log entry is a queryable dict, not a string to regex-parse.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Logging LLM Calls -->
+        <section>
+            <h2>📊 Logging LLM Calls</h2>
+            <p>Every LLM API call should log: the prompt sent, the response received, token counts, latency, model used, and cost. This data is essential for debugging, cost management, and quality monitoring.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import time
+import structlog
+from dataclasses import dataclass, field
+from typing import Any
+
+logger = structlog.get_logger()
+
+@dataclass
+class LLMCallRecord:
+    """Structured record of a single LLM API call."""
+    model: str
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int
+    latency_ms: float
+    cost_usd: float
+    status: str  # "success" | "error" | "timeout"
+    request_id: str = ""
+    prompt_preview: str = ""
+    response_preview: str = ""
+
+# Cost per 1K tokens (example rates)
+COST_TABLE = {
+    "gpt-4o": {"input": 0.0025, "output": 0.01},
+    "gpt-4o-mini": {"input": 0.00015, "output": 0.0006},
+    "claude-3-5-sonnet": {"input": 0.003, "output": 0.015},
+}
+
+def calculate_cost(model: str, input_tokens: int, output_tokens: int) -> float:
+    """Calculate cost in USD for a given LLM call."""
+    rates = COST_TABLE.get(model, {"input": 0.001, "output": 0.002})
+    return (input_tokens / 1000 * rates["input"] +
+            output_tokens / 1000 * rates["output"])
+
+def log_llm_call(
+    model: str,
+    prompt: str,
+    response: str,
+    usage: dict,
+    start_time: float,
+    request_id: str = "",
+):
+    """Log a complete LLM call with all relevant metadata."""
+    latency_ms = (time.time() - start_time) * 1000
+    input_tokens = usage.get("prompt_tokens", 0)
+    output_tokens = usage.get("completion_tokens", 0)
+    total_tokens = input_tokens + output_tokens
+    cost = calculate_cost(model, input_tokens, output_tokens)
+
+    record = LLMCallRecord(
+        model=model,
+        prompt_tokens=input_tokens,
+        completion_tokens=output_tokens,
+        total_tokens=total_tokens,
+        latency_ms=round(latency_ms, 2),
+        cost_usd=round(cost, 6),
+        status="success",
+        request_id=request_id,
+        prompt_preview=prompt[:100],
+        response_preview=response[:200],
+    )
+
+    logger.info(
+        "llm_call_completed",
+        model=record.model,
+        prompt_tokens=record.prompt_tokens,
+        completion_tokens=record.completion_tokens,
+        total_tokens=record.total_tokens,
+        latency_ms=record.latency_ms,
+        cost_usd=record.cost_usd,
+        request_id=record.request_id,
+    )
+
+    return record</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Security Note</div>
+                <p>Never log full prompts or responses in production — they may contain PII or sensitive data. Log previews (first N chars) or hash the content. Use a separate, access-controlled store for full prompt/response audit trails.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: Tracing Multi-Agent Workflows -->
+        <section>
+            <h2>🔗 Tracing Multi-Agent Workflows</h2>
+            <p>When multiple agents collaborate, you need <strong>correlation IDs</strong> to tie all logs from a single user request together, and <strong>spans</strong> to measure each agent's contribution.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import uuid
+import time
+import structlog
+from contextvars import ContextVar
+from dataclasses import dataclass, field
+from typing import Optional
+
+# Context variables for request-scoped tracing
+correlation_id_var: ContextVar[str] = ContextVar("correlation_id", default="")
+parent_span_var: ContextVar[str] = ContextVar("parent_span", default="")
+
+@dataclass
+class Span:
+    """Represents a unit of work within a trace."""
+    span_id: str = field(default_factory=lambda: uuid.uuid4().hex[:16])
+    parent_id: str = ""
+    operation: str = ""
+    start_time: float = field(default_factory=time.time)
+    end_time: Optional[float] = None
+    attributes: dict = field(default_factory=dict)
+    status: str = "in_progress"
+
+    def finish(self, status: str = "ok"):
+        self.end_time = time.time()
+        self.status = status
+
+    @property
+    def duration_ms(self) -> float:
+        if self.end_time is None:
+            return (time.time() - self.start_time) * 1000
+        return (self.end_time - self.start_time) * 1000
+
+
+class TraceContext:
+    """Manages distributed tracing across agent calls."""
+
+    def __init__(self):
+        self.logger = structlog.get_logger()
+
+    def start_trace(self, operation: str) -> tuple[str, Span]:
+        """Start a new trace (top-level request)."""
+        trace_id = uuid.uuid4().hex
+        correlation_id_var.set(trace_id)
+
+        span = Span(operation=operation, parent_id="root")
+        parent_span_var.set(span.span_id)
+
+        self.logger.info(
+            "trace_started",
+            trace_id=trace_id,
+            span_id=span.span_id,
+            operation=operation,
+        )
+        return trace_id, span
+
+    def start_span(self, operation: str, **attributes) -> Span:
+        """Start a child span within the current trace."""
+        parent_id = parent_span_var.get()
+        span = Span(
+            operation=operation,
+            parent_id=parent_id,
+            attributes=attributes,
+        )
+        parent_span_var.set(span.span_id)
+
+        self.logger.info(
+            "span_started",
+            trace_id=correlation_id_var.get(),
+            span_id=span.span_id,
+            parent_span_id=parent_id,
+            operation=operation,
+        )
+        return span
+
+    def end_span(self, span: Span, status: str = "ok", **extra):
+        """End a span and log its duration."""
+        span.finish(status)
+        parent_span_var.set(span.parent_id)
+
+        self.logger.info(
+            "span_completed",
+            trace_id=correlation_id_var.get(),
+            span_id=span.span_id,
+            operation=span.operation,
+            duration_ms=round(span.duration_ms, 2),
+            status=status,
+            **extra,
+        )
+
+
+# Usage example
+tracer = TraceContext()
+
+async def handle_research_request(query: str):
+    trace_id, root_span = tracer.start_trace("research_request")
+
+    # Agent 1: Planning
+    plan_span = tracer.start_span("planner_agent", query=query)
+    plan = await planner_agent.run(query)
+    tracer.end_span(plan_span, tokens_used=plan.usage.total)
+
+    # Agent 2: Research
+    research_span = tracer.start_span("research_agent", sources=3)
+    results = await research_agent.run(plan.output)
+    tracer.end_span(research_span, tokens_used=results.usage.total)
+
+    # Agent 3: Synthesis
+    synth_span = tracer.start_span("synthesis_agent")
+    final = await synthesis_agent.run(results.output)
+    tracer.end_span(synth_span, tokens_used=final.usage.total)
+
+    tracer.end_span(root_span)
+    return final.output</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 6: Token Usage Tracking & Cost Monitoring -->
+        <section>
+            <h2>💰 Token Usage Tracking &amp; Cost Monitoring</h2>
+            <p>Without cost monitoring, a single runaway agent loop can burn through your entire monthly budget in hours. Track costs in real-time and set budget guardrails.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import time
+from collections import defaultdict
+from dataclasses import dataclass, field
+from threading import Lock
+
+@dataclass
+class UsageBucket:
+    """Tracks token usage and cost for a time window."""
+    input_tokens: int = 0
+    output_tokens: int = 0
+    total_cost_usd: float = 0.0
+    call_count: int = 0
+    error_count: int = 0
+
+class CostTracker:
+    """Real-time cost tracking with budget alerts."""
+
+    def __init__(self, daily_budget_usd: float = 50.0):
+        self.daily_budget = daily_budget_usd
+        self.hourly_usage: dict[str, UsageBucket] = defaultdict(UsageBucket)
+        self.daily_usage: dict[str, UsageBucket] = defaultdict(UsageBucket)
+        self.per_user_usage: dict[str, UsageBucket] = defaultdict(UsageBucket)
+        self._lock = Lock()
+        self.logger = structlog.get_logger()
+
+    def record_usage(
+        self,
+        model: str,
+        input_tokens: int,
+        output_tokens: int,
+        cost_usd: float,
+        user_id: str = "system",
+        success: bool = True,
+    ):
+        """Record a single LLM call's usage."""
+        hour_key = time.strftime("%Y-%m-%d-%H")
+        day_key = time.strftime("%Y-%m-%d")
+
+        with self._lock:
+            # Update hourly bucket
+            bucket = self.hourly_usage[hour_key]
+            bucket.input_tokens += input_tokens
+            bucket.output_tokens += output_tokens
+            bucket.total_cost_usd += cost_usd
+            bucket.call_count += 1
+            if not success:
+                bucket.error_count += 1
+
+            # Update daily bucket
+            daily = self.daily_usage[day_key]
+            daily.input_tokens += input_tokens
+            daily.output_tokens += output_tokens
+            daily.total_cost_usd += cost_usd
+            daily.call_count += 1
+
+            # Update per-user bucket
+            user_bucket = self.per_user_usage[user_id]
+            user_bucket.total_cost_usd += cost_usd
+            user_bucket.call_count += 1
+
+        # Check budget thresholds
+        self._check_budget(day_key, daily)
+
+    def _check_budget(self, day_key: str, daily: UsageBucket):
+        """Alert if approaching or exceeding daily budget."""
+        ratio = daily.total_cost_usd / self.daily_budget
+
+        if ratio >= 1.0:
+            self.logger.critical(
+                "budget_exceeded",
+                day=day_key,
+                spent_usd=round(daily.total_cost_usd, 4),
+                budget_usd=self.daily_budget,
+                ratio=round(ratio, 2),
+            )
+        elif ratio >= 0.8:
+            self.logger.warning(
+                "budget_warning",
+                day=day_key,
+                spent_usd=round(daily.total_cost_usd, 4),
+                budget_usd=self.daily_budget,
+                pct_used=round(ratio * 100, 1),
+            )
+
+    def get_daily_summary(self) -> dict:
+        """Get today's usage summary."""
+        day_key = time.strftime("%Y-%m-%d")
+        daily = self.daily_usage.get(day_key, UsageBucket())
+        return {
+            "date": day_key,
+            "total_cost_usd": round(daily.total_cost_usd, 4),
+            "total_calls": daily.call_count,
+            "total_tokens": daily.input_tokens + daily.output_tokens,
+            "budget_remaining_usd": round(
+                self.daily_budget - daily.total_cost_usd, 4
+            ),
+            "budget_pct_used": round(
+                daily.total_cost_usd / self.daily_budget * 100, 1
+            ),
+        }
+
+
+# Initialize global tracker
+cost_tracker = CostTracker(daily_budget_usd=100.0)</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 7: Pydantic AI's Built-in Instrumentation -->
+        <section>
+            <h2>🤖 Pydantic AI's Built-in Instrumentation</h2>
+            <p>Pydantic AI provides built-in support for OpenTelemetry instrumentation, making it straightforward to capture structured traces of all agent operations without manual wrapping.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic_ai import Agent
+from pydantic_ai.models.openai import OpenAIModel
+import logfire  # Pydantic's observability platform
+
+# Configure Logfire (Pydantic's OpenTelemetry-based platform)
+logfire.configure()
+
+# Instrument the OpenAI client for automatic tracing
+logfire.instrument_openai()
+
+# Create agent — all calls are automatically traced
+agent = Agent(
+    model=OpenAIModel("gpt-4o"),
+    system_prompt="You are a helpful research assistant.",
+)
+
+# Every agent.run() call automatically produces:
+# - Span for the overall agent run
+# - Child spans for each LLM API call
+# - Token usage attributes on each span
+# - Latency measurements
+# - Tool call details (if tools are used)
+
+async def research(query: str) -> str:
+    with logfire.span("research_task", query=query):
+        result = await agent.run(query)
+
+        # Logfire automatically captures:
+        # - result.usage().total_tokens
+        # - result.usage().request_tokens
+        # - result.usage().response_tokens
+        # - All intermediate tool calls
+
+        logfire.info(
+            "research_completed",
+            tokens=result.usage().total_tokens,
+            response_length=len(result.data),
+        )
+
+        return result.data
+
+
+# Access usage programmatically
+async def tracked_call(query: str):
+    result = await agent.run(query)
+    usage = result.usage()
+
+    print(f"Request tokens:  {usage.request_tokens}")
+    print(f"Response tokens: {usage.response_tokens}")
+    print(f"Total tokens:    {usage.total_tokens}")
+
+    return result.data</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Logfire Integration</div>
+                <p>Pydantic AI integrates natively with <strong>Logfire</strong> (Pydantic's observability platform). It auto-instruments all agent runs, tool calls, and LLM requests. You get distributed traces with zero manual span creation.</p>
+            </div>
+        </section>
+
+        <!-- Section 8: OpenTelemetry Integration -->
+        <section>
+            <h2>🔭 OpenTelemetry Integration</h2>
+            <p>OpenTelemetry (OTel) is the industry standard for distributed tracing. It lets you export traces to any backend (Jaeger, Tempo, Datadog, Honeycomb) without vendor lock-in.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from opentelemetry import trace
+from opentelemetry.sdk.trace import TracerProvider
+from opentelemetry.sdk.trace.export import (
+    BatchSpanProcessor,
+    ConsoleSpanExporter,
+)
+from opentelemetry.exporter.otlp.proto.grpc.trace_exporter import (
+    OTLPSpanExporter,
+)
+from opentelemetry.sdk.resources import Resource
+from opentelemetry.semconv.resource import ResourceAttributes
+import structlog
+
+logger = structlog.get_logger()
+
+def setup_opentelemetry(
+    service_name: str = "genai-app",
+    otlp_endpoint: str = "http://localhost:4317",
+):
+    """Initialize OpenTelemetry with OTLP exporter."""
+
+    resource = Resource.create({
+        ResourceAttributes.SERVICE_NAME: service_name,
+        ResourceAttributes.SERVICE_VERSION: "1.0.0",
+        "deployment.environment": "production",
+    })
+
+    provider = TracerProvider(resource=resource)
+
+    # Export to OTLP collector (Jaeger, Tempo, etc.)
+    otlp_exporter = OTLPSpanExporter(endpoint=otlp_endpoint)
+    provider.add_span_processor(BatchSpanProcessor(otlp_exporter))
+
+    # Also log spans to console in dev
+    console_exporter = ConsoleSpanExporter()
+    provider.add_span_processor(BatchSpanProcessor(console_exporter))
+
+    trace.set_tracer_provider(provider)
+    return trace.get_tracer(service_name)
+
+
+# Initialize tracer
+tracer = setup_opentelemetry()
+
+async def traced_agent_call(query: str) -> str:
+    """Wrap an agent call with OpenTelemetry tracing."""
+
+    with tracer.start_as_current_span(
+        "agent.run",
+        attributes={
+            "agent.name": "research_agent",
+            "agent.model": "gpt-4o",
+            "input.query_length": len(query),
+        },
+    ) as span:
+        try:
+            start = time.time()
+            result = await agent.run(query)
+            latency = (time.time() - start) * 1000
+
+            # Add result attributes to span
+            span.set_attribute("output.tokens", result.usage().total_tokens)
+            span.set_attribute("output.latency_ms", latency)
+            span.set_attribute("output.response_length", len(result.data))
+            span.set_status(trace.StatusCode.OK)
+
+            return result.data
+
+        except Exception as e:
+            span.set_status(trace.StatusCode.ERROR, str(e))
+            span.record_exception(e)
+            logger.error("agent_call_failed", error=str(e))
+            raise</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Vendor-Neutral</div>
+                <p>OpenTelemetry traces can be exported to any backend. Start with Jaeger locally, then switch to Datadog or Honeycomb in production — no code changes needed, just swap the exporter.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: Dashboard Concepts -->
+        <section>
+            <h2>📈 Dashboard Concepts — What Metrics to Track</h2>
+            <p>A well-designed observability dashboard answers three questions: Is it working? Is it fast? Is it expensive? Here are the essential metrics for an AI application:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Category</th>
+                        <th>Metric</th>
+                        <th>Why It Matters</th>
+                        <th>Alert Threshold</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Availability</strong></td>
+                        <td>Success rate (%)</td>
+                        <td>Are requests completing without errors?</td>
+                        <td>&lt; 99%</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Latency</strong></td>
+                        <td>P50 / P95 / P99 response time</td>
+                        <td>User experience degrades above 3s</td>
+                        <td>P95 &gt; 5s</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Cost</strong></td>
+                        <td>USD per request (avg)</td>
+                        <td>Budget burn rate visibility</td>
+                        <td>&gt; 2x daily average</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Cost</strong></td>
+                        <td>Daily total spend</td>
+                        <td>Budget compliance</td>
+                        <td>&gt; 80% of daily budget</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Tokens</strong></td>
+                        <td>Tokens per request (avg)</td>
+                        <td>Detect prompt bloat or runaway loops</td>
+                        <td>&gt; 3x baseline</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Tokens</strong></td>
+                        <td>Cache hit rate (%)</td>
+                        <td>Are you paying for repeated work?</td>
+                        <td>&lt; 30% (if caching enabled)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Quality</strong></td>
+                        <td>Hallucination rate (flagged)</td>
+                        <td>Model output reliability</td>
+                        <td>&gt; 5% flagged</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Quality</strong></td>
+                        <td>User feedback score</td>
+                        <td>End-user satisfaction signal</td>
+                        <td>&lt; 3.5 / 5.0</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Rate Limits</strong></td>
+                        <td>429 errors / hour</td>
+                        <td>Approaching provider limits</td>
+                        <td>&gt; 10 per hour</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Throughput</strong></td>
+                        <td>Requests per minute</td>
+                        <td>Capacity planning</td>
+                        <td>&gt; 80% of provisioned capacity</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 10: Alerting -->
+        <section>
+            <h2>🚨 Alerting — When to Page On-Call</h2>
+            <p>Good alerting distinguishes between "something to investigate tomorrow" and "wake someone up now." For AI apps, cost spikes and quality degradation are the most critical alert categories.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import structlog
+from dataclasses import dataclass
+from enum import Enum
+from typing import Callable
+
+logger = structlog.get_logger()
+
+class AlertSeverity(Enum):
+    INFO = "info"         # Log only, no notification
+    WARNING = "warning"   # Slack notification
+    CRITICAL = "critical" # Page on-call engineer
+
+@dataclass
+class AlertRule:
+    name: str
+    description: str
+    severity: AlertSeverity
+    condition: Callable[[], bool]
+    cooldown_minutes: int = 15
+
+class AlertManager:
+    """Manages alert rules and notifications for AI applications."""
+
+    def __init__(self):
+        self.rules: list[AlertRule] = []
+        self.last_fired: dict[str, float] = {}
+        self.logger = structlog.get_logger()
+
+    def add_rule(self, rule: AlertRule):
+        self.rules.append(rule)
+
+    def evaluate_all(self, metrics: dict):
+        """Evaluate all alert rules against current metrics."""
+        for rule in self.rules:
+            if self._should_fire(rule, metrics):
+                self._fire_alert(rule, metrics)
+
+    def _should_fire(self, rule: AlertRule, metrics: dict) -> bool:
+        """Check if alert condition is met and cooldown elapsed."""
+        import time
+        last = self.last_fired.get(rule.name, 0)
+        if time.time() - last < rule.cooldown_minutes * 60:
+            return False
+        return rule.condition(metrics)
+
+    def _fire_alert(self, rule: AlertRule, metrics: dict):
+        """Fire an alert and send notifications."""
+        import time
+        self.last_fired[rule.name] = time.time()
+
+        self.logger.warning(
+            "alert_fired",
+            alert_name=rule.name,
+            severity=rule.severity.value,
+            description=rule.description,
+            metrics_snapshot=metrics,
+        )
+
+        if rule.severity == AlertSeverity.CRITICAL:
+            self._page_oncall(rule, metrics)
+        elif rule.severity == AlertSeverity.WARNING:
+            self._notify_slack(rule, metrics)
+
+    def _page_oncall(self, rule: AlertRule, metrics: dict):
+        """Send PagerDuty/Opsgenie alert."""
+        self.logger.critical(
+            "paging_oncall",
+            alert=rule.name,
+            description=rule.description,
+        )
+        # Integration: PagerDuty, Opsgenie, etc.
+
+    def _notify_slack(self, rule: AlertRule, metrics: dict):
+        """Send Slack notification."""
+        self.logger.info(
+            "slack_notification",
+            alert=rule.name,
+            channel="#ai-ops",
+        )
+
+
+# Define alert rules
+alert_manager = AlertManager()
+
+alert_manager.add_rule(AlertRule(
+    name="cost_spike",
+    description="Hourly cost exceeds 3x normal rate",
+    severity=AlertSeverity.CRITICAL,
+    condition=lambda m: m.get("hourly_cost", 0) > m.get("avg_hourly_cost", 1) * 3,
+    cooldown_minutes=30,
+))
+
+alert_manager.add_rule(AlertRule(
+    name="error_rate_high",
+    description="Error rate exceeds 5% in last 15 minutes",
+    severity=AlertSeverity.CRITICAL,
+    condition=lambda m: m.get("error_rate_pct", 0) > 5.0,
+    cooldown_minutes=15,
+))
+
+alert_manager.add_rule(AlertRule(
+    name="latency_degradation",
+    description="P95 latency exceeds 10 seconds",
+    severity=AlertSeverity.WARNING,
+    condition=lambda m: m.get("p95_latency_ms", 0) > 10000,
+    cooldown_minutes=20,
+))
+
+alert_manager.add_rule(AlertRule(
+    name="token_runaway",
+    description="Single request used more than 100K tokens",
+    severity=AlertSeverity.WARNING,
+    condition=lambda m: m.get("max_tokens_single_request", 0) > 100000,
+    cooldown_minutes=10,
+))</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 11: Full Observability Setup -->
+        <section>
+            <h2>🏗️ Full Observability Setup</h2>
+            <p>Here's a complete, production-ready observability setup that ties together structured logging, tracing, cost tracking, and alerting into a single cohesive system.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>"""
+Complete Observability Setup for AI Applications
+Combines: structlog + OpenTelemetry + Cost Tracking + Alerting
+"""
+
+import time
+import uuid
+import structlog
+from contextlib import asynccontextmanager
+from dataclasses import dataclass, field
+from typing import Any, Optional
+from opentelemetry import trace
+
+logger = structlog.get_logger()
+
+@dataclass
+class ObservabilityConfig:
+    """Configuration for the observability stack."""
+    service_name: str = "genai-app"
+    environment: str = "production"
+    daily_budget_usd: float = 100.0
+    alert_on_cost_spike: bool = True
+    log_prompts: bool = False  # Disable in prod for privacy
+    otlp_endpoint: str = "http://localhost:4317"
+
+
+class AIObservability:
+    """Unified observability for AI applications."""
+
+    def __init__(self, config: ObservabilityConfig):
+        self.config = config
+        self.tracer = trace.get_tracer(config.service_name)
+        self.cost_tracker = CostTracker(config.daily_budget_usd)
+        self.alert_manager = AlertManager()
+        self._setup_default_alerts()
+
+    def _setup_default_alerts(self):
+        """Register standard alert rules."""
+        self.alert_manager.add_rule(AlertRule(
+            name="daily_budget_80pct",
+            description="80% of daily budget consumed",
+            severity=AlertSeverity.WARNING,
+            condition=lambda m: m.get("budget_pct_used", 0) > 80,
+        ))
+        self.alert_manager.add_rule(AlertRule(
+            name="daily_budget_exceeded",
+            description="Daily budget exceeded",
+            severity=AlertSeverity.CRITICAL,
+            condition=lambda m: m.get("budget_pct_used", 0) > 100,
+        ))
+
+    @asynccontextmanager
+    async def trace_llm_call(
+        self,
+        agent_name: str,
+        model: str,
+        user_id: str = "system",
+    ):
+        """Context manager that traces, logs, and tracks an LLM call."""
+        request_id = uuid.uuid4().hex[:12]
+        start_time = time.time()
+
+        with self.tracer.start_as_current_span(
+            f"{agent_name}.llm_call",
+            attributes={
+                "agent.name": agent_name,
+                "llm.model": model,
+                "user.id": user_id,
+                "request.id": request_id,
+            },
+        ) as span:
+            # Yield a collector for the caller to populate
+            result_data = {"tokens": {}, "error": None}
+
+            try:
+                yield result_data
+
+                # After the call completes, record metrics
+                tokens = result_data.get("tokens", {})
+                input_tok = tokens.get("input", 0)
+                output_tok = tokens.get("output", 0)
+                cost = calculate_cost(model, input_tok, output_tok)
+                latency_ms = (time.time() - start_time) * 1000
+
+                # Update span
+                span.set_attribute("llm.tokens.input", input_tok)
+                span.set_attribute("llm.tokens.output", output_tok)
+                span.set_attribute("llm.cost_usd", cost)
+                span.set_attribute("llm.latency_ms", latency_ms)
+                span.set_status(trace.StatusCode.OK)
+
+                # Track cost
+                self.cost_tracker.record_usage(
+                    model=model,
+                    input_tokens=input_tok,
+                    output_tokens=output_tok,
+                    cost_usd=cost,
+                    user_id=user_id,
+                )
+
+                # Log
+                logger.info(
+                    "llm_call_success",
+                    agent=agent_name,
+                    model=model,
+                    request_id=request_id,
+                    input_tokens=input_tok,
+                    output_tokens=output_tok,
+                    cost_usd=round(cost, 6),
+                    latency_ms=round(latency_ms, 2),
+                )
+
+                # Evaluate alerts
+                summary = self.cost_tracker.get_daily_summary()
+                self.alert_manager.evaluate_all(summary)
+
+            except Exception as e:
+                span.set_status(trace.StatusCode.ERROR, str(e))
+                span.record_exception(e)
+                logger.error(
+                    "llm_call_failed",
+                    agent=agent_name,
+                    model=model,
+                    request_id=request_id,
+                    error=str(e),
+                    latency_ms=round(
+                        (time.time() - start_time) * 1000, 2
+                    ),
+                )
+                raise
+
+
+# ---- Usage ----
+obs = AIObservability(ObservabilityConfig(
+    service_name="my-ai-app",
+    daily_budget_usd=50.0,
+))
+
+async def ask_agent(query: str, user_id: str) -> str:
+    async with obs.trace_llm_call(
+        agent_name="research_agent",
+        model="gpt-4o",
+        user_id=user_id,
+    ) as result_data:
+        # Make the actual LLM call
+        result = await agent.run(query)
+
+        # Populate the result data for tracking
+        result_data["tokens"] = {
+            "input": result.usage().request_tokens,
+            "output": result.usage().response_tokens,
+        }
+
+        return result.data</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Production Ready</div>
+                <p>This setup gives you: structured JSON logs, distributed traces, per-request cost tracking, budget enforcement, and automated alerting — all from a single <code>async with</code> context manager.</p>
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔇</div>
+                    <h4>Logging Too Little</h4>
+                    <p>Only logging errors means you can't debug intermittent issues</p>
+                    <div class="card-detail">Log at minimum: every LLM call (model, tokens, latency, status), every tool invocation, every agent handoff, and all user-facing errors. Without these breadcrumbs, debugging production issues becomes guesswork. Use structured fields, not string interpolation, so logs are queryable.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🌊</div>
+                    <h4>Logging Too Much</h4>
+                    <p>Dumping full prompts/responses floods storage and risks PII leaks</p>
+                    <div class="card-detail">Full prompt and response logging can cost more than the LLM calls themselves when you factor in storage and indexing. Log previews (first 100 chars), token counts, and content hashes. Store full audit trails in a separate, access-controlled, retention-managed store — not your main log pipeline.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏝️</div>
+                    <h4>No Correlation IDs</h4>
+                    <p>Without trace IDs, you can't reconstruct multi-agent request flows</p>
+                    <div class="card-detail">When a user reports "the answer was wrong," you need to trace back through every agent, tool call, and LLM request that contributed. Without correlation IDs propagated through context variables, each log line is an island. Always generate a trace ID at the entry point and propagate it through all downstream calls.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">💸</div>
+                    <h4>No Cost Tracking</h4>
+                    <p>Discovering your $500 bill at month-end instead of catching it on day 3</p>
+                    <div class="card-detail">LLM costs are usage-based and can spike unpredictably — a single recursive agent loop can burn through your budget in minutes. Implement real-time cost tracking with budget thresholds. Set alerts at 50%, 80%, and 100% of daily budget. Consider hard circuit-breakers that reject requests when budget is exhausted.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>🎯 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📋</div>
+                    <h4>Structured > Unstructured</h4>
+                    <p>JSON logs are queryable; print statements are not</p>
+                    <div class="card-detail">Use structlog or equivalent to produce machine-parseable JSON logs. Every log entry should have consistent fields (timestamp, level, service, trace_id) plus event-specific attributes. This enables log aggregation tools to filter, aggregate, and alert on your logs automatically.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔗</div>
+                    <h4>Traces Connect the Dots</h4>
+                    <p>Distributed tracing shows the full picture across agents</p>
+                    <div class="card-detail">A single user request may trigger 5+ LLM calls across multiple agents. OpenTelemetry traces let you visualize the entire request lifecycle as a tree of spans — showing which agent took the longest, where retries happened, and how tokens were distributed across the pipeline.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">💰</div>
+                    <h4>Track Every Dollar</h4>
+                    <p>Real-time cost visibility prevents budget surprises</p>
+                    <div class="card-detail">Calculate cost per request using the model's pricing table, track daily and hourly spend, and set automated budget guardrails. The best teams can answer "how much did user X cost us this month?" and "which agent is our biggest cost driver?" at any time.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🚨</div>
+                    <h4>Alert on What Matters</h4>
+                    <p>Page for cost spikes and error rates, not every warning</p>
+                    <div class="card-detail">Alert fatigue is real. Reserve CRITICAL/page-worthy alerts for: budget exceeded, error rate above 5%, complete agent failure. Use WARNING/Slack for: latency degradation, approaching rate limits, unusual token patterns. Everything else is INFO — logged but not notified.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a complete observability layer for a multi-agent AI application:</p>
+            <ol>
+                <li><strong>Structured Logging:</strong> Configure structlog with JSON output. Every LLM call must log: model, tokens (input/output), latency, cost, and correlation ID.</li>
+                <li><strong>Cost Tracker:</strong> Implement a <code>CostTracker</code> class that maintains hourly and daily usage buckets. It should emit a warning log at 80% budget and a critical log when budget is exceeded.</li>
+                <li><strong>Tracing:</strong> Add OpenTelemetry tracing to a two-agent workflow (planner + executor). Each agent run should be a child span of the root request span.</li>
+                <li><strong>Dashboard Spec:</strong> Write a JSON file specifying 5 dashboard panels (metric name, query, alert threshold) that you would deploy to Grafana.</li>
+                <li><strong>Alert Rules:</strong> Define at least 3 alert rules (cost spike, error rate, latency degradation) with appropriate severity levels and cooldown periods.</li>
+            </ol>
+
+            <div class="callout">
+                <div class="callout-title">💡 Stretch Goal</div>
+                <p>Add a <strong>token budget per-request</strong> feature: before each agent call, check if the cumulative tokens for this request exceed a configurable limit (e.g., 50K tokens). If so, log a warning and return a graceful fallback response instead of making more API calls.</p>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-42/day-42-teaching.html">← Day 42: Week 6 Mini-Project</a>
+            <a href="../day-44/day-44-teaching.html">Day 44: Error Handling →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 43 of 60 — Week 7: Production Readiness</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'light' ? 'dark' : 'light';
+            html.setAttribute('data-theme', newTheme);
+            localStorage.setItem('genai-theme', newTheme);
+            updateThemeIcon(newTheme);
+        }
+
+        function updateThemeIcon(theme) {
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        const savedTheme = localStorage.getItem('genai-theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        updateThemeIcon(savedTheme);
+
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const code = pre.querySelector('code') || pre;
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

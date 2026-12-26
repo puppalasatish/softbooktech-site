@@ -1,0 +1,1347 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 55 — Docker and Cloud Deployment | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <div class="header-content">
+            <span class="badge">DAY 55 OF 60</span>
+            <h1>Docker and Cloud Deployment</h1>
+            <p>Week 9: Deployment &amp; Advanced Topics — Containerize and deploy your AI applications to the cloud</p>
+        </div>
+    </header>
+
+    <main class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Containerize a Python AI application using Docker with optimized multi-stage builds</li>
+                <li>Orchestrate multi-service deployments with Docker Compose (app + vector DB + cache)</li>
+                <li>Manage environment variables and secrets securely in containers</li>
+                <li>Deploy AI apps to cloud platforms (Railway, Fly.io, AWS Lambda)</li>
+                <li>Set up CI/CD pipelines with GitHub Actions for automated deployments</li>
+                <li>Understand GPU scaling, memory management, and concurrency for production AI</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Why Docker for AI Apps -->
+        <div class="section">
+            <h2>🐳 Why Docker for AI Apps</h2>
+            <p>Docker solves the "it works on my machine" problem by packaging your entire application — code, dependencies, model files, and runtime — into a portable container.</p>
+
+            <h3>Key Benefits</h3>
+            <ul>
+                <li><strong>Consistency:</strong> Same environment in development, testing, and production — no missing dependencies or version conflicts</li>
+                <li><strong>Reproducibility:</strong> Pin exact versions of Python, libraries, and system packages — your build from 6 months ago still works identically</li>
+                <li><strong>Isolation:</strong> Each service runs independently — your vector DB won't conflict with your app's Python version</li>
+                <li><strong>Scalability:</strong> Spin up multiple replicas instantly — Kubernetes or Docker Swarm handle load balancing</li>
+                <li><strong>CI/CD Friendly:</strong> Build once, deploy anywhere — the same image runs on your laptop, staging, and production</li>
+            </ul>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <span class="callout-content">For AI applications, Docker is especially valuable because ML dependencies (PyTorch, transformers, CUDA drivers) are notoriously difficult to install consistently across different systems.</span>
+            </div>
+        </div>
+
+        <!-- Section 3: Dockerfile for Python AI App -->
+        <div class="section">
+            <h2>📄 Dockerfile for Python AI App</h2>
+            <p>A production-ready Dockerfile uses multi-stage builds to keep the final image small while including all necessary build tools during compilation.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Dockerfile</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code># Stage 1: Build dependencies
+FROM python:3.11-slim AS builder
+
+WORKDIR /app
+
+# Install build dependencies
+RUN apt-get update &amp;&amp; apt-get install -y --no-install-recommends \
+    build-essential \
+    gcc \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+# Install Python dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+# Stage 2: Production image
+FROM python:3.11-slim AS production
+
+WORKDIR /app
+
+# Copy installed packages from builder
+COPY --from=builder /install /usr/local
+
+# Install runtime system dependencies only
+RUN apt-get update &amp;&amp; apt-get install -y --no-install-recommends \
+    curl \
+    &amp;&amp; rm -rf /var/lib/apt/lists/*
+
+# Create non-root user for security
+RUN useradd --create-home --shell /bin/bash appuser
+USER appuser
+
+# Copy application code
+COPY --chown=appuser:appuser . .
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --retries=3 \
+    CMD curl -f http://localhost:8000/health || exit 1
+
+# Expose port
+EXPOSE 8000
+
+# Run with uvicorn
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "4"]</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content">Multi-stage builds can reduce your image size from ~2GB (with build tools) to ~500MB (runtime only). Always use <code>--no-cache-dir</code> with pip to avoid storing unnecessary cache in the image.</span>
+            </div>
+
+            <h3>Optimized .dockerignore</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">.dockerignore</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>__pycache__
+*.pyc
+.env
+.git
+.gitignore
+.venv
+venv/
+*.egg-info
+dist/
+build/
+.pytest_cache
+.mypy_cache
+notebooks/
+tests/
+docs/
+*.md
+docker-compose*.yml</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 4: Docker Compose -->
+        <div class="section">
+            <h2>🔗 Docker Compose — Multi-Service Stack</h2>
+            <p>Most AI applications need more than just the app server. A typical stack includes a vector database for embeddings, a cache layer for responses, and possibly a task queue for async processing.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">YAML — docker-compose.yml</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>version: "3.9"
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - REDIS_URL=redis://redis:6379
+      - QDRANT_URL=http://qdrant:6333
+      - LOG_LEVEL=info
+    depends_on:
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: "2.0"
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  qdrant_data:
+  redis_data:</code></pre>
+            </div>
+
+            <h3>Running the Stack</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Bash</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code># Build and start all services
+docker compose up --build -d
+
+# View logs
+docker compose logs -f app
+
+# Scale the app to 3 replicas
+docker compose up --scale app=3 -d
+
+# Stop everything
+docker compose down
+
+# Stop and remove volumes (clean slate)
+docker compose down -v</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 5: Environment Variables & Secrets -->
+        <div class="section">
+            <h2>🔐 Environment Variables &amp; Secrets</h2>
+            <p>Never hardcode API keys or secrets in your Docker images. Use environment variables and secret management to keep credentials secure.</p>
+
+            <h3>Local Development — .env file</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">ENV — .env</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code># .env (NEVER commit this file)
+OPENAI_API_KEY=sk-proj-xxxxxxxxxxxx
+ANTHROPIC_API_KEY=sk-ant-xxxxxxxxxxxx
+DATABASE_URL=postgresql://user:pass@localhost:5432/aiapp
+REDIS_URL=redis://localhost:6379
+SECRET_KEY=your-random-secret-key-here</code></pre>
+            </div>
+
+            <h3>Python Configuration with Pydantic Settings</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python — config.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic_settings import BaseSettings
+from functools import lru_cache
+
+
+class Settings(BaseSettings):
+    """Application settings loaded from environment variables."""
+    openai_api_key: str
+    anthropic_api_key: str = ""
+    redis_url: str = "redis://localhost:6379"
+    qdrant_url: str = "http://localhost:6333"
+    log_level: str = "info"
+    max_tokens: int = 4096
+    environment: str = "development"  # development | staging | production
+
+    class Config:
+        env_file = ".env"
+        env_file_encoding = "utf-8"
+
+
+@lru_cache()
+def get_settings() -&gt; Settings:
+    return Settings()
+</code></pre>
+            </div>
+
+            <div class="callout callout-danger">
+                <span class="callout-icon">🚨</span>
+                <span class="callout-content">Never use <code>COPY .env .</code> in your Dockerfile. The .env file should be in .dockerignore. Pass secrets via environment variables at runtime or use Docker secrets / cloud secret managers (AWS Secrets Manager, GCP Secret Manager).</span>
+            </div>
+        </div>
+
+        <!-- Section 6: Cloud Deployment Options -->
+        <div class="section">
+            <h2>☁️ Cloud Deployment Options</h2>
+            <p>Choose your deployment platform based on your needs — from simple PaaS for prototypes to full cloud infrastructure for enterprise scale.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Platform</th>
+                        <th>Best For</th>
+                        <th>GPU Support</th>
+                        <th>Pricing Model</th>
+                        <th>Deploy Complexity</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Railway</strong></td>
+                        <td>Quick prototypes, hobby projects</td>
+                        <td>❌ No</td>
+                        <td>Usage-based (~$5/mo start)</td>
+                        <td>Very Low</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Fly.io</strong></td>
+                        <td>Edge deployment, global apps</td>
+                        <td>✅ Yes (A100)</td>
+                        <td>Usage-based (~$3/mo start)</td>
+                        <td>Low</td>
+                    </tr>
+                    <tr>
+                        <td><strong>AWS Lambda</strong></td>
+                        <td>Serverless, event-driven</td>
+                        <td>❌ No</td>
+                        <td>Per-request (free tier)</td>
+                        <td>Medium</td>
+                    </tr>
+                    <tr>
+                        <td><strong>AWS ECS/Fargate</strong></td>
+                        <td>Production containers</td>
+                        <td>✅ Yes</td>
+                        <td>Per vCPU/memory hour</td>
+                        <td>High</td>
+                    </tr>
+                    <tr>
+                        <td><strong>GCP Cloud Run</strong></td>
+                        <td>Auto-scaling containers</td>
+                        <td>✅ Yes (L4/A100)</td>
+                        <td>Per-request + compute</td>
+                        <td>Low-Medium</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Azure Container Apps</strong></td>
+                        <td>Enterprise, OpenAI integration</td>
+                        <td>✅ Yes</td>
+                        <td>Per vCPU/memory second</td>
+                        <td>Medium</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <span class="callout-content">For most AI apps calling external LLM APIs (OpenAI, Anthropic), you don't need GPU — a 1-2 vCPU container with 512MB–2GB RAM is sufficient. GPU is only needed if you're running models locally (e.g., Llama, Mistral).</span>
+            </div>
+        </div>
+
+        <!-- Section 7: Deploying to Railway/Fly.io -->
+        <div class="section">
+            <h2>🚀 Deploying to Railway &amp; Fly.io</h2>
+            <p>Platform-as-a-Service (PaaS) providers offer the fastest path from code to production. Here's how to deploy with both popular options.</p>
+
+            <h3>Railway Deployment</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Bash — Railway</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code># Install Railway CLI
+npm install -g @railway/cli
+
+# Login and initialize
+railway login
+railway init
+
+# Link to existing project (or create new)
+railway link
+
+# Set environment variables
+railway variables set OPENAI_API_KEY=sk-proj-xxx
+railway variables set ENVIRONMENT=production
+
+# Deploy (auto-detects Dockerfile)
+railway up
+
+# View deployment logs
+railway logs
+
+# Open deployed app
+railway open</code></pre>
+            </div>
+
+            <h3>Fly.io Deployment</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Bash — Fly.io</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code># Install Fly CLI
+curl -L https://fly.io/install.sh | sh
+
+# Login and launch app
+fly auth login
+fly launch --name my-ai-app --region sjc
+
+# Set secrets (encrypted at rest)
+fly secrets set OPENAI_API_KEY=sk-proj-xxx
+fly secrets set REDIS_URL=redis://default:xxx@my-redis.upstash.io:6379
+
+# Deploy
+fly deploy
+
+# Scale to 2 machines in multiple regions
+fly scale count 2
+fly regions add lhr  # Add London region
+
+# View status
+fly status
+fly logs</code></pre>
+            </div>
+
+            <h3>fly.toml Configuration</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">TOML — fly.toml</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>app = "my-ai-app"
+primary_region = "sjc"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  ENVIRONMENT = "production"
+  LOG_LEVEL = "info"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = true
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "requests"
+    hard_limit = 100
+    soft_limit = 80
+
+[[vm]]
+  cpu_kind = "shared"
+  cpus = 2
+  memory_mb = 1024</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 8: AWS Lambda for Serverless AI -->
+        <div class="section">
+            <h2>⚡ AWS Lambda for Serverless AI</h2>
+            <p>For event-driven or low-traffic AI endpoints, AWS Lambda offers pay-per-request pricing with zero infrastructure management. Use container images for Lambda to include large dependencies.</p>
+
+            <h3>Lambda Dockerfile</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Dockerfile — Lambda</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>FROM public.ecr.aws/lambda/python:3.11
+
+# Install dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+# Copy function code
+COPY app/ ./app/
+
+# Set the handler
+CMD ["app.lambda_handler.handler"]</code></pre>
+            </div>
+
+            <h3>Lambda Handler</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python — lambda_handler.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import json
+import os
+from mangum import Mangum
+from app.main import app  # Your FastAPI app
+
+# Mangum adapts ASGI (FastAPI) to AWS Lambda
+handler = Mangum(app, lifespan="off")
+
+
+def lambda_handler(event, context):
+    """AWS Lambda entry point wrapping FastAPI."""
+    return handler(event, context)</code></pre>
+            </div>
+
+            <h3>Deploy with AWS SAM</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">YAML — template.yaml (SAM)</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+
+Globals:
+  Function:
+    Timeout: 60
+    MemorySize: 1024
+
+Resources:
+  AIFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      PackageType: Image
+      Architectures:
+        - x86_64
+      Environment:
+        Variables:
+          OPENAI_API_KEY: !Ref OpenAIKey
+      Events:
+        Api:
+          Type: HttpApi
+          Properties:
+            Path: /{proxy+}
+            Method: ANY
+    Metadata:
+      DockerTag: latest
+      DockerContext: .
+      Dockerfile: Dockerfile.lambda
+
+Parameters:
+  OpenAIKey:
+    Type: String
+    NoEcho: true</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <span class="callout-content">Lambda has a 15-minute execution timeout and 10GB memory limit. For long-running AI tasks (e.g., generating large documents), consider Step Functions or ECS tasks instead. Cold starts with container images can take 5-10 seconds.</span>
+            </div>
+        </div>
+
+        <!-- Section 9: Scaling Considerations -->
+        <div class="section">
+            <h2>📈 Scaling Considerations</h2>
+            <p>AI applications have unique scaling requirements compared to traditional web apps. Understanding these constraints is critical for production deployments.</p>
+
+            <h3>GPU Scaling</h3>
+            <ul>
+                <li><strong>When you need GPU:</strong> Running local models (Llama 3, Mistral, Whisper, SDXL) — not needed for API-based LLMs</li>
+                <li><strong>GPU memory:</strong> A 7B model needs ~14GB VRAM (FP16), quantized (4-bit) needs ~4GB</li>
+                <li><strong>Shared GPU:</strong> Use NVIDIA MPS or vLLM to serve multiple requests on one GPU</li>
+                <li><strong>Cloud GPU options:</strong> AWS p4d (A100), GCP a2 (A100), Azure NC series, Lambda Labs, RunPod</li>
+            </ul>
+
+            <h3>Memory Management</h3>
+            <ul>
+                <li><strong>Embedding models:</strong> Load once at startup, share across requests (~500MB–2GB per model)</li>
+                <li><strong>Context windows:</strong> A 128K token context uses ~1GB RAM for attention computation</li>
+                <li><strong>Batch processing:</strong> Process embedding requests in batches to avoid OOM errors</li>
+                <li><strong>Streaming:</strong> Use generators/async iterators to avoid buffering entire responses in memory</li>
+            </ul>
+
+            <h3>Concurrency Patterns</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python — concurrency.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+
+# Semaphore to limit concurrent LLM calls
+llm_semaphore = asyncio.Semaphore(10)  # Max 10 concurrent requests
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Startup: preload models, warm caches."""
+    # Load embedding model once
+    app.state.embedder = load_embedding_model()
+    yield
+    # Shutdown: cleanup resources
+
+
+app = FastAPI(lifespan=lifespan)
+
+
+@app.post("/generate")
+async def generate(request: GenerateRequest):
+    async with llm_semaphore:
+        # Rate-limited LLM call
+        result = await call_llm(request.prompt)
+        return {"response": result}</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content">Rule of thumb: For API-based AI apps (OpenAI/Anthropic), use 2–4 workers with 512MB–1GB RAM each. For local model inference, use 1 worker per GPU with 16–80GB VRAM depending on model size.</span>
+            </div>
+        </div>
+
+        <!-- Section 10: CI/CD Pipeline -->
+        <div class="section">
+            <h2>🔄 CI/CD Pipeline with GitHub Actions</h2>
+            <p>Automate your build → test → deploy pipeline so every push to main results in a production deployment — with safety checks along the way.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">YAML — .github/workflows/deploy.yml</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>name: Build, Test &amp; Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
+
+      - name: Run linting
+        run: ruff check .
+
+      - name: Run tests
+        run: pytest tests/ -v --cov=app --cov-report=xml
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY_TEST }}
+
+  build-and-push:
+    needs: test
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' &amp;&amp; github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest
+            ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    needs: build-and-push
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to Fly.io
+        uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - run: flyctl deploy --remote-only
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <span class="callout-content">Use GitHub Container Registry (ghcr.io) for free private Docker image storage with your GitHub account. The built image is versioned by commit SHA for easy rollbacks.</span>
+            </div>
+        </div>
+
+        <!-- Section 11: Full Production Setup -->
+        <div class="section">
+            <h2>🏗️ Full Production Setup</h2>
+            <p>A complete production deployment includes monitoring, logging, reverse proxy, and database migrations — all orchestrated together.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">YAML — docker-compose.prod.yml</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>version: "3.9"
+
+services:
+  traefik:
+    image: traefik:v3.0
+    command:
+      - "--providers.docker=true"
+      - "--providers.docker.exposedbydefault=false"
+      - "--entrypoints.web.address=:80"
+      - "--entrypoints.websecure.address=:443"
+      - "--certificatesresolvers.letsencrypt.acme.httpchallenge.entrypoint=web"
+      - "--certificatesresolvers.letsencrypt.acme.email=${ACME_EMAIL}"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - letsencrypt:/letsencrypt
+    restart: unless-stopped
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.app.rule=Host(`api.myaiapp.com`)"
+      - "traefik.http.routers.app.tls.certresolver=letsencrypt"
+      - "traefik.http.services.app.loadbalancer.server.port=8000"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - REDIS_URL=redis://redis:6379
+      - QDRANT_URL=http://qdrant:6333
+      - ENVIRONMENT=production
+    depends_on:
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 2G
+          cpus: "2.0"
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:6333/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --maxmemory 512mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:latest
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD}
+    volumes:
+      - grafana_data:/var/lib/grafana
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.grafana.rule=Host(`monitoring.myaiapp.com`)"
+      - "traefik.http.routers.grafana.tls.certresolver=letsencrypt"
+    restart: unless-stopped
+
+volumes:
+  letsencrypt:
+  qdrant_data:
+  redis_data:
+  prometheus_data:
+  grafana_data:</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content">This setup gives you: automatic HTTPS via Let's Encrypt, load balancing across 2 app replicas, persistent vector storage, Redis caching, and Prometheus + Grafana monitoring — all in a single <code>docker compose up -d</code> command.</span>
+            </div>
+        </div>
+
+        <!-- Section 12: Common Mistakes -->
+        <div class="section">
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔑 Secrets in Docker Images</h4>
+                    <p>Baking API keys into the image via ENV or COPY .env</p>
+                    <div class="card-detail">Anyone who pulls your image can extract the secrets using <code>docker history</code> or <code>docker inspect</code>. Always pass secrets at runtime via environment variables, Docker secrets, or a secrets manager. Use multi-stage builds so build-time secrets don't persist in the final image.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>📦 Bloated Images</h4>
+                    <p>Using full base images and skipping multi-stage builds</p>
+                    <div class="card-detail">Starting from <code>python:3.11</code> instead of <code>python:3.11-slim</code> adds ~700MB. Leaving build tools (gcc, build-essential) in the final image wastes space. Always use multi-stage builds: compile in one stage, copy only runtime artifacts to the slim final stage. Pin exact versions to avoid surprise updates.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🚫 Running as Root</h4>
+                    <p>Forgetting to create and switch to a non-root user</p>
+                    <div class="card-detail">Containers run as root by default. If an attacker exploits your app, they get root access inside the container — and potentially escape to the host. Always create a dedicated user with <code>useradd</code> and switch with <code>USER</code>. Set filesystem permissions so the app can only write to necessary directories.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔄 No Health Checks</h4>
+                    <p>Missing HEALTHCHECK in Dockerfile or compose</p>
+                    <div class="card-detail">Without health checks, orchestrators can't distinguish a crashed container from a healthy one. Dead containers keep receiving traffic. Add HEALTHCHECK in your Dockerfile and healthcheck in docker-compose. Implement a <code>/health</code> endpoint that verifies database connectivity, not just HTTP 200.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>🧠 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🐳 Docker is Essential</h4>
+                    <p>Containerization ensures reproducible deployments across any environment</p>
+                    <div class="card-detail">Docker eliminates "works on my machine" problems by packaging your entire application stack — code, dependencies, system libraries — into a portable image. Multi-stage builds keep images small (~500MB vs 2GB), and Docker Compose orchestrates multi-service stacks with one command.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>☁️ Choose the Right Platform</h4>
+                    <p>Match your deployment platform to your scale and budget</p>
+                    <div class="card-detail">For prototypes and MVPs, use Railway or Fly.io (deploy in minutes). For production with auto-scaling, use GCP Cloud Run or AWS ECS. For serverless event-driven apps, use Lambda. For local model inference, you need GPU instances (RunPod, Lambda Labs, or cloud GPU instances).</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔐 Security First</h4>
+                    <p>Never compromise on secrets management and container security</p>
+                    <div class="card-detail">Use environment variables (never baked into images), run as non-root users, scan images for vulnerabilities (Trivy, Snyk), pin dependency versions, and use read-only filesystems where possible. In production, use cloud secret managers (AWS Secrets Manager, GCP Secret Manager) instead of plain env vars.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔄 Automate Everything</h4>
+                    <p>CI/CD pipelines ensure consistent, tested deployments</p>
+                    <div class="card-detail">GitHub Actions (or similar) should lint, test, build, and deploy on every push to main. Use container registries for versioned images, deploy with commit SHA tags for easy rollbacks, and implement health checks so failed deployments auto-revert. Never deploy by manually running commands on a server.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📝 Assignment</h2>
+            <p>Containerize and deploy the FastAPI AI agent you built in Day 54. Complete these tasks:</p>
+            <ol>
+                <li><strong>Create a production Dockerfile</strong> — Multi-stage build, non-root user, health check, optimized layers</li>
+                <li><strong>Write docker-compose.yml</strong> — App + Redis (for caching) + Qdrant (for embeddings). Include health checks and resource limits</li>
+                <li><strong>Set up secrets management</strong> — Use .env for local dev, Pydantic Settings for config, .dockerignore to exclude secrets</li>
+                <li><strong>Deploy to a PaaS</strong> — Choose Railway or Fly.io. Deploy your containerized app and verify it's accessible via HTTPS</li>
+                <li><strong>Create a CI/CD pipeline</strong> — GitHub Actions workflow that runs tests on PR, builds Docker image on merge, and deploys automatically</li>
+            </ol>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content"><strong>Bonus:</strong> Add Prometheus metrics to your FastAPI app (using <code>prometheus-fastapi-instrumentator</code>) and set up a Grafana dashboard to monitor request latency, error rates, and token usage.</span>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-54/day-54-teaching.html">← Day 54: FastAPI Deployment</a>
+            <a href="../day-56/day-56-teaching.html">Day 56: Demo Day Preparation →</a>
+        </div>
+    </main>
+
+    <footer>
+        <p>GenAI 60-Day Course &copy; 2025. Day 55 of 60 — Docker and Cloud Deployment.</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+
+        // Card expand/collapse
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

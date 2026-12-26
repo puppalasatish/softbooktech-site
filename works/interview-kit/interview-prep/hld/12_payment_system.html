@@ -1,0 +1,356 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>payment system</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Payment System (Stripe/PayPal scale)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Process card payments (charge, authorize, capture)</li>
+<li>Refunds (full and partial)</li>
+<li>Payment method management (cards, bank accounts, wallets)</li>
+<li>Multi-currency support</li>
+<li>Recurring payments (subscriptions)</li>
+<li>Payment splitting (marketplace payouts)</li>
+<li>Transaction history and reporting</li>
+<li>Webhook notifications to merchants</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>99.999% availability for payment processing</li>
+<li>Strong consistency (no double charges, no lost payments)</li>
+<li>Exactly-once semantics for charges</li>
+<li>Low latency (< 1 second for payment decision)</li>
+<li>PCI DSS compliance</li>
+<li>Fraud detection</li>
+<li>Scale: 10M transactions/day, $500B annual volume</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Transactions: 10M/day ≈ 115 TPS
+Peak: 10x (Black Friday) = 1150 TPS
+Average transaction: ~$50
+Daily volume: $500M
+
+Storage:
+- Transaction records: 10M/day &#215; 2KB = 20 GB/day
+- 5-year retention: 36.5 TB
+- Payment methods (encrypted): 500M &#215; 1KB = 500 GB
+- Audit logs: 100M events/day &#215; 500 bytes = 50 GB/day
+
+Network: Low bandwidth but HIGH reliability requirements</code></pre>
+<h2>3. API Design</h2>
+<pre><code>POST /api/v1/payments
+Body: {
+  &quot;amount&quot;: 5000,  // in cents
+  &quot;currency&quot;: &quot;usd&quot;,
+  &quot;payment_method_id&quot;: &quot;pm_...&quot;,
+  &quot;merchant_id&quot;: &quot;merch_...&quot;,
+  &quot;idempotency_key&quot;: &quot;unique-key-123&quot;,
+  &quot;metadata&quot;: { &quot;order_id&quot;: &quot;ord_456&quot; }
+}
+Response: { &quot;id&quot;: &quot;pay_...&quot;, &quot;status&quot;: &quot;succeeded&quot;, &quot;amount&quot;: 5000 }
+
+POST /api/v1/payments/{id}/refund
+Body: { &quot;amount&quot;: 2500, &quot;reason&quot;: &quot;customer_request&quot;, &quot;idempotency_key&quot;: &quot;ref-key-789&quot; }
+
+POST /api/v1/payments/{id}/capture  (for auth-then-capture)
+Body: { &quot;amount&quot;: 4800 }  // can capture less than authorized
+
+GET /api/v1/payments/{id}
+GET /api/v1/payments?merchant_id=...&amp;created_after=...
+
+POST /api/v1/payment_methods
+Body: { &quot;type&quot;: &quot;card&quot;, &quot;card&quot;: { &quot;number&quot;: &quot;...&quot;, &quot;exp&quot;: &quot;...&quot;, &quot;cvc&quot;: &quot;...&quot; } }
+Response: { &quot;id&quot;: &quot;pm_...&quot;, &quot;last4&quot;: &quot;4242&quot;, &quot;brand&quot;: &quot;visa&quot; }</code></pre>
+<h2>4. Data Model</h2>
+<pre><code class="language-sql">payments:
+  id: uuid (PK)
+  idempotency_key: varchar(255) (UNIQUE INDEX)
+  merchant_id: uuid (INDEX)
+  amount: bigint (cents)
+  currency: varchar(3)
+  status: enum(&#39;pending&#39;, &#39;authorized&#39;, &#39;captured&#39;, &#39;succeeded&#39;, &#39;failed&#39;, &#39;refunded&#39;)
+  payment_method_id: uuid
+  processor_response: jsonb
+  failure_reason: text
+  created_at: timestamp
+  updated_at: timestamp
+
+payment_events (audit trail):
+  id: uuid (PK)
+  payment_id: uuid (INDEX)
+  event_type: enum(&#39;created&#39;, &#39;authorized&#39;, &#39;captured&#39;, &#39;failed&#39;, &#39;refunded&#39;)
+  amount: bigint
+  metadata: jsonb
+  created_at: timestamp
+
+ledger_entries (double-entry accounting):
+  id: uuid (PK)
+  payment_id: uuid
+  account_id: uuid
+  entry_type: enum(&#39;debit&#39;, &#39;credit&#39;)
+  amount: bigint
+  currency: varchar(3)
+  created_at: timestamp
+  -- Constraint: SUM(debits) = SUM(credits) for each payment
+
+payment_methods:
+  id: uuid (PK)
+  user_id: uuid (INDEX)
+  type: enum(&#39;card&#39;, &#39;bank_account&#39;, &#39;wallet&#39;)
+  token: text (encrypted, points to vault)
+  last4: varchar(4)
+  exp_month: int
+  exp_year: int
+  is_default: boolean</code></pre>
+<h2>5. High-Level Architecture</h2>
+<pre><code>┌──────────────┐     ┌──────────────┐     ┌────────────────────┐
+│ Merchant App │────▶│ API Gateway  │────▶│ Payment Service    │
+└──────────────┘     │ (TLS, Auth)  │     │ (Orchestrator)     │
+                     └──────────────┘     └────────────────────┘
+                                                   │
+                     ┌─────────────────────────────┼─────────────────┐
+                     ▼                             ▼                  ▼
+             ┌──────────────┐          ┌──────────────┐    ┌──────────────┐
+             │ Fraud Engine │          │ Card Vault   │    │ Ledger       │
+             │ (ML model)   │          │ (PCI scope)  │    │ Service      │
+             └──────────────┘          └──────────────┘    └──────────────┘
+                                               │
+                                               ▼
+                                    ┌──────────────────────┐
+                                    │ Payment Processor    │
+                                    │ (Visa/MC/Amex)       │
+                                    └──────────────────────┘
+                                               │
+                                               ▼
+                                    ┌──────────────────────┐
+                                    │ Issuing Bank         │
+                                    └──────────────────────┘</code></pre>
+<h2>6. Key Design: Exactly-Once Processing</h2>
+<h3>Idempotency</h3>
+<pre><code>Problem: Network timeout during payment → did it go through or not?
+If merchant retries: Double charge possible!
+
+Solution: Idempotency keys
+1. Merchant includes unique idempotency_key with each request
+2. Before processing:
+   - Check if key exists in idempotency store
+   - If yes → return cached response (already processed)
+   - If no → process and store result with key
+3. Atomic: Lock on key prevents concurrent processing
+
+Implementation:
+INSERT INTO idempotency_keys (key, status, response)
+VALUES (&#39;unique-key-123&#39;, &#39;processing&#39;, NULL)
+ON CONFLICT (key) DO NOTHING;
+
+If insert succeeds → first time, proceed
+If insert fails → duplicate, return stored response
+
+TTL: Keep for 24-72 hours (merchants shouldn&#39;t retry after that)</code></pre>
+<h3>Payment State Machine</h3>
+<pre><code>                    ┌──────────┐
+                    │ Created  │
+                    └────┬─────┘
+                         │
+                         ▼
+              ┌──────────────────────┐
+              │   Fraud Check        │
+              └──────────┬───────────┘
+                    pass │          │ fail
+                         ▼          ▼
+              ┌──────────────┐  ┌────────┐
+              │ Authorized   │  │ Failed │
+              └──────┬───────┘  └────────┘
+                     │
+                     ▼
+              ┌──────────────┐
+              │ Captured     │
+              └──────┬───────┘
+                     │
+          ┌──────────┼──────────┐
+          ▼                     ▼
+  ┌──────────────┐    ┌──────────────┐
+  │ Succeeded    │    │ Partially    │
+  │              │    │ Refunded     │
+  └──────┬───────┘    └──────────────┘
+         │
+         ▼
+  ┌──────────────┐
+  │ Refunded     │
+  └──────────────┘
+
+Each transition: Atomic DB update + event emission
+No skipping states (audit requirement)</code></pre>
+<h2>7. Key Design: Double-Entry Ledger</h2>
+<pre><code>Every payment creates balanced ledger entries:
+
+Charge $50 from customer to merchant:
+  DEBIT  customer_account  $50   (money leaves customer)
+  CREDIT merchant_account  $50   (money enters merchant)
+  CREDIT platform_fee      $2.50 (our fee)
+  DEBIT  merchant_account  $2.50 (fee deducted from merchant)
+
+Invariant: SUM(debits) = SUM(credits) ALWAYS
+This provides:
+- Audit trail (where did every cent go?)
+- Reconciliation (detect discrepancies)
+- Financial reporting (balance sheets)
+- Debugging (trace money flow)
+
+Implementation: Both entries in same DB transaction
+If one fails → both fail (atomicity)</code></pre>
+<h2>8. Fraud Detection</h2>
+<pre><code>Real-time scoring pipeline:
+1. Payment request arrives
+2. Extract features:
+   - Transaction amount, currency
+   - User history (avg transaction, frequency)
+   - Device fingerprint, IP location
+   - Merchant risk score
+   - Card velocity (how many transactions recently)
+   - Shipping/billing address match
+3. ML model scores risk (0-100)
+4. Decision:
+   - Score &lt; 30: Auto-approve
+   - Score 30-70: 3D Secure challenge
+   - Score &gt; 70: Auto-decline
+
+Rules engine (in addition to ML):
+- First transaction &gt; $500: Flag
+- &gt; 5 transactions in 1 hour: Flag
+- Cross-border + high amount: Flag
+- Known fraud patterns (BIN attacks, testing patterns)
+
+Latency budget: &lt; 100ms (must not slow down checkout)</code></pre>
+<h2>9. PCI DSS Compliance</h2>
+<pre><code>Card data handling:
+1. Card numbers NEVER stored in plain text
+2. Tokenization: Card → encrypted token (in isolated vault)
+3. PCI scope minimized:
+   - Only Card Vault service handles raw card data
+   - All other services use tokens
+   - Vault has dedicated infrastructure (separate network, HSMs)
+
+Architecture:
+┌─────────────────────────────┐  (out of PCI scope)
+│ Payment Service, API, etc.  │
+│ (only sees tokens: pm_xxx)  │
+└─────────────────────────────┘
+              │
+              ▼
+┌─────────────────────────────┐  (PCI scope - hardened)
+│ Card Vault (HSM-backed)     │
+│ - Encrypts/decrypts cards   │
+│ - Issues tokens              │
+│ - Handles processor comms    │
+│ - Separate audit logging     │
+└─────────────────────────────┘
+
+HSM (Hardware Security Module):
+- Generates and stores encryption keys
+- Performs crypto operations in hardware
+- Tamper-resistant (self-destructs if opened)</code></pre>
+<h2>10. Reliability & Scaling</h2>
+<h3>Multi-Processor Strategy</h3>
+<pre><code>Don&#39;t depend on single payment processor:
+- Primary: Stripe/Adyen (80% of traffic)
+- Secondary: Worldpay (failover)
+- Routing logic:
+  - If primary errors &gt; 5% → shift traffic to secondary
+  - Route by card type (Amex → one processor, Visa → another)
+  - Route by geography (EU → EU processor)</code></pre>
+<h3>Reconciliation</h3>
+<pre><code>Daily reconciliation process:
+1. Pull settlement reports from processors
+2. Compare with our ledger
+3. Identify discrepancies:
+   - We say succeeded, processor says failed (refund customer)
+   - Processor says succeeded, we say failed (rare, investigate)
+   - Amount mismatches
+4. Auto-resolve known patterns
+5. Alert for unknowns (manual investigation)</code></pre>
+<h3>Disaster Recovery</h3>
+<pre><code>- Active-Active across 2+ data centers
+- Synchronous replication for payment DB (strong consistency)
+- If primary DC fails: DNS failover to secondary (&lt; 30 seconds)
+- All state in DB (stateless services can restart anywhere)
+- Regular DR drills (quarterly)</code></pre>
+<h2>11. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Sync vs async processing</td>
+<td>Immediate response vs throughput</td>
+</tr>
+<tr>
+<td>Strong consistency vs availability</td>
+<td>Required for money (no AP for payments)</td>
+</tr>
+<tr>
+<td>Single DB vs event sourcing</td>
+<td>Simplicity vs audit completeness</td>
+</tr>
+<tr>
+<td>Build fraud engine vs buy</td>
+<td>Customization vs time-to-market</td>
+</tr>
+<tr>
+<td>Multi-processor vs single</td>
+<td>Complexity vs reliability</td>
+</tr>
+<tr>
+<td>Card vault isolation</td>
+<td>Operational overhead vs PCI scope reduction</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

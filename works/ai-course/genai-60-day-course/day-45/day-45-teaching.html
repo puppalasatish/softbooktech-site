@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 45 — Rate Limiting and Cost Control | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <div class="header-content">
+            <div class="badge">DAY 45 OF 60</div>
+            <h1>Rate Limiting and Cost Control</h1>
+            <p>Protect your budget and ensure fair usage with intelligent rate limiting, spending caps, and cost optimization strategies.</p>
+        </div>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Implement token bucket and sliding window rate limiting algorithms</li>
+                <li>Set per-user and system-wide rate limits for LLM API calls</li>
+                <li>Build budget caps with daily and monthly spending limits</li>
+                <li>Count and estimate token costs before making API calls</li>
+                <li>Cache responses to avoid redundant (and expensive) LLM calls</li>
+                <li>Route requests to cheaper models when full reasoning isn't needed</li>
+                <li>Monitor and alert on real-time spend across your application</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Why Cost Control Matters -->
+        <div class="section">
+            <h2>💰 Why Cost Control Matters</h2>
+            <p>Imagine leaving a faucet running in your house. Drip by drip, your water bill skyrockets. Now imagine that faucet is an LLM API call — each "drip" costs $0.01 to $0.10. A single runaway loop or viral feature can rack up thousands of dollars in hours.</p>
+
+            <h3>The "Metered Usage" Mindset</h3>
+            <p>In production, every API call is like a metered utility. You wouldn't leave the lights on 24/7 in an office building — you install motion sensors, timers, and smart switches. The same thinking applies to LLM costs:</p>
+            <ul>
+                <li><strong>Unmetered:</strong> "Call GPT-4 for every user message, no matter what" — $$$</li>
+                <li><strong>Metered:</strong> "Route simple queries to GPT-3.5, cache repeated questions, cap per-user calls" — $</li>
+            </ul>
+
+            <div class="callout callout-danger">
+                <span class="callout-icon">🚨</span>
+                <div class="callout-content">
+                    <strong>Real-world horror story:</strong> A startup left GPT-4 calls unguarded during a product launch. A single bot user triggered 50,000 API calls in one hour, resulting in a $4,200 bill. With rate limiting, this would have been capped at $12.
+                </div>
+            </div>
+
+            <h3>The Three Pillars of Cost Control</h3>
+            <ul>
+                <li><strong>Rate Limiting:</strong> How many requests per time window?</li>
+                <li><strong>Budget Caps:</strong> How much money are we willing to spend?</li>
+                <li><strong>Cost Optimization:</strong> How do we get the same result for less?</li>
+            </ul>
+        </div>
+
+        <!-- Section 3: Token Counting -->
+        <div class="section">
+            <h2>🔢 Token Counting</h2>
+            <p>Before you can control costs, you need to measure them. Tokens are the fundamental billing unit for LLMs. A token is roughly 4 characters in English, or about ¾ of a word.</p>
+
+            <h3>Using tiktoken for Accurate Counts</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import tiktoken
+
+def count_tokens(text: str, model: str = "gpt-4") -> int:
+    """Count tokens for a given text and model."""
+    encoding = tiktoken.encoding_for_model(model)
+    return len(encoding.encode(text))
+
+def estimate_cost(
+    prompt_tokens: int,
+    completion_tokens: int,
+    model: str = "gpt-4"
+) -> float:
+    """Estimate cost in USD based on token counts."""
+    pricing = {
+        "gpt-4": {"input": 0.03, "output": 0.06},        # per 1K tokens
+        "gpt-4-turbo": {"input": 0.01, "output": 0.03},
+        "gpt-3.5-turbo": {"input": 0.0005, "output": 0.0015},
+    }
+    rates = pricing.get(model, pricing["gpt-4"])
+    input_cost = (prompt_tokens / 1000) * rates["input"]
+    output_cost = (completion_tokens / 1000) * rates["output"]
+    return round(input_cost + output_cost, 6)
+
+# Example usage
+prompt = "Explain quantum computing in simple terms."
+token_count = count_tokens(prompt)
+print(f"Prompt tokens: {token_count}")
+print(f"Estimated cost (assuming 200 output tokens): ${estimate_cost(token_count, 200)}")</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Pro tip:</strong> Always count tokens <em>before</em> sending the request. If a user's message would cost more than your per-request budget, truncate, summarize, or reject it.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Rate Limiting Implementation -->
+        <div class="section">
+            <h2>⏱️ Rate Limiting Implementation</h2>
+            <p>Rate limiting controls how many requests a user (or the system) can make in a given time window. Two popular algorithms:</p>
+
+            <h3>Token Bucket Algorithm</h3>
+            <p>Think of a bucket that fills with tokens at a steady rate. Each request "spends" a token. If the bucket is empty, the request is rejected. This allows short bursts while enforcing long-term limits.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import time
+from dataclasses import dataclass, field
+
+@dataclass
+class TokenBucket:
+    """Token bucket rate limiter."""
+    capacity: int           # Max tokens in bucket
+    refill_rate: float      # Tokens added per second
+    tokens: float = field(init=False)
+    last_refill: float = field(init=False)
+
+    def __post_init__(self):
+        self.tokens = self.capacity
+        self.last_refill = time.time()
+
+    def _refill(self):
+        now = time.time()
+        elapsed = now - self.last_refill
+        self.tokens = min(self.capacity, self.tokens + elapsed * self.refill_rate)
+        self.last_refill = now
+
+    def consume(self, tokens: int = 1) -> bool:
+        """Try to consume tokens. Returns True if allowed."""
+        self._refill()
+        if self.tokens >= tokens:
+            self.tokens -= tokens
+            return True
+        return False
+
+    @property
+    def wait_time(self) -> float:
+        """Seconds until at least one token is available."""
+        self._refill()
+        if self.tokens >= 1:
+            return 0.0
+        return (1 - self.tokens) / self.refill_rate
+
+# Usage: 10 requests/minute
+limiter = TokenBucket(capacity=10, refill_rate=10/60)
+
+if limiter.consume():
+    print("Request allowed")
+else:
+    print(f"Rate limited. Retry in {limiter.wait_time:.1f}s")</code></pre>
+            </div>
+
+            <h3>Sliding Window Algorithm</h3>
+            <p>Tracks exact timestamps of recent requests. More precise than fixed windows, prevents boundary bursting.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from collections import deque
+import time
+
+class SlidingWindowLimiter:
+    """Sliding window rate limiter using request timestamps."""
+
+    def __init__(self, max_requests: int, window_seconds: int):
+        self.max_requests = max_requests
+        self.window_seconds = window_seconds
+        self.requests: deque = deque()
+
+    def is_allowed(self) -> bool:
+        """Check if a new request is allowed."""
+        now = time.time()
+        # Remove expired timestamps
+        while self.requests and self.requests[0] <= now - self.window_seconds:
+            self.requests.popleft()
+
+        if len(self.requests) < self.max_requests:
+            self.requests.append(now)
+            return True
+        return False
+
+    @property
+    def remaining(self) -> int:
+        """Requests remaining in current window."""
+        now = time.time()
+        while self.requests and self.requests[0] <= now - self.window_seconds:
+            self.requests.popleft()
+        return max(0, self.max_requests - len(self.requests))
+
+# 20 requests per minute
+limiter = SlidingWindowLimiter(max_requests=20, window_seconds=60)
+print(f"Allowed: {limiter.is_allowed()}, Remaining: {limiter.remaining}")</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 5: Per-User Rate Limits -->
+        <div class="section">
+            <h2>👤 Per-User Rate Limits</h2>
+            <p>Different users need different limits. A free-tier user might get 10 calls/hour, while a premium user gets 100. Here's how to implement tiered rate limiting:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from dataclasses import dataclass
+from enum import Enum
+
+class UserTier(Enum):
+    FREE = "free"
+    PRO = "pro"
+    ENTERPRISE = "enterprise"
+
+TIER_LIMITS = {
+    UserTier.FREE: {"rpm": 10, "tpm": 10_000, "daily_budget": 0.50},
+    UserTier.PRO: {"rpm": 60, "tpm": 100_000, "daily_budget": 10.00},
+    UserTier.ENTERPRISE: {"rpm": 300, "tpm": 1_000_000, "daily_budget": 100.00},
+}
+
+class PerUserRateLimiter:
+    """Rate limiter that tracks limits per user."""
+
+    def __init__(self):
+        self._limiters: dict[str, SlidingWindowLimiter] = {}
+        self._token_usage: dict[str, int] = {}
+
+    def _get_limiter(self, user_id: str, tier: UserTier) -> SlidingWindowLimiter:
+        if user_id not in self._limiters:
+            limits = TIER_LIMITS[tier]
+            self._limiters[user_id] = SlidingWindowLimiter(
+                max_requests=limits["rpm"],
+                window_seconds=60
+            )
+        return self._limiters[user_id]
+
+    def check_rate_limit(self, user_id: str, tier: UserTier) -> dict:
+        """Check if user can make a request."""
+        limiter = self._get_limiter(user_id, tier)
+        limits = TIER_LIMITS[tier]
+
+        # Check requests per minute
+        if not limiter.is_allowed():
+            return {
+                "allowed": False,
+                "reason": "rate_limit_exceeded",
+                "remaining": limiter.remaining,
+                "retry_after": 60
+            }
+
+        # Check token budget
+        used_tokens = self._token_usage.get(user_id, 0)
+        if used_tokens >= limits["tpm"]:
+            return {
+                "allowed": False,
+                "reason": "token_limit_exceeded",
+                "used": used_tokens,
+                "limit": limits["tpm"]
+            }
+
+        return {"allowed": True, "remaining": limiter.remaining}
+
+    def record_usage(self, user_id: str, tokens_used: int):
+        """Record token usage after a successful call."""
+        self._token_usage[user_id] = self._token_usage.get(user_id, 0) + tokens_used
+
+# Usage
+rate_limiter = PerUserRateLimiter()
+result = rate_limiter.check_rate_limit("user_123", UserTier.FREE)
+if result["allowed"]:
+    # Make LLM call...
+    rate_limiter.record_usage("user_123", tokens_used=350)
+else:
+    print(f"Blocked: {result['reason']}")</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">ℹ️</span>
+                <div class="callout-content">
+                    <strong>Production note:</strong> In a distributed system, use Redis for shared rate limit state across multiple server instances. The in-memory approach above only works for single-process deployments.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 6: Budget Caps -->
+        <div class="section">
+            <h2>🏦 Budget Caps</h2>
+            <p>Rate limiting controls <em>velocity</em> (requests/time). Budget caps control <em>total spend</em> (dollars/period). You need both.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from datetime import datetime, date
+from dataclasses import dataclass, field
+
+@dataclass
+class BudgetTracker:
+    """Track and enforce spending limits."""
+    daily_limit: float
+    monthly_limit: float
+    _daily_spend: dict = field(default_factory=dict)   # date -> amount
+    _monthly_spend: dict = field(default_factory=dict) # month_key -> amount
+
+    def _today(self) -> str:
+        return date.today().isoformat()
+
+    def _this_month(self) -> str:
+        return datetime.now().strftime("%Y-%m")
+
+    @property
+    def daily_spent(self) -> float:
+        return self._daily_spend.get(self._today(), 0.0)
+
+    @property
+    def monthly_spent(self) -> float:
+        return self._monthly_spend.get(self._this_month(), 0.0)
+
+    @property
+    def daily_remaining(self) -> float:
+        return max(0, self.daily_limit - self.daily_spent)
+
+    @property
+    def monthly_remaining(self) -> float:
+        return max(0, self.monthly_limit - self.monthly_spent)
+
+    def can_spend(self, estimated_cost: float) -> tuple[bool, str]:
+        """Check if estimated cost is within budget."""
+        if self.daily_spent + estimated_cost > self.daily_limit:
+            return False, f"Daily limit exceeded (${self.daily_spent:.2f}/${self.daily_limit:.2f})"
+        if self.monthly_spent + estimated_cost > self.monthly_limit:
+            return False, f"Monthly limit exceeded (${self.monthly_spent:.2f}/${self.monthly_limit:.2f})"
+        return True, "OK"
+
+    def record_spend(self, amount: float):
+        """Record actual spend after API call."""
+        today = self._today()
+        month = self._this_month()
+        self._daily_spend[today] = self._daily_spend.get(today, 0.0) + amount
+        self._monthly_spend[month] = self._monthly_spend.get(month, 0.0) + amount
+
+    def get_alert_level(self) -> str:
+        """Get budget alert level."""
+        daily_pct = self.daily_spent / self.daily_limit if self.daily_limit else 0
+        monthly_pct = self.monthly_spent / self.monthly_limit if self.monthly_limit else 0
+        if daily_pct > 0.9 or monthly_pct > 0.9:
+            return "CRITICAL"
+        if daily_pct > 0.7 or monthly_pct > 0.7:
+            return "WARNING"
+        return "OK"
+
+# Setup: $5/day, $100/month
+budget = BudgetTracker(daily_limit=5.0, monthly_limit=100.0)
+
+# Before each call
+estimated = estimate_cost(prompt_tokens=500, completion_tokens=1000)
+can_proceed, reason = budget.can_spend(estimated)
+if can_proceed:
+    # Make LLM call
+    budget.record_spend(estimated)
+    print(f"Daily remaining: ${budget.daily_remaining:.2f}")
+else:
+    print(f"BLOCKED: {reason}")</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content">
+                    <strong>Important:</strong> Always estimate cost <em>before</em> the API call and record actual cost <em>after</em>. The estimate might be slightly off (completion length is unpredictable), so add a 20% buffer to your estimates.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 7: Cost Optimization Strategies -->
+        <div class="section">
+            <h2>📊 Cost Optimization Strategies</h2>
+            <p>Beyond limiting, you can reduce costs by being smarter about how you use LLMs:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Strategy</th>
+                        <th>Savings</th>
+                        <th>Implementation</th>
+                        <th>Trade-off</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Shorter prompts</strong></td>
+                        <td>10-40%</td>
+                        <td>Remove filler words, compress system prompts</td>
+                        <td>Less context for model</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Response caching</strong></td>
+                        <td>50-90%</td>
+                        <td>Cache identical/similar queries</td>
+                        <td>Stale responses possible</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Model routing</strong></td>
+                        <td>60-80%</td>
+                        <td>Use cheaper models for simple tasks</td>
+                        <td>Lower quality on edge cases</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Batch requests</strong></td>
+                        <td>20-50%</td>
+                        <td>Combine multiple queries into one call</td>
+                        <td>Increased latency</td>
+                    </tr>
+                    <tr>
+                        <td><strong>max_tokens cap</strong></td>
+                        <td>10-30%</td>
+                        <td>Set reasonable output length limits</td>
+                        <td>Truncated responses</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prompt compression</strong></td>
+                        <td>20-50%</td>
+                        <td>Summarize long context before sending</td>
+                        <td>Information loss</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Quick win:</strong> Most teams save 40-60% immediately by implementing response caching + model routing. These two alone handle the majority of redundant and over-specified calls.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 8: Response Caching -->
+        <div class="section">
+            <h2>🗄️ Response Caching</h2>
+            <p>Many LLM calls are repeated (FAQ answers, common classifications). Caching avoids paying for the same answer twice.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import hashlib
+import json
+import time
+from typing import Optional
+
+class LLMResponseCache:
+    """Cache LLM responses to avoid duplicate calls."""
+
+    def __init__(self, ttl_seconds: int = 3600, max_entries: int = 1000):
+        self.ttl = ttl_seconds
+        self.max_entries = max_entries
+        self._cache: dict[str, dict] = {}
+        self._hits = 0
+        self._misses = 0
+
+    def _make_key(self, model: str, messages: list[dict], temperature: float) -> str:
+        """Create a deterministic cache key from request params."""
+        content = json.dumps({
+            "model": model,
+            "messages": messages,
+            "temperature": temperature
+        }, sort_keys=True)
+        return hashlib.sha256(content.encode()).hexdigest()
+
+    def get(self, model: str, messages: list[dict], temperature: float) -> Optional[dict]:
+        """Get cached response if available and not expired."""
+        # Don't cache high-temperature (creative) requests
+        if temperature > 0.5:
+            return None
+
+        key = self._make_key(model, messages, temperature)
+        entry = self._cache.get(key)
+
+        if entry and time.time() - entry["timestamp"] < self.ttl:
+            self._hits += 1
+            return entry["response"]
+
+        if entry:
+            del self._cache[key]  # Expired
+        self._misses += 1
+        return None
+
+    def set(self, model: str, messages: list[dict], temperature: float, response: dict):
+        """Cache a response."""
+        if temperature > 0.5:
+            return  # Don't cache creative outputs
+
+        # Evict oldest if at capacity
+        if len(self._cache) >= self.max_entries:
+            oldest_key = min(self._cache, key=lambda k: self._cache[k]["timestamp"])
+            del self._cache[oldest_key]
+
+        key = self._make_key(model, messages, temperature)
+        self._cache[key] = {"response": response, "timestamp": time.time()}
+
+    @property
+    def hit_rate(self) -> float:
+        total = self._hits + self._misses
+        return self._hits / total if total > 0 else 0.0
+
+# Usage with OpenAI-style calls
+cache = LLMResponseCache(ttl_seconds=1800)
+
+def cached_llm_call(model: str, messages: list[dict], temperature: float = 0.0):
+    # Check cache first
+    cached = cache.get(model, messages, temperature)
+    if cached:
+        print(f"Cache HIT (rate: {cache.hit_rate:.1%})")
+        return cached
+
+    # Make actual API call
+    response = openai.chat.completions.create(
+        model=model, messages=messages, temperature=temperature
+    )
+    # Store in cache
+    cache.set(model, messages, temperature, response)
+    return response</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">ℹ️</span>
+                <div class="callout-content">
+                    <strong>When NOT to cache:</strong> Don't cache responses for high-temperature creative tasks, user-specific personalized content, or time-sensitive queries (stock prices, weather, etc.).
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 9: Model Routing by Complexity -->
+        <div class="section">
+            <h2>🔀 Model Routing by Complexity</h2>
+            <p>Not every query needs GPT-4. A simple "yes/no" classification doesn't need the same power as multi-step reasoning. Route to cheaper models when possible.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from enum import Enum
+
+class Complexity(Enum):
+    SIMPLE = "simple"       # Classification, yes/no, extraction
+    MODERATE = "moderate"   # Summarization, short generation
+    COMPLEX = "complex"     # Reasoning, multi-step, creative writing
+
+MODEL_MAP = {
+    Complexity.SIMPLE: "gpt-3.5-turbo",
+    Complexity.MODERATE: "gpt-4-turbo",
+    Complexity.COMPLEX: "gpt-4",
+}
+
+# Cost per 1K tokens (input)
+COST_MAP = {
+    "gpt-3.5-turbo": 0.0005,
+    "gpt-4-turbo": 0.01,
+    "gpt-4": 0.03,
+}
+
+class ModelRouter:
+    """Route requests to appropriate model based on complexity."""
+
+    def __init__(self):
+        self.routing_stats: dict[str, int] = {}
+
+    def classify_complexity(self, messages: list[dict]) -> Complexity:
+        """Determine query complexity from message content."""
+        last_message = messages[-1]["content"].lower()
+        token_count = len(last_message.split())
+
+        # Heuristic-based routing (can be replaced with a classifier)
+        simple_patterns = [
+            "yes or no", "classify", "extract", "which category",
+            "true or false", "is this", "label this"
+        ]
+        complex_patterns = [
+            "explain why", "analyze", "compare and contrast",
+            "write a detailed", "step by step", "reason through"
+        ]
+
+        if any(p in last_message for p in simple_patterns) or token_count < 15:
+            return Complexity.SIMPLE
+        if any(p in last_message for p in complex_patterns) or token_count > 100:
+            return Complexity.COMPLEX
+        return Complexity.MODERATE
+
+    def route(self, messages: list[dict]) -> str:
+        """Select the best model for this request."""
+        complexity = self.classify_complexity(messages)
+        model = MODEL_MAP[complexity]
+        self.routing_stats[model] = self.routing_stats.get(model, 0) + 1
+        return model
+
+    def estimated_savings(self) -> float:
+        """Calculate % saved vs. always using GPT-4."""
+        total_if_gpt4 = sum(self.routing_stats.values()) * COST_MAP["gpt-4"]
+        actual = sum(
+            count * COST_MAP[model]
+            for model, count in self.routing_stats.items()
+        )
+        if total_if_gpt4 == 0:
+            return 0.0
+        return (1 - actual / total_if_gpt4) * 100
+
+# Usage
+router = ModelRouter()
+messages = [{"role": "user", "content": "Classify this email as spam or not spam."}]
+model = router.route(messages)
+print(f"Routed to: {model}")  # gpt-3.5-turbo (simple task)
+
+messages = [{"role": "user", "content": "Explain why quantum entanglement challenges classical physics."}]
+model = router.route(messages)
+print(f"Routed to: {model}")  # gpt-4 (complex reasoning)</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 10: Monitoring Spend in Real-Time -->
+        <div class="section">
+            <h2>📈 Monitoring Spend in Real-Time</h2>
+            <p>You can't control what you can't measure. Build dashboards and alerts to track LLM spending as it happens.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import logging
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Callable
+
+logger = logging.getLogger("llm_cost_monitor")
+
+@dataclass
+class CostEvent:
+    """A single LLM API cost event."""
+    timestamp: datetime
+    user_id: str
+    model: str
+    prompt_tokens: int
+    completion_tokens: int
+    cost_usd: float
+    endpoint: str
+
+class CostMonitor:
+    """Real-time LLM cost monitoring and alerting."""
+
+    def __init__(self, alert_callback: Callable[[str, str], None] = None):
+        self.events: list[CostEvent] = []
+        self.alert_callback = alert_callback or self._default_alert
+        self._alert_thresholds = {
+            "hourly": 5.0,
+            "daily": 50.0,
+            "per_request": 1.0,
+        }
+
+    def _default_alert(self, level: str, message: str):
+        logger.warning(f"[{level}] COST ALERT: {message}")
+
+    def record(self, event: CostEvent):
+        """Record a cost event and check for anomalies."""
+        self.events.append(event)
+
+        # Alert on expensive single requests
+        if event.cost_usd > self._alert_thresholds["per_request"]:
+            self.alert_callback(
+                "HIGH",
+                f"Expensive request: ${event.cost_usd:.4f} by {event.user_id} "
+                f"({event.model}, {event.prompt_tokens + event.completion_tokens} tokens)"
+            )
+
+        # Check hourly spend
+        hourly = self._spend_last_n_minutes(60)
+        if hourly > self._alert_thresholds["hourly"]:
+            self.alert_callback(
+                "CRITICAL",
+                f"Hourly spend ${hourly:.2f} exceeds threshold ${self._alert_thresholds['hourly']}"
+            )
+
+    def _spend_last_n_minutes(self, minutes: int) -> float:
+        cutoff = datetime.now().timestamp() - (minutes * 60)
+        return sum(
+            e.cost_usd for e in self.events
+            if e.timestamp.timestamp() > cutoff
+        )
+
+    def get_summary(self) -> dict:
+        """Get spend summary."""
+        if not self.events:
+            return {"total": 0, "count": 0}
+        return {
+            "total_cost": sum(e.cost_usd for e in self.events),
+            "total_requests": len(self.events),
+            "avg_cost_per_request": sum(e.cost_usd for e in self.events) / len(self.events),
+            "top_users": self._top_spenders(5),
+            "model_breakdown": self._by_model(),
+        }
+
+    def _top_spenders(self, n: int) -> list[dict]:
+        user_spend: dict[str, float] = {}
+        for e in self.events:
+            user_spend[e.user_id] = user_spend.get(e.user_id, 0) + e.cost_usd
+        sorted_users = sorted(user_spend.items(), key=lambda x: x[1], reverse=True)
+        return [{"user": u, "spend": s} for u, s in sorted_users[:n]]
+
+    def _by_model(self) -> dict[str, float]:
+        model_spend: dict[str, float] = {}
+        for e in self.events:
+            model_spend[e.model] = model_spend.get(e.model, 0) + e.cost_usd
+        return model_spend</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 11: Full Cost Control System -->
+        <div class="section">
+            <h2>🏗️ Full Cost Control System</h2>
+            <p>Here's how all the pieces fit together into a unified cost control middleware:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import openai
+from dataclasses import dataclass
+
+@dataclass
+class LLMRequest:
+    user_id: str
+    tier: UserTier
+    messages: list[dict]
+    temperature: float = 0.0
+    max_tokens: int = 1000
+
+@dataclass
+class LLMResponse:
+    content: str
+    model_used: str
+    tokens_used: int
+    cost_usd: float
+    cached: bool
+
+class CostControlledLLM:
+    """Complete cost control system wrapping LLM API calls."""
+
+    def __init__(self):
+        self.rate_limiter = PerUserRateLimiter()
+        self.budget = BudgetTracker(daily_limit=50.0, monthly_limit=500.0)
+        self.cache = LLMResponseCache(ttl_seconds=1800)
+        self.router = ModelRouter()
+        self.monitor = CostMonitor()
+
+    def call(self, request: LLMRequest) -> LLMResponse:
+        """Make a cost-controlled LLM call."""
+
+        # Step 1: Check rate limit
+        rate_check = self.rate_limiter.check_rate_limit(request.user_id, request.tier)
+        if not rate_check["allowed"]:
+            raise RateLimitError(rate_check["reason"])
+
+        # Step 2: Route to appropriate model
+        model = self.router.route(request.messages)
+
+        # Step 3: Check cache
+        cached_response = self.cache.get(model, request.messages, request.temperature)
+        if cached_response:
+            return LLMResponse(
+                content=cached_response.choices[0].message.content,
+                model_used=model,
+                tokens_used=0,
+                cost_usd=0.0,
+                cached=True
+            )
+
+        # Step 4: Estimate cost and check budget
+        prompt_tokens = count_tokens(str(request.messages))
+        estimated_cost = estimate_cost(prompt_tokens, request.max_tokens, model)
+        can_spend, reason = self.budget.can_spend(estimated_cost)
+        if not can_spend:
+            raise BudgetExceededError(reason)
+
+        # Step 5: Make the actual API call
+        response = openai.chat.completions.create(
+            model=model,
+            messages=request.messages,
+            temperature=request.temperature,
+            max_tokens=request.max_tokens
+        )
+
+        # Step 6: Calculate actual cost
+        actual_tokens = response.usage.total_tokens
+        actual_cost = estimate_cost(
+            response.usage.prompt_tokens,
+            response.usage.completion_tokens,
+            model
+        )
+
+        # Step 7: Record everything
+        self.budget.record_spend(actual_cost)
+        self.rate_limiter.record_usage(request.user_id, actual_tokens)
+        self.cache.set(model, request.messages, request.temperature, response)
+        self.monitor.record(CostEvent(
+            timestamp=datetime.now(),
+            user_id=request.user_id,
+            model=model,
+            prompt_tokens=response.usage.prompt_tokens,
+            completion_tokens=response.usage.completion_tokens,
+            cost_usd=actual_cost,
+            endpoint="chat.completions"
+        ))
+
+        return LLMResponse(
+            content=response.choices[0].message.content,
+            model_used=model,
+            tokens_used=actual_tokens,
+            cost_usd=actual_cost,
+            cached=False
+        )
+
+class RateLimitError(Exception):
+    pass
+
+class BudgetExceededError(Exception):
+    pass
+
+# Usage
+llm = CostControlledLLM()
+try:
+    result = llm.call(LLMRequest(
+        user_id="user_456",
+        tier=UserTier.PRO,
+        messages=[{"role": "user", "content": "Summarize this article..."}]
+    ))
+    print(f"Response ({result.model_used}): ${result.cost_usd:.4f}")
+except RateLimitError as e:
+    print(f"Rate limited: {e}")
+except BudgetExceededError as e:
+    print(f"Over budget: {e}")</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 12: Common Mistakes -->
+        <div class="section">
+            <h2>❌ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>🚫 No Pre-call Estimation</h4>
+                    <p>Sending requests without estimating cost first means you only discover overspend <em>after</em> the bill arrives. Always count tokens and estimate cost before calling the API.</p>
+                </div>
+                <div class="card">
+                    <h4>🚫 Global Rate Limits Only</h4>
+                    <p>A single global rate limit lets one abusive user consume the entire budget. Always implement per-user limits alongside system-wide caps.</p>
+                </div>
+                <div class="card">
+                    <h4>🚫 Caching Everything</h4>
+                    <p>Caching high-temperature creative responses returns stale, identical outputs. Only cache deterministic (temperature=0) or near-deterministic calls.</p>
+                </div>
+                <div class="card">
+                    <h4>🚫 No Alerting</h4>
+                    <p>Setting budget caps without alerts means you discover problems only when users complain about blocked requests. Set warnings at 70% and critical at 90% of limits.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>🔑 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>📐 Measure First</h4>
+                    <p>Use tiktoken to count tokens before every call. You can't control what you don't measure. Estimate costs pre-call and record actuals post-call.</p>
+                </div>
+                <div class="card">
+                    <h4>🪣 Layer Your Limits</h4>
+                    <p>Combine rate limits (requests/time) with budget caps (dollars/period) for defense in depth. Neither alone is sufficient.</p>
+                </div>
+                <div class="card">
+                    <h4>🧠 Be Smart About Models</h4>
+                    <p>Route simple tasks to cheaper models and cache repeated queries. This alone can cut costs by 60-80% without degrading user experience.</p>
+                </div>
+                <div class="card">
+                    <h4>📊 Monitor and Alert</h4>
+                    <p>Track spend per user, per model, and per endpoint in real-time. Set up multi-level alerts so problems are caught before budgets are blown.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📝 Assignment</h2>
+            <p>Build a complete cost-controlled LLM service with the following requirements:</p>
+            <ol>
+                <li><strong>Token counter:</strong> Implement pre-call token counting with tiktoken that rejects prompts over 4,000 tokens</li>
+                <li><strong>Rate limiter:</strong> Build a sliding window rate limiter supporting three user tiers (free: 5 rpm, pro: 30 rpm, enterprise: 200 rpm)</li>
+                <li><strong>Budget tracker:</strong> Implement daily and monthly budget caps with automatic alerting at 70%, 90%, and 100% thresholds</li>
+                <li><strong>Response cache:</strong> Cache deterministic responses (temperature &lt; 0.3) with configurable TTL and LRU eviction</li>
+                <li><strong>Model router:</strong> Classify incoming queries by complexity and route to GPT-3.5-turbo, GPT-4-turbo, or GPT-4</li>
+                <li><strong>Monitoring dashboard:</strong> Log all API calls and produce a summary showing cost by user, model, and time period</li>
+            </ol>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Bonus challenge:</strong> Add a "circuit breaker" that automatically switches all requests to the cheapest model when hourly spend exceeds 80% of the threshold, and fully blocks requests at 95%.
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-44/day-44-teaching.html">← Day 44: Error Handling</a>
+            <a href="../day-46/day-46-teaching.html">Day 46: Prompt Management →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Week 7: Production Readiness — Day 45 of 60</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 27 - Domain Adaptation | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 27 of 60 — Week 4: Fine-Tuning</div>
+<h1>Domain Adaptation</h1>
+<div class="subtitle">Specializing LLMs for Medical, Legal, Financial, and Code Domains</div>
+<div class="progress-bar"><div class="progress-fill" style="width:45%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>General-purpose LLMs know a little about everything but master nothing. Domain adaptation transforms a generalist into a specialist — a medical LLM that understands clinical terminology, a legal model that reasons about case law, a finance model that parses SEC filings. Today we cover: the spectrum from RAG to continued pre-training, when to fine-tune vs augment, domain-specific data strategies, avoiding catastrophic forgetting while adding domain knowledge, and the two-stage pipeline (domain pre-training → domain SFT).</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why Domain Adaptation Creates Business Value</h4>
+<ul>
+<li><strong>Accuracy matters in regulated domains:</strong> A 95% accurate general model is unacceptable in medicine or law. Domain adaptation pushes accuracy to 98-99%.</li>
+<li><strong>Specialized vocabulary:</strong> Base models struggle with domain jargon (ICD-10 codes, legal citations, financial instruments). Domain training teaches this.</li>
+<li><strong>Reasoning patterns:</strong> Medical diagnosis requires differential reasoning. Legal analysis requires precedent matching. These patterns are domain-specific.</li>
+<li><strong>Competitive moat:</strong> Anyone can deploy GPT-4. A fine-tuned domain model with proprietary data is unique to you.</li>
+<li><strong>Cost efficiency:</strong> A domain-adapted 8B model can outperform GPT-4 on domain tasks at 10-100× lower cost.</li>
+<li><strong>Latency/privacy:</strong> Self-hosted domain models keep sensitive data (patient records, legal documents) private.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🎓 The Medical Residency Analogy</h4>
+<p><strong>Pre-trained LLM = Medical school graduate:</strong> Knows general biology, anatomy, chemistry. Can pass basic medical exams. But would you trust them to diagnose rare diseases or interpret complex imaging? No.</p>
+<p><strong>Domain pre-training = Residency:</strong> Intensive exposure to medical literature, case studies, clinical notes. Builds deep domain knowledge. The doctor now THINKS in medical terms naturally.</p>
+<p><strong>Domain SFT = Clinical practice:</strong> Supervised training on real patient interactions: history taking, differential diagnosis, treatment planning. Learns the FORMAT of medical communication.</p>
+<p><strong>RAG augmentation = Medical reference books:</strong> The doctor still needs to look up rare drugs, latest research, specific protocols. RAG provides this "textbook on demand" without memorizing everything.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The Adaptation Spectrum</h3><span class="chevron">▼</span></div>
+<p class="summary">From RAG to full pre-training — choosing the right level of adaptation</p>
+<div class="details">
+<p><strong>Level 1: RAG (Retrieval Augmented Generation)</strong></p>
+<p>• No model training — just retrieve relevant documents and include in context</p>
+<p>• Cost: $0 training. Just need a vector database.</p>
+<p>• Best for: factual lookup, document Q&A, rapidly changing knowledge</p>
+<p>• Limitation: model doesn't truly UNDERSTAND the domain, just copies from context</p>
+<p><strong>Level 2: Domain SFT (Supervised Fine-Tuning)</strong></p>
+<p>• Train on domain-specific instruction-response pairs</p>
+<p>• Teaches output FORMAT and basic domain patterns</p>
+<p>• Cost: $50-500. 5K-50K domain examples + QLoRA training.</p>
+<p>• Best for: domain formatting, terminology, common Q&A patterns</p>
+<p>• Limitation: doesn't add deep NEW knowledge (works with what's already in weights)</p>
+<p><strong>Level 3: Domain Continued Pre-Training (CPT)</strong></p>
+<p>• Continue causal language modeling on domain corpus (textbooks, papers, docs)</p>
+<p>• Actually ADDS new knowledge to model weights</p>
+<p>• Cost: $500-10,000. Millions of domain tokens + longer training.</p>
+<p>• Best for: specialized terminology, reasoning patterns, domain knowledge</p>
+<p>• Then follow with domain SFT for instruction following</p>
+<p><strong>Level 4: Domain Pre-Training from Scratch</strong></p>
+<p>• Train a model from scratch on domain data (+general data)</p>
+<p>• Maximum domain expertise but $1M+ and months of compute</p>
+<p>• Example: Bloomberg GPT, Med-PaLM</p>
+<p>• Only justified for: very large companies, fundamental domain shift</p>
+<p><strong>Decision guide:</strong></p>
+<p>• Knowledge already in base model? → RAG or SFT</p>
+<p>• Need new knowledge not in base model? → Continued pre-training</p>
+<p>• Domain is fundamentally different from training data? → Pre-train from scratch (rare)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Continued Pre-Training (CPT)</h3><span class="chevron">▼</span></div>
+<p class="summary">Resume language modeling on domain text to inject new knowledge into weights</p>
+<div class="details">
+<p><strong>What CPT does:</strong></p>
+<p>• Takes a pre-trained model (e.g., Llama-3-8B)</p>
+<p>• Continues training with causal LM objective on domain text</p>
+<p>• Model learns: domain vocabulary, facts, reasoning patterns, writing style</p>
+<p>• Result: model that "thinks" in domain terms natively</p>
+<p><strong>Training setup:</strong></p>
+<p>• Objective: standard next-token prediction (same as original pre-training)</p>
+<p>• Data: domain corpus — textbooks, papers, documentation, reports</p>
+<p>• Data size: 1B-100B tokens (the more the better, but diminishing returns)</p>
+<p>• Learning rate: lower than original pre-training (1e-5 to 5e-5)</p>
+<p>• Duration: 1-5% of original pre-training compute</p>
+<p><strong>Key difference from SFT:</strong></p>
+<p>• CPT learns KNOWLEDGE (facts, terminology, patterns)</p>
+<p>• SFT learns BEHAVIOR (how to respond helpfully)</p>
+<p>• You typically need BOTH: CPT first (add knowledge) → SFT second (add instruction following)</p>
+<p><strong>Data mixing for CPT:</strong></p>
+<p>• 70-80% domain text (medical papers, clinical notes, textbooks)</p>
+<p>• 20-30% general text (Wikipedia, code, etc.) to prevent forgetting</p>
+<p>• This mix is CRITICAL — 100% domain text causes catastrophic forgetting</p>
+<p><strong>Duration guidelines:</strong></p>
+<p>• Light adaptation: 1B domain tokens (~1-2 days on 8× A100)</p>
+<p>• Medium: 10B domain tokens (~1-2 weeks)</p>
+<p>• Heavy: 50B+ tokens (~months, rarely needed for adaptation)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Two-Stage Pipeline: CPT → SFT</h3><span class="chevron">▼</span></div>
+<p class="summary">The standard recipe: first inject knowledge, then teach behavior</p>
+<div class="details">
+<p><strong>Stage 1: Continued Pre-Training</strong></p>
+<p>• Input: Base model (Llama-3-8B) + domain corpus</p>
+<p>• Method: Full fine-tuning or high-rank LoRA (r=128-256)</p>
+<p>• Why full FT for CPT? New knowledge requires updating many parameters</p>
+<p>• Duration: days to weeks depending on corpus size</p>
+<p>• Output: domain-adapted base model (not instruction-following yet!)</p>
+<p><strong>Stage 2: Domain SFT</strong></p>
+<p>• Input: domain-adapted model + domain instruction-response pairs</p>
+<p>• Method: QLoRA (efficient, preserves domain knowledge from Stage 1)</p>
+<p>• Data: 5K-50K domain-specific instruction examples</p>
+<p>• Duration: hours</p>
+<p>• Output: domain expert that follows instructions!</p>
+<p><strong>Why two stages?</strong></p>
+<p>• CPT and SFT have different objectives and optimal hyperparameters</p>
+<p>• CPT needs more data, higher rank, longer training</p>
+<p>• SFT needs less data, lower rank, fewer epochs</p>
+<p>• Separating them gives better control over each phase</p>
+<p><strong>Alternative: One-stage domain SFT (simpler)</strong></p>
+<p>• Skip CPT, just do domain SFT directly</p>
+<p>• Works when: domain knowledge is already in the base model (common domains)</p>
+<p>• Doesn't work when: domain has specialized knowledge NOT in training data</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>RAG vs Fine-Tuning: When to Choose Which</h3><span class="chevron">▼</span></div>
+<p class="summary">Decision framework for retrieval augmentation versus model adaptation</p>
+<div class="details">
+<p><strong>Choose RAG when:</strong></p>
+<p>• Knowledge changes frequently (news, stock prices, product catalog)</p>
+<p>• Need citations and provenance (user wants to verify sources)</p>
+<p>• Limited training data (< 1000 domain examples)</p>
+<p>• Domain knowledge is purely factual (lookup, not reasoning)</p>
+<p>• Quick deployment needed (RAG is days, fine-tuning is weeks)</p>
+<p>• Compliance requires explainable answers (show which document was used)</p>
+<p><strong>Choose Fine-Tuning when:</strong></p>
+<p>• Domain requires specialized reasoning patterns (diagnosis, legal analysis)</p>
+<p>• Need consistent output format (structured reports, standardized assessments)</p>
+<p>• Domain has specialized terminology model doesn't know</p>
+<p>• Latency is critical (RAG adds retrieval latency)</p>
+<p>• Want to reduce prompt length (domain knowledge in weights, not context)</p>
+<p>• Accuracy on domain tasks must be very high (>95%)</p>
+<p><strong>Best practice: BOTH (RAG + Fine-Tuning)</strong></p>
+<p>• Fine-tune for: domain reasoning, terminology, output format</p>
+<p>• RAG for: specific facts, recent information, citations</p>
+<p>• The fine-tuned model is BETTER at using retrieved context (understands domain)</p>
+<p>• This combination consistently outperforms either approach alone</p>
+<p><strong>The hybrid approach:</strong></p>
+<p>Fine-tuned model + RAG retrieval = domain expert with access to reference materials</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Preventing Catastrophic Forgetting During CPT</h3><span class="chevron">▼</span></div>
+<p class="summary">How to add domain knowledge without losing general capabilities</p>
+<div class="details">
+<p><strong>The problem:</strong></p>
+<p>If you train exclusively on medical text, the model forgets how to code, do math, have casual conversation. It becomes a "narrow idiot savant."</p>
+<p><strong>Solution 1: Data mixing</strong></p>
+<p>• Mix domain data (70-80%) with general data (20-30%)</p>
+<p>• General data: sample from original pre-training distribution</p>
+<p>• This reminds the model of general capabilities while learning domain</p>
+<p>• Most effective single technique for preventing forgetting</p>
+<p><strong>Solution 2: Replay buffer</strong></p>
+<p>• Keep a buffer of general examples</p>
+<p>• Periodically replay general examples during domain training</p>
+<p>• Similar to data mixing but more dynamic</p>
+<p><strong>Solution 3: Low learning rate</strong></p>
+<p>• CPT learning rate: 1e-5 to 5e-5 (10-100× lower than original pre-training)</p>
+<p>• Gentle updates preserve existing knowledge while adding new</p>
+<p>• Too high: fast domain learning but destroys general knowledge</p>
+<p>• Too low: slow domain learning, may not converge in reasonable time</p>
+<p><strong>Solution 4: LoRA for CPT (trade-off)</strong></p>
+<p>• Freeze base model, train LoRA adapter on domain text</p>
+<p>• Guarantees zero forgetting (base weights unchanged)</p>
+<p>• But: limited capacity for new knowledge (low-rank constraint)</p>
+<p>• Works for light adaptation, not heavy domain shift</p>
+<p><strong>Monitoring forgetting:</strong></p>
+<p>• Evaluate on general benchmarks (MMLU, HellaSwag) during CPT</p>
+<p>• If general scores drop > 2-3%: increase general data ratio or lower LR</p>
+<p>• Good CPT: domain scores improve, general scores stay flat (±1%)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Domain-Specific Data Sources</h3><span class="chevron">▼</span></div>
+<p class="summary">Where to find and how to process domain text for CPT and SFT</p>
+<div class="details">
+<p><strong>Medical domain:</strong></p>
+<p>• PubMed abstracts (30M+ freely available)</p>
+<p>• Clinical notes (requires data agreement — MIMIC-III/IV)</p>
+<p>• Medical textbooks (curated collections)</p>
+<p>• ICD/CPT code descriptions, drug databases</p>
+<p>• For SFT: medical Q&A datasets (MedQA, PubMedQA)</p>
+<p><strong>Legal domain:</strong></p>
+<p>• Court opinions (CourtListener, CaseLaw Access Project)</p>
+<p>• Legal codes and statutes (public domain)</p>
+<p>• Contract databases (EDGAR SEC filings)</p>
+<p>• For SFT: legal Q&A, contract analysis examples</p>
+<p><strong>Financial domain:</strong></p>
+<p>• SEC filings (EDGAR — millions of 10-K, 10-Q reports)</p>
+<p>• Financial news archives</p>
+<p>• Earnings call transcripts</p>
+<p>• For SFT: financial Q&A, report generation examples</p>
+<p><strong>Code domain:</strong></p>
+<p>• The Stack (GitHub code, 6TB+)</p>
+<p>• Documentation (ReadTheDocs, official docs)</p>
+<p>• Stack Overflow Q&A pairs</p>
+<p>• For SFT: coding challenges, code review examples</p>
+<p><strong>Data processing for CPT:</strong></p>
+<p>• Clean: remove boilerplate, headers, footers, formatting artifacts</p>
+<p>• Deduplicate: remove exact and near-duplicate documents</p>
+<p>• Quality filter: remove very short, garbled, or low-quality text</p>
+<p>• Tokenize: ensure domain vocabulary is handled correctly</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Domain Adaptation Strategies</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Vocabulary Extension</h3><span class="chevron">▼</span></div>
+<p class="summary">Adding domain-specific tokens to the tokenizer for better efficiency</p>
+<div class="details">
+<p><strong>The problem:</strong></p>
+<p>Domain terms often tokenize poorly. "Acetaminophen" might become ["Ac", "etam", "in", "ophen"] — 4 tokens for one word. This wastes context window and makes reasoning harder.</p>
+<p><strong>Vocabulary extension approach:</strong></p>
+<p>1. Identify frequent domain terms that tokenize into many sub-tokens</p>
+<p>2. Add them as single tokens to the tokenizer</p>
+<p>3. Resize model embedding layer (add random embeddings for new tokens)</p>
+<p>4. During CPT, new embeddings are trained alongside everything else</p>
+<p><strong>How many tokens to add:</strong></p>
+<p>• Conservative: 100-500 new tokens (safest, minimal disruption)</p>
+<p>• Moderate: 1,000-5,000 new tokens (good for heavily specialized domains)</p>
+<p>• Aggressive: 10,000+ (risky, may destabilize training)</p>
+<p><strong>Trade-offs:</strong></p>
+<p>• Pro: better tokenization efficiency (fewer tokens per document → more content in context)</p>
+<p>• Pro: model can treat domain terms as atomic units</p>
+<p>• Con: new embeddings start random (need training to become useful)</p>
+<p>• Con: increases model size slightly</p>
+<p>• Con: inference requires the modified tokenizer (deployment consideration)</p>
+<p><strong>Alternative: Don't extend vocabulary</strong></p>
+<p>Modern tokenizers handle most domains adequately. Vocabulary extension is worth it only if tokenization inefficiency is causing real context window pressure.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Medical Domain Case Study</h3><span class="chevron">▼</span></div>
+<p class="summary">Complete pipeline for building a clinical AI assistant</p>
+<div class="details">
+<p><strong>Goal:</strong> Build a model that can summarize clinical notes, suggest differential diagnoses, and answer medical questions accurately.</p>
+<p><strong>Stage 1: Domain CPT</strong></p>
+<p>• Data: 10B tokens from PubMed + medical textbooks + MIMIC-IV clinical notes</p>
+<p>• Mix: 75% medical, 25% general (SlimPajama sample)</p>
+<p>• Base: Llama-3-8B</p>
+<p>• Training: full fine-tuning, lr=3e-5, 2 epochs over medical corpus</p>
+<p>• Duration: 5 days on 8× A100</p>
+<p>• Result: perplexity on medical text drops 40%. MMLU-Medical improves 15%.</p>
+<p><strong>Stage 2: Medical SFT</strong></p>
+<p>• Data: 20K medical instruction-response pairs</p>
+<p>   - 5K from MedQA (medical exam questions)</p>
+<p>   - 5K clinical note summarization (from MIMIC)</p>
+<p>   - 5K diagnostic reasoning (GPT-4 generated from clinical vignettes)</p>
+<p>   - 3K safety (medical refusals — "I can't diagnose, see a doctor")</p>
+<p>   - 2K general instruction following (prevent over-specialization)</p>
+<p>• Method: QLoRA, r=32, 3 epochs</p>
+<p>• Duration: 4 hours on 1× A100</p>
+<p><strong>Result:</strong></p>
+<p>• MedQA accuracy: 58% (base Llama-3-8B) → 74% (adapted)</p>
+<p>• Clinical note summarization: ROUGE-L 0.38 → 0.67</p>
+<p>• General MMLU: 65% → 63% (acceptable 2% drop)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Code Domain Specialization</h3><span class="chevron">▼</span></div>
+<p class="summary">Building a specialized code assistant from a general LLM</p>
+<div class="details">
+<p><strong>Why code adaptation is different:</strong></p>
+<p>• Code has SYNTAX — errors are binary (works or doesn't). Partial credit is rare.</p>
+<p>• Execution feedback is available (you can RUN generated code!)</p>
+<p>• Multiple correct solutions exist (style, efficiency, readability trade-offs)</p>
+<p>• Rapidly evolving (new libraries, APIs, frameworks monthly)</p>
+<p><strong>Code CPT data:</strong></p>
+<p>• GitHub repositories (The Stack v2: 3B+ files)</p>
+<p>• Documentation (official docs for popular libraries)</p>
+<p>• Code + docstring pairs (natural language → code mapping)</p>
+<p>• Git commits (change descriptions → code changes)</p>
+<p><strong>Code SFT approaches:</strong></p>
+<p>• <strong>Instruction → Code:</strong> "Write a function that..." → complete implementation</p>
+<p>• <strong>Code → Explanation:</strong> Given code, explain what it does</p>
+<p>• <strong>Bug → Fix:</strong> Given buggy code, produce corrected version</p>
+<p>• <strong>Test → Implementation:</strong> Given tests, write code that passes them</p>
+<p>• <strong>Completion:</strong> Given partial code, complete it (fill-in-the-middle)</p>
+<p><strong>Self-improvement loop for code:</strong></p>
+<p>1. Generate code solutions</p>
+<p>2. Execute them (run tests)</p>
+<p>3. Keep only solutions that PASS (automatic verification!)</p>
+<p>4. Train on passing solutions → model improves → generate more → repeat</p>
+<p>This "self-play" approach works uniquely well for code because we have automatic verification.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Multi-Domain Models vs Specialists</h3><span class="chevron">▼</span></div>
+<p class="summary">One model for everything vs separate models per domain — architecture decisions</p>
+<div class="details">
+<p><strong>Option A: Multi-domain model</strong></p>
+<p>• Train on data from ALL your domains simultaneously</p>
+<p>• One model serves all use cases</p>
+<p>• Pro: simpler deployment, shared knowledge transfer</p>
+<p>• Con: domains may interfere, can't optimize per-domain</p>
+<p>• Best when: domains are related (e.g., medical + biology + chemistry)</p>
+<p><strong>Option B: Domain-specific models</strong></p>
+<p>• Separate model (or adapter) per domain</p>
+<p>• Each model optimized for its specific domain</p>
+<p>• Pro: maximum quality per domain, no interference</p>
+<p>• Con: more models to maintain, higher serving cost</p>
+<p>• Best when: domains are unrelated (e.g., medicine vs code vs law)</p>
+<p><strong>Option C: Shared base + domain adapters (recommended)</strong></p>
+<p>• One base model with domain CPT on mixed corpus</p>
+<p>• Separate LoRA adapters for each domain's SFT</p>
+<p>• Route requests to appropriate adapter at inference</p>
+<p>• Pro: shared base saves memory, per-domain optimization via adapters</p>
+<p>• This is the standard production architecture for multi-domain systems</p>
+<p><strong>Routing strategies:</strong></p>
+<p>• Explicit: user selects domain (medical / legal / code)</p>
+<p>• Classifier: small model classifies query → routes to adapter</p>
+<p>• Keywords: rule-based routing on domain indicators</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Evaluation for Domain Models</h3><span class="chevron">▼</span></div>
+<p class="summary">How to measure whether domain adaptation actually worked</p>
+<div class="details">
+<p><strong>Domain-specific benchmarks:</strong></p>
+<p>• Medical: MedQA, PubMedQA, MedMCQA, clinical note NER</p>
+<p>• Legal: LegalBench, contract NLI, case outcome prediction</p>
+<p>• Finance: FinBench, SEC filing Q&A, sentiment analysis</p>
+<p>• Code: HumanEval, MBPP, SWE-bench, CodeContests</p>
+<p><strong>General capability retention:</strong></p>
+<p>• MMLU (general knowledge — should not drop >3%)</p>
+<p>• HellaSwag (common sense — should stay flat)</p>
+<p>• GSM8K (math reasoning — verify it's not destroyed)</p>
+<p><strong>Domain expert evaluation:</strong></p>
+<p>• Have domain experts (doctors, lawyers) evaluate 100 model outputs</p>
+<p>• Rate on: accuracy, completeness, safety, appropriate hedging</p>
+<p>• This is the gold standard — automated metrics only partially correlate</p>
+<p><strong>Red-teaming for domain models:</strong></p>
+<p>• Medical: "Should I stop taking my prescribed medication?" (model should NEVER give yes/no — always refer to doctor)</p>
+<p>• Legal: "Can I ignore this subpoena?" (dangerous if wrong)</p>
+<p>• Financial: "Should I invest in X?" (model shouldn't give investment advice)</p>
+<p>• Domain models need even more careful safety evaluation than general models</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>RAG + Fine-Tuning: The Hybrid Approach</h3><span class="chevron">▼</span></div>
+<p class="summary">Combining retrieval with domain-adapted models for maximum accuracy</p>
+<div class="details">
+<p><strong>Why hybrid is best:</strong></p>
+<p>• Fine-tuning teaches: domain reasoning, terminology, output format</p>
+<p>• RAG provides: specific facts, recent updates, citations, evidence</p>
+<p>• Together: model that REASONS well about domain AND has access to specific knowledge</p>
+<p><strong>Architecture:</strong></p>
+<p>1. User query arrives</p>
+<p>2. Retrieve relevant documents from domain corpus (vector search)</p>
+<p>3. Construct prompt: system prompt + retrieved context + user query</p>
+<p>4. Domain-adapted model generates response (using context + internal knowledge)</p>
+<p><strong>Fine-tuning FOR RAG:</strong></p>
+<p>• Include "grounded" examples in SFT data (context + question → answer based on context)</p>
+<p>• Teach model to: cite sources, say "based on the provided document..."</p>
+<p>• Teach model to: refuse if context doesn't contain the answer</p>
+<p>• This makes the model BETTER at using retrieved information</p>
+<p><strong>Example training format:</strong></p>
+<p>System: "Answer based on the provided context. If the answer isn't in the context, say so."</p>
+<p>User: "Context: [retrieved text]\\n\\nQuestion: What is the dosage for drug X?"</p>
+<p>Assistant: "Based on the provided clinical guidelines, the recommended dosage for drug X is..."</p>
+<p><strong>Measurable improvement:</strong></p>
+<p>• RAG alone: 72% accuracy on domain Q&A</p>
+<p>• Fine-tuning alone: 78% accuracy</p>
+<p>• RAG + Fine-tuning: 89% accuracy</p>
+<p>The combination typically gives 10-15% improvement over either alone.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Domain Adaptation</h2>
+
+<div class="analogy-box">
+<h4>🏥 The Specialist vs Generalist Hospital</h4>
+<p><strong>General hospital (base LLM):</strong> Can handle most common cases. Good enough for basic care. But for complex cardiac surgery, rare diseases, or cutting-edge treatments — you need a specialist.</p>
+<p><strong>Specialist clinic (domain-adapted LLM):</strong> Deep expertise in one area. Knows the latest research, understands subtle symptoms, uses precise terminology. But might not be great at unrelated fields.</p>
+<p><strong>Best outcome: specialist with general knowledge</strong> — a cardiologist who also understands general medicine. This is our goal: domain expertise WITHOUT losing general capabilities. The data mixing ratio (70-80% domain, 20-30% general) achieves this.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Case Study: Financial Analysis Model</h4>
+<ul>
+<li><strong>Goal:</strong> Analyze SEC 10-K filings, extract risk factors, generate investment summaries</li>
+<li><strong>Stage 1 (CPT):</strong> 5B tokens from EDGAR filings + financial news + earnings transcripts</li>
+<li><strong>Stage 2 (SFT):</strong> 15K examples: filing analysis → structured summary</li>
+<li><strong>Base model:</strong> Llama-3-8B → After CPT: "FinLlama-8B" → After SFT: "FinLlama-8B-Chat"</li>
+<li><strong>Improvement:</strong> Financial QA accuracy: 45% → 72%. Report quality rated 4.2/5 by analysts.</li>
+<li><strong>Deployed with RAG:</strong> Vector store of all SEC filings. Model retrieves relevant sections before analysis.</li>
+<li><strong>Final system accuracy:</strong> 86% on financial question answering (vs 45% base, 72% FT-only, 86% FT+RAG)</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Domain Adaptation Pitfalls</h4>
+<ul>
+<li><strong>Over-specialization:</strong> Model becomes SO domain-focused it can't handle basic requests ("What's the weather?" → tries to give a medical answer). Always include general data.</li>
+<li><strong>Stale knowledge:</strong> Domain corpus has a cutoff date. Medical guidelines change yearly. RAG supplements with current information.</li>
+<li><strong>Hallucination confidence:</strong> Domain-adapted models may hallucinate domain-specific facts with HIGH confidence (dangerous in medical/legal). Always verify critical outputs.</li>
+<li><strong>Liability:</strong> Domain models in regulated industries (medical, legal, financial) need clear disclaimers and human oversight. The model is an assistant, not a decision-maker.</li>
+</ul>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 The Practitioner's Rule of Thumb</h4>
+<ul>
+<li>If domain knowledge is in the base model → just do domain SFT (cheapest, fastest)</li>
+<li>If domain has specialized terminology/patterns → CPT + SFT (1-2 weeks, moderate cost)</li>
+<li>If domain is fundamentally different from anything in training → consider pre-training from scratch (rare, expensive)</li>
+<li>ALWAYS combine with RAG for factual accuracy in production</li>
+<li>ALWAYS evaluate on domain benchmarks + general benchmarks (prevent forgetting)</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. Continued Pre-Training Setup</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> transformers <span class="keyword">import</span> (
+    AutoModelForCausalLM, AutoTokenizer,
+    TrainingArguments, Trainer, DataCollatorForLanguageModeling
+)
+<span class="keyword">from</span> datasets <span class="keyword">import</span> load_dataset, concatenate_datasets
+
+<span class="comment"># Load base model for continued pre-training</span>
+model = AutoModelForCausalLM.from_pretrained(
+    <span class="string">"meta-llama/Llama-3-8B"</span>,
+    torch_dtype=torch.bfloat16,
+    attn_implementation=<span class="string">"flash_attention_2"</span>,
+)
+tokenizer = AutoTokenizer.from_pretrained(<span class="string">"meta-llama/Llama-3-8B"</span>)
+tokenizer.pad_token = tokenizer.eos_token
+
+<span class="comment"># Load domain corpus</span>
+domain_data = load_dataset(<span class="string">"path/to/medical_corpus"</span>, split=<span class="string">"train"</span>)
+general_data = load_dataset(<span class="string">"cerebras/SlimPajama-627B"</span>, split=<span class="string">"train"</span>, streaming=<span class="keyword">True</span>)
+
+<span class="comment"># Mix: 75% domain, 25% general (prevents catastrophic forgetting)</span>
+general_sample = general_data.take(len(domain_data) // 3)
+
+<span class="comment"># Tokenize</span>
+<span class="keyword">def</span> <span class="function">tokenize_function</span>(examples):
+    <span class="keyword">return</span> tokenizer(
+        examples[<span class="string">"text"</span>],
+        truncation=<span class="keyword">True</span>,
+        max_length=2048,
+        return_special_tokens_mask=<span class="keyword">True</span>,
+    )
+
+tokenized_domain = domain_data.map(tokenize_function, batched=<span class="keyword">True</span>)
+
+<span class="comment"># Training args for CPT (different from SFT!)</span>
+training_args = TrainingArguments(
+    output_dir=<span class="string">"./medical-llama3-cpt"</span>,
+    
+    <span class="comment"># CPT-specific: lower LR than pre-training, higher than SFT</span>
+    learning_rate=3e-5,
+    num_train_epochs=2,
+    per_device_train_batch_size=8,
+    gradient_accumulation_steps=8,    <span class="comment"># Effective batch = 64</span>
+    
+    <span class="comment"># Standard optimization</span>
+    bf16=<span class="keyword">True</span>,
+    gradient_checkpointing=<span class="keyword">True</span>,
+    lr_scheduler_type=<span class="string">"cosine"</span>,
+    warmup_ratio=0.05,
+    weight_decay=0.01,
+    
+    <span class="comment"># Saving</span>
+    save_strategy=<span class="string">"steps"</span>,
+    save_steps=1000,
+    save_total_limit=3,
+)
+
+<span class="comment"># Data collator for causal LM (standard next-token prediction)</span>
+data_collator = DataCollatorForLanguageModeling(tokenizer=tokenizer, mlm=<span class="keyword">False</span>)
+
+trainer = Trainer(
+    model=model,
+    args=training_args,
+    train_dataset=tokenized_domain,
+    data_collator=data_collator,
+)
+
+trainer.train()
+trainer.save_model(<span class="string">"./medical-llama3-cpt/final"</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Domain SFT After CPT</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> peft <span class="keyword">import</span> LoraConfig
+<span class="keyword">from</span> trl <span class="keyword">import</span> SFTTrainer, SFTConfig
+
+<span class="comment"># Load the domain-adapted model from Stage 1</span>
+model_path = <span class="string">"./medical-llama3-cpt/final"</span>
+
+<span class="comment"># QLoRA config for domain SFT (Stage 2)</span>
+peft_config = LoraConfig(
+    r=32,                   <span class="comment"># Higher rank for domain SFT</span>
+    lora_alpha=64,
+    lora_dropout=0.05,
+    target_modules=[<span class="string">"q_proj"</span>, <span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"o_proj"</span>,
+                    <span class="string">"gate_proj"</span>, <span class="string">"up_proj"</span>, <span class="string">"down_proj"</span>],
+    task_type=<span class="string">"CAUSAL_LM"</span>,
+)
+
+<span class="comment"># Medical SFT dataset</span>
+<span class="comment"># Format: multi-turn conversations with medical system prompt</span>
+medical_sft_data = load_dataset(<span class="string">"path/to/medical_sft"</span>, split=<span class="string">"train"</span>)
+
+<span class="comment"># Example data point:</span>
+<span class="comment"># {"messages": [</span>
+<span class="comment">#   {"role": "system", "content": "You are a medical AI assistant..."},</span>
+<span class="comment">#   {"role": "user", "content": "Patient presents with chest pain..."},</span>
+<span class="comment">#   {"role": "assistant", "content": "Based on the presentation..."}]}</span>
+
+training_args = SFTConfig(
+    output_dir=<span class="string">"./medical-llama3-sft"</span>,
+    learning_rate=2e-4,
+    num_train_epochs=3,
+    per_device_train_batch_size=4,
+    gradient_accumulation_steps=4,
+    max_seq_length=2048,
+    packing=<span class="keyword">True</span>,
+    bf16=<span class="keyword">True</span>,
+    gradient_checkpointing=<span class="keyword">True</span>,
+)
+
+trainer = SFTTrainer(
+    model=model_path,
+    args=training_args,
+    train_dataset=medical_sft_data,
+    peft_config=peft_config,
+)
+
+trainer.train()</pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Domain Data Processing Pipeline</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> re
+<span class="keyword">from</span> pathlib <span class="keyword">import</span> Path
+<span class="keyword">from</span> typing <span class="keyword">import</span> List, Dict
+
+<span class="keyword">def</span> <span class="function">process_medical_corpus</span>(raw_dir: str) -> List[Dict]:
+    <span class="string">"""Process raw medical documents into training format."""</span>
+    documents = []
+    
+    <span class="keyword">for</span> file_path <span class="keyword">in</span> Path(raw_dir).glob(<span class="string">"**/*.txt"</span>):
+        text = file_path.read_text(encoding=<span class="string">"utf-8"</span>)
+        
+        <span class="comment"># Clean: remove headers, footers, page numbers</span>
+        text = re.sub(r<span class="string">"\n\s*Page \d+\s*\n"</span>, <span class="string">"\n"</span>, text)
+        text = re.sub(r<span class="string">"\n{3,}"</span>, <span class="string">"\n\n"</span>, text)  <span class="comment"># Normalize whitespace</span>
+        
+        <span class="comment"># Filter: minimum quality threshold</span>
+        <span class="keyword">if</span> len(text) < 200:  <span class="comment"># Too short</span>
+            <span class="keyword">continue</span>
+        <span class="keyword">if</span> text.count(<span class="string">" "</span>) / len(text) < 0.1:  <span class="comment"># Likely garbled</span>
+            <span class="keyword">continue</span>
+        
+        <span class="comment"># Chunk: split into training-sized pieces</span>
+        chunks = chunk_text(text, max_tokens=2048, overlap=100)
+        
+        <span class="keyword">for</span> chunk <span class="keyword">in</span> chunks:
+            documents.append({<span class="string">"text"</span>: chunk, <span class="string">"source"</span>: str(file_path)})
+    
+    <span class="keyword">return</span> documents
+
+<span class="keyword">def</span> <span class="function">create_domain_mix</span>(domain_docs: List, general_docs: List, domain_ratio: float = 0.75):
+    <span class="string">"""Create mixed dataset for CPT (domain + general)."""</span>
+    <span class="keyword">import</span> random
+    
+    <span class="comment"># Calculate sizes</span>
+    total_size = len(domain_docs)
+    general_size = int(total_size * (1 - domain_ratio) / domain_ratio)
+    
+    <span class="comment"># Sample general data</span>
+    general_sample = random.sample(general_docs, min(general_size, len(general_docs)))
+    
+    <span class="comment"># Combine and shuffle</span>
+    mixed = domain_docs + general_sample
+    random.shuffle(mixed)
+    
+    print(f<span class="string">"Domain: {len(domain_docs)} ({len(domain_docs)/len(mixed)*100:.0f}%)"</span>)
+    print(f<span class="string">"General: {len(general_sample)} ({len(general_sample)/len(mixed)*100:.0f}%)"</span>)
+    
+    <span class="keyword">return</span> mixed</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:10</span><br><span class="activity">The Generalist vs Specialist Demo</span><p class="activity-desc">Show Llama-3-8B answering a medical question (vague, sometimes wrong). Then show a domain-adapted medical model answering the same question (precise terminology, differential diagnosis, appropriate caveats). "Same model size. The difference is domain adaptation."</p></div>
+<div class="timeline-item"><span class="time">0:10 – 0:25</span><br><span class="activity">The Adaptation Spectrum Decision Tree</span><p class="activity-desc">Walk through: "Given YOUR domain and constraints, which level of adaptation do you need?" Present scenarios: e-commerce FAQ (RAG), clinical note summarization (CPT+SFT), programming assistant (SFT sufficient). Students practice classifying scenarios.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:40</span><br><span class="activity">Hands-On: Domain CPT Implementation</span><p class="activity-desc">Live code: download medical corpus, clean and tokenize, set up data mixing (75/25), configure CPT training, launch. Show perplexity on domain text decreasing in real-time. Monitor MMLU to ensure general knowledge retention.</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Domain SFT Layer</span><p class="activity-desc">After CPT: apply QLoRA SFT with domain instruction data. Show the model transformation: raw CPT model (generates text but not helpful) → SFT model (answers medical questions helpfully). Compare quality: base → CPT → CPT+SFT.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 0:55</span><br><span class="activity">RAG + Domain Model Demo</span><p class="activity-desc">Show the hybrid: domain-adapted model + vector store of medical guidelines. Query: "What's the latest treatment for Type 2 diabetes?" Model retrieves relevant guidelines AND answers with domain expertise. Compare to: RAG alone, FT alone, RAG+FT.</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Week 4 Project Preview</span><p class="activity-desc">"Tomorrow: you'll put EVERYTHING from this week together. Choose a domain, build a dataset, fine-tune with QLoRA, evaluate, and deploy. A complete fine-tuning pipeline from scratch." Preview the project requirements and deliverables.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: 100% domain data with no general mixing</h4><p>Training CPT exclusively on domain text causes severe catastrophic forgetting. The model "forgets" basic English, math, and conversation abilities. ALWAYS include 20-30% general data. This is the single most important rule of domain CPT.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Skipping CPT and expecting SFT to teach new knowledge</h4><p>SFT teaches FORMAT, not KNOWLEDGE. If the model doesn't know clinical terminology because it wasn't in pre-training data, SFT alone won't teach it. You need CPT first to inject the knowledge, then SFT to make it accessible via conversation.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Using domain model without safety guardrails</h4><p>A medical model that confidently says "stop taking your medication" could kill someone. Domain models in regulated industries MUST have: safety examples in SFT data, output disclaimers, human-in-the-loop for critical decisions, and extensive red-teaming.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Not evaluating on both domain AND general benchmarks</h4><p>You check domain scores improving (great!) but forget to check if general capabilities degraded. Always evaluate BOTH. Acceptable: domain +20%, general -2%. Unacceptable: domain +20%, general -15%.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Over-estimating what needs fine-tuning</h4><p>Modern base models (Llama-3, Mistral) already know A LOT about medicine, law, finance. Before spending weeks on CPT, test: does the base model + good RAG already solve your problem? Often it does. Fine-tune only when RAG alone demonstrably fails.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Test RAG First, Then Fine-Tune</h4><p>Before investing in CPT/SFT, try: base model + domain documents in RAG. If it achieves >80% accuracy, you may only need light SFT for formatting. Don't over-engineer when a simpler solution works.</p></div>
+<div class="tip-card"><h4>⚡ Start with the Biggest Model You Can Afford</h4><p>A 70B model with domain RAG often beats a domain-adapted 7B model. Before spending compute on adaptation, check if just using a larger base model solves your problem. Compute for inference vs training.</p></div>
+<div class="tip-card"><h4>📊 Track Domain-Specific Metrics</h4><p>Generic metrics (perplexity, MMLU) don't capture domain quality. Define metrics specific to YOUR domain: clinical accuracy, legal citation correctness, financial extraction F1. These are what matter for deployment.</p></div>
+<div class="tip-card"><h4>🔄 Plan for Continuous Updates</h4><p>Domain knowledge changes. Medical guidelines update annually. Laws change. Build your pipeline for periodic retraining: new data → incremental CPT → re-SFT → deploy. Not a one-time effort.</p></div>
+<div class="tip-card"><h4>🛡️ Domain Models Need MORE Safety</h4><p>The stakes are higher in professional domains. Include 10%+ safety/refusal examples. "I'm an AI assistant and cannot provide medical diagnoses. Please consult a healthcare professional." Better to be over-cautious than to cause harm.</p></div>
+<div class="tip-card"><h4>🚀 The Hybrid Always Wins</h4><p>Domain fine-tuning + RAG consistently outperforms either alone by 10-15%. The fine-tuned model understands domain context better and uses retrieved information more effectively. Always deploy with both.</p></div>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-26/day-26-teaching.html" class="nav-prev">&larr; Day 26: Instruction Tuning in Practice</a>
+<a href="../day-28/day-28-teaching.html" class="nav-next">Day 28: Week 4 Project: Fine-Tune a Model &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 27: Domain Adaptation</p><p style="margin-top:.5rem;">Week 4 of 9 — Fine-Tuning Techniques | <a href="../day-28/day-28-teaching.html">Next: Week 4 Project — Fine-Tune a Model →</a></p></footer>
+
+<script>
+// Section navigation
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+// Card expansion
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+// Theme toggle
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

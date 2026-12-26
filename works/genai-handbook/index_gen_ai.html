@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gen AI Knowledge Portal | Architecture &amp; Engineering</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    .hero {
+      background: linear-gradient(135deg, #1e40af 0%, #7c3aed 50%, #06b6d4 100%);
+      border-radius: var(--radius-xl);
+      padding: var(--space-3xl);
+      margin-bottom: var(--space-2xl);
+      color: white;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -20%;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+      border-radius: 50%;
+    }
+    .hero__title {
+      font-size: 2.75rem;
+      font-weight: 800;
+      margin-bottom: var(--space-md);
+      color: white;
+    }
+    .hero__subtitle {
+      font-size: 1.15rem;
+      opacity: 0.9;
+      max-width: 600px;
+      line-height: 1.7;
+      color: rgba(255,255,255,0.9);
+    }
+    .hero__stats {
+      display: flex;
+      gap: var(--space-2xl);
+      margin-top: var(--space-xl);
+    }
+    .hero__stat {
+      text-align: center;
+    }
+    .hero__stat-value {
+      font-size: 2rem;
+      font-weight: 800;
+      display: block;
+    }
+    .hero__stat-label {
+      font-size: 0.8rem;
+      opacity: 0.8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .learning-track {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-xl);
+      margin-bottom: var(--space-lg);
+      transition: all var(--transition-normal);
+    }
+    .learning-track:hover {
+      box-shadow: var(--shadow-lg);
+      border-color: var(--primary-light);
+    }
+    .learning-track__header {
+      display: flex;
+      align-items: center;
+      gap: var(--space-md);
+      margin-bottom: var(--space-md);
+    }
+    .learning-track__number {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 0.875rem;
+      color: white;
+    }
+    .learning-track__modules {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      margin-top: var(--space-md);
+    }
+    .module-link {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      padding: var(--space-xs) var(--space-md);
+      background: var(--bg-secondary);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-full);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      transition: all var(--transition-fast);
+    }
+    .module-link:hover {
+      background: rgba(26,86,219,0.08);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .portal-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: var(--space-lg);
+    }
+    .stat-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-lg);
+      text-align: center;
+      transition: all var(--transition-normal);
+    }
+    .stat-card:hover {
+      transform: translateY(-3px);
+      box-shadow: var(--shadow-lg);
+    }
+    .stat-card__icon {
+      font-size: 2rem;
+      margin-bottom: var(--space-sm);
+    }
+    .stat-card__value {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .stat-card__label {
+      font-size: 0.8rem;
+      color: var(--text-tertiary);
+      margin-top: var(--space-xs);
+    }
+    .quick-nav {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: var(--space-md);
+      margin-bottom: var(--space-2xl);
+    }
+    .quick-nav__item {
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+      padding: var(--space-md);
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      transition: all var(--transition-fast);
+    }
+    .quick-nav__item:hover {
+      border-color: var(--primary);
+      color: var(--primary);
+      transform: translateX(4px);
+    }
+  </style>
+</head>
+<body>
+  <!-- Reading Progress -->
+  <div class="reading-progress" style="position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,#1a56db,#7c3aed);z-index:9999;width:0;transition:width 0.1s;"></div>
+
+  <!-- Top Navigation -->
+  <nav class="top-nav">
+    <div class="top-nav__logo">
+      <div class="top-nav__logo-icon">AI</div>
+      Gen AI Portal
+    </div>
+    <div class="top-nav__links">
+      <a href="index_gen_ai.html" class="top-nav__link active">Dashboard</a>
+      <a href="01_gen_ai_concepts.html" class="top-nav__link">Concepts</a>
+      <a href="02_backend_llms.html" class="top-nav__link">Backend</a>
+      <a href="03_ai_architecture_concepts.html" class="top-nav__link">Architecture</a>
+      <a href="04_agentic_ai_architecture.html" class="top-nav__link">Agentic AI</a>
+      <a href="05_gen_ai_cheatsheet.html" class="top-nav__link">Cheatsheet</a>
+      <a href="13_mindmap.html" class="top-nav__link">Mindmap</a>
+    </div>
+    <div class="top-nav__actions">
+      <div class="search-box">
+        <span class="search-box__icon">🔍</span>
+        <input type="text" placeholder="Search topics... (Ctrl+K)" />
+      </div>
+      <button class="theme-toggle" title="Toggle Theme">🌙</button>
+    </div>
+  </nav>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar__section">
+      <div class="sidebar__title">Quick Navigation</div>
+      <a href="#overview" class="sidebar__nav-item active" data-target="overview">📊 Overview</a>
+      <a href="#modules" class="sidebar__nav-item" data-target="modules">📚 Modules</a>
+      <a href="#tracks" class="sidebar__nav-item" data-target="tracks">🛤️ Learning Tracks</a>
+      <a href="#roadmap" class="sidebar__nav-item" data-target="roadmap">🗺️ Roadmap</a>
+      <a href="#interview" class="sidebar__nav-item" data-target="interview">💼 Interview Prep</a>
+    </div>
+    <div class="sidebar__section">
+      <div class="sidebar__title">Content Pages</div>
+      <a href="01_gen_ai_concepts.html" class="sidebar__nav-item">🧠 Gen AI Concepts</a>
+      <a href="02_backend_llms.html" class="sidebar__nav-item">⚙️ Backend Engineering</a>
+      <a href="03_ai_architecture_concepts.html" class="sidebar__nav-item">🏗️ Architecture Concepts</a>
+      <a href="04_agentic_ai_architecture.html" class="sidebar__nav-item">🤖 Agentic AI</a>
+      <a href="05_gen_ai_cheatsheet.html" class="sidebar__nav-item">📋 Cheat Sheet</a>
+      <a href="06_rag_deep_dive.html" class="sidebar__nav-item">🔍 RAG Deep Dive</a>
+      <a href="07_llmops_and_evaluation.html" class="sidebar__nav-item">📈 LLMOps</a>
+      <a href="08_ai_security_and_guardrails.html" class="sidebar__nav-item">🛡️ Security</a>
+      <a href="09_prompt_engineering.html" class="sidebar__nav-item">✏️ Prompt Engineering</a>
+      <a href="10_enterprise_gen_ai_architectures.html" class="sidebar__nav-item">🏢 Enterprise AI</a>
+      <a href="11_multi_agent_systems.html" class="sidebar__nav-item">🕸️ Multi-Agent</a>
+      <a href="12_frameworks_and_slms.html" class="sidebar__nav-item">🧩 Frameworks & SLMs</a>
+      <a href="13_mindmap.html" class="sidebar__nav-item">🗺️ Knowledge Mindmap</a>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="main-content">
+    <div class="content-wrapper">
+
+      <!-- Hero Section -->
+      <section class="hero" data-section-id="overview">
+        <h1 class="hero__title">Gen AI Knowledge Portal</h1>
+        <p class="hero__subtitle">
+          A comprehensive learning platform covering Generative AI, LLM Engineering, Agentic AI, 
+          and Enterprise Architecture — from fundamentals to production-grade systems.
+        </p>
+        <div class="hero__stats">
+          <div class="hero__stat">
+            <span class="hero__stat-value">13</span>
+            <span class="hero__stat-label">Modules</span>
+          </div>
+          <div class="hero__stat">
+            <span class="hero__stat-value">200+</span>
+            <span class="hero__stat-label">Topics</span>
+          </div>
+          <div class="hero__stat">
+            <span class="hero__stat-value">50+</span>
+            <span class="hero__stat-label">Diagrams</span>
+          </div>
+          <div class="hero__stat">
+            <span class="hero__stat-value">4</span>
+            <span class="hero__stat-label">Tracks</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Navigation Grid -->
+      <section class="section" data-section-id="modules">
+        <div class="section__header">
+          <h2 class="section__title">Knowledge Modules</h2>
+        </div>
+        
+        <div class="filter-bar" data-target="#module-grid">
+          <button class="filter-btn active" data-filter="all">All</button>
+          <button class="filter-btn" data-filter="beginner">Beginner</button>
+          <button class="filter-btn" data-filter="intermediate">Intermediate</button>
+          <button class="filter-btn" data-filter="advanced">Advanced</button>
+          <button class="filter-btn" data-filter="architect">Architect</button>
+        </div>
+
+        <div class="portal-grid" id="module-grid">
+          <!-- Gen AI Concepts -->
+          <a href="01_gen_ai_concepts.html" class="card" data-category="beginner,intermediate">
+            <div class="card__header">
+              <div class="card__icon card__icon--blue">🧠</div>
+              <div>
+                <div class="card__title">Gen AI Concepts</div>
+                <span class="badge badge--beginner">Beginner</span>
+              </div>
+            </div>
+            <p class="card__description">AI, ML, Deep Learning, Transformers, Tokens, Embeddings, Attention, RLHF, and all foundational concepts.</p>
+            <div class="card__footer">
+              <span class="tag">35+ Topics</span>
+              <span class="tag">Foundation</span>
+            </div>
+          </a>
+
+          <!-- Backend LLMs -->
+          <a href="02_backend_llms.html" class="card" data-category="intermediate,advanced">
+            <div class="card__header">
+              <div class="card__icon card__icon--purple">⚙️</div>
+              <div>
+                <div class="card__title">LLM Backend Engineering</div>
+                <span class="badge badge--intermediate">Intermediate</span>
+              </div>
+            </div>
+            <p class="card__description">API integration, model serving, streaming, function calling, caching, observability, and deployment patterns.</p>
+            <div class="card__footer">
+              <span class="tag">40+ Topics</span>
+              <span class="tag">Backend</span>
+            </div>
+          </a>
+
+          <!-- Architecture Concepts -->
+          <a href="03_ai_architecture_concepts.html" class="card" data-category="intermediate,advanced,architect">
+            <div class="card__header">
+              <div class="card__icon card__icon--green">🏗️</div>
+              <div>
+                <div class="card__title">AI Architecture Concepts</div>
+                <span class="badge badge--advanced">Advanced</span>
+              </div>
+            </div>
+            <p class="card__description">Tools, Memory, MCP, A2A, Agents, RAG, Fine-tuning, LLMOps, Guardrails, and Enterprise AI Patterns.</p>
+            <div class="card__footer">
+              <span class="tag">60+ Topics</span>
+              <span class="tag">Architecture</span>
+            </div>
+          </a>
+
+          <!-- Agentic AI Architecture -->
+          <a href="04_agentic_ai_architecture.html" class="card" data-category="advanced,architect">
+            <div class="card__header">
+              <div class="card__icon card__icon--orange">🤖</div>
+              <div>
+                <div class="card__title">Agentic AI Architecture</div>
+                <span class="badge badge--architect">Architect</span>
+              </div>
+            </div>
+            <p class="card__description">Multi-layered architecture diagrams — from simple overviews to enterprise production systems with full security.</p>
+            <div class="card__footer">
+              <span class="tag">6 Layers</span>
+              <span class="tag">Diagrams</span>
+            </div>
+          </a>
+
+          <!-- Cheatsheet -->
+          <a href="05_gen_ai_cheatsheet.html" class="card" data-category="beginner,intermediate,advanced">
+            <div class="card__header">
+              <div class="card__icon card__icon--cyan">📋</div>
+              <div>
+                <div class="card__title">Gen AI Cheat Sheet</div>
+                <span class="badge badge--new">Quick Ref</span>
+              </div>
+            </div>
+            <p class="card__description">Quick reference for all Gen AI concepts, prompting, RAG, Agents, Memory, MCP, A2A, Security, and interview prep.</p>
+            <div class="card__footer">
+              <span class="tag">15 Sheets</span>
+              <span class="tag">Interview</span>
+            </div>
+          </a>
+
+          <!-- RAG Deep Dive -->
+          <a href="06_rag_deep_dive.html" class="card" data-category="intermediate,advanced">
+            <div class="card__header">
+              <div class="card__icon card__icon--pink">🔍</div>
+              <div>
+                <div class="card__title">RAG Deep Dive</div>
+                <span class="badge badge--intermediate">Intermediate</span>
+              </div>
+            </div>
+            <p class="card__description">Retrieval Augmented Generation — chunking, embeddings, vector stores, re-ranking, hybrid search, and Graph RAG.</p>
+            <div class="card__footer">
+              <span class="tag">20+ Topics</span>
+              <span class="tag">RAG</span>
+            </div>
+          </a>
+
+          <!-- LLMOps -->
+          <a href="07_llmops_and_evaluation.html" class="card" data-category="advanced,architect">
+            <div class="card__header">
+              <div class="card__icon card__icon--green">📈</div>
+              <div>
+                <div class="card__title">LLMOps &amp; Evaluation</div>
+                <span class="badge badge--advanced">Advanced</span>
+              </div>
+            </div>
+            <p class="card__description">Model monitoring, evaluation pipelines, A/B testing, feedback loops, CI/CD for AI, and cost optimization.</p>
+            <div class="card__footer">
+              <span class="tag">15+ Topics</span>
+              <span class="tag">Operations</span>
+            </div>
+          </a>
+
+          <!-- Security -->
+          <a href="08_ai_security_and_guardrails.html" class="card" data-category="advanced,architect">
+            <div class="card__header">
+              <div class="card__icon card__icon--red">🛡️</div>
+              <div>
+                <div class="card__title">AI Security &amp; Guardrails</div>
+                <span class="badge badge--architect">Architect</span>
+              </div>
+            </div>
+            <p class="card__description">Prompt injection, PII handling, guardrails, data leakage prevention, compliance, and responsible AI.</p>
+            <div class="card__footer">
+              <span class="tag">15+ Topics</span>
+              <span class="tag">Security</span>
+            </div>
+          </a>
+
+          <!-- Prompt Engineering -->
+          <a href="09_prompt_engineering.html" class="card" data-category="beginner,intermediate">
+            <div class="card__header">
+              <div class="card__icon card__icon--blue">✏️</div>
+              <div>
+                <div class="card__title">Prompt Engineering</div>
+                <span class="badge badge--beginner">Beginner</span>
+              </div>
+            </div>
+            <p class="card__description">Zero-shot, few-shot, CoT, ReAct, prompt chaining, templates, and advanced prompting techniques.</p>
+            <div class="card__footer">
+              <span class="tag">20+ Topics</span>
+              <span class="tag">Prompting</span>
+            </div>
+          </a>
+
+          <!-- Enterprise -->
+          <a href="10_enterprise_gen_ai_architectures.html" class="card" data-category="architect">
+            <div class="card__header">
+              <div class="card__icon card__icon--purple">🏢</div>
+              <div>
+                <div class="card__title">Enterprise Gen AI</div>
+                <span class="badge badge--architect">Architect</span>
+              </div>
+            </div>
+            <p class="card__description">Multi-tenant platforms, AI gateways, model routing, cost governance, and production deployment patterns.</p>
+            <div class="card__footer">
+              <span class="tag">10+ Patterns</span>
+              <span class="tag">Enterprise</span>
+            </div>
+          </a>
+
+          <!-- Multi Agent -->
+          <a href="11_multi_agent_systems.html" class="card" data-category="advanced,architect">
+            <div class="card__header">
+              <div class="card__icon card__icon--orange">🕸️</div>
+              <div>
+                <div class="card__title">Multi-Agent Systems</div>
+                <span class="badge badge--advanced">Advanced</span>
+              </div>
+            </div>
+            <p class="card__description">Delegation, handoff, swarm agents, supervisor patterns, A2A communication, and orchestration strategies.</p>
+            <div class="card__footer">
+              <span class="tag">15+ Topics</span>
+              <span class="tag">Agents</span>
+            </div>
+          </a>
+
+          <!-- Frameworks & SLMs -->
+          <a href="12_frameworks_and_slms.html" class="card" data-category="intermediate,advanced,architect">
+            <div class="card__header">
+              <div class="card__icon card__icon--purple">🧩</div>
+              <div>
+                <div class="card__title">Frameworks & SLMs</div>
+                <span class="badge badge--intermediate">Practical</span>
+              </div>
+            </div>
+            <p class="card__description">PydanticAI, LangGraph, CrewAI, AutoGen, OpenAI SDK comparison. Small Language Models, local deployment, and model routing.</p>
+            <div class="card__footer">
+              <span class="tag">6 Frameworks</span>
+              <span class="tag">8+ SLMs</span>
+            </div>
+          </a>
+
+          <!-- Mindmap -->
+          <a href="13_mindmap.html" class="card" data-category="beginner,intermediate,advanced,architect">
+            <div class="card__header">
+              <div class="card__icon card__icon--green">🗺️</div>
+              <div>
+                <div class="card__title">Knowledge Mindmap</div>
+                <span class="badge badge--new">Visual</span>
+              </div>
+            </div>
+            <p class="card__description">Visual mindmaps of the entire portal — all topics, relationships, and connections in one interactive collage view.</p>
+            <div class="card__footer">
+              <span class="tag">8 Mindmaps</span>
+              <span class="tag">All Topics</span>
+            </div>
+          </a>
+        </div>
+      </section>
+
+      <!-- Learning Tracks -->
+      <section class="section" data-section-id="tracks">
+        <div class="section__header">
+          <h2 class="section__title">Learning Tracks</h2>
+        </div>
+
+        <div class="learning-track">
+          <div class="learning-track__header">
+            <div class="learning-track__number" style="background:#059669;">1</div>
+            <div>
+              <h3 style="font-size:1.1rem;margin:0;">Beginner Track</h3>
+              <p style="font-size:0.8rem;color:var(--text-tertiary);margin:0;">Start here — no prior AI knowledge needed</p>
+            </div>
+            <span class="badge badge--beginner" style="margin-left:auto;">~20 hours</span>
+          </div>
+          <div class="learning-track__modules">
+            <a href="01_gen_ai_concepts.html" class="module-link">🧠 What is AI/ML/DL</a>
+            <a href="01_gen_ai_concepts.html#transformers" class="module-link">⚡ Transformers</a>
+            <a href="01_gen_ai_concepts.html#tokens" class="module-link">🔤 Tokens & Embeddings</a>
+            <a href="09_prompt_engineering.html" class="module-link">✏️ Prompt Engineering</a>
+            <a href="01_gen_ai_concepts.html#generation" class="module-link">🎨 Text/Image Generation</a>
+            <a href="05_gen_ai_cheatsheet.html" class="module-link">📋 Cheat Sheet</a>
+          </div>
+        </div>
+
+        <div class="learning-track">
+          <div class="learning-track__header">
+            <div class="learning-track__number" style="background:#d97706;">2</div>
+            <div>
+              <h3 style="font-size:1.1rem;margin:0;">Intermediate Track</h3>
+              <p style="font-size:0.8rem;color:var(--text-tertiary);margin:0;">Build real applications with LLMs</p>
+            </div>
+            <span class="badge badge--intermediate" style="margin-left:auto;">~40 hours</span>
+          </div>
+          <div class="learning-track__modules">
+            <a href="02_backend_llms.html" class="module-link">⚙️ LLM Integration</a>
+            <a href="06_rag_deep_dive.html" class="module-link">🔍 RAG</a>
+            <a href="02_backend_llms.html#tools" class="module-link">🔧 Tool Calling</a>
+            <a href="03_ai_architecture_concepts.html#memory" class="module-link">🧠 Memory</a>
+            <a href="02_backend_llms.html#streaming" class="module-link">📡 Streaming</a>
+            <a href="02_backend_llms.html#structured" class="module-link">📦 Structured Outputs</a>
+          </div>
+        </div>
+
+        <div class="learning-track">
+          <div class="learning-track__header">
+            <div class="learning-track__number" style="background:#dc2626;">3</div>
+            <div>
+              <h3 style="font-size:1.1rem;margin:0;">Advanced Track</h3>
+              <p style="font-size:0.8rem;color:var(--text-tertiary);margin:0;">Build production-grade AI systems</p>
+            </div>
+            <span class="badge badge--advanced" style="margin-left:auto;">~60 hours</span>
+          </div>
+          <div class="learning-track__modules">
+            <a href="04_agentic_ai_architecture.html" class="module-link">🤖 Agentic AI</a>
+            <a href="11_multi_agent_systems.html" class="module-link">🕸️ Multi-Agent</a>
+            <a href="12_frameworks_and_slms.html" class="module-link">🧩 Frameworks & SLMs</a>
+            <a href="03_ai_architecture_concepts.html#mcp" class="module-link">🔌 MCP</a>
+            <a href="07_llmops_and_evaluation.html" class="module-link">📈 LLMOps</a>
+            <a href="08_ai_security_and_guardrails.html" class="module-link">🛡️ Security</a>
+            <a href="03_ai_architecture_concepts.html#fine-tuning" class="module-link">🎯 Fine-tuning</a>
+          </div>
+        </div>
+
+        <div class="learning-track">
+          <div class="learning-track__header">
+            <div class="learning-track__number" style="background:#7c3aed;">4</div>
+            <div>
+              <h3 style="font-size:1.1rem;margin:0;">Architect Track</h3>
+              <p style="font-size:0.8rem;color:var(--text-tertiary);margin:0;">Design enterprise AI platforms</p>
+            </div>
+            <span class="badge badge--architect" style="margin-left:auto;">~80 hours</span>
+          </div>
+          <div class="learning-track__modules">
+            <a href="10_enterprise_gen_ai_architectures.html" class="module-link">🏢 Enterprise Patterns</a>
+            <a href="04_agentic_ai_architecture.html#enterprise" class="module-link">🏗️ Production Architecture</a>
+            <a href="08_ai_security_and_guardrails.html" class="module-link">🔐 AI Governance</a>
+            <a href="07_llmops_and_evaluation.html" class="module-link">📊 Evaluation</a>
+            <a href="02_backend_llms.html#deployment" class="module-link">🚀 Deployment</a>
+            <a href="03_ai_architecture_concepts.html#a2a" class="module-link">🔗 A2A Protocol</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- Roadmap -->
+      <section class="section" data-section-id="roadmap">
+        <div class="section__header">
+          <h2 class="section__title">🗺️ Gen AI Engineer/Architect Roadmap</h2>
+        </div>
+
+        <div class="roadmap">
+          <div class="roadmap__step">
+            <div class="roadmap__step-title">Phase 1: Foundations (Weeks 1-3)</div>
+            <div class="roadmap__step-desc">Understand AI/ML/DL basics, Transformer architecture, tokenization, embeddings, attention mechanism. Learn prompt engineering fundamentals.</div>
+          </div>
+          <div class="roadmap__step">
+            <div class="roadmap__step-title">Phase 2: LLM Integration (Weeks 4-6)</div>
+            <div class="roadmap__step-desc">Build applications using LLM APIs (OpenAI, Gemini, Claude). Learn structured outputs, streaming, function/tool calling, and error handling.</div>
+          </div>
+          <div class="roadmap__step">
+            <div class="roadmap__step-title">Phase 3: RAG & Memory (Weeks 7-9)</div>
+            <div class="roadmap__step-desc">Implement RAG pipelines — chunking, embeddings, vector stores (FAISS, Pinecone), re-ranking, and hybrid search. Add conversation memory.</div>
+          </div>
+          <div class="roadmap__step">
+            <div class="roadmap__step-title">Phase 4: Agentic AI (Weeks 10-12)</div>
+            <div class="roadmap__step-desc">Build autonomous agents with tools, reasoning (ReAct, Plan-and-Execute), MCP integration, and multi-agent orchestration (delegation, handoff).</div>
+          </div>
+          <div class="roadmap__step">
+            <div class="roadmap__step-title">Phase 5: Production Systems (Weeks 13-16)</div>
+            <div class="roadmap__step-desc">Deploy with observability, guardrails, evaluation pipelines, cost optimization, security hardening, and model fallback strategies.</div>
+          </div>
+          <div class="roadmap__step">
+            <div class="roadmap__step-title">Phase 6: Enterprise Architecture (Weeks 17-20)</div>
+            <div class="roadmap__step-desc">Design multi-tenant AI platforms, AI gateways, model routing, governance frameworks, and compliance-ready architectures.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Interview Preparation -->
+      <section class="section" data-section-id="interview">
+        <div class="section__header">
+          <h2 class="section__title">💼 Interview Preparation Path</h2>
+        </div>
+
+        <div class="card-grid--2col" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:var(--space-lg);">
+          <div class="card">
+            <div class="card__header">
+              <div class="card__icon card__icon--blue">📝</div>
+              <div>
+                <div class="card__title">Concept Questions</div>
+                <span class="badge badge--beginner">Foundation</span>
+              </div>
+            </div>
+            <p class="card__description">
+              • What is the difference between AI, ML, and Deep Learning?<br>
+              • Explain Transformer architecture<br>
+              • What are tokens and tokenization?<br>
+              • How do embeddings work?<br>
+              • What is attention mechanism?<br>
+              • Explain RLHF and DPO
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="card__header">
+              <div class="card__icon card__icon--purple">🔧</div>
+              <div>
+                <div class="card__title">Engineering Questions</div>
+                <span class="badge badge--intermediate">Practical</span>
+              </div>
+            </div>
+            <p class="card__description">
+              • How would you build a RAG pipeline?<br>
+              • Explain function calling vs tool calling<br>
+              • How do you handle streaming responses?<br>
+              • What is semantic caching?<br>
+              • How to optimize LLM costs?<br>
+              • Describe your model fallback strategy
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="card__header">
+              <div class="card__icon card__icon--green">🏗️</div>
+              <div>
+                <div class="card__title">Architecture Questions</div>
+                <span class="badge badge--advanced">System Design</span>
+              </div>
+            </div>
+            <p class="card__description">
+              • Design a multi-tenant LLM platform<br>
+              • How would you build an AI gateway?<br>
+              • Explain agentic AI architecture<br>
+              • Design an evaluation pipeline<br>
+              • How to handle prompt injection at scale?<br>
+              • MCP vs direct tool integration
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="card__header">
+              <div class="card__icon card__icon--orange">🎯</div>
+              <div>
+                <div class="card__title">Leadership Questions</div>
+                <span class="badge badge--architect">Strategic</span>
+              </div>
+            </div>
+            <p class="card__description">
+              • How to evaluate build vs buy for AI?<br>
+              • AI governance framework design<br>
+              • Cost management strategy for AI at scale<br>
+              • How to measure AI ROI?<br>
+              • Responsible AI implementation<br>
+              • Team structure for AI engineering
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Technology Landscape -->
+      <section class="section">
+        <div class="section__header">
+          <h2 class="section__title">🛠️ Technology Landscape (2025-2026)</h2>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Category</th>
+                <th>Tools & Frameworks</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>LLM Providers</strong></td>
+                <td>OpenAI GPT-4o, Claude 4, Gemini 2.5, DeepSeek V3, Mistral Large, Llama 4</td>
+                <td><span class="badge badge--new">Active</span></td>
+              </tr>
+              <tr>
+                <td><strong>Frameworks</strong></td>
+                <td>PydanticAI, LangChain, LangGraph, AutoGen, CrewAI, Agno, SmallAgents</td>
+                <td><span class="badge badge--new">Active</span></td>
+              </tr>
+              <tr>
+                <td><strong>Vector DBs</strong></td>
+                <td>FAISS, Pinecone, Weaviate, Qdrant, Chroma, Milvus, pgvector</td>
+                <td><span class="badge badge--new">Active</span></td>
+              </tr>
+              <tr>
+                <td><strong>Inference</strong></td>
+                <td>Ollama, vLLM, TGI, TensorRT-LLM, Groq, Together AI</td>
+                <td><span class="badge badge--new">Active</span></td>
+              </tr>
+              <tr>
+                <td><strong>Observability</strong></td>
+                <td>Logfire, LangSmith, Helicone, Weights & Biases, OpenTelemetry</td>
+                <td><span class="badge badge--new">Active</span></td>
+              </tr>
+              <tr>
+                <td><strong>Protocols</strong></td>
+                <td>MCP (Model Context Protocol), A2A (Agent-to-Agent), OpenAI Function Calling</td>
+                <td><span class="badge badge--new">Emerging</span></td>
+              </tr>
+              <tr>
+                <td><strong>Guardrails</strong></td>
+                <td>Guardrails AI, NeMo Guardrails, Rebuff, LLM Guard</td>
+                <td><span class="badge badge--new">Active</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <!-- Back to Top -->
+  <button class="back-to-top" title="Back to Top">↑</button>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>

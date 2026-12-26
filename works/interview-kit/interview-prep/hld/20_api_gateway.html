@@ -1,0 +1,221 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>api gateway</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: API Gateway</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Request routing (path-based, header-based)</li>
+<li>Authentication & authorization</li>
+<li>Rate limiting (per user, per API, per tier)</li>
+<li>Load balancing</li>
+<li>Request/response transformation</li>
+<li>API versioning</li>
+<li>Circuit breaker</li>
+<li>Caching</li>
+<li>Request logging & analytics</li>
+<li>WebSocket support</li>
+<li>API key management</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Ultra-low added latency (< 5ms overhead)</li>
+<li>High throughput (100K+ requests/sec per instance)</li>
+<li>99.99% availability</li>
+<li>Horizontal scalability</li>
+<li>No single point of failure</li>
+</ul>
+<h2>2. Architecture</h2>
+<pre><code>┌─────────────────────────────────────────────────────────────────┐
+│                        API GATEWAY                                │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                   │
+│  ┌─────────┐ ┌───────────┐ ┌──────────┐ ┌──────────┐          │
+│  │ TLS     │→│ Auth      │→│ Rate     │→│ Route    │→ Backend │
+│  │Terminate│ │ (JWT/API  │ │ Limiter  │ │ + Load   │          │
+│  │         │ │  key)     │ │          │ │ Balance  │          │
+│  └─────────┘ └───────────┘ └──────────┘ └──────────┘          │
+│                                                                   │
+│  ┌──────────────────────────────────────────────────────┐       │
+│  │                Plugin Chain (middleware)               │       │
+│  │ Auth → RateLimit → Transform → Cache → Circuit Break │       │
+│  └──────────────────────────────────────────────────────┘       │
+│                                                                   │
+└─────────────────────────────────────────────────────────────────┘
+         │                    │                    │
+         ▼                    ▼                    ▼
+┌──────────────┐    ┌──────────────┐    ┌──────────────┐
+│ Service A    │    │ Service B    │    │ Service C    │
+└──────────────┘    └──────────────┘    └──────────────┘</code></pre>
+<h2>3. Request Pipeline (Plugin Architecture)</h2>
+<pre><code>Each request passes through ordered middleware chain:
+
+1. TLS Termination (decrypt HTTPS)
+2. Request Parsing (parse headers, body, path)
+3. Authentication (validate JWT/API key)
+4. Authorization (check permissions)
+5. Rate Limiting (check quota)
+6. Request Transformation (header injection, path rewrite)
+7. Caching (check cache, return if hit)
+8. Circuit Breaker (check backend health)
+9. Load Balancing (select backend instance)
+10. Forward Request
+11. Response Transformation (strip headers, format)
+12. Logging (emit metrics, access log)
+13. Return Response
+
+Each plugin: ~0.1-0.5ms
+Total overhead: 2-5ms</code></pre>
+<h2>4. Key Design: Multi-level Rate Limiting</h2>
+<pre><code>Levels:
+1. Global: Total requests across all users (protect infrastructure)
+2. Per-user: Requests per user per window (fair usage)
+3. Per-endpoint: Different limits for different APIs
+4. Per-tier: Free = 100/min, Pro = 1000/min, Enterprise = 10000/min
+
+Implementation:
+- Local counter (per gateway instance): Fast, approximate
+- Distributed counter (Redis): Accurate, +1ms latency
+- Hybrid: Local counter synced to Redis periodically
+
+Sliding window (Redis):
+MULTI
+  ZADD rate:{user}:{endpoint} {timestamp} {request_id}
+  ZREMRANGEBYSCORE rate:{user}:{endpoint} 0 {timestamp - window}
+  ZCARD rate:{user}:{endpoint}
+EXEC
+-- If count &gt; limit → reject (429)</code></pre>
+<h2>5. Key Design: Circuit Breaker</h2>
+<pre><code>States:
+CLOSED (normal) → requests flow through
+  ↓ (failure rate &gt; threshold, e.g., 50% in 10 seconds)
+OPEN (blocking) → return 503 immediately, don&#39;t call backend
+  ↓ (after timeout, e.g., 30 seconds)  
+HALF-OPEN (testing) → allow 1 request through
+  ↓ success → CLOSED
+  ↓ failure → OPEN
+
+Benefits:
+- Prevents cascading failures
+- Gives backend time to recover
+- Fast failure for users (no waiting for timeout)
+- Reduces load on struggling backends</code></pre>
+<h2>6. Service Discovery & Routing</h2>
+<pre><code>Route configuration:
+routes:
+  - path: /api/v1/users/*
+    service: user-service
+    load_balance: round-robin
+    timeout: 5s
+    retries: 2
+    
+  - path: /api/v1/orders/*
+    service: order-service
+    load_balance: least-connections
+    timeout: 10s
+    retries: 1
+    circuit_breaker:
+      threshold: 50%
+      timeout: 30s
+
+Service discovery:
+- Pull from service registry (Consul, Kubernetes DNS)
+- Health checks every 10 seconds
+- Remove unhealthy instances from rotation
+- Weighted routing for canary deployments</code></pre>
+<h2>7. Scaling</h2>
+<pre><code>Horizontal scaling:
+- Stateless design (all state in Redis/DB)
+- DNS round-robin or L4 load balancer in front
+- Auto-scale based on CPU/request rate
+- Each instance handles 50K-100K requests/sec
+
+Multi-region:
+- Gateway deployed in each region
+- Route to nearest backend (same region preferred)
+- Cross-region fallback if local backend unhealthy
+
+Performance:
+- Event loop (non-blocking I/O): Nginx, Envoy, custom
+- Connection pooling to backends
+- Keep-alive connections (reduce TCP handshake)
+- Response streaming (don&#39;t buffer large responses)</code></pre>
+<h2>8. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Centralized vs per-service gateway</td>
+<td>Single control point vs added hop</td>
+</tr>
+<tr>
+<td>Sync vs async rate limiting</td>
+<td>Accuracy vs latency</td>
+</tr>
+<tr>
+<td>Thick gateway vs thin</td>
+<td>Feature-rich vs latency</td>
+</tr>
+<tr>
+<td>Custom vs off-shelf (Kong, Envoy)</td>
+<td>Flexibility vs time-to-market</td>
+</tr>
+<tr>
+<td>Cache at gateway vs backend</td>
+<td>Reduced backend load vs staleness</td>
+</tr>
+<tr>
+<td>Request buffering vs streaming</td>
+<td>Backend protection vs latency</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

@@ -1,0 +1,320 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>video streaming</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: YouTube / Video Streaming Platform</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Upload videos (various formats, up to 10GB)</li>
+<li>Stream videos (adaptive bitrate)</li>
+<li>Search videos (title, description, tags)</li>
+<li>Recommendations / Home feed</li>
+<li>Like, comment, subscribe</li>
+<li>Video analytics (views, watch time)</li>
+<li>Live streaming (bonus)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Smooth playback (no buffering)</li>
+<li>Fast video availability after upload (< 10 minutes for processing)</li>
+<li>Global low-latency streaming</li>
+<li>Scale: 2B users, 500M DAU, 500 hours video uploaded/minute</li>
+<li>High availability (99.99%)</li>
+<li>Support multiple resolutions (360p to 4K)</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Upload: 500 hours/minute = 720K videos/day
+Storage per video: Original (1GB avg) + transcoded (5 resolutions &#215; 500MB) = 3.5GB
+Daily storage growth: 720K &#215; 3.5GB = 2.5 PB/day
+Total storage (5 years): ~4.5 EB (exabytes)
+
+Streaming: 500M DAU &#215; 30 min avg watch time = 250M hours/day
+Bandwidth: 4 Mbps avg bitrate &#215; concurrent viewers
+Peak concurrent: 100M &#215; 4 Mbps = 400 Tbps (served from CDN)
+
+Metadata: 720K new videos/day &#215; 10KB = 7.2 GB/day (negligible)</code></pre>
+<h2>3. API Design</h2>
+<pre><code>POST /api/v1/videos/upload-url
+Response: { &quot;upload_url&quot;: &quot;s3-presigned-url&quot;, &quot;video_id&quot;: &quot;...&quot; }
+
+POST /api/v1/videos/{id}/metadata
+Body: { &quot;title&quot;: &quot;...&quot;, &quot;description&quot;: &quot;...&quot;, &quot;tags&quot;: [...], &quot;visibility&quot;: &quot;public&quot; }
+
+GET /api/v1/videos/{id}
+Response: { &quot;id&quot;: &quot;...&quot;, &quot;title&quot;: &quot;...&quot;, &quot;manifest_url&quot;: &quot;https://cdn/.../manifest.m3u8&quot;, ... }
+
+GET /api/v1/videos/{id}/stream?quality=720p
+Response: HLS/DASH manifest with segment URLs
+
+GET /api/v1/feed?cursor={token}
+Response: { &quot;videos&quot;: [...], &quot;next_cursor&quot;: &quot;...&quot; }
+
+GET /api/v1/search?q=query&amp;cursor={token}
+Response: { &quot;videos&quot;: [...], &quot;next_cursor&quot;: &quot;...&quot; }
+
+POST /api/v1/videos/{id}/view (async, fire-and-forget)
+POST /api/v1/videos/{id}/like
+POST /api/v1/videos/{id}/comments</code></pre>
+<h2>4. Data Model</h2>
+<pre><code class="language-sql">videos:
+  id: uuid (PK)
+  user_id: bigint (INDEX)
+  title: text
+  description: text
+  tags: text[]
+  duration_seconds: int
+  status: enum(&#39;uploading&#39;, &#39;processing&#39;, &#39;ready&#39;, &#39;failed&#39;)
+  visibility: enum(&#39;public&#39;, &#39;private&#39;, &#39;unlisted&#39;)
+  view_count: bigint
+  like_count: bigint
+  upload_url: text (S3 path)
+  manifest_url: text (CDN path to HLS manifest)
+  thumbnail_url: text
+  created_at: timestamp
+  published_at: timestamp
+
+video_segments:
+  video_id: uuid
+  resolution: enum(&#39;360p&#39;, &#39;480p&#39;, &#39;720p&#39;, &#39;1080p&#39;, &#39;4k&#39;)
+  segment_number: int
+  url: text (CDN URL)
+  duration_ms: int
+
+comments:
+  id: uuid (PK)
+  video_id: uuid (PARTITION KEY)
+  user_id: bigint
+  content: text
+  like_count: int
+  created_at: timestamp</code></pre>
+<h2>5. High-Level Architecture</h2>
+<pre><code>┌──────────┐       ┌──────────────┐       ┌────────────────────┐
+│  Client  │──────▶│ API Gateway  │──────▶│ Video Service      │
+└──────────┘       └──────────────┘       └────────────────────┘
+     │                                            │
+     │ (direct upload)                            │
+     ▼                                            ▼
+┌──────────────┐                          ┌────────────────────┐
+│ Object Store │◀─────────────────────────│ Upload Service     │
+│ (S3)         │                          └────────────────────┘
+└──────────────┘                                  │
+     │                                            ▼
+     │                                    ┌────────────────────┐
+     │                                    │ Transcoding Queue  │
+     │                                    │ (Kafka/SQS)        │
+     │                                    └────────────────────┘
+     │                                            │
+     │                                            ▼
+     │                                    ┌────────────────────┐
+     │                                    │ Transcoding Workers│
+     │                                    │ (GPU instances)    │
+     │                                    └────────────────────┘
+     │                                            │
+     ▼                                            ▼
+┌──────────────┐                          ┌────────────────────┐
+│ CDN          │◀─────────────────────────│ Processed Segments │
+│ (CloudFront) │                          │ (S3)               │
+└──────────────┘                          └────────────────────┘
+     ▲
+     │ (streaming)
+┌──────────┐
+│  Client  │
+└──────────┘</code></pre>
+<h2>6. Video Processing Pipeline</h2>
+<h3>Upload Flow</h3>
+<pre><code>1. Client requests upload URL (pre-signed S3 URL)
+2. Client uploads directly to S3 (multipart for large files)
+3. S3 event triggers → message to processing queue
+4. Transcoding workers pick up job
+5. Video split into segments + transcoded to multiple resolutions
+6. Segments stored in S3, HLS/DASH manifests generated
+7. Video status updated to &quot;ready&quot;
+8. CDN begins caching popular segments</code></pre>
+<h3>Transcoding</h3>
+<pre><code>Input: Original video (any format)
+Output per resolution:
+- Video segments (2-10 seconds each)
+- HLS manifest (.m3u8) or DASH manifest (.mpd)
+
+Resolutions: 360p, 480p, 720p, 1080p, 4K
+Codecs: H.264 (compatibility), H.265/VP9 (efficiency), AV1 (future)
+
+Parallel processing:
+- Split video into 10-second chunks
+- Transcode chunks in parallel across workers
+- Stitch manifests together
+- Time: 10-min video ≈ 2-3 minutes processing (parallel)</code></pre>
+<h3>Adaptive Bitrate Streaming (ABR)</h3>
+<pre><code>HLS manifest example:
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+360p/playlist.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=1400000,RESOLUTION=854x480
+480p/playlist.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=2800000,RESOLUTION=1280x720
+720p/playlist.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=5000000,RESOLUTION=1920x1080
+1080p/playlist.m3u8
+
+Client behavior:
+- Start with low quality (fast start)
+- Monitor buffer + bandwidth
+- Switch to higher quality when bandwidth allows
+- Switch down when bandwidth drops</code></pre>
+<h2>7. CDN Strategy</h2>
+<pre><code>Multi-tier CDN:
+Tier 1: Edge servers (200+ PoPs worldwide) → 90% of requests
+Tier 2: Regional origin → 8% of requests
+Tier 3: Central origin (S3) → 2% of requests
+
+Popular video optimization:
+- Pre-warm CDN for trending videos
+- Store first 30 seconds at ALL edge locations (instant start)
+- Full video only at edges where requested
+
+Cost optimization:
+- Long-tail videos: Serve from fewer locations
+- Hot videos: Replicate everywhere
+- Old videos: Pull-through caching only</code></pre>
+<h2>8. View Counting</h2>
+<pre><code>Challenge: Millions of concurrent views → single counter bottleneck
+
+Solution: Approximate counting pipeline
+1. Client fires view event → Kafka topic
+2. Stream processor (Flink) deduplicates (user_id + video_id + time_window)
+3. Aggregate counts per video per minute
+4. Batch update to database every minute
+5. Real-time count available via Redis (approximate)
+
+Anti-fraud:
+- Minimum watch time (30 seconds or 50% for short videos)
+- Rate limiting per user
+- Bot detection (ML model)
+- Deduplicate repeated views in short window</code></pre>
+<h2>9. Recommendations</h2>
+<pre><code>Pipeline:
+1. Candidate generation: Collaborative filtering + content-based
+   - &quot;Users who watched X also watched Y&quot;
+   - Similar videos by content (title, tags, category)
+   - Trending in user&#39;s region
+   
+2. Ranking: ML model scoring candidates
+   - Features: watch history, user demographics, video features, context (time, device)
+   - Predict: P(click), P(watch &gt; 50%), P(like)
+   
+3. Re-ranking: Diversity, freshness, business rules
+   - Don&#39;t repeat same creator
+   - Mix old + new content
+   - Include different categories
+
+Storage: Pre-computed recommendations cached per user
+Refresh: Real-time update on new interactions (watch, like)</code></pre>
+<h2>10. Scaling & Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Component</th>
+<th>Scaling Strategy</th>
+</tr></thead><tbody>
+<tr>
+<td>Upload</td>
+<td>Direct S3 upload, horizontal API servers</td>
+</tr>
+<tr>
+<td>Transcoding</td>
+<td>Auto-scaling GPU worker pool</td>
+</tr>
+<tr>
+<td>Streaming</td>
+<td>CDN (infinite horizontal scale)</td>
+</tr>
+<tr>
+<td>Metadata</td>
+<td>Sharded database (by video_id)</td>
+</tr>
+<tr>
+<td>Search</td>
+<td>Elasticsearch cluster</td>
+</tr>
+<tr>
+<td>Recommendations</td>
+<td>Pre-computed + real-time serving</td>
+</tr>
+<tr>
+<td>View counts</td>
+<td>Stream processing (Kafka + Flink)</td>
+</tr>
+</tbody></table></div>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Trade-off</th>
+<th>Decision</th>
+</tr></thead><tbody>
+<tr>
+<td>Upload speed vs cost</td>
+<td>Client-side compression reduces storage/bandwidth</td>
+</tr>
+<tr>
+<td>Quality vs storage</td>
+<td>Not all videos need 4K transcoding (transcode on demand?)</td>
+</tr>
+<tr>
+<td>Freshness vs compute</td>
+<td>Real-time recs vs hourly batch recommendations</td>
+</tr>
+<tr>
+<td>Consistency vs availability</td>
+<td>View counts eventually consistent (acceptable)</td>
+</tr>
+<tr>
+<td>CDN cost vs latency</td>
+<td>Cache popular content everywhere, long-tail selectively</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

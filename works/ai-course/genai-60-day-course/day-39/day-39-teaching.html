@@ -1,0 +1,1539 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 39 — Router and Dispatcher Patterns | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark/light mode">🌙</button>
+        <span class="badge">DAY 39 OF 60</span>
+        <h1>Router and Dispatcher Patterns</h1>
+        <p>Week 6: Multi-Agent Systems — Directing requests to the right agent using intelligent routing and fan-out dispatching</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Build router agents that classify intent and forward to the correct specialist</li>
+                <li>Implement both rule-based and LLM-based routing strategies</li>
+                <li>Design dispatcher patterns that fan-out tasks to multiple agents in parallel</li>
+                <li>Add fallback routes, load balancing, and dynamic agent registration</li>
+                <li>Preserve conversation context across agent hand-offs</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: What is a Router Agent -->
+        <section>
+            <h2>🏢 What is a Router Agent?</h2>
+            <p>Think of a router agent like a <strong>receptionist who directs you to the right department</strong>. When you walk into a large office building, you don't wander the halls trying every door — you tell the front desk what you need, and they point you to the correct floor and room.</p>
+            <p>A router agent works the same way in a multi-agent system:</p>
+            <ul>
+                <li><strong>Receives</strong> an incoming request or user query</li>
+                <li><strong>Classifies</strong> the intent or category of the request</li>
+                <li><strong>Routes</strong> it to the most appropriate specialist agent</li>
+                <li><strong>Returns</strong> the specialist's response to the caller</li>
+            </ul>
+
+            <div class="ascii-art">
+                         ┌──────────────┐
+    User Query ──────▶│   ROUTER     │
+                      │   AGENT      │
+                      └──────┬───────┘
+                             │
+              ┌──────────────┼──────────────┐
+              ▼              ▼              ▼
+        ┌──────────┐  ┌──────────┐  ┌──────────┐
+        │ Billing  │  │ Technical│  │  Sales   │
+        │  Agent   │  │  Agent   │  │  Agent   │
+        └──────────┘  └──────────┘  └──────────┘
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Key Insight</div>
+                A router agent itself doesn't solve problems — it's an orchestration layer that ensures each request reaches the agent best equipped to handle it. This separation of concerns makes systems more maintainable and scalable.
+            </div>
+        </section>
+
+        <!-- Section 3: Intent Classification for Routing -->
+        <section>
+            <h2>🔍 Intent Classification for Routing</h2>
+            <p>The core of any router is <strong>intent classification</strong> — determining what the user wants so you can route them correctly. There are several strategies:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Strategy</th>
+                        <th>Speed</th>
+                        <th>Accuracy</th>
+                        <th>Best For</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Keyword matching</td>
+                        <td>⚡ Fastest</td>
+                        <td>Low</td>
+                        <td>Simple, well-defined categories</td>
+                    </tr>
+                    <tr>
+                        <td>Embedding similarity</td>
+                        <td>🔄 Fast</td>
+                        <td>Medium</td>
+                        <td>Semantic routing without LLM calls</td>
+                    </tr>
+                    <tr>
+                        <td>Classifier model</td>
+                        <td>🔄 Medium</td>
+                        <td>High</td>
+                        <td>Production systems with labeled data</td>
+                    </tr>
+                    <tr>
+                        <td>LLM-based</td>
+                        <td>🐢 Slowest</td>
+                        <td>Highest</td>
+                        <td>Complex or ambiguous queries</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+from dataclasses import dataclass
+from enum import Enum
+import re
+
+
+class Intent(Enum):
+    BILLING = "billing"
+    TECHNICAL = "technical"
+    SALES = "sales"
+    GENERAL = "general"
+
+
+@dataclass
+class ClassificationResult:
+    intent: Intent
+    confidence: float
+    raw_query: str
+
+
+def classify_by_keywords(query: str) -&gt; ClassificationResult:
+    """Simple keyword-based intent classification."""
+    query_lower = query.lower()
+
+    keyword_map = {
+        Intent.BILLING: ["invoice", "payment", "charge", "refund", "bill", "subscription"],
+        Intent.TECHNICAL: ["error", "bug", "crash", "install", "configure", "not working"],
+        Intent.SALES: ["pricing", "demo", "upgrade", "plan", "enterprise", "discount"],
+    }
+
+    for intent, keywords in keyword_map.items():
+        matches = sum(1 for kw in keywords if kw in query_lower)
+        if matches &gt; 0:
+            confidence = min(matches / 3, 1.0)
+            return ClassificationResult(intent=intent, confidence=confidence, raw_query=query)
+
+    return ClassificationResult(intent=Intent.GENERAL, confidence=0.5, raw_query=query)
+
+
+# Usage
+result = classify_by_keywords("I need a refund for my last invoice")
+print(f"Intent: {result.intent.value}, Confidence: {result.confidence}")
+# Output: Intent: billing, Confidence: 0.67
+</pre>
+            </div>
+        </section>
+
+        <!-- Section 4: Simple Router Implementation -->
+        <section>
+            <h2>🔀 Simple Router Implementation</h2>
+            <p>The simplest router uses <code>if/elif</code> statements to direct traffic based on classified intent. While basic, this pattern is easy to understand, debug, and test.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+from dataclasses import dataclass
+from typing import Callable
+
+
+@dataclass
+class AgentResponse:
+    content: str
+    agent_name: str
+    success: bool
+
+
+class SimpleRouter:
+    """Route requests based on intent classification."""
+
+    def __init__(self):
+        self.agents: dict[str, Callable] = {}
+
+    def register_agent(self, intent: str, handler: Callable):
+        """Register an agent handler for a specific intent."""
+        self.agents[intent] = handler
+
+    def route(self, query: str) -&gt; AgentResponse:
+        """Classify intent and route to appropriate agent."""
+        classification = classify_by_keywords(query)
+        intent_key = classification.intent.value
+
+        if intent_key in self.agents:
+            handler = self.agents[intent_key]
+            return handler(query)
+        else:
+            return AgentResponse(
+                content="I'm not sure how to help with that. Let me connect you to a general agent.",
+                agent_name="fallback",
+                success=False
+            )
+
+
+# Define specialist agents
+def billing_agent(query: str) -&gt; AgentResponse:
+    return AgentResponse(content=f"[Billing] Processing: {query}", agent_name="billing", success=True)
+
+def technical_agent(query: str) -&gt; AgentResponse:
+    return AgentResponse(content=f"[Tech] Investigating: {query}", agent_name="technical", success=True)
+
+def sales_agent(query: str) -&gt; AgentResponse:
+    return AgentResponse(content=f"[Sales] Let me help: {query}", agent_name="sales", success=True)
+
+
+# Wire it up
+router = SimpleRouter()
+router.register_agent("billing", billing_agent)
+router.register_agent("technical", technical_agent)
+router.register_agent("sales", sales_agent)
+
+# Test
+response = router.route("My payment failed yesterday")
+print(f"{response.agent_name}: {response.content}")
+</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ When to Use</div>
+                Simple routers work great when you have fewer than 10 well-defined categories, predictable query patterns, and need fast response times with minimal latency overhead.
+            </div>
+        </section>
+
+        <!-- Section 5: LLM-Based Router -->
+        <section>
+            <h2>🤖 LLM-Based Router</h2>
+            <p>When queries are ambiguous or categories overlap, let the LLM itself decide which agent to invoke. The LLM reads agent descriptions and picks the best match — much like a smart receptionist who understands context.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+import json
+from openai import OpenAI
+
+
+@dataclass
+class AgentInfo:
+    name: str
+    description: str
+    handler: Callable
+
+
+class LLMRouter:
+    """Use an LLM to decide which agent should handle the request."""
+
+    def __init__(self, client: OpenAI, model: str = "gpt-4o-mini"):
+        self.client = client
+        self.model = model
+        self.agents: dict[str, AgentInfo] = {}
+
+    def register_agent(self, name: str, description: str, handler: Callable):
+        self.agents[name] = AgentInfo(name=name, description=description, handler=handler)
+
+    def _build_routing_prompt(self, query: str) -&gt; str:
+        agent_descriptions = "\n".join(
+            f"- **{info.name}**: {info.description}"
+            for info in self.agents.values()
+        )
+        return f"""You are a routing agent. Based on the user query, select the most appropriate agent.
+
+Available agents:
+{agent_descriptions}
+
+User query: "{query}"
+
+Respond with JSON only:
+{{"agent": "agent_name", "confidence": 0.0-1.0, "reasoning": "brief explanation"}}"""
+
+    def route(self, query: str) -&gt; AgentResponse:
+        prompt = self._build_routing_prompt(query)
+
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[{"role": "user", "content": prompt}],
+            temperature=0,
+            response_format={"type": "json_object"}
+        )
+
+        decision = json.loads(response.choices[0].message.content)
+        agent_name = decision.get("agent", "")
+        confidence = decision.get("confidence", 0)
+
+        if agent_name in self.agents and confidence &gt; 0.6:
+            agent_info = self.agents[agent_name]
+            return agent_info.handler(query)
+        else:
+            return AgentResponse(
+                content="Could not confidently route this request.",
+                agent_name="router",
+                success=False
+            )
+
+
+# Usage
+client = OpenAI()
+llm_router = LLMRouter(client)
+
+llm_router.register_agent(
+    "billing",
+    "Handles payment issues, invoices, refunds, subscription changes",
+    billing_agent
+)
+llm_router.register_agent(
+    "technical",
+    "Handles bugs, errors, installation problems, configuration help",
+    technical_agent
+)
+llm_router.register_agent(
+    "sales",
+    "Handles pricing questions, demos, upgrades, enterprise inquiries",
+    sales_agent
+)
+
+response = llm_router.route("I got error 503 after updating to v2.1")
+print(f"Routed to: {response.agent_name}")
+</pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Latency Trade-off</div>
+                LLM-based routing adds 200-800ms of latency per request. Consider caching route decisions for repeated query patterns or using a smaller model (gpt-4o-mini) for routing while larger models handle the actual task.
+            </div>
+        </section>
+
+        <!-- Section 6: Dispatcher Pattern -->
+        <section>
+            <h2>📡 Dispatcher Pattern (Fan-Out)</h2>
+            <p>Unlike a router that sends a request to <em>one</em> agent, a <strong>dispatcher</strong> fans-out the same request (or sub-tasks) to <em>multiple</em> agents simultaneously. Results are then aggregated.</p>
+
+            <div class="ascii-art">
+                              ┌──────────┐
+                         ┌───▶│ Agent A  │───┐
+                         │    └──────────┘   │
+    ┌────────────┐       │    ┌──────────┐   │    ┌────────────┐
+    │ DISPATCHER │───────┼───▶│ Agent B  │───┼───▶│ AGGREGATOR │
+    └────────────┘       │    └──────────┘   │    └────────────┘
+                         │    ┌──────────┐   │
+                         └───▶│ Agent C  │───┘
+                              └──────────┘
+            </div>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+import asyncio
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
+class DispatchResult:
+    agent_name: str
+    result: Any
+    success: bool
+    duration_ms: float
+
+
+class Dispatcher:
+    """Fan-out requests to multiple agents and aggregate results."""
+
+    def __init__(self):
+        self.agents: dict[str, Callable] = {}
+
+    def register_agent(self, name: str, handler: Callable):
+        self.agents[name] = handler
+
+    async def dispatch_all(self, query: str) -&gt; list[DispatchResult]:
+        """Send query to ALL registered agents in parallel."""
+        import time
+
+        async def run_agent(name: str, handler: Callable) -&gt; DispatchResult:
+            start = time.perf_counter()
+            try:
+                # Wrap sync handlers for async execution
+                if asyncio.iscoroutinefunction(handler):
+                    result = await handler(query)
+                else:
+                    result = await asyncio.to_thread(handler, query)
+                duration = (time.perf_counter() - start) * 1000
+                return DispatchResult(name, result, True, duration)
+            except Exception as e:
+                duration = (time.perf_counter() - start) * 1000
+                return DispatchResult(name, str(e), False, duration)
+
+        tasks = [run_agent(name, handler) for name, handler in self.agents.items()]
+        return await asyncio.gather(*tasks)
+
+    async def dispatch_selected(self, query: str, agent_names: list[str]) -&gt; list[DispatchResult]:
+        """Send query to specific agents only."""
+        import time
+
+        async def run_agent(name: str) -&gt; DispatchResult:
+            start = time.perf_counter()
+            handler = self.agents[name]
+            try:
+                if asyncio.iscoroutinefunction(handler):
+                    result = await handler(query)
+                else:
+                    result = await asyncio.to_thread(handler, query)
+                duration = (time.perf_counter() - start) * 1000
+                return DispatchResult(name, result, True, duration)
+            except Exception as e:
+                duration = (time.perf_counter() - start) * 1000
+                return DispatchResult(name, str(e), False, duration)
+
+        tasks = [run_agent(name) for name in agent_names if name in self.agents]
+        return await asyncio.gather(*tasks)
+
+
+# Usage
+dispatcher = Dispatcher()
+dispatcher.register_agent("sentiment", lambda q: {"sentiment": "negative", "score": -0.7})
+dispatcher.register_agent("category", lambda q: {"category": "complaint", "sub": "billing"})
+dispatcher.register_agent("urgency", lambda q: {"urgency": "high", "sla_hours": 4})
+
+results = asyncio.run(dispatcher.dispatch_all("This is unacceptable! I was charged twice!"))
+for r in results:
+    print(f"  {r.agent_name}: {r.result} ({r.duration_ms:.1f}ms)")
+</pre>
+            </div>
+        </section>
+
+        <!-- Section 7: Load Balancing Between Agents -->
+        <section>
+            <h2>⚖️ Load Balancing Between Agents</h2>
+            <p>When you have multiple instances of the same agent type (e.g., three billing agents), you need a load balancer to distribute requests evenly and handle failures gracefully.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+import random
+from collections import deque
+from dataclasses import dataclass, field
+
+
+@dataclass
+class AgentInstance:
+    id: str
+    handler: Callable
+    active_requests: int = 0
+    total_handled: int = 0
+    is_healthy: bool = True
+
+
+class LoadBalancedRouter:
+    """Distribute requests across multiple agent instances."""
+
+    def __init__(self, strategy: str = "least_connections"):
+        self.pools: dict[str, list[AgentInstance]] = {}
+        self.strategy = strategy
+
+    def register_pool(self, intent: str, instances: list[AgentInstance]):
+        """Register a pool of agent instances for an intent."""
+        self.pools[intent] = instances
+
+    def _select_instance(self, pool: list[AgentInstance]) -&gt; AgentInstance | None:
+        """Select an instance based on the load balancing strategy."""
+        healthy = [inst for inst in pool if inst.is_healthy]
+        if not healthy:
+            return None
+
+        if self.strategy == "round_robin":
+            # Simple round-robin based on total handled
+            return min(healthy, key=lambda x: x.total_handled)
+        elif self.strategy == "least_connections":
+            # Pick the instance with fewest active requests
+            return min(healthy, key=lambda x: x.active_requests)
+        elif self.strategy == "random":
+            return random.choice(healthy)
+        else:
+            return healthy[0]
+
+    def route(self, intent: str, query: str) -&gt; AgentResponse:
+        """Route to a load-balanced agent instance."""
+        pool = self.pools.get(intent, [])
+        if not pool:
+            return AgentResponse("No agents available for this intent", "none", False)
+
+        instance = self._select_instance(pool)
+        if instance is None:
+            return AgentResponse("All agents are unhealthy", "none", False)
+
+        instance.active_requests += 1
+        try:
+            result = instance.handler(query)
+            instance.total_handled += 1
+            return result
+        except Exception as e:
+            instance.is_healthy = False
+            return AgentResponse(f"Agent failed: {e}", instance.id, False)
+        finally:
+            instance.active_requests -= 1
+
+
+# Usage
+billing_pool = [
+    AgentInstance(id="billing-1", handler=billing_agent),
+    AgentInstance(id="billing-2", handler=billing_agent),
+    AgentInstance(id="billing-3", handler=billing_agent),
+]
+
+lb_router = LoadBalancedRouter(strategy="least_connections")
+lb_router.register_pool("billing", billing_pool)
+
+# Requests automatically distributed across instances
+for i in range(10):
+    resp = lb_router.route("billing", f"Query #{i}")
+    print(f"Handled by pool instance with least connections")
+</pre>
+            </div>
+        </section>
+
+        <!-- Section 8: Fallback & Default Routes -->
+        <section>
+            <h2>🛡️ Fallback &amp; Default Routes</h2>
+            <p>Production systems must handle cases where no agent matches or when the primary agent fails. A fallback chain ensures requests never get lost.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+from typing import Optional
+
+
+class FallbackRouter:
+    """Router with cascading fallback support."""
+
+    def __init__(self):
+        self.routes: dict[str, Callable] = {}
+        self.fallback_chain: list[Callable] = []
+        self.default_handler: Optional[Callable] = None
+        self.confidence_threshold: float = 0.6
+
+    def register_route(self, intent: str, handler: Callable):
+        self.routes[intent] = handler
+
+    def add_fallback(self, handler: Callable):
+        """Add a fallback handler (tried in order if primary fails)."""
+        self.fallback_chain.append(handler)
+
+    def set_default(self, handler: Callable):
+        """Set the final default handler if all else fails."""
+        self.default_handler = handler
+
+    def route(self, query: str) -&gt; AgentResponse:
+        # Step 1: Try intent-based routing
+        classification = classify_by_keywords(query)
+
+        if classification.confidence &gt;= self.confidence_threshold:
+            handler = self.routes.get(classification.intent.value)
+            if handler:
+                try:
+                    return handler(query)
+                except Exception:
+                    pass  # Fall through to fallback chain
+
+        # Step 2: Try fallback chain
+        for fallback in self.fallback_chain:
+            try:
+                result = fallback(query)
+                if result.success:
+                    return result
+            except Exception:
+                continue
+
+        # Step 3: Default handler
+        if self.default_handler:
+            return self.default_handler(query)
+
+        return AgentResponse(
+            content="I apologize, but I'm unable to process your request right now. "
+                    "Please try again or contact support directly.",
+            agent_name="system",
+            success=False
+        )
+
+
+# Usage
+def general_agent(query: str) -&gt; AgentResponse:
+    return AgentResponse(f"[General] I'll try to help: {query}", "general", True)
+
+def human_escalation(query: str) -&gt; AgentResponse:
+    return AgentResponse("Escalating to human support...", "escalation", True)
+
+
+router = FallbackRouter()
+router.register_route("billing", billing_agent)
+router.register_route("technical", technical_agent)
+router.add_fallback(general_agent)
+router.set_default(human_escalation)
+
+# Even with unknown intent, the user gets a response
+response = router.route("I'm having a philosophical crisis about my subscription")
+print(response.content)
+</pre>
+            </div>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 Never Silently Drop Requests</div>
+                Every routing system must have a terminal fallback. A user who sends a request and gets nothing back will lose trust in the system immediately. Always acknowledge receipt and either handle or escalate.
+            </div>
+        </section>
+
+        <!-- Section 9: Dynamic Agent Registration -->
+        <section>
+            <h2>🔌 Dynamic Agent Registration</h2>
+            <p>In production systems, agents may come online or go offline dynamically. A registry pattern allows hot-plugging new agents without restarting the router.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+import time
+from dataclasses import dataclass, field
+from typing import Optional
+
+
+@dataclass
+class AgentRegistration:
+    name: str
+    description: str
+    handler: Callable
+    capabilities: list[str] = field(default_factory=list)
+    registered_at: float = field(default_factory=time.time)
+    last_heartbeat: float = field(default_factory=time.time)
+    max_concurrent: int = 10
+    current_load: int = 0
+
+
+class AgentRegistry:
+    """Dynamic registry for agent discovery and management."""
+
+    def __init__(self, heartbeat_timeout: float = 30.0):
+        self._agents: dict[str, AgentRegistration] = {}
+        self.heartbeat_timeout = heartbeat_timeout
+
+    def register(self, name: str, description: str, handler: Callable,
+                 capabilities: Optional[list[str]] = None) -&gt; bool:
+        """Register a new agent. Returns True if successful."""
+        if name in self._agents:
+            return False  # Already registered
+
+        self._agents[name] = AgentRegistration(
+            name=name,
+            description=description,
+            handler=handler,
+            capabilities=capabilities or []
+        )
+        print(f"[Registry] Agent '{name}' registered with capabilities: {capabilities}")
+        return True
+
+    def deregister(self, name: str) -&gt; bool:
+        """Remove an agent from the registry."""
+        if name in self._agents:
+            del self._agents[name]
+            print(f"[Registry] Agent '{name}' deregistered")
+            return True
+        return False
+
+    def heartbeat(self, name: str):
+        """Update agent heartbeat timestamp."""
+        if name in self._agents:
+            self._agents[name].last_heartbeat = time.time()
+
+    def get_healthy_agents(self) -&gt; list[AgentRegistration]:
+        """Return agents with recent heartbeats."""
+        now = time.time()
+        return [
+            agent for agent in self._agents.values()
+            if (now - agent.last_heartbeat) &lt; self.heartbeat_timeout
+               and agent.current_load &lt; agent.max_concurrent
+        ]
+
+    def find_by_capability(self, capability: str) -&gt; list[AgentRegistration]:
+        """Find agents that have a specific capability."""
+        healthy = self.get_healthy_agents()
+        return [a for a in healthy if capability in a.capabilities]
+
+    def route_by_capability(self, capability: str, query: str) -&gt; AgentResponse:
+        """Route to an agent based on required capability."""
+        candidates = self.find_by_capability(capability)
+        if not candidates:
+            return AgentResponse(f"No agent with capability '{capability}' available", "registry", False)
+
+        # Pick least loaded
+        agent = min(candidates, key=lambda a: a.current_load)
+        agent.current_load += 1
+        try:
+            return agent.handler(query)
+        finally:
+            agent.current_load -= 1
+
+
+# Usage
+registry = AgentRegistry(heartbeat_timeout=60.0)
+
+registry.register("billing-v2", "Handles billing queries", billing_agent,
+                  capabilities=["billing", "refunds", "invoices"])
+registry.register("tech-support", "Technical troubleshooting", technical_agent,
+                  capabilities=["debugging", "installation", "errors"])
+
+# Route by capability
+response = registry.route_by_capability("refunds", "I need a refund for order #123")
+print(response.content)
+</pre>
+            </div>
+        </section>
+
+        <!-- Section 10: Router with Context Preservation -->
+        <section>
+            <h2>🧠 Router with Context Preservation</h2>
+            <p>When routing between agents mid-conversation, you must preserve context so the receiving agent understands the history. Without this, each hand-off feels like starting over.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+from dataclasses import dataclass, field
+from typing import Any
+
+
+@dataclass
+class Message:
+    role: str  # "user", "assistant", "system"
+    content: str
+    metadata: dict = field(default_factory=dict)
+
+
+@dataclass
+class ConversationContext:
+    session_id: str
+    messages: list[Message] = field(default_factory=list)
+    current_agent: str = "router"
+    routing_history: list[str] = field(default_factory=list)
+    shared_state: dict[str, Any] = field(default_factory=dict)
+
+    def add_message(self, role: str, content: str, **metadata):
+        self.messages.append(Message(role=role, content=content, metadata=metadata))
+
+    def get_summary(self, max_messages: int = 5) -&gt; str:
+        """Get recent conversation summary for hand-off."""
+        recent = self.messages[-max_messages:]
+        return "\n".join(f"{m.role}: {m.content}" for m in recent)
+
+
+class ContextAwareRouter:
+    """Router that preserves conversation context across agent hand-offs."""
+
+    def __init__(self):
+        self.agents: dict[str, Callable] = {}
+        self.sessions: dict[str, ConversationContext] = {}
+
+    def register_agent(self, name: str, handler: Callable):
+        self.agents[name] = handler
+
+    def get_or_create_session(self, session_id: str) -&gt; ConversationContext:
+        if session_id not in self.sessions:
+            self.sessions[session_id] = ConversationContext(session_id=session_id)
+        return self.sessions[session_id]
+
+    def route(self, session_id: str, query: str) -&gt; AgentResponse:
+        ctx = self.get_or_create_session(session_id)
+        ctx.add_message("user", query)
+
+        # Classify and route
+        classification = classify_by_keywords(query)
+        target_agent = classification.intent.value
+
+        # Detect agent switch — inject context summary
+        if target_agent != ctx.current_agent and ctx.current_agent != "router":
+            summary = ctx.get_summary()
+            ctx.shared_state["handoff_summary"] = summary
+            ctx.shared_state["previous_agent"] = ctx.current_agent
+            print(f"[Router] Hand-off: {ctx.current_agent} → {target_agent}")
+
+        ctx.current_agent = target_agent
+        ctx.routing_history.append(target_agent)
+
+        handler = self.agents.get(target_agent)
+        if handler:
+            response = handler(query)
+            ctx.add_message("assistant", response.content, agent=target_agent)
+            return response
+
+        return AgentResponse("No suitable agent found", "router", False)
+
+
+# Usage
+ctx_router = ContextAwareRouter()
+ctx_router.register_agent("billing", billing_agent)
+ctx_router.register_agent("technical", technical_agent)
+
+# Simulate conversation with agent switch
+ctx_router.route("sess-001", "My payment failed")           # → billing
+ctx_router.route("sess-001", "Now I'm getting error 500")   # → technical (with context!)
+</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Context Transfer Best Practices</div>
+                When handing off between agents, include: (1) a summary of the conversation so far, (2) any resolved entities (user ID, order number), and (3) what the previous agent already tried. This prevents users from repeating themselves.
+            </div>
+        </section>
+
+        <!-- Section 11: Full Example — Customer Service Router -->
+        <section>
+            <h2>🏗️ Full Example: Customer Service Router</h2>
+            <p>Here's a complete, production-style router combining intent classification, LLM routing, fallbacks, and context preservation into one system:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>
+import json
+import asyncio
+from dataclasses import dataclass, field
+from typing import Callable, Optional, Any
+from enum import Enum
+
+
+class ServiceTier(Enum):
+    FREE = "free"
+    PRO = "pro"
+    ENTERPRISE = "enterprise"
+
+
+@dataclass
+class CustomerContext:
+    customer_id: str
+    tier: ServiceTier
+    query: str
+    conversation_history: list[dict] = field(default_factory=list)
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class RouteDecision:
+    target_agent: str
+    confidence: float
+    reasoning: str
+    fallback_agent: Optional[str] = None
+
+
+class CustomerServiceRouter:
+    """Production-grade customer service router with tiered routing."""
+
+    def __init__(self):
+        self.agents: dict[str, Callable] = {}
+        self.tier_overrides: dict[ServiceTier, dict[str, str]] = {}
+        self.metrics: dict[str, int] = {"total": 0, "fallbacks": 0, "errors": 0}
+
+    def register_agent(self, name: str, handler: Callable):
+        self.agents[name] = handler
+
+    def set_tier_override(self, tier: ServiceTier, intent: str, agent: str):
+        """Enterprise customers get priority agents."""
+        if tier not in self.tier_overrides:
+            self.tier_overrides[tier] = {}
+        self.tier_overrides[tier][intent] = agent
+
+    def _classify(self, query: str) -&gt; RouteDecision:
+        """Multi-strategy classification with fallback."""
+        # Try keyword first (fast path)
+        result = classify_by_keywords(query)
+
+        if result.confidence &gt;= 0.7:
+            return RouteDecision(
+                target_agent=result.intent.value,
+                confidence=result.confidence,
+                reasoning="keyword_match",
+                fallback_agent="general"
+            )
+
+        # Low confidence → would use LLM in production
+        return RouteDecision(
+            target_agent=result.intent.value,
+            confidence=result.confidence,
+            reasoning="low_confidence_keyword",
+            fallback_agent="general"
+        )
+
+    def route(self, context: CustomerContext) -&gt; AgentResponse:
+        """Route with tier-awareness and metrics."""
+        self.metrics["total"] += 1
+        decision = self._classify(context.query)
+
+        # Check tier overrides (enterprise gets priority agents)
+        tier_routes = self.tier_overrides.get(context.tier, {})
+        target = tier_routes.get(decision.target_agent, decision.target_agent)
+
+        # Try primary route
+        handler = self.agents.get(target)
+        if handler:
+            try:
+                return handler(context.query)
+            except Exception as e:
+                self.metrics["errors"] += 1
+
+        # Try fallback
+        if decision.fallback_agent:
+            self.metrics["fallbacks"] += 1
+            fallback_handler = self.agents.get(decision.fallback_agent)
+            if fallback_handler:
+                return fallback_handler(context.query)
+
+        return AgentResponse("We're experiencing issues. A human agent will follow up.", "system", False)
+
+    def get_metrics(self) -&gt; dict:
+        return {
+            **self.metrics,
+            "fallback_rate": self.metrics["fallbacks"] / max(self.metrics["total"], 1),
+            "error_rate": self.metrics["errors"] / max(self.metrics["total"], 1),
+        }
+
+
+# Full setup
+service_router = CustomerServiceRouter()
+service_router.register_agent("billing", billing_agent)
+service_router.register_agent("technical", technical_agent)
+service_router.register_agent("sales", sales_agent)
+service_router.register_agent("general", general_agent)
+service_router.register_agent("priority_billing", billing_agent)  # Dedicated instance
+
+# Enterprise tier gets priority agents
+service_router.set_tier_override(ServiceTier.ENTERPRISE, "billing", "priority_billing")
+
+# Simulate requests
+ctx = CustomerContext(
+    customer_id="cust-789",
+    tier=ServiceTier.ENTERPRISE,
+    query="I was double-charged on invoice #4521"
+)
+
+response = service_router.route(ctx)
+print(f"Response: {response.content}")
+print(f"Metrics: {service_router.get_metrics()}")
+</pre>
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>Routing Loops</h4>
+                    <p>Agent A routes to B, which routes back to A endlessly</p>
+                    <div class="card-detail">Always track routing history and set a maximum hop count (e.g., 3). If a request has been routed more than N times, escalate to a human or default agent. Add loop detection: if the same agent appears twice in routing_history, break the cycle immediately.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🎯</div>
+                    <h4>Over-Routing</h4>
+                    <p>Using an LLM router when keywords would suffice</p>
+                    <div class="card-detail">Every routing decision adds latency. If 90% of your queries are clearly categorizable by keywords or regex, don't pay the LLM tax. Use a tiered approach: fast keyword check first, fall back to LLM only when confidence is low. Profile your actual query distribution before choosing a strategy.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📦</div>
+                    <h4>Lost Context on Hand-off</h4>
+                    <p>New agent starts fresh without knowing conversation history</p>
+                    <div class="card-detail">Always pass a context object when switching agents. Include: conversation summary, resolved entities (customer ID, order number), what was already attempted, and the reason for the hand-off. Users hate repeating themselves — it signals a poorly designed system.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">💀</div>
+                    <h4>No Fallback Handler</h4>
+                    <p>Request hits a dead end when no agent matches</p>
+                    <div class="card-detail">Every router must have a terminal handler that cannot fail. This could be: (1) a general-purpose agent, (2) a human escalation queue, or (3) at minimum, a polite acknowledgment with a ticket number. Never let a request disappear silently — it destroys user trust and makes debugging impossible.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>📝 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏢</div>
+                    <h4>Router = Smart Receptionist</h4>
+                    <p>Classify intent, pick the right specialist, hand off cleanly</p>
+                    <div class="card-detail">A router's only job is directing traffic. Keep it lightweight — avoid putting business logic in the router itself. The router should classify the request and delegate, nothing more. This separation makes each component independently testable and replaceable.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📡</div>
+                    <h4>Dispatcher = Parallel Fan-Out</h4>
+                    <p>Send to many agents, aggregate results</p>
+                    <div class="card-detail">Use dispatchers when you need multiple perspectives on the same input (sentiment + category + urgency), when running validation across multiple checks, or when implementing consensus-based decisions. Always set timeouts per agent and handle partial results gracefully.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">⚖️</div>
+                    <h4>Match Strategy to Complexity</h4>
+                    <p>Keywords → Embeddings → Classifier → LLM</p>
+                    <div class="card-detail">Start with the simplest routing strategy that works. Keyword matching handles 80% of cases at zero latency cost. Only graduate to LLM-based routing when you have genuinely ambiguous queries that simpler methods can't resolve. Measure before optimizing.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🛡️</div>
+                    <h4>Always Have a Fallback</h4>
+                    <p>No request should ever hit a dead end</p>
+                    <div class="card-detail">Design your routing as a waterfall: primary route → fallback chain → default handler → human escalation. Log every fallback trigger to identify gaps in your routing coverage. A high fallback rate means you need more specialized agents or better classification.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📋 Assignment</h2>
+            <p>Build a <strong>multi-strategy router</strong> for a customer support system:</p>
+            <ol>
+                <li><strong>Define 4+ agent types</strong> — billing, technical, sales, account management — each with a simple handler that returns a relevant response</li>
+                <li><strong>Implement keyword-based routing</strong> with at least 5 keywords per category</li>
+                <li><strong>Add a confidence threshold</strong> — if keyword confidence is below 0.5, fall through to a general agent</li>
+                <li><strong>Build a dispatcher</strong> that analyzes every incoming query for sentiment, urgency, and category simultaneously</li>
+                <li><strong>Add context preservation</strong> — when routing changes mid-conversation, pass a summary to the new agent</li>
+                <li><strong>Implement metrics tracking</strong> — count routes per agent, fallback rate, and average confidence</li>
+            </ol>
+
+            <div class="callout success">
+                <div class="callout-title">🎯 Bonus Challenge</div>
+                Add a dynamic registration system where agents can "announce" themselves with capabilities, and the router automatically discovers them. Implement a health check that removes unresponsive agents from the pool after 3 missed heartbeats.
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-38/day-38-teaching.html">← Day 38: Communication Patterns</a>
+            <a href="../day-40/day-40-teaching.html">Day 40: Pydantic AI Graph →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 39 of 60 — Router and Dispatcher Patterns</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function initTheme() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.parentElement.querySelector('pre');
+            const text = pre.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,273 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>binary search</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>DS & Algo: Binary Search</h1>
+<h2>Template (Standard)</h2>
+<pre><code class="language-java">int left = 0, right = arr.length - 1;
+while (left &lt;= right) {
+    int mid = left + (right - left) / 2; // avoid overflow
+    if (arr[mid] == target) return mid;
+    else if (arr[mid] &lt; target) left = mid + 1;
+    else right = mid - 1;
+}
+return -1; // or left (insertion point)</code></pre>
+<h2>Template (Find Boundary — Left/Right most)</h2>
+<pre><code class="language-java">// Find leftmost (first) occurrence
+int left = 0, right = arr.length - 1, result = -1;
+while (left &lt;= right) {
+    int mid = left + (right - left) / 2;
+    if (arr[mid] &gt;= target) { result = mid; right = mid - 1; }
+    else left = mid + 1;
+}
+// result = first index where arr[index] &gt;= target</code></pre>
+<hr>
+<h2>Pattern 1: Classic Binary Search</h2>
+<p><strong>1. Search in Rotated Sorted Array</strong></p>
+<pre><code class="language-java">public int search(int[] nums, int target) {
+    int left = 0, right = nums.length - 1;
+    while (left &lt;= right) {
+        int mid = left + (right - left) / 2;
+        if (nums[mid] == target) return mid;
+        
+        if (nums[left] &lt;= nums[mid]) { // left half is sorted
+            if (target &gt;= nums[left] &amp;&amp; target &lt; nums[mid]) right = mid - 1;
+            else left = mid + 1;
+        } else { // right half is sorted
+            if (target &gt; nums[mid] &amp;&amp; target &lt;= nums[right]) left = mid + 1;
+            else right = mid - 1;
+        }
+    }
+    return -1;
+}</code></pre>
+<p><strong>2. Find Minimum in Rotated Sorted Array</strong></p>
+<pre><code class="language-java">public int findMin(int[] nums) {
+    int left = 0, right = nums.length - 1;
+    while (left &lt; right) {
+        int mid = left + (right - left) / 2;
+        if (nums[mid] &gt; nums[right]) left = mid + 1; // min is in right half
+        else right = mid; // min is in left half (including mid)
+    }
+    return nums[left];
+}</code></pre>
+<p><strong>3. Search a 2D Matrix</strong></p>
+<pre><code class="language-java">public boolean searchMatrix(int[][] matrix, int target) {
+    int m = matrix.length, n = matrix[0].length;
+    int left = 0, right = m * n - 1;
+    while (left &lt;= right) {
+        int mid = left + (right - left) / 2;
+        int val = matrix[mid / n][mid % n]; // convert 1D index to 2D
+        if (val == target) return true;
+        else if (val &lt; target) left = mid + 1;
+        else right = mid - 1;
+    }
+    return false;
+}</code></pre>
+<hr>
+<h2>Pattern 2: Binary Search on Answer (Minimize/Maximize)</h2>
+<p><strong>4. Koko Eating Bananas</strong></p>
+<pre><code class="language-java">// Find minimum eating speed to finish in h hours
+public int minEatingSpeed(int[] piles, int h) {
+    int left = 1, right = Arrays.stream(piles).max().getAsInt();
+    while (left &lt; right) {
+        int mid = left + (right - left) / 2;
+        if (canFinish(piles, mid, h)) right = mid;
+        else left = mid + 1;
+    }
+    return left;
+}
+
+private boolean canFinish(int[] piles, int speed, int h) {
+    int hours = 0;
+    for (int pile : piles) hours += (pile + speed - 1) / speed; // ceil division
+    return hours &lt;= h;
+}</code></pre>
+<p><strong>5. Split Array Largest Sum (Minimize the max sum)</strong></p>
+<pre><code class="language-java">public int splitArray(int[] nums, int k) {
+    int left = Arrays.stream(nums).max().getAsInt();
+    int right = Arrays.stream(nums).sum();
+    
+    while (left &lt; right) {
+        int mid = left + (right - left) / 2;
+        if (canSplit(nums, k, mid)) right = mid;
+        else left = mid + 1;
+    }
+    return left;
+}
+
+private boolean canSplit(int[] nums, int k, int maxSum) {
+    int splits = 1, currentSum = 0;
+    for (int num : nums) {
+        if (currentSum + num &gt; maxSum) {
+            splits++;
+            currentSum = num;
+        } else {
+            currentSum += num;
+        }
+    }
+    return splits &lt;= k;
+}</code></pre>
+<p><strong>6. Median of Two Sorted Arrays</strong></p>
+<pre><code class="language-java">public double findMedianSortedArrays(int[] nums1, int[] nums2) {
+    if (nums1.length &gt; nums2.length) return findMedianSortedArrays(nums2, nums1);
+    int m = nums1.length, n = nums2.length;
+    int left = 0, right = m;
+    
+    while (left &lt;= right) {
+        int i = left + (right - left) / 2; // partition in nums1
+        int j = (m + n + 1) / 2 - i;       // partition in nums2
+        
+        int maxLeft1 = (i == 0) ? Integer.MIN_VALUE : nums1[i - 1];
+        int minRight1 = (i == m) ? Integer.MAX_VALUE : nums1[i];
+        int maxLeft2 = (j == 0) ? Integer.MIN_VALUE : nums2[j - 1];
+        int minRight2 = (j == n) ? Integer.MAX_VALUE : nums2[j];
+        
+        if (maxLeft1 &lt;= minRight2 &amp;&amp; maxLeft2 &lt;= minRight1) {
+            if ((m + n) % 2 == 0)
+                return (Math.max(maxLeft1, maxLeft2) + Math.min(minRight1, minRight2)) / 2.0;
+            else
+                return Math.max(maxLeft1, maxLeft2);
+        } else if (maxLeft1 &gt; minRight2) {
+            right = i - 1;
+        } else {
+            left = i + 1;
+        }
+    }
+    return 0;
+}
+// Time: O(log(min(m, n)))</code></pre>
+<hr>
+<h2>Pattern 3: Binary Search on Sorted Space</h2>
+<p><strong>7. Find Peak Element</strong></p>
+<pre><code class="language-java">public int findPeakElement(int[] nums) {
+    int left = 0, right = nums.length - 1;
+    while (left &lt; right) {
+        int mid = left + (right - left) / 2;
+        if (nums[mid] &gt; nums[mid + 1]) right = mid; // peak is in left half
+        else left = mid + 1; // peak is in right half
+    }
+    return left;
+}</code></pre>
+<p><strong>8. Find First and Last Position</strong></p>
+<pre><code class="language-java">public int[] searchRange(int[] nums, int target) {
+    return new int[]{findFirst(nums, target), findLast(nums, target)};
+}
+
+private int findFirst(int[] nums, int target) {
+    int left = 0, right = nums.length - 1, result = -1;
+    while (left &lt;= right) {
+        int mid = left + (right - left) / 2;
+        if (nums[mid] == target) { result = mid; right = mid - 1; }
+        else if (nums[mid] &lt; target) left = mid + 1;
+        else right = mid - 1;
+    }
+    return result;
+}
+
+private int findLast(int[] nums, int target) {
+    int left = 0, right = nums.length - 1, result = -1;
+    while (left &lt;= right) {
+        int mid = left + (right - left) / 2;
+        if (nums[mid] == target) { result = mid; left = mid + 1; }
+        else if (nums[mid] &lt; target) left = mid + 1;
+        else right = mid - 1;
+    }
+    return result;
+}</code></pre>
+<hr>
+<h2>Pattern 4: Binary Search on Matrix</h2>
+<p><strong>9. Search in Row-Column Sorted Matrix</strong></p>
+<pre><code class="language-java">// Each row sorted, each column sorted (not globally sorted)
+// Start from top-right corner
+public boolean searchMatrix(int[][] matrix, int target) {
+    int row = 0, col = matrix[0].length - 1;
+    while (row &lt; matrix.length &amp;&amp; col &gt;= 0) {
+        if (matrix[row][col] == target) return true;
+        else if (matrix[row][col] &gt; target) col--;
+        else row++;
+    }
+    return false;
+}
+// Time: O(m + n)</code></pre>
+<hr>
+<h2>Key Decision Framework</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Scenario</th>
+<th>left/right update</th>
+</tr></thead><tbody>
+<tr>
+<td>Find exact value</td>
+<td><code class="inline">left <= right</code>, return mid</td>
+</tr>
+<tr>
+<td>Find leftmost/first</td>
+<td><code class="inline">right = mid</code> when condition met</td>
+</tr>
+<tr>
+<td>Find rightmost/last</td>
+<td><code class="inline">left = mid + 1</code> when condition NOT met</td>
+</tr>
+<tr>
+<td>Minimize answer</td>
+<td><code class="inline">right = mid</code> when feasible, <code class="inline">left = mid + 1</code> otherwise</td>
+</tr>
+<tr>
+<td>Maximize answer</td>
+<td><code class="inline">left = mid + 1</code> when feasible, <code class="inline">right = mid - 1</code> otherwise</td>
+</tr>
+</tbody></table></div>
+<h2>Common Mistakes</h2>
+<ul>
+<li>Integer overflow: Use <code class="inline">left + (right - left) / 2</code> not <code class="inline">(left + right) / 2</code></li>
+<li>Infinite loop: Ensure search space shrinks every iteration</li>
+<li>Off-by-one: <code class="inline">while (left <= right)</code> vs <code class="inline">while (left < right)</code> — depends on template</li>
+<li>Not checking <code class="inline">nums[left] <= nums[mid]</code> (use <code class="inline"><=</code> not <code class="inline"><</code> for rotated array)</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

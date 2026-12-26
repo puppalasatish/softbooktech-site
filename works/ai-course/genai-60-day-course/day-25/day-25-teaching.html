@@ -1,0 +1,1591 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 25 — Meeting Notes Assistant | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 25 OF 60</span>
+        <h1>Meeting Notes Assistant</h1>
+        <p>Week 4: Real-World Agent Patterns — Transforming unstructured transcripts into structured, actionable meeting notes</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>📋 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Parse raw meeting transcripts into clean, structured segments</li>
+                <li>Identify speakers and attribute statements correctly</li>
+                <li>Extract action items with assignees, tasks, and deadlines</li>
+                <li>Track decisions made during meetings with context and alternatives</li>
+                <li>Generate concise meeting summaries with key outcomes</li>
+                <li>Draft follow-up emails from structured meeting notes</li>
+                <li>Handle long transcripts with intelligent chunking strategies</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">💡 Why Meeting Notes?</div>
+                Meeting notes are a perfect LLM agent use case: unstructured input (rambling transcripts) needs to become structured output (action items, decisions, summaries). This pattern applies to any "messy text → structured data" problem.
+            </div>
+        </section>
+
+        <!-- Section 2: The Meeting Notes Challenge -->
+        <section>
+            <h2>🎯 The Meeting Notes Challenge</h2>
+            <p>Real meeting transcripts are messy. People talk over each other, go on tangents, circle back to earlier topics, and rarely state action items explicitly. Our agent must handle all of this.</p>
+
+            <h3>Raw Transcript → Structured Output</h3>
+            <div class="ascii-art">
+┌─────────────────────────────────────────────────────────────┐
+│  RAW TRANSCRIPT (unstructured)                              │
+│  "So yeah, I think we should... um... go with React.       │
+│   Sarah mentioned the deadline is Friday. Oh wait,          │
+│   actually John you'll handle the API right?"               │
+└──────────────────────────┬──────────────────────────────────┘
+                           │
+                    ┌──────▼──────┐
+                    │  LLM Agent  │
+                    └──────┬──────┘
+                           │
+         ┌─────────────────┼─────────────────┐
+         ▼                 ▼                 ▼
+┌────────────────┐ ┌──────────────┐ ┌───────────────┐
+│ ACTION ITEMS   │ │  DECISIONS   │ │   SUMMARY     │
+│ • John: API   │ │ • Use React  │ │ Key points,   │
+│   by Friday   │ │   (frontend) │ │ outcomes,     │
+│ • Sarah: ...  │ │              │ │ next steps    │
+└────────────────┘ └──────────────┘ └───────────────┘</div>
+
+            <h3>Pipeline Architecture</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Stage</th>
+                        <th>Input</th>
+                        <th>Output</th>
+                        <th>Purpose</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1. Parse &amp; Clean</td>
+                        <td>Raw transcript</td>
+                        <td>Cleaned text segments</td>
+                        <td>Remove filler words, fix timestamps</td>
+                    </tr>
+                    <tr>
+                        <td>2. Speaker ID</td>
+                        <td>Cleaned segments</td>
+                        <td>Speaker-attributed blocks</td>
+                        <td>Who said what</td>
+                    </tr>
+                    <tr>
+                        <td>3. Extract Actions</td>
+                        <td>Speaker blocks</td>
+                        <td>Structured action items</td>
+                        <td>Who does what by when</td>
+                    </tr>
+                    <tr>
+                        <td>4. Track Decisions</td>
+                        <td>Speaker blocks</td>
+                        <td>Decision records</td>
+                        <td>What was decided and why</td>
+                    </tr>
+                    <tr>
+                        <td>5. Summarize</td>
+                        <td>All structured data</td>
+                        <td>Meeting summary</td>
+                        <td>Key points and outcomes</td>
+                    </tr>
+                    <tr>
+                        <td>6. Draft Email</td>
+                        <td>Summary + actions</td>
+                        <td>Follow-up email</td>
+                        <td>Communicate outcomes</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 3: Transcript Parsing & Cleaning -->
+        <section>
+            <h2>🧹 Transcript Parsing &amp; Cleaning</h2>
+            <p>The first step is cleaning up the raw transcript. Real transcripts from tools like Otter.ai, Google Meet, or Zoom contain timestamps, filler words, and formatting artifacts that need removal.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import re
+from dataclasses import dataclass, field
+from datetime import datetime
+
+
+@dataclass
+class TranscriptSegment:
+    """A single segment of cleaned transcript."""
+    speaker: str
+    text: str
+    timestamp: str | None = None
+
+
+def clean_transcript(raw_transcript: str) -> list[TranscriptSegment]:
+    """Parse and clean a raw meeting transcript.
+    
+    Handles common formats from transcription services:
+    - "[HH:MM:SS] Speaker: text"
+    - "Speaker (HH:MM): text"
+    - "HH:MM Speaker text"
+    """
+    # Remove filler words
+    filler_pattern = r'\b(um|uh|like|you know|I mean|basically|actually|so yeah)\b'
+    cleaned = re.sub(filler_pattern, '', raw_transcript, flags=re.IGNORECASE)
+    
+    # Normalize whitespace
+    cleaned = re.sub(r'\s+', ' ', cleaned)
+    
+    # Parse into segments by speaker turns
+    segment_pattern = r'\[?(\d{1,2}:\d{2}(?::\d{2})?)\]?\s*([A-Z][a-zA-Z\s]+?):\s*(.+?)(?=\[?\d{1,2}:\d{2}|$)'
+    matches = re.findall(segment_pattern, cleaned, re.DOTALL)
+    
+    segments = []
+    for timestamp, speaker, text in matches:
+        clean_text = text.strip()
+        if len(clean_text) > 5:  # Skip very short fragments
+            segments.append(TranscriptSegment(
+                speaker=speaker.strip(),
+                text=clean_text,
+                timestamp=timestamp
+            ))
+    
+    return segments
+
+
+# Example usage
+raw = """
+[00:01:15] Sarah Chen: So um I think we should go with the React framework for the frontend.
+[00:01:45] John Miller: Yeah I agree, like it has better community support than Vue.
+[00:02:10] Sarah Chen: Exactly. And the deadline is this Friday, so John you'll handle the API integration right?
+[00:02:30] John Miller: Sure, I can basically have that done by Thursday.
+[00:02:55] Lisa Park: I'll take care of the database schema then.
+"""
+
+segments = clean_transcript(raw)
+for seg in segments:
+    print(f"[{seg.timestamp}] {seg.speaker}: {seg.text[:60]}...")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Best Practice</div>
+                Always preserve speaker attribution and timestamps during cleaning. These are critical for downstream extraction tasks. Only remove noise (filler words, repeated words, formatting artifacts).
+            </div>
+        </section>
+
+        <!-- Section 4: Speaker Identification -->
+        <section>
+            <h2>🎤 Speaker Identification</h2>
+            <p>When transcripts lack clear speaker labels (common with raw audio transcription), we can use an LLM to identify speakers based on context clues, speaking patterns, and content references.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from openai import OpenAI
+
+client = OpenAI()
+
+SPEAKER_ID_PROMPT = """You are a meeting transcript analyst. Given a raw transcript 
+without speaker labels, identify distinct speakers and label each segment.
+
+Use context clues to identify speakers:
+- Role references ("As the PM...", "From engineering's perspective...")
+- Name mentions ("Thanks Sarah", "John mentioned earlier...")
+- Speaking patterns and vocabulary
+- Topic ownership (who talks about what)
+
+Assign consistent labels: Speaker_1, Speaker_2, etc.
+If you can identify names, use them instead.
+
+Return the transcript with clear speaker labels in this format:
+[Speaker Name]: statement text
+
+Raw transcript:
+{transcript}
+"""
+
+
+def identify_speakers(unlabeled_transcript: str) -> list[TranscriptSegment]:
+    """Use LLM to identify and label speakers in unlabeled transcript."""
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "You are an expert at analyzing meeting transcripts."},
+            {"role": "user", "content": SPEAKER_ID_PROMPT.format(
+                transcript=unlabeled_transcript
+            )}
+        ],
+        temperature=0.1  # Low temperature for consistent labeling
+    )
+    
+    labeled_text = response.choices[0].message.content
+    
+    # Parse the labeled output into segments
+    segments = []
+    for line in labeled_text.strip().split('\n'):
+        if ':' in line:
+            speaker, text = line.split(':', 1)
+            speaker = speaker.strip().strip('[]')
+            text = text.strip()
+            if text:
+                segments.append(TranscriptSegment(
+                    speaker=speaker,
+                    text=text
+                ))
+    
+    return segments
+
+
+# Merge consecutive segments from same speaker
+def merge_speaker_segments(segments: list[TranscriptSegment]) -> list[TranscriptSegment]:
+    """Merge consecutive segments from the same speaker."""
+    if not segments:
+        return []
+    
+    merged = [segments[0]]
+    for seg in segments[1:]:
+        if seg.speaker == merged[-1].speaker:
+            merged[-1].text += " " + seg.text
+        else:
+            merged.append(seg)
+    
+    return merged</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Speaker ID Limitations</div>
+                LLM-based speaker identification works best when there are clear context clues. For meetings with many participants or ambiguous dialogue, always provide a participant list as additional context to improve accuracy.
+            </div>
+        </section>
+
+        <!-- Section 5: Action Item Extraction -->
+        <section>
+            <h2>✅ Action Item Extraction</h2>
+            <p>Action items are the most valuable output of meeting notes. We use a Pydantic model to enforce structure and ensure every action has an assignee, task description, and deadline.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel, Field
+from enum import Enum
+
+
+class Priority(str, Enum):
+    HIGH = "high"
+    MEDIUM = "medium"
+    LOW = "low"
+
+
+class ActionItem(BaseModel):
+    """A structured action item extracted from meeting discussion."""
+    assignee: str = Field(description="Person responsible for the action")
+    task: str = Field(description="Clear description of what needs to be done")
+    deadline: str | None = Field(
+        default=None,
+        description="When the task should be completed (e.g., 'Friday', '2024-03-15')"
+    )
+    priority: Priority = Field(
+        default=Priority.MEDIUM,
+        description="Priority level based on urgency and context"
+    )
+    context: str = Field(
+        description="Brief context about why this action is needed"
+    )
+    dependencies: list[str] = Field(
+        default_factory=list,
+        description="Other actions or conditions this depends on"
+    )
+
+
+class ActionItemsResponse(BaseModel):
+    """Collection of action items from a meeting."""
+    items: list[ActionItem]
+    unresolved: list[str] = Field(
+        default_factory=list,
+        description="Mentioned tasks without clear assignees"
+    )
+
+
+ACTION_EXTRACTION_PROMPT = """Extract all action items from this meeting transcript.
+
+For each action item, identify:
+1. WHO is responsible (assignee)
+2. WHAT they need to do (task - be specific)
+3. WHEN it's due (deadline - if mentioned)
+4. Priority (high/medium/low based on urgency cues)
+5. Context (why this action matters)
+6. Dependencies (what needs to happen first)
+
+Also list any mentioned tasks that don't have a clear assignee as "unresolved".
+
+Look for action signals:
+- Direct assignments: "John, can you...", "Sarah will..."
+- Volunteering: "I'll take care of...", "Let me handle..."
+- Deadline mentions: "by Friday", "before the sprint", "next week"
+- Implicit actions: decisions that require someone to implement them
+
+Transcript:
+{transcript}
+"""
+
+
+def extract_action_items(
+    segments: list[TranscriptSegment],
+    participants: list[str] | None = None
+) -> ActionItemsResponse:
+    """Extract structured action items from meeting segments."""
+    transcript_text = "\n".join(
+        f"{seg.speaker}: {seg.text}" for seg in segments
+    )
+    
+    context = ""
+    if participants:
+        context = f"\nKnown participants: {', '.join(participants)}\n"
+    
+    response = client.beta.chat.completions.parse(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "You extract precise action items from meetings."},
+            {"role": "user", "content": ACTION_EXTRACTION_PROMPT.format(
+                transcript=context + transcript_text
+            )}
+        ],
+        response_format=ActionItemsResponse,
+        temperature=0.1
+    )
+    
+    return response.choices[0].message.parsed</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Structured Output</div>
+                Using Pydantic models with <code>response_format</code> ensures the LLM always returns valid, typed action items. This eliminates parsing errors and makes downstream processing reliable.
+            </div>
+        </section>
+
+        <!-- Section 6: Decision Tracking -->
+        <section>
+            <h2>📝 Decision Tracking</h2>
+            <p>Decisions made in meetings are often lost or forgotten. Our agent captures what was decided, the context behind the decision, and what alternatives were considered.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>class Decision(BaseModel):
+    """A decision made during the meeting."""
+    decision: str = Field(description="What was decided")
+    context: str = Field(description="Why this decision was made")
+    alternatives_considered: list[str] = Field(
+        default_factory=list,
+        description="Other options that were discussed"
+    )
+    made_by: str = Field(description="Who made or proposed the final decision")
+    impacts: list[str] = Field(
+        default_factory=list,
+        description="Who or what is affected by this decision"
+    )
+    reversible: bool = Field(
+        default=True,
+        description="Whether this decision can be easily changed later"
+    )
+
+
+class DecisionsResponse(BaseModel):
+    """All decisions from a meeting."""
+    decisions: list[Decision]
+    open_questions: list[str] = Field(
+        default_factory=list,
+        description="Questions raised but not resolved in this meeting"
+    )
+
+
+DECISION_TRACKING_PROMPT = """Analyze this meeting transcript and extract all decisions made.
+
+For each decision, identify:
+1. WHAT was decided (clear, specific statement)
+2. CONTEXT: Why was this decision made? What problem does it solve?
+3. ALTERNATIVES: What other options were discussed before deciding?
+4. WHO made/proposed the final decision
+5. IMPACTS: Who or what is affected?
+6. REVERSIBLE: Is this easy to change later? (true/false)
+
+Also identify any open questions that were raised but NOT resolved.
+
+Decision signals to look for:
+- "Let's go with...", "We'll use...", "The plan is..."
+- Agreement patterns: "Sounds good", "Everyone okay with...?"
+- Conclusion phrases: "So we've decided...", "Final answer is..."
+
+Transcript:
+{transcript}
+"""
+
+
+def track_decisions(segments: list[TranscriptSegment]) -> DecisionsResponse:
+    """Extract decisions and open questions from meeting transcript."""
+    transcript_text = "\n".join(
+        f"{seg.speaker}: {seg.text}" for seg in segments
+    )
+    
+    response = client.beta.chat.completions.parse(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "You are an expert at identifying decisions in discussions."},
+            {"role": "user", "content": DECISION_TRACKING_PROMPT.format(
+                transcript=transcript_text
+            )}
+        ],
+        response_format=DecisionsResponse,
+        temperature=0.1
+    )
+    
+    return response.choices[0].message.parsed</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Capturing Alternatives</div>
+                Recording alternatives considered is crucial for future context. When someone asks "why did we choose React?", having the alternatives and reasoning documented saves repeated discussions.
+            </div>
+        </section>
+
+        <!-- Section 7: Meeting Summary Generation -->
+        <section>
+            <h2>📊 Meeting Summary Generation</h2>
+            <p>The summary combines all extracted data into a concise, scannable overview. It should capture key discussion points, outcomes, and next steps — readable in under 2 minutes.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>class MeetingSummary(BaseModel):
+    """Structured meeting summary."""
+    title: str = Field(description="Brief meeting title/topic")
+    date: str = Field(description="Meeting date")
+    attendees: list[str] = Field(description="List of participants")
+    duration_minutes: int | None = Field(default=None)
+    
+    key_points: list[str] = Field(
+        description="3-7 bullet points of main discussion topics"
+    )
+    outcomes: list[str] = Field(
+        description="What was accomplished in this meeting"
+    )
+    next_steps: list[str] = Field(
+        description="Immediate next steps after this meeting"
+    )
+    blockers: list[str] = Field(
+        default_factory=list,
+        description="Issues blocking progress that were raised"
+    )
+    parking_lot: list[str] = Field(
+        default_factory=list,
+        description="Topics tabled for future discussion"
+    )
+
+
+SUMMARY_PROMPT = """Generate a concise meeting summary from this transcript and extracted data.
+
+The summary should be scannable in under 2 minutes. Focus on:
+1. KEY POINTS: 3-7 bullet points of main topics discussed
+2. OUTCOMES: What was accomplished (decisions made, agreements reached)
+3. NEXT STEPS: Immediate actions after this meeting
+4. BLOCKERS: Any issues blocking progress
+5. PARKING LOT: Topics deferred to future meetings
+
+Also determine:
+- Meeting title (infer from discussion topics)
+- Attendees (from speaker labels)
+- Approximate duration (from timestamps if available)
+
+Transcript:
+{transcript}
+
+Extracted Action Items:
+{action_items}
+
+Extracted Decisions:
+{decisions}
+"""
+
+
+def generate_summary(
+    segments: list[TranscriptSegment],
+    actions: ActionItemsResponse,
+    decisions: DecisionsResponse,
+    meeting_date: str | None = None
+) -> MeetingSummary:
+    """Generate a concise meeting summary from all extracted data."""
+    transcript_text = "\n".join(
+        f"{seg.speaker}: {seg.text}" for seg in segments
+    )
+    
+    actions_text = "\n".join(
+        f"- [{a.priority.value}] {a.assignee}: {a.task} (due: {a.deadline or 'TBD'})"
+        for a in actions.items
+    )
+    
+    decisions_text = "\n".join(
+        f"- {d.decision} (by {d.made_by})"
+        for d in decisions.decisions
+    )
+    
+    response = client.beta.chat.completions.parse(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "You generate clear, concise meeting summaries."},
+            {"role": "user", "content": SUMMARY_PROMPT.format(
+                transcript=transcript_text,
+                action_items=actions_text,
+                decisions=decisions_text
+            )}
+        ],
+        response_format=MeetingSummary,
+        temperature=0.2
+    )
+    
+    summary = response.choices[0].message.parsed
+    if meeting_date:
+        summary.date = meeting_date
+    return summary</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 8: Follow-Up Email Draft -->
+        <section>
+            <h2>✉️ Follow-Up Email Draft</h2>
+            <p>The final deliverable: a professional follow-up email that communicates decisions, action items, and next steps to all participants. This saves 15-20 minutes of manual writing after every meeting.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>EMAIL_DRAFT_PROMPT = """Draft a professional follow-up email based on these meeting notes.
+
+The email should:
+1. Open with a brief thank-you and meeting context
+2. Summarize key decisions (bulleted)
+3. List action items with owners and deadlines (table format)
+4. Note any open questions or parking lot items
+5. Close with next meeting date/time if known
+
+Tone: Professional but friendly. Keep it concise — people skim emails.
+Format: Use bullet points and bold for key info.
+
+Meeting Summary:
+Title: {title}
+Date: {date}
+Attendees: {attendees}
+
+Key Decisions:
+{decisions}
+
+Action Items:
+{action_items}
+
+Open Questions:
+{open_questions}
+
+Next Steps:
+{next_steps}
+"""
+
+
+def draft_follow_up_email(
+    summary: MeetingSummary,
+    actions: ActionItemsResponse,
+    decisions: DecisionsResponse
+) -> str:
+    """Generate a follow-up email from meeting notes."""
+    decisions_text = "\n".join(
+        f"- {d.decision}" for d in decisions.decisions
+    )
+    
+    actions_text = "\n".join(
+        f"- {a.assignee}: {a.task} (deadline: {a.deadline or 'TBD'})"
+        for a in actions.items
+    )
+    
+    open_q = "\n".join(
+        f"- {q}" for q in decisions.open_questions
+    ) or "None"
+    
+    next_steps = "\n".join(f"- {s}" for s in summary.next_steps)
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "You draft concise, professional emails."},
+            {"role": "user", "content": EMAIL_DRAFT_PROMPT.format(
+                title=summary.title,
+                date=summary.date,
+                attendees=", ".join(summary.attendees),
+                decisions=decisions_text,
+                action_items=actions_text,
+                open_questions=open_q,
+                next_steps=next_steps
+            )}
+        ],
+        temperature=0.3
+    )
+    
+    return response.choices[0].message.content</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Email Personalization</div>
+                For production use, add sender name, recipient-specific action items (highlight what each person needs to do), and company email conventions (signature, greeting style) as additional context to the prompt.
+            </div>
+        </section>
+
+        <!-- Section 9: Full Meeting Notes Agent -->
+        <section>
+            <h2>🤖 Full Meeting Notes Agent</h2>
+            <p>Here's the complete implementation that ties all components together into a single agent pipeline. One call processes the entire transcript end-to-end.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from dataclasses import dataclass
+
+
+@dataclass
+class MeetingNotesResult:
+    """Complete output from the meeting notes agent."""
+    segments: list[TranscriptSegment]
+    action_items: ActionItemsResponse
+    decisions: DecisionsResponse
+    summary: MeetingSummary
+    follow_up_email: str
+    processing_time: float
+
+
+class MeetingNotesAgent:
+    """End-to-end meeting notes processing agent."""
+    
+    def __init__(self, model: str = "gpt-4o"):
+        self.client = OpenAI()
+        self.model = model
+    
+    def process(
+        self,
+        raw_transcript: str,
+        participants: list[str] | None = None,
+        meeting_date: str | None = None,
+        generate_email: bool = True
+    ) -> MeetingNotesResult:
+        """Process a raw transcript into structured meeting notes.
+        
+        Args:
+            raw_transcript: The raw meeting transcript text
+            participants: Optional list of known participant names
+            meeting_date: Optional meeting date string
+            generate_email: Whether to generate follow-up email
+            
+        Returns:
+            MeetingNotesResult with all extracted data
+        """
+        import time
+        start = time.time()
+        
+        # Step 1: Parse and clean transcript
+        segments = clean_transcript(raw_transcript)
+        
+        # If no segments found (no speaker labels), use LLM identification
+        if not segments:
+            segments = identify_speakers(raw_transcript)
+        
+        # Merge consecutive same-speaker segments
+        segments = merge_speaker_segments(segments)
+        
+        # Step 2: Extract action items
+        action_items = extract_action_items(segments, participants)
+        
+        # Step 3: Track decisions
+        decisions = track_decisions(segments)
+        
+        # Step 4: Generate summary
+        summary = generate_summary(
+            segments, action_items, decisions, meeting_date
+        )
+        
+        # Step 5: Draft follow-up email
+        email = ""
+        if generate_email:
+            email = draft_follow_up_email(summary, action_items, decisions)
+        
+        processing_time = time.time() - start
+        
+        return MeetingNotesResult(
+            segments=segments,
+            action_items=action_items,
+            decisions=decisions,
+            summary=summary,
+            follow_up_email=email,
+            processing_time=processing_time
+        )
+    
+    def format_markdown(self, result: MeetingNotesResult) -> str:
+        """Format the result as a clean Markdown document."""
+        lines = []
+        lines.append(f"# {result.summary.title}")
+        lines.append(f"**Date:** {result.summary.date}")
+        lines.append(f"**Attendees:** {', '.join(result.summary.attendees)}")
+        lines.append("")
+        
+        # Key Points
+        lines.append("## Key Points")
+        for point in result.summary.key_points:
+            lines.append(f"- {point}")
+        lines.append("")
+        
+        # Decisions
+        lines.append("## Decisions")
+        for d in result.decisions.decisions:
+            lines.append(f"### ✓ {d.decision}")
+            lines.append(f"- **Context:** {d.context}")
+            lines.append(f"- **Proposed by:** {d.made_by}")
+            if d.alternatives_considered:
+                lines.append(f"- **Alternatives:** {', '.join(d.alternatives_considered)}")
+            lines.append("")
+        
+        # Action Items
+        lines.append("## Action Items")
+        lines.append("| Assignee | Task | Deadline | Priority |")
+        lines.append("|----------|------|----------|----------|")
+        for a in result.action_items.items:
+            lines.append(
+                f"| {a.assignee} | {a.task} | {a.deadline or 'TBD'} | {a.priority.value} |"
+            )
+        lines.append("")
+        
+        # Next Steps
+        lines.append("## Next Steps")
+        for step in result.summary.next_steps:
+            lines.append(f"- {step}")
+        
+        return "\n".join(lines)
+
+
+# Usage
+agent = MeetingNotesAgent()
+result = agent.process(
+    raw_transcript=raw,
+    participants=["Sarah Chen", "John Miller", "Lisa Park"],
+    meeting_date="2024-03-11"
+)
+
+# Output as Markdown
+print(agent.format_markdown(result))
+print(f"\nProcessed in {result.processing_time:.1f}s")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 10: Handling Long Transcripts -->
+        <section>
+            <h2>📏 Handling Long Transcripts</h2>
+            <p>Real meetings can run 30-90 minutes, producing transcripts that exceed context windows. We need a chunking strategy that preserves context across boundaries.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from typing import Generator
+
+
+def chunk_transcript(
+    segments: list[TranscriptSegment],
+    max_tokens_per_chunk: int = 3000,
+    overlap_segments: int = 2
+) -> Generator[list[TranscriptSegment], None, None]:
+    """Split transcript into overlapping chunks for processing.
+    
+    Strategy:
+    - Split at speaker turn boundaries (never mid-sentence)
+    - Include overlap to preserve cross-boundary context
+    - Estimate tokens as words / 0.75
+    
+    Args:
+        segments: List of transcript segments
+        max_tokens_per_chunk: Max tokens per chunk
+        overlap_segments: Number of segments to overlap between chunks
+    """
+    current_chunk = []
+    current_tokens = 0
+    
+    for segment in segments:
+        # Rough token estimate: 1 token ≈ 0.75 words
+        seg_tokens = len(segment.text.split()) / 0.75
+        
+        if current_tokens + seg_tokens > max_tokens_per_chunk and current_chunk:
+            yield current_chunk
+            # Keep overlap segments for context continuity
+            current_chunk = current_chunk[-overlap_segments:]
+            current_tokens = sum(
+                len(s.text.split()) / 0.75 for s in current_chunk
+            )
+        
+        current_chunk.append(segment)
+        current_tokens += seg_tokens
+    
+    if current_chunk:
+        yield current_chunk
+
+
+def process_long_transcript(
+    agent: MeetingNotesAgent,
+    raw_transcript: str,
+    participants: list[str] | None = None
+) -> MeetingNotesResult:
+    """Process a long transcript by chunking and merging results.
+    
+    Each chunk is processed independently, then results are
+    deduplicated and merged into a single coherent output.
+    """
+    segments = clean_transcript(raw_transcript)
+    if not segments:
+        segments = identify_speakers(raw_transcript)
+    segments = merge_speaker_segments(segments)
+    
+    all_actions = []
+    all_decisions = []
+    
+    for chunk in chunk_transcript(segments):
+        # Extract from each chunk
+        chunk_actions = extract_action_items(chunk, participants)
+        chunk_decisions = track_decisions(chunk)
+        
+        all_actions.extend(chunk_actions.items)
+        all_decisions.extend(chunk_decisions.decisions)
+    
+    # Deduplicate action items by assignee + task similarity
+    unique_actions = deduplicate_actions(all_actions)
+    
+    # Deduplicate decisions by similarity
+    unique_decisions = deduplicate_decisions(all_decisions)
+    
+    # Generate summary from full context
+    actions_response = ActionItemsResponse(items=unique_actions)
+    decisions_response = DecisionsResponse(decisions=unique_decisions)
+    
+    summary = generate_summary(segments, actions_response, decisions_response)
+    email = draft_follow_up_email(summary, actions_response, decisions_response)
+    
+    return MeetingNotesResult(
+        segments=segments,
+        action_items=actions_response,
+        decisions=decisions_response,
+        summary=summary,
+        follow_up_email=email,
+        processing_time=0.0
+    )
+
+
+def deduplicate_actions(actions: list[ActionItem]) -> list[ActionItem]:
+    """Remove duplicate action items using semantic similarity."""
+    if not actions:
+        return []
+    
+    unique = [actions[0]]
+    for action in actions[1:]:
+        is_duplicate = False
+        for existing in unique:
+            # Same assignee and similar task = likely duplicate
+            if (action.assignee.lower() == existing.assignee.lower() and
+                _text_similarity(action.task, existing.task) > 0.8):
+                is_duplicate = True
+                break
+        if not is_duplicate:
+            unique.append(action)
+    
+    return unique
+
+
+def _text_similarity(text1: str, text2: str) -> float:
+    """Simple word-overlap similarity score."""
+    words1 = set(text1.lower().split())
+    words2 = set(text2.lower().split())
+    if not words1 or not words2:
+        return 0.0
+    intersection = words1 & words2
+    union = words1 | words2
+    return len(intersection) / len(union)
+
+
+def deduplicate_decisions(decisions: list[Decision]) -> list[Decision]:
+    """Remove duplicate decisions."""
+    if not decisions:
+        return []
+    
+    unique = [decisions[0]]
+    for decision in decisions[1:]:
+        is_duplicate = any(
+            _text_similarity(decision.decision, d.decision) > 0.7
+            for d in unique
+        )
+        if not is_duplicate:
+            unique.append(decision)
+    
+    return unique</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Chunking Trade-offs</div>
+                Overlap segments add cost (re-processing text) but prevent missing action items that span chunk boundaries. For a 60-minute meeting (~8000 words), expect 3-4 chunks with 2-segment overlap. Monitor token usage and adjust <code>max_tokens_per_chunk</code> based on your model's context window.
+            </div>
+        </section>
+
+        <!-- Section 11: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🎯</div>
+                    <h4>Missing Implicit Actions</h4>
+                    <p>Only catching explicit "I'll do X" statements</p>
+                    <div class="card-detail">
+                        Many action items are implied by decisions. If the team decides to "use React," someone needs to set up the React project. Your extraction prompt must look for both explicit assignments AND implied actions from decisions. Include examples of implicit actions in your prompt.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>No Deduplication</h4>
+                    <p>Reporting the same action item multiple times</p>
+                    <div class="card-detail">
+                        In long meetings, the same action item may be mentioned 3-4 times as context shifts. Without deduplication, your output becomes noisy and loses trust. Always implement similarity-based deduplication, especially when processing chunked transcripts where overlaps can duplicate items.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📅</div>
+                    <h4>Vague Deadlines</h4>
+                    <p>Accepting "soon" or "later" as deadline values</p>
+                    <div class="card-detail">
+                        Deadlines like "soon," "ASAP," or "when you get a chance" are not actionable. Your agent should either resolve relative dates ("this Friday" → "2024-03-15") or explicitly flag items with unclear deadlines as needing follow-up. Add a post-processing step that validates deadline formats.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🧩</div>
+                    <h4>Losing Cross-Chunk Context</h4>
+                    <p>Chunking without overlap destroys context</p>
+                    <div class="card-detail">
+                        If a decision discussion starts in chunk 1 and the final agreement is in chunk 2, processing without overlap means chunk 2 lacks the context to understand what was decided. Always include 2-3 overlap segments, and consider a final "reconciliation" pass that merges and validates across all chunks.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>🎓 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏗️</div>
+                    <h4>Pipeline Architecture</h4>
+                    <p>Break complex extraction into focused stages</p>
+                    <div class="card-detail">
+                        Each stage (clean → identify speakers → extract actions → track decisions → summarize) has a single responsibility. This makes each prompt simpler, more reliable, and independently testable. If action extraction fails, you don't lose your speaker identification work.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📐</div>
+                    <h4>Structured Output is Key</h4>
+                    <p>Pydantic models enforce reliable extraction</p>
+                    <div class="card-detail">
+                        Using Pydantic models with OpenAI's structured output mode guarantees every action item has required fields (assignee, task, deadline). This eliminates the "sometimes it returns JSON, sometimes plain text" problem and makes your agent production-ready from day one.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔗</div>
+                    <h4>Context Preservation</h4>
+                    <p>Overlap and merge strategies for long content</p>
+                    <div class="card-detail">
+                        Long transcripts require chunking, but naive chunking loses information at boundaries. The overlap-and-deduplicate pattern ensures nothing falls through the cracks while avoiding duplicate outputs. This same pattern applies to any long-document processing task.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📧</div>
+                    <h4>End-to-End Value</h4>
+                    <p>From raw audio to actionable email in one call</p>
+                    <div class="card-detail">
+                        The meeting notes agent demonstrates a full "input → processing → multiple outputs" pattern. One raw transcript produces structured notes, a summary, AND a draft email. This multiplier effect — one input generating multiple high-value outputs — is what makes agent systems worth building.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a complete meeting notes assistant that processes a sample transcript and produces all outputs.</p>
+
+            <h3>Requirements</h3>
+            <ol>
+                <li><strong>Transcript Processing:</strong> Take the sample transcript below and run it through your full pipeline</li>
+                <li><strong>Action Items:</strong> Extract at least 3 action items with assignees, deadlines, and priorities</li>
+                <li><strong>Decisions:</strong> Identify all decisions with context and alternatives considered</li>
+                <li><strong>Summary:</strong> Generate a scannable meeting summary (under 200 words)</li>
+                <li><strong>Email:</strong> Draft a professional follow-up email ready to send</li>
+                <li><strong>Long Transcript Handling:</strong> Implement chunking and demonstrate it works on a transcript with 50+ speaker turns</li>
+            </ol>
+
+            <h3>Sample Transcript</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>[00:00:30] PM Sarah: Good morning everyone. Let's dive into the sprint planning.
+[00:01:00] Dev John: Before we start, the auth service has been flaky. We need to address that.
+[00:01:30] PM Sarah: Good point. John, can you investigate and fix by Wednesday?
+[00:01:45] Dev John: Sure, I'll prioritize it. Might need DevOps support though.
+[00:02:00] DevOps Mike: I can pair with you Tuesday afternoon.
+[00:02:20] PM Sarah: Perfect. Now for new features — we have the dashboard redesign.
+[00:02:45] Designer Lisa: I have mockups ready. Should we go with the card layout or table layout?
+[00:03:10] Dev John: Cards are more flexible for mobile. I vote cards.
+[00:03:25] PM Sarah: Agreed. Let's go with cards. Lisa, can you finalize by Thursday?
+[00:03:40] Designer Lisa: Thursday works. I'll share in Figma.
+[00:04:00] PM Sarah: Great. One more thing — we need to decide on the analytics provider.
+[00:04:20] Dev John: I've been evaluating Mixpanel vs Amplitude. Amplitude has better event tracking.
+[00:04:45] PM Sarah: Cost difference?
+[00:05:00] Dev John: Amplitude is 20% more but the features justify it for our scale.
+[00:05:15] PM Sarah: Let's go with Amplitude then. John, set up the account by next Monday.
+[00:05:30] Dev John: Will do. I'll need budget approval from finance first.
+[00:05:45] PM Sarah: I'll handle the finance approval today. Anything else?
+[00:06:00] DevOps Mike: We should discuss the CI/CD pipeline improvements but maybe next meeting.
+[00:06:15] PM Sarah: Good idea, let's table that. Same time next week everyone?</code></pre>
+            </div>
+
+            <h3>Bonus Challenges</h3>
+            <ul>
+                <li>Add sentiment analysis per speaker (was anyone frustrated?)</li>
+                <li>Generate a Slack message version (shorter, more casual than email)</li>
+                <li>Track topics over multiple meetings (recurring action items, carried-over decisions)</li>
+                <li>Add confidence scores to each extracted item</li>
+            </ul>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Success Criteria</div>
+                Your agent should correctly identify: 4+ action items, 2+ decisions (card layout, Amplitude), 1+ tabled topic (CI/CD pipeline), and produce a professional email — all from a single <code>agent.process()</code> call.
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-24/day-24-teaching.html">← Day 24: Email Processing</a>
+            <span style="color: var(--text-muted);">Day 25 of 60</span>
+            <a href="../day-26/day-26-teaching.html">Day 26: Code Explanation Assistant →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Week 4: Real-World Agent Patterns</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', newTheme);
+            localStorage.setItem('genai-theme', newTheme);
+            
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = newTheme === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                const btn = document.querySelector('.theme-toggle');
+                if (btn) btn.textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const code = pre.querySelector('code') || pre;
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

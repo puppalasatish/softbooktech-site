@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 40 - TGI (Text Generation Inference) | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 40 of 60 — Week 6: Inference Optimization</div>
+<h1>TGI (Text Generation Inference)</h1>
+<div class="subtitle">HuggingFace's Production Server: Features, Configuration & vLLM Comparison</div>
+<div class="progress-bar"><div class="progress-fill" style="width:67%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Text Generation Inference (TGI) is HuggingFace's production inference server — written in Rust for performance with Python model integration. It powers HuggingFace's Inference Endpoints and is battle-tested at massive scale. Today: TGI's unique features, deployment, Rust+Python architecture, comparison with vLLM, and when to choose each.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>TGI Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">Rust router + Python model server for optimal performance</p>
+<div class="details">
+<p><strong>Two-component design:</strong></p>
+<p>• <strong>Router (Rust):</strong> HTTP server, request queuing, batching logic, streaming</p>
+<p>• <strong>Model Server (Python):</strong> Runs actual inference on GPU (PyTorch/custom kernels)</p>
+<p><strong>Why Rust for the router:</strong></p>
+<p>• Zero-cost abstractions, no GC pauses</p>
+<p>• Handles 10K+ concurrent connections efficiently</p>
+<p>• Async I/O (tokio) for maximum throughput</p>
+<p>• Microsecond-level request routing overhead</p>
+<p><strong>Communication:</strong></p>
+<p>• Router ↔ Model Server: gRPC (protobuf, low-overhead)</p>
+<p>• Client ↔ Router: HTTP/SSE for streaming</p>
+<p><strong>Model support:</strong></p>
+<p>• All major architectures: Llama, Mistral, Falcon, StarCoder, etc.</p>
+<p>• Auto-detects model type from HuggingFace config</p>
+<p>• Custom kernels for popular architectures (FlashAttention, Paged)</p>
+<p>• Falls back to generic for unsupported architectures</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Key Features</h3><span class="chevron">▼</span></div>
+<p class="summary">What makes TGI unique vs other inference servers</p>
+<div class="details">
+<p><strong>Continuous batching:</strong></p>
+<p>• Same concept as vLLM — iteration-level scheduling</p>
+<p>• Requests added/removed each decode step</p>
+<p>• GPU stays maximally utilized</p>
+<p><strong>Token streaming:</strong></p>
+<p>• Native SSE streaming (built into Rust router)</p>
+<p>• Ultra-low overhead per token delivery</p>
+<p>• Grpc streaming for internal communication</p>
+<p><strong>Watermarking:</strong></p>
+<p>• Built-in text watermarking for AI-generated content detection</p>
+<p>• Statistical watermark embedded in token sampling</p>
+<p>• Detectable with watermark detection algorithm</p>
+<p>• Unique to TGI (not available in vLLM)</p>
+<p><strong>Grammar-constrained generation:</strong></p>
+<p>• Force output to follow JSON schema or grammar</p>
+<p>• Similar to vLLM's guided decoding</p>
+<p><strong>Quantization support:</strong></p>
+<p>• GPTQ, AWQ, EETQ, bitsandbytes (4-bit, 8-bit)</p>
+<p>• Automatically loads quantized models from Hub</p>
+<p><strong>Flash Attention 2:</strong></p>
+<p>• Optimized attention with variable-length sequences</p>
+<p>• No padding needed (native support)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Deployment Options</h3><span class="chevron">▼</span></div>
+<p class="summary">Docker, HuggingFace Inference Endpoints, or bare metal</p>
+<div class="details">
+<p><strong>Docker (recommended):</strong></p>
+<p>• docker run --gpus all ghcr.io/huggingface/text-generation-inference:latest --model-id meta-llama/Llama-3-8B-Instruct</p>
+<p>• Pre-built with all dependencies, CUDA, custom kernels</p>
+<p>• Most reliable deployment method</p>
+<p><strong>HuggingFace Inference Endpoints:</strong></p>
+<p>• Managed service — click a button, get an endpoint</p>
+<p>• No infrastructure management</p>
+<p>• Auto-scaling, monitoring built-in</p>
+<p>• Cost: per-hour GPU pricing (higher than self-hosted)</p>
+<p><strong>Building from source:</strong></p>
+<p>• Requires: Rust toolchain + Python + CUDA</p>
+<p>• cargo build + pip install requirements</p>
+<p>• More complex than vLLM's pip install</p>
+<p>• Only needed for custom modifications</p>
+<p><strong>Key environment variables:</strong></p>
+<p>• MODEL_ID: HuggingFace model identifier</p>
+<p>• QUANTIZE: gptq, awq, bitsandbytes (auto-detect usually works)</p>
+<p>• MAX_INPUT_LENGTH: max prompt tokens (default: 1024)</p>
+<p>• MAX_TOTAL_TOKENS: max prompt + output (default: 2048)</p>
+<p>• MAX_BATCH_PREFILL_TOKENS: controls prefill batch budget</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>API & Client Libraries</h3><span class="chevron">▼</span></div>
+<p class="summary">TGI's native API and HuggingFace client integration</p>
+<div class="details">
+<p><strong>Native TGI API (not OpenAI-compatible by default):</strong></p>
+<p>• POST /generate — single generation</p>
+<p>• POST /generate_stream — SSE streaming</p>
+<p>• GET /info — model info, max parameters</p>
+<p>• GET /health — readiness check</p>
+<p>• GET /metrics — Prometheus metrics</p>
+<p><strong>Messages API (OpenAI-compatible):</strong></p>
+<p>• POST /v1/chat/completions (added recently)</p>
+<p>• Enables OpenAI SDK compatibility</p>
+<p>• Set --messages-api-enabled flag</p>
+<p><strong>Python client (huggingface_hub):</strong></p>
+<p>• from huggingface_hub import InferenceClient</p>
+<p>• client = InferenceClient("http://localhost:8080")</p>
+<p>• client.text_generation(prompt, stream=True)</p>
+<p><strong>Key parameters:</strong></p>
+<p>• max_new_tokens: output token limit</p>
+<p>• temperature: sampling temperature</p>
+<p>• top_p, top_k: nucleus/top-k sampling</p>
+<p>• repetition_penalty: reduce repetition</p>
+<p>• stop: stop sequences</p>
+<p>• watermark: enable/disable watermarking</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>TGI vs vLLM: Head-to-Head</h3><span class="chevron">▼</span></div>
+<p class="summary">Feature comparison and performance differences</p>
+<div class="details">
+<p><strong>Performance (similar overall):</strong></p>
+<p>• Throughput: within 10-15% of each other (workload-dependent)</p>
+<p>• TGI slightly faster on some HuggingFace-native models</p>
+<p>• vLLM slightly better memory efficiency (PagedAttention more mature)</p>
+<p><strong>vLLM advantages:</strong></p>
+<p>• Easier installation (pip install)</p>
+<p>• Better PagedAttention (originated here)</p>
+<p>• More model architectures supported</p>
+<p>• Larger open-source community</p>
+<p>• Multi-LoRA serving</p>
+<p>• Speculative decoding built-in</p>
+<p><strong>TGI advantages:</strong></p>
+<p>• Rust router (lower overhead for high connection count)</p>
+<p>• Built-in watermarking</p>
+<p>• Better HuggingFace ecosystem integration</p>
+<p>• Production-hardened (powers HF Inference Endpoints)</p>
+<p>• Better documentation for enterprise deployment</p>
+<p>• Proven at very large scale (HuggingFace traffic)</p>
+<p><strong>Choose vLLM when:</strong> rapid prototyping, widest model support, multi-LoRA, guided decoding priority</p>
+<p><strong>Choose TGI when:</strong> HuggingFace ecosystem, enterprise stability, watermarking needed, Docker-first deployment</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Configuration Tuning</h3><span class="chevron">▼</span></div>
+<p class="summary">Key parameters for production optimization</p>
+<div class="details">
+<p><strong>Memory configuration:</strong></p>
+<p>• --max-total-tokens: max context window (reduces = more batch capacity)</p>
+<p>• --max-batch-prefill-tokens: controls memory used during prefill</p>
+<p>• --max-concurrent-requests: hard cap on concurrent requests (default: 128)</p>
+<p><strong>Batching configuration:</strong></p>
+<p>• --max-waiting-tokens: tokens to generate before checking queue (default: 20)</p>
+<p>• Lower = more responsive to new requests, slightly lower throughput</p>
+<p>• Higher = better throughput, new requests wait longer</p>
+<p><strong>GPU optimization:</strong></p>
+<p>• --num-shard: number of GPUs for tensor parallelism</p>
+<p>• --dtype: float16, bfloat16 (bfloat16 for A100/H100)</p>
+<p>• --quantize: gptq, awq, eetq, bitsandbytes</p>
+<p><strong>Safety configuration:</strong></p>
+<p>• --max-input-length: reject prompts longer than this</p>
+<p>• --max-stop-sequences: limit stop sequence count</p>
+<p>• --max-top-n-tokens: limit logprobs returned</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: TGI Internals</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Rust Router Internals</h3><span class="chevron">▼</span></div>
+<p class="summary">How the Rust layer manages requests efficiently</p>
+<div class="details">
+<p><strong>Request flow:</strong></p>
+<p>1. HTTP request arrives → parsed by axum (Rust web framework)</p>
+<p>2. Validated: token count, parameters within limits</p>
+<p>3. Added to priority queue with timestamp</p>
+<p>4. Scheduler forms batch from queue (token budget aware)</p>
+<p>5. Batch sent to model server via gRPC</p>
+<p>6. Tokens returned → streamed to client via SSE</p>
+<p><strong>Why Rust matters for high-concurrency:</strong></p>
+<p>• 10,000 concurrent WebSocket connections: 50MB RAM in Rust vs 5GB in Python</p>
+<p>• No GIL, true parallelism in I/O handling</p>
+<p>• Microsecond latency for request routing (doesn't add to inference time)</p>
+<p>• Memory safety without garbage collection pauses</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Custom CUDA Kernels</h3><span class="chevron">▼</span></div>
+<p class="summary">Optimized GPU kernels for common model architectures</p>
+<div class="details">
+<p><strong>FlashAttention v2:</strong></p>
+<p>• IO-aware attention — avoids materializing full attention matrix</p>
+<p>• 2-4× faster than naive attention</p>
+<p>• Built into TGI for all supported architectures</p>
+<p><strong>Paged attention kernels:</strong></p>
+<p>• TGI has its own paged attention implementation</p>
+<p>• Similar concept to vLLM but separate codebase</p>
+<p>• Efficient block-level KV cache management</p>
+<p><strong>Quantization kernels:</strong></p>
+<p>• GPTQ: custom dequantize-multiply kernels</p>
+<p>• AWQ: group quantization kernels</p>
+<p>• EETQ: easy efficient quantization (INT8)</p>
+<p><strong>RoPE kernels:</strong></p>
+<p>• Optimized rotary position embedding computation</p>
+<p>• Fused with attention for less memory movement</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Watermarking Deep Dive</h3><span class="chevron">▼</span></div>
+<p class="summary">How TGI embeds detectable watermarks in generated text</p>
+<div class="details">
+<p><strong>Algorithm (based on "A Watermark for LLMs" paper):</strong></p>
+<p>• At each token position, split vocabulary into "green" and "red" lists</p>
+<p>• Green/red split determined by hash of previous tokens + secret key</p>
+<p>• Bias sampling toward "green" tokens (add δ to green logits)</p>
+<p>• Result: text has statistically detectable bias toward green tokens</p>
+<p><strong>Detection:</strong></p>
+<p>• Given text + secret key: count green vs red tokens</p>
+<p>• Human text: ~50% green (random)</p>
+<p>• Watermarked text: ~75-90% green (statistically significant)</p>
+<p>• z-test determines confidence</p>
+<p><strong>Use cases:</strong></p>
+<p>• Detecting AI-generated academic submissions</p>
+<p>• Content provenance (prove text came from your model)</p>
+<p>• Compliance requirements (label AI output)</p>
+<p><strong>Limitations:</strong></p>
+<p>• Paraphrasing can remove watermark</p>
+<p>• Short texts (< 50 tokens) hard to detect reliably</p>
+<p>• Quality impact: minimal (δ is small)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Token Budget Management</h3><span class="chevron">▼</span></div>
+<p class="summary">How TGI manages memory through token budgets</p>
+<div class="details">
+<p><strong>MAX_BATCH_PREFILL_TOKENS:</strong></p>
+<p>• Total tokens that can be in prefill at once</p>
+<p>• Controls peak memory during prompt processing</p>
+<p>• Default: 4096</p>
+<p>• Higher: faster for long prompts but uses more memory</p>
+<p><strong>MAX_BATCH_TOTAL_TOKENS:</strong></p>
+<p>• Total tokens across all active sequences (prefill + decode)</p>
+<p>• This is the main memory budget knob</p>
+<p>• Higher: more concurrent sequences, more memory</p>
+<p><strong>How they interact:</strong></p>
+<p>• New request arrives with 2000 token prompt</p>
+<p>• Check: current_prefill_tokens + 2000 ≤ MAX_BATCH_PREFILL_TOKENS?</p>
+<p>• Check: total_active_tokens + 2000 + max_new_tokens ≤ MAX_BATCH_TOTAL_TOKENS?</p>
+<p>• Both yes → admit request</p>
+<p>• Either no → queue request, wait for space</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Sharding Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">Multi-GPU deployment in TGI</p>
+<div class="details">
+<p><strong>--num-shard N:</strong></p>
+<p>• Splits model across N GPUs (tensor parallelism)</p>
+<p>• TGI auto-detects available GPUs</p>
+<p>• Each shard runs in separate process</p>
+<p>• Communication via NCCL (NVIDIA collective communication)</p>
+<p><strong>Sharding logic:</strong></p>
+<p>• Attention: column-parallel (split heads across GPUs)</p>
+<p>• MLP: column-parallel for up-projection, row-parallel for down</p>
+<p>• Embeddings: vocabulary split across GPUs</p>
+<p><strong>Performance expectations:</strong></p>
+<p>• 2 shards: ~1.7× throughput of 1 shard (30% overhead for communication)</p>
+<p>• 4 shards: ~3× throughput of 1 shard</p>
+<p>• 8 shards: ~5× throughput (diminishing returns from communication)</p>
+<p><strong>When to shard:</strong></p>
+<p>• Model doesn't fit on one GPU → must shard</p>
+<p>• Model fits but need lower latency (sharding reduces per-token time)</p>
+<p>• DON'T shard if model fits — use replicas instead</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Health & Metrics</h3><span class="chevron">▼</span></div>
+<p class="summary">Monitoring TGI in production</p>
+<div class="details">
+<p><strong>Health endpoint (/health):</strong></p>
+<p>• Returns 200 when model loaded and serving</p>
+<p>• Returns 503 during model loading</p>
+<p>• Use for Kubernetes probes</p>
+<p><strong>Metrics endpoint (/metrics):</strong></p>
+<p>• tgi_request_duration_seconds — request latency histogram</p>
+<p>• tgi_request_generated_tokens — output token distribution</p>
+<p>• tgi_batch_current_size — current batch size</p>
+<p>• tgi_queue_size — waiting requests</p>
+<p>• tgi_request_count — total requests served</p>
+<p><strong>Info endpoint (/info):</strong></p>
+<p>• Model ID, dtype, quantization</p>
+<p>• Max supported parameters (tokens, batch)</p>
+<p>• SHA of loaded model weights</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World TGI</h2>
+<div class="analogy-box">
+<h4>🏗️ The Building Architecture Analogy</h4>
+<p><strong>TGI is like a well-designed building:</strong> The Rust router is the lobby and elevator system — handles thousands of people efficiently, routes them to the right floor instantly. The Python model server is the actual offices where work happens. Separating "routing" from "computation" means each can be optimized independently.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🎭 The Theater Analogy for Watermarking</h4>
+<p><strong>Watermarking is like invisible ink on theater tickets:</strong> The audience (readers) can't see it, the performance (text quality) isn't affected, but the theater (model operator) can verify authenticity with a special light (detection algorithm). You can always prove which texts came from your model.</p>
+</div>
+
+<div class="callout callout-info">
+<h4>📊 TGI at HuggingFace Scale</h4>
+<ul>
+<li>Powers HuggingFace Inference Endpoints (thousands of deployed models)</li>
+<li>Handles millions of requests daily across HuggingFace's API</li>
+<li>Battle-tested with every major model architecture</li>
+<li>Used by major enterprises deploying on HuggingFace infrastructure</li>
+<li>Proven stability over years of production use</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">TGI Docker Deployment & Client Usage</h3>
+<div class="code-block">
+<pre><span class="comment"># === DOCKER DEPLOYMENT ===</span>
+<span class="comment"># Basic deployment (Llama 3 8B)</span>
+<span class="comment"># docker run --gpus all -p 8080:80 \</span>
+<span class="comment">#   -v $HOME/.cache/huggingface:/data \</span>
+<span class="comment">#   ghcr.io/huggingface/text-generation-inference:latest \</span>
+<span class="comment">#   --model-id meta-llama/Llama-3-8B-Instruct \</span>
+<span class="comment">#   --max-total-tokens 4096 \</span>
+<span class="comment">#   --max-input-length 2048 \</span>
+<span class="comment">#   --max-batch-prefill-tokens 4096</span>
+
+<span class="comment"># === PYTHON CLIENT ===</span>
+<span class="keyword">from</span> huggingface_hub <span class="keyword">import</span> InferenceClient
+
+<span class="comment"># Connect to TGI server</span>
+client = InferenceClient(<span class="string">"http://localhost:8080"</span>)
+
+<span class="comment"># Simple generation</span>
+response = client.text_generation(
+    prompt=<span class="string">"What is the capital of France?"</span>,
+    max_new_tokens=100,
+    temperature=0.7,
+)
+print(response)
+
+<span class="comment"># Streaming generation</span>
+<span class="keyword">for</span> token <span class="keyword">in</span> client.text_generation(
+    prompt=<span class="string">"Write a poem about machine learning:"</span>,
+    max_new_tokens=200,
+    stream=<span class="keyword">True</span>,
+):
+    print(token, end=<span class="string">""</span>, flush=<span class="keyword">True</span>)
+
+<span class="comment"># Chat format (Messages API)</span>
+response = client.chat_completion(
+    messages=[
+        {<span class="string">"role"</span>: <span class="string">"system"</span>, <span class="string">"content"</span>: <span class="string">"You are a helpful assistant."</span>},
+        {<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: <span class="string">"Explain TGI vs vLLM briefly."</span>},
+    ],
+    max_tokens=200,
+)
+print(response.choices[0].message.content)
+
+<span class="comment"># With watermarking enabled</span>
+response = client.text_generation(
+    prompt=<span class="string">"Explain quantum computing:"</span>,
+    max_new_tokens=200,
+    watermark=<span class="keyword">True</span>,  <span class="comment"># Enable watermarking</span>
+)
+
+<span class="comment"># Grammar-constrained output (JSON)</span>
+<span class="keyword">from</span> huggingface_hub <span class="keyword">import</span> InferenceClient
+
+response = client.text_generation(
+    prompt=<span class="string">"Extract info: John is 30 and lives in NYC. JSON:"</span>,
+    max_new_tokens=100,
+    grammar={<span class="string">"type"</span>: <span class="string">"json"</span>, <span class="string">"value"</span>: {
+        <span class="string">"type"</span>: <span class="string">"object"</span>,
+        <span class="string">"properties"</span>: {
+            <span class="string">"name"</span>: {<span class="string">"type"</span>: <span class="string">"string"</span>},
+            <span class="string">"age"</span>: {<span class="string">"type"</span>: <span class="string">"integer"</span>},
+            <span class="string">"city"</span>: {<span class="string">"type"</span>: <span class="string">"string"</span>},
+        }
+    }},
+)</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">TGI Architecture & Setup</span><p class="activity-desc">Explain Rust router + Python model server design. Launch via Docker. Show /info endpoint — model loaded, parameters available. "TGI prioritizes production stability over bleeding-edge features."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">API & Streaming Demo</span><p class="activity-desc">Use InferenceClient for generation and streaming. Show both native API and Messages API (OpenAI-compatible). Compare: vLLM native vs TGI native vs OpenAI-compatible modes.</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Unique Features</span><p class="activity-desc">Demo watermarking: generate text, then detect watermark. Show grammar-constrained generation. "Watermarking is TGI's killer feature for enterprise compliance."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">TGI vs vLLM Benchmark</span><p class="activity-desc">Run same workload on both. Compare throughput, latency, memory usage. Show: they're within 10-15% in most scenarios. Decision comes down to features and ecosystem.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Production Configuration</span><p class="activity-desc">Tune MAX_BATCH_PREFILL_TOKENS, MAX_TOTAL_TOKENS. Set up health checks. Prometheus metrics. "Tomorrow: ONNX and TensorRT-LLM for maximum absolute performance."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Not using Docker for TGI</h4><p>Building TGI from source requires Rust toolchain, CUDA, and correct library versions. The Docker image has everything pre-configured and tested. Always use the official Docker image unless you need custom kernel modifications.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Setting MAX_INPUT_LENGTH too low</h4><p>Default is 1024 tokens. If your prompts include RAG context (2000+ tokens), requests get rejected with 422 error. Check your actual prompt lengths and set MAX_INPUT_LENGTH accordingly (with buffer).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Ignoring MAX_BATCH_PREFILL_TOKENS</h4><p>This controls peak memory during prefill. Too low: long prompts queue forever. Too high: OOM during prefill spike. Set based on your longest expected prompts × expected concurrent prefills.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Not mapping HuggingFace cache volume</h4><p>Without -v $HOME/.cache/huggingface:/data, TGI re-downloads the model every container restart. That's 16GB+ download each time. Always mount the cache directory for persistence.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Using TGI's native API then needing to switch</h4><p>TGI's native API (/generate) differs from OpenAI's. If you might switch to vLLM later, use the Messages API from the start (/v1/chat/completions). Same code works with both servers.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Use Messages API for Portability</h4><p>TGI's /v1/chat/completions endpoint is OpenAI-compatible. Use it from day 1 so your client code works with vLLM, TGI, or OpenAI without changes. Future-proof your integration.</p></div>
+<div class="tip-card"><h4>⚡ Enable Watermarking for Enterprise</h4><p>If your company needs to prove AI-generated content origin or comply with AI transparency regulations, enable watermarking. It's free (no quality loss) and unique to TGI. No other open-source server has this.</p></div>
+<div class="tip-card"><h4>📊 Monitor Queue Size</h4><p>tgi_queue_size > 0 sustained means you're at capacity. Scale up before users notice. Queue > 10 for > 1 minute = degraded experience. Set alerts on this metric.</p></div>
+<div class="tip-card"><h4>🔄 Use HF Inference Endpoints for PoC</h4><p>Before self-hosting: deploy on HuggingFace Inference Endpoints. Same TGI server, zero infrastructure. Validate your model works, measure performance, then graduate to self-hosted when ready.</p></div>
+<div class="tip-card"><h4>🛡️ Set Request Limits</h4><p>Always configure --max-input-length, --max-total-tokens, --max-concurrent-requests. Without limits, a single malicious request (100K token prompt) can OOM your server and affect all users.</p></div>
+<div class="tip-card"><h4>🚀 Pin TGI Version</h4><p>Use specific Docker image tags (e.g., :1.4.0) not :latest in production. TGI updates can change behavior, performance, or API responses. Test upgrades before rolling out.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-39/day-39-teaching.html" class="nav-prev">&larr; Day 39: vLLM Deep Dive</a>
+<a href="../day-41/day-41-teaching.html" class="nav-next">Day 41: ONNX & TensorRT-LLM &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 40: TGI (Text Generation Inference)</p><p style="margin-top:.5rem;">Week 6 of 9 | <a href="../day-41/day-41-teaching.html">Next: ONNX and TensorRT-LLM →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

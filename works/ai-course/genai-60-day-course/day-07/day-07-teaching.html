@@ -1,0 +1,1156 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 7 — Introduction to Pydantic AI (The Agent Framework) | 60-Day GenAI Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
+                0 4px 6px -4px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --code-bg: #1e1e2e;
+            --code-text: #cdd6f4;
+            --code-header-bg: #313244;
+            --callout-tip-bg: #f0fdf4;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #eff6ff;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #fffbeb;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #fef2f2;
+            --callout-danger-border: #ef4444;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
+                0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4),
+                0 4px 6px -4px rgba(0, 0, 0, 0.3);
+            --code-bg: #11111b;
+            --code-header-bg: #1e1e2e;
+            --callout-tip-bg: #052e16;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #172554;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #451a03;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #450a0a;
+            --callout-danger-border: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+            font-weight: 300;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            padding: 0.6rem;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-size: 1.3rem;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .section ul,
+        .section ol {
+            color: var(--text-secondary);
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            border-radius: var(--radius);
+            overflow: hidden;
+            margin: 1.5rem 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            background: var(--code-header-bg);
+            padding: 0.6rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #a6adc8;
+        }
+
+        .code-header span {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #a6adc8;
+            padding: 0.3rem 0.7rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #cdd6f4;
+        }
+
+        .code-body {
+            background: var(--code-bg);
+            padding: 1.2rem;
+            overflow-x: auto;
+        }
+
+        .code-body pre {
+            margin: 0;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--code-text);
+        }
+
+        .callout {
+            border-left: 4px solid;
+            border-radius: var(--radius);
+            padding: 1.2rem 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .callout.tip {
+            background: var(--callout-tip-bg);
+            border-color: var(--callout-tip-border);
+        }
+
+        .callout.info {
+            background: var(--callout-info-bg);
+            border-color: var(--callout-info-border);
+        }
+
+        .callout.warning {
+            background: var(--callout-warning-bg);
+            border-color: var(--callout-warning-border);
+        }
+
+        .callout.danger {
+            background: var(--callout-danger-bg);
+            border-color: var(--callout-danger-border);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout p {
+            margin: 0;
+            color: var(--text-secondary);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+        .concept-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .concept-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .concept-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .concept-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .concept-card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .concept-card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        code {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85em;
+            background: var(--bg-secondary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 2rem;
+            padding: 1.5rem 0;
+            border-top: 1px solid var(--border-color);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .nav-footer a:hover {
+            border-color: var(--gradient-start);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .header-subtitle {
+                font-size: 1rem;
+            }
+
+            .meta-row {
+                gap: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+
+    <header class="header">
+        <div class="header-badge">DAY 7 OF 60</div>
+        <h1>Introduction to Pydantic AI</h1>
+        <p class="header-subtitle">Meet the agent framework that brings type safety, structured outputs, and model-agnostic design to AI development</p>
+        <div class="meta-row">
+            <span class="meta-item">⏱️ 55 minutes</span>
+            <span class="meta-item">📅 Week 1: Foundations</span>
+            <span class="meta-item">🤖 Agent Framework</span>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Explain what Pydantic AI is and why it was created by the Pydantic team</li>
+                <li>Understand the <code>Agent</code> class and its core parameters: model, system_prompt, result_type, deps_type, tools</li>
+                <li>Create agents using <code>run_sync()</code> and <code>run()</code> (async) methods</li>
+                <li>Define structured result types so agents return validated, typed data</li>
+                <li>Switch between different LLM providers (OpenAI, Anthropic, Gemini, Groq) with a single line change</li>
+                <li>Build your first working agent that produces structured output</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Why Pydantic AI — The Hiring Analogy -->
+        <div class="section">
+            <h2>💡 Why Pydantic AI — The "Hiring an Employee" Analogy</h2>
+            <p>Think of creating a Pydantic AI agent like <strong>hiring a new employee</strong> for your company. Every component maps perfectly:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📋 System Prompt = Job Description</h4>
+                    <p>Tells the agent what role to play and how to behave</p>
+                    <div class="card-detail">Just like a job description defines responsibilities and expectations, the system prompt tells your agent its role, tone, constraints, and what kind of work it should do. A well-written system prompt is the difference between a focused expert and a confused generalist.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔧 Tools = Skills & Abilities</h4>
+                    <p>Functions the agent can call to accomplish tasks</p>
+                    <div class="card-detail">An employee with Excel skills can crunch numbers; an agent with a "search_database" tool can query your data. Tools extend what the agent can do beyond just generating text — they let it take actions, fetch data, and interact with external systems.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📦 Dependencies = Resources & Access</h4>
+                    <p>External data and services the agent needs</p>
+                    <div class="card-detail">Just as an employee needs access to databases, APIs, and internal docs, your agent's dependencies (deps_type) inject the runtime context it needs — database connections, API clients, user session data, or configuration objects.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>✅ Result Type = Expected Deliverable</h4>
+                    <p>The structured output format you expect back</p>
+                    <div class="card-detail">When you hire someone to write reports, you expect a specific format. The result_type is your Pydantic model that defines exactly what shape the output must take — validated, typed, and guaranteed to match your schema or the agent retries automatically.</div>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Key Insight</div>
+                <p>Pydantic AI was built by the same team that created Pydantic — the most downloaded Python package for data validation. They saw how every AI framework was using Pydantic under the hood and decided to build an agent framework that puts type safety and validation at its core from day one.</p>
+            </div>
+        </div>
+
+        <!-- Section 3: What Makes Pydantic AI Different -->
+        <div class="section">
+            <h2>⚡ What Makes Pydantic AI Different</h2>
+            <p>There are many agent frameworks available. Here's how Pydantic AI compares to the alternatives:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Feature</th>
+                        <th>Pydantic AI</th>
+                        <th>LangChain</th>
+                        <th>LlamaIndex</th>
+                        <th>Raw API Calls</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Type Safety</strong></td>
+                        <td>✅ Native (Pydantic models)</td>
+                        <td>⚠️ Partial</td>
+                        <td>⚠️ Partial</td>
+                        <td>❌ Manual</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Structured Output</strong></td>
+                        <td>✅ Built-in validation + retry</td>
+                        <td>✅ Via output parsers</td>
+                        <td>✅ Via response modes</td>
+                        <td>❌ DIY parsing</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Model-Agnostic</strong></td>
+                        <td>✅ One-line model swap</td>
+                        <td>✅ Multiple providers</td>
+                        <td>✅ Multiple providers</td>
+                        <td>❌ Provider-specific</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Complexity</strong></td>
+                        <td>✅ Minimal (few concepts)</td>
+                        <td>⚠️ High (many abstractions)</td>
+                        <td>⚠️ Medium</td>
+                        <td>✅ Direct but verbose</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Dependency Injection</strong></td>
+                        <td>✅ First-class support</td>
+                        <td>❌ Not built-in</td>
+                        <td>❌ Not built-in</td>
+                        <td>❌ N/A</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Testing</strong></td>
+                        <td>✅ TestModel, FunctionModel</td>
+                        <td>⚠️ Mock-heavy</td>
+                        <td>⚠️ Mock-heavy</td>
+                        <td>⚠️ Manual mocking</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ When to Choose Pydantic AI</div>
+                <p>Choose Pydantic AI when you want <strong>type-safe, testable agents</strong> with minimal boilerplate. It's ideal for production systems where you need validated outputs, clean dependency injection, and the ability to swap LLM providers without rewriting your code.</p>
+            </div>
+        </div>
+
+        <!-- Section 4: The Agent Class Anatomy -->
+        <div class="section">
+            <h2>🏗️ The Agent Class — Anatomy</h2>
+            <p>The <code>Agent</code> class is the central concept in Pydantic AI. Every agent you build starts here. Let's break down each parameter:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>agent_anatomy.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic import BaseModel
+
+# The Agent constructor — every parameter explained
+agent = Agent(
+    # 1. model: Which LLM to use
+    model='openai:gpt-4o',
+
+    # 2. system_prompt: Instructions for the agent (static string or dynamic function)
+    system_prompt='You are a helpful assistant that always responds concisely.',
+
+    # 3. result_type: What shape the output must take (str by default)
+    result_type=str,
+
+    # 4. deps_type: Type of dependencies injected at runtime (None by default)
+    deps_type=None,
+
+    # 5. tools: List of tool functions the agent can call (empty by default)
+    tools=[],
+
+    # 6. retries: How many times to retry on validation failure (default=1)
+    retries=1,
+)</pre>
+                </div>
+            </div>
+
+            <h3>Parameter Deep Dive</h3>
+            <ul>
+                <li><strong>model</strong> — A string like <code>'openai:gpt-4o'</code>, <code>'anthropic:claude-sonnet-4-20250514'</code>, or <code>'gemini-1.5-flash'</code>. Determines which LLM processes requests.</li>
+                <li><strong>system_prompt</strong> — Can be a static string OR a function decorated with <code>@agent.system_prompt</code> for dynamic prompts that use dependencies.</li>
+                <li><strong>result_type</strong> — Any Pydantic BaseModel, or simple types like <code>str</code>, <code>int</code>, <code>bool</code>, <code>list[str]</code>. The agent retries if output doesn't validate.</li>
+                <li><strong>deps_type</strong> — A type annotation for runtime dependencies (database connections, API clients, config). Injected when you call <code>run()</code>.</li>
+                <li><strong>tools</strong> — Functions decorated with <code>@agent.tool</code> that the LLM can invoke during execution.</li>
+                <li><strong>retries</strong> — Number of retry attempts when the model's output fails validation against <code>result_type</code>.</li>
+            </ul>
+        </div>
+
+        <!-- Section 5: Your First Agent -->
+        <div class="section">
+            <h2>🚀 Code: Your First Agent (Simple Q&A)</h2>
+            <p>Let's build the simplest possible agent — one that takes a question and returns a string answer:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>first_agent.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+
+# Create a simple Q&A agent
+qa_agent = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt=(
+        'You are a concise AI tutor. '
+        'Answer questions in 2-3 sentences maximum. '
+        'Use simple language suitable for beginners.'
+    ),
+)
+
+# Run the agent synchronously
+result = qa_agent.run_sync('What is a neural network?')
+
+# Access the result
+print(result.data)
+# Output: "A neural network is a computing system inspired by the human brain,
+#          made up of layers of connected nodes (neurons) that process information.
+#          It learns patterns from data by adjusting the strength of connections
+#          between neurons during training."</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Notice</div>
+                <p>When <code>result_type</code> is not specified, it defaults to <code>str</code>. The agent simply returns the model's text response as a plain string. No validation needed — any text response is valid.</p>
+            </div>
+        </div>
+
+        <!-- Section 6: Agent with Structured Output -->
+        <div class="section">
+            <h2>📊 Code: Agent with Structured Output</h2>
+            <p>The real power of Pydantic AI emerges when you define a structured <code>result_type</code>. The agent guarantees its output matches your Pydantic model — or it retries automatically:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>structured_agent.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+
+# Define the structured output format
+class WeatherReport(BaseModel):
+    """Structured weather report that the agent must produce."""
+    city: str = Field(description='The city name')
+    temperature_celsius: float = Field(description='Temperature in Celsius')
+    conditions: str = Field(description='Weather conditions (sunny, cloudy, rainy, etc.)')
+    humidity_percent: int = Field(ge=0, le=100, description='Humidity percentage')
+    advice: str = Field(description='One sentence of practical advice for the day')
+
+# Create agent with structured result type
+weather_agent = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt=(
+        'You are a weather reporting assistant. '
+        'When asked about weather in a city, provide realistic weather data. '
+        'Always include practical advice based on conditions.'
+    ),
+    result_type=WeatherReport,  # &lt;-- This is the magic!
+)
+
+# Run and get validated, typed output
+result = weather_agent.run_sync('What is the weather like in Tokyo today?')
+
+# result.data is a WeatherReport instance — fully typed!
+report = result.data
+print(f"City: {report.city}")
+print(f"Temperature: {report.temperature_celsius}°C")
+print(f"Conditions: {report.conditions}")
+print(f"Humidity: {report.humidity_percent}%")
+print(f"Advice: {report.advice}")
+
+# You get IDE autocompletion, type checking, and validation!
+# If the model returns humidity=150, Pydantic will reject it and the agent retries.</pre>
+                </div>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ How Retries Work</div>
+                <p>If the LLM produces output that doesn't match your Pydantic model (e.g., missing fields, wrong types, failed constraints), Pydantic AI automatically sends the validation error back to the model and asks it to try again. The <code>retries</code> parameter controls how many attempts it gets.</p>
+            </div>
+        </div>
+
+        <!-- Section 7: Running Agents -->
+        <div class="section">
+            <h2>▶️ Running Agents — run_sync vs run</h2>
+            <p>Pydantic AI provides two ways to run an agent:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Method</th>
+                        <th>Sync/Async</th>
+                        <th>Use When</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>agent.run_sync(prompt)</code></td>
+                        <td>Synchronous</td>
+                        <td>Scripts, notebooks, simple applications, testing</td>
+                    </tr>
+                    <tr>
+                        <td><code>await agent.run(prompt)</code></td>
+                        <td>Asynchronous</td>
+                        <td>Web servers (FastAPI), concurrent operations, production</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>The RunResult Object</h3>
+            <p>Both methods return a <code>RunResult</code> object with these key attributes:</p>
+            <ul>
+                <li><code>.data</code> — The validated result (typed according to your <code>result_type</code>)</li>
+                <li><code>.usage()</code> — Token usage statistics (prompt tokens, completion tokens, total)</li>
+                <li><code>.all_messages()</code> — The full conversation history (system prompt, user message, model response)</li>
+                <li><code>.new_messages()</code> — Only messages from this run (useful for multi-turn conversations)</li>
+            </ul>
+        </div>
+
+        <!-- Section 8: Running Agent Sync and Async -->
+        <div class="section">
+            <h2>🔄 Code: Running Sync and Async</h2>
+            <p>Let's see both approaches and explore the full <code>RunResult</code> object:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>run_methods.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>import asyncio
+from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+
+class BookRecommendation(BaseModel):
+    title: str = Field(description='Book title')
+    author: str = Field(description='Author name')
+    reason: str = Field(description='Why this book is recommended (1-2 sentences)')
+
+book_agent = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt='You recommend exactly one book based on the user topic.',
+    result_type=BookRecommendation,
+)
+
+# ─── SYNCHRONOUS ────────────────────────────────────
+result = book_agent.run_sync('I want to learn about stoicism')
+print(f"Book: {result.data.title} by {result.data.author}")
+print(f"Reason: {result.data.reason}")
+
+# Examine the RunResult object
+print(f"\nToken Usage: {result.usage()}")
+print(f"Messages exchanged: {len(result.all_messages())}")
+
+# ─── ASYNCHRONOUS ───────────────────────────────────
+async def get_recommendation():
+    result = await book_agent.run('I want to learn about distributed systems')
+    print(f"Book: {result.data.title} by {result.data.author}")
+    print(f"Reason: {result.data.reason}")
+
+    # Inspect all messages for debugging
+    for msg in result.all_messages():
+        print(f"  [{msg.kind}] {str(msg)[:80]}...")
+
+asyncio.run(get_recommendation())</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 When to Use Async</div>
+                <p>Use <code>run()</code> (async) in production web applications built with FastAPI, Django, or any async framework. It allows your server to handle other requests while waiting for the LLM response. Use <code>run_sync()</code> for scripts, notebooks, and simple CLI tools.</p>
+            </div>
+        </div>
+
+        <!-- Section 9: Model Configuration -->
+        <div class="section">
+            <h2>🔀 Model Configuration — Switching Providers</h2>
+            <p>One of Pydantic AI's best features is model-agnostic design. Switch between providers by changing a single string:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>model_switching.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+
+class SentimentAnalysis(BaseModel):
+    sentiment: str = Field(description='positive, negative, or neutral')
+    confidence: float = Field(ge=0.0, le=1.0, description='Confidence score')
+    reasoning: str = Field(description='Brief explanation')
+
+# Same agent logic — just swap the model string!
+MODELS = [
+    'openai:gpt-4o-mini',           # OpenAI
+    'anthropic:claude-sonnet-4-20250514', # Anthropic
+    'gemini-1.5-flash',              # Google Gemini
+    'groq:llama-3.1-70b-versatile',  # Groq (Llama)
+]
+
+text = "I absolutely love this new framework — it's so clean and intuitive!"
+
+for model_name in MODELS:
+    agent = Agent(
+        model=model_name,
+        system_prompt='Analyze the sentiment of the given text.',
+        result_type=SentimentAnalysis,
+    )
+    result = agent.run_sync(text)
+    print(f"\n[{model_name}]")
+    print(f"  Sentiment: {result.data.sentiment}")
+    print(f"  Confidence: {result.data.confidence}")
+    print(f"  Reasoning: {result.data.reasoning}")</pre>
+                </div>
+            </div>
+
+            <h3>Required Environment Variables</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span>.env</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre># Set the API key for whichever provider you use
+OPENAI_API_KEY=sk-...
+ANTHROPIC_API_KEY=sk-ant-...
+GEMINI_API_KEY=AI...
+GROQ_API_KEY=gsk_...</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Pro Tip</div>
+                <p>Store your model choice in an environment variable or config file. This lets you use a cheap/fast model (gpt-4o-mini, gemini-flash) in development and switch to a powerful model (gpt-4o, claude-sonnet) in production — without changing any code.</p>
+            </div>
+        </div>
+
+        <!-- Section 10: Same Agent, Different Models -->
+        <div class="section">
+            <h2>🧪 Code: Comparing Model Outputs</h2>
+            <p>Here's a practical pattern for benchmarking how different models handle the same structured task:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>model_comparison.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>import time
+from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+
+class CodeExplanation(BaseModel):
+    summary: str = Field(description='One-line summary of what the code does')
+    complexity: str = Field(description='O(n), O(log n), O(n^2), etc.')
+    potential_issues: list[str] = Field(description='List of potential bugs or issues')
+
+code_snippet = """
+def find_duplicates(lst):
+    seen = set()
+    duplicates = []
+    for item in lst:
+        if item in seen:
+            duplicates.append(item)
+        seen.add(item)
+    return duplicates
+"""
+
+models_to_test = ['openai:gpt-4o-mini', 'openai:gpt-4o']
+
+for model_name in models_to_test:
+    agent = Agent(
+        model=model_name,
+        system_prompt='Analyze Python code. Be precise about complexity.',
+        result_type=CodeExplanation,
+    )
+
+    start = time.time()
+    result = agent.run_sync(f'Analyze this code:\n```python\n{code_snippet}\n```')
+    elapsed = time.time() - start
+
+    print(f"\n{'='*50}")
+    print(f"Model: {model_name} ({elapsed:.2f}s)")
+    print(f"Summary: {result.data.summary}")
+    print(f"Complexity: {result.data.complexity}")
+    print(f"Issues: {result.data.potential_issues}")
+    print(f"Tokens: {result.usage()}")</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 11: Error Handling Basics -->
+        <div class="section">
+            <h2>🛡️ Error Handling Basics</h2>
+            <p>Understanding what can go wrong helps you build robust agents. Here are the main failure modes:</p>
+
+            <h3>1. Validation Errors (Automatic Retry)</h3>
+            <p>When the model's output doesn't match your <code>result_type</code>, Pydantic AI automatically retries by sending the validation error back to the model:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>error_handling.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic_ai.exceptions import UnexpectedModelBehavior
+from pydantic import BaseModel, Field
+
+class StrictRating(BaseModel):
+    score: int = Field(ge=1, le=5, description='Rating from 1-5 only')
+    explanation: str = Field(min_length=10, description='At least 10 chars')
+
+rating_agent = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt='Rate the given item on a scale of 1-5.',
+    result_type=StrictRating,
+    retries=3,  # Allow up to 3 retries on validation failure
+)
+
+# The agent will retry if model outputs score=7 or explanation too short
+try:
+    result = rating_agent.run_sync('Rate Python as a programming language')
+    print(f"Score: {result.data.score}/5")
+    print(f"Explanation: {result.data.explanation}")
+except UnexpectedModelBehavior as e:
+    # Raised after all retries are exhausted
+    print(f"Agent failed after retries: {e}")</pre>
+                </div>
+            </div>
+
+            <h3>2. API Errors (Network, Auth, Rate Limits)</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span>api_errors.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic_ai.exceptions import UnexpectedModelBehavior
+import httpx
+
+agent = Agent(model='openai:gpt-4o-mini', system_prompt='Be helpful.')
+
+try:
+    result = agent.run_sync('Hello!')
+    print(result.data)
+except UnexpectedModelBehavior as e:
+    print(f"Model behaved unexpectedly: {e}")
+except httpx.HTTPStatusError as e:
+    # Handles 401 (bad key), 429 (rate limit), 500 (server error)
+    print(f"HTTP error {e.response.status_code}: {e}")
+except httpx.ConnectError:
+    print("Network error — check your internet connection")</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Common Mistakes -->
+        <div class="section">
+            <h2>⚠️ Common Mistakes</h2>
+            <p>Avoid these pitfalls when starting with Pydantic AI:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Wrong Model String</h4>
+                    <p>Using incorrect provider:model format</p>
+                    <div class="card-detail">Model strings must follow the format <code>provider:model-name</code>. Common mistakes: <code>'gpt-4o'</code> (missing provider prefix), <code>'openai/gpt-4o'</code> (wrong separator — use colon, not slash), or <code>'openai:gpt4o'</code> (wrong model name). Always check the provider's docs for exact model identifiers.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Forgetting API Key</h4>
+                    <p>Environment variable not set or misspelled</p>
+                    <div class="card-detail">Pydantic AI reads API keys from environment variables automatically: <code>OPENAI_API_KEY</code>, <code>ANTHROPIC_API_KEY</code>, <code>GEMINI_API_KEY</code>, <code>GROQ_API_KEY</code>. Use <code>python-dotenv</code> to load from a <code>.env</code> file. The error message will say "API key not found" — check your spelling and ensure the variable is exported.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Not Awaiting Async</h4>
+                    <p>Calling <code>agent.run()</code> without <code>await</code></p>
+                    <div class="card-detail">The <code>run()</code> method is async and MUST be awaited: <code>result = await agent.run(prompt)</code>. If you forget <code>await</code>, you get a coroutine object instead of a RunResult. In scripts, use <code>asyncio.run(main())</code>. In notebooks, just use <code>run_sync()</code> instead — it's simpler.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Ignoring result_type Validation</h4>
+                    <p>Over-constraining or under-describing fields</p>
+                    <div class="card-detail">If your result_type has very strict constraints (e.g., <code>Field(min_length=500)</code>) the model may fail repeatedly. Always add <code>description</code> to fields so the model understands what's expected. If retries keep failing, loosen constraints or improve your system prompt to guide the model better.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>📝 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🏛️ Agent = Core Building Block</h4>
+                    <p>Everything in Pydantic AI starts with the Agent class</p>
+                    <div class="card-detail">The Agent class encapsulates model selection, system prompts, result types, dependencies, and tools into a single, reusable, testable unit. Think of it as a well-defined "AI function" — clear inputs, guaranteed output shape, and configurable behavior.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔒 Type Safety is the Superpower</h4>
+                    <p>Structured outputs eliminate the "hope the JSON is right" problem</p>
+                    <div class="card-detail">By defining result_type as a Pydantic model, you get compile-time type checking, runtime validation, automatic retries on failure, and IDE autocompletion. Your code never has to handle malformed LLM output — Pydantic AI handles that for you.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔀 Model-Agnostic Design</h4>
+                    <p>Write once, run on any LLM provider</p>
+                    <div class="card-detail">Your agent logic, tools, and result types stay the same regardless of whether you use OpenAI, Anthropic, Gemini, or Groq. This protects you from vendor lock-in and makes it trivial to benchmark different models or switch when pricing changes.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🧪 Built for Production</h4>
+                    <p>Dependency injection, testing utilities, and async-first</p>
+                    <div class="card-detail">Pydantic AI includes TestModel for unit testing without API calls, FunctionModel for custom test behaviors, dependency injection for clean architecture, and full async support for high-performance web applications. It's designed for real production systems, not just demos.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📋 Assignment</h2>
+            <p>Put today's concepts into practice with these hands-on tasks:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 1: Three Agents, Three Result Types</h4>
+                    <p>Create agents with str, BaseModel, and list[BaseModel] results</p>
+                    <div class="card-detail">Build three separate agents: (1) A joke agent that returns a plain string, (2) A movie recommendation agent that returns a structured MovieRecommendation model (title, year, genre, reason), and (3) A quiz agent that returns <code>list[QuizQuestion]</code> with question, options, and correct_answer fields. Run each and verify the outputs are properly typed.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 2: Model Comparison Benchmark</h4>
+                    <p>Run the same prompt on 2+ models and compare results</p>
+                    <div class="card-detail">Pick a structured task (e.g., "extract entities from this paragraph") and run it on at least two different models. Compare: output quality, response time, token usage, and whether each model successfully validates against your result_type. Record which model required retries.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 3: Error Handling Practice</h4>
+                    <p>Deliberately trigger and handle different error types</p>
+                    <div class="card-detail">Create an agent with very strict result_type constraints (e.g., score must be exactly 42, string must be palindrome). Set retries=1 and observe the UnexpectedModelBehavior exception. Then create proper try/except blocks that handle: validation failures, network errors, and invalid API keys gracefully.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 4: Dynamic System Prompt</h4>
+                    <p>Use a function-based system prompt that changes based on input</p>
+                    <div class="card-detail">Create an agent where the system prompt is a function decorated with <code>@agent.system_prompt</code>. The function should accept <code>RunContext</code> and return a different prompt based on some condition (e.g., time of day, user preference passed via deps). Verify the agent behaves differently based on the dynamic prompt.</div>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Submission Checklist</div>
+                <p>For each task: write clean, runnable Python code, add comments explaining your choices, and include sample output. Bonus: add timing measurements to your model comparison.</p>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-06/day-06-teaching.html">← Day 6: Pydantic Fundamentals</a>
+            <a href="../day-08/day-08-teaching.html">Day 8: System Prompts Deep Dive →</a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>60-Day GenAI Mastery Course — Week 1: Foundations — Day 7 of 60</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('pre').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+
+        document.querySelectorAll('.concept-card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

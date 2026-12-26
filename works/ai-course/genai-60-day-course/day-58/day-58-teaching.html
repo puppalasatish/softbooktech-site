@@ -1,0 +1,1225 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 58 — Multi-Modal AI (Vision + Text) | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <div class="header-content">
+            <span class="badge">DAY 58 OF 60</span>
+            <h1>Multi-Modal AI (Vision + Text)</h1>
+            <p>Combine images, documents, and text in a single LLM call for powerful visual understanding</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <ul>
+                <li>Understand multi-modal AI and how vision models process images alongside text</li>
+                <li>Send images to LLMs via base64 encoding and URL references</li>
+                <li>Build image analysis and description pipelines with GPT-4V and Claude Vision</li>
+                <li>Extract structured data from documents and receipts using vision OCR</li>
+                <li>Interpret charts, graphs, and diagrams programmatically</li>
+                <li>Compare multiple images in a single prompt for differences and similarities</li>
+                <li>Combine vision and text reasoning in end-to-end workflows</li>
+                <li>Build a Visual Q&amp;A agent that answers questions about images</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: What is Multi-Modal AI -->
+        <div class="section">
+            <h2>🌐 What is Multi-Modal AI?</h2>
+            <p>Multi-modal AI refers to models that can process and reason about multiple types of input — text, images, audio, and video — within a single interaction. Unlike traditional text-only LLMs, multi-modal models can "see" and understand visual content.</p>
+
+            <h3>Modalities Supported by Modern LLMs</h3>
+            <ul>
+                <li><strong>Text → Text</strong> — Traditional LLM interaction (prompts and completions)</li>
+                <li><strong>Image + Text → Text</strong> — Describe images, answer visual questions, extract data</li>
+                <li><strong>Audio → Text</strong> — Transcription and speech understanding</li>
+                <li><strong>Video → Text</strong> — Frame-by-frame analysis with temporal reasoning</li>
+                <li><strong>Text → Image</strong> — Generation models like DALL-E and Stable Diffusion</li>
+            </ul>
+
+            <h3>Why Multi-Modal Matters</h3>
+            <p>Real-world problems rarely involve text alone. Documents have layouts, dashboards have charts, products have photos. Multi-modal AI bridges the gap between unstructured visual data and structured, actionable outputs.</p>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <span class="callout-content">GPT-4V, Claude 3.5 Sonnet, and Gemini 1.5 Pro all support vision natively. You send images as part of the messages array — no separate OCR pipeline needed.</span>
+            </div>
+        </div>
+
+        <!-- Section 3: Vision Models Capabilities -->
+        <div class="section">
+            <h2>👁️ Vision Models — Capabilities Comparison</h2>
+            <p>Different vision-capable models have varying strengths. Here's how the major providers compare:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Capability</th>
+                        <th>GPT-4V / GPT-4o</th>
+                        <th>Claude 3.5 Sonnet</th>
+                        <th>Gemini 1.5 Pro</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Image description</strong></td>
+                        <td>Excellent</td>
+                        <td>Excellent</td>
+                        <td>Excellent</td>
+                    </tr>
+                    <tr>
+                        <td><strong>OCR / Text extraction</strong></td>
+                        <td>Very Good</td>
+                        <td>Excellent</td>
+                        <td>Very Good</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Chart interpretation</strong></td>
+                        <td>Good</td>
+                        <td>Very Good</td>
+                        <td>Good</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Multi-image support</strong></td>
+                        <td>Up to 20 images</td>
+                        <td>Up to 20 images</td>
+                        <td>Up to 3600 images</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Max image size</strong></td>
+                        <td>20 MB</td>
+                        <td>5 MB per image</td>
+                        <td>20 MB</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Supported formats</strong></td>
+                        <td>PNG, JPEG, GIF, WebP</td>
+                        <td>PNG, JPEG, GIF, WebP</td>
+                        <td>PNG, JPEG, GIF, WebP, PDF</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Spatial reasoning</strong></td>
+                        <td>Good</td>
+                        <td>Good</td>
+                        <td>Moderate</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Video frames</strong></td>
+                        <td>Via image sequence</td>
+                        <td>Via image sequence</td>
+                        <td>Native video input</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content">For OCR-heavy tasks (receipts, invoices, handwriting), Claude 3.5 Sonnet consistently outperforms. For high-volume image processing, Gemini's generous image limits make it ideal for batch workflows.</span>
+            </div>
+        </div>
+
+        <!-- Section 4: Sending Images to LLMs -->
+        <div class="section">
+            <h2>📤 Sending Images to LLMs</h2>
+            <p>There are two primary methods for including images in your LLM requests: base64-encoded data and URLs. Each has trade-offs in terms of latency, reliability, and convenience.</p>
+
+            <h3>Method 1: Base64 Encoding</h3>
+            <p>Embed the image data directly in the API request. Best for local files, private images, or when URL access is unreliable.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import base64
+from openai import OpenAI
+
+client = OpenAI()
+
+def encode_image(image_path: str) -> str:
+    """Read an image file and return base64-encoded string."""
+    with open(image_path, "rb") as f:
+        return base64.standard_b64encode(f.read()).decode("utf-8")
+
+image_b64 = encode_image("screenshot.png")
+
+response = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "What do you see in this image?"},
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": f"data:image/png;base64,{image_b64}",
+                        "detail": "high"  # "low", "high", or "auto"
+                    }
+                }
+            ]
+        }
+    ],
+    max_tokens=1000
+)
+
+print(response.choices[0].message.content)</code></pre>
+            </div>
+
+            <h3>Method 2: URL Reference</h3>
+            <p>Pass a publicly accessible URL. The model fetches the image server-side. Faster for already-hosted images.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>response = client.chat.completions.create(
+    model="gpt-4o",
+    messages=[
+        {
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "Describe this product image in detail."},
+                {
+                    "type": "image_url",
+                    "image_url": {
+                        "url": "https://example.com/product-photo.jpg",
+                        "detail": "auto"
+                    }
+                }
+            ]
+        }
+    ],
+    max_tokens=500
+)
+
+print(response.choices[0].message.content)</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <span class="callout-content"><strong>Detail levels matter for cost:</strong> "low" uses 85 tokens regardless of image size. "high" splits into 512px tiles, each costing 170 tokens. A 2048×2048 image at "high" detail costs ~1,100 tokens.</span>
+            </div>
+        </div>
+
+        <!-- Section 5: Image Analysis & Description -->
+        <div class="section">
+            <h2>🔍 Image Analysis &amp; Description</h2>
+            <p>Vision models excel at generating rich, structured descriptions. Use specific prompts to control the level of detail and output format.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import json
+from openai import OpenAI
+
+client = OpenAI()
+
+def analyze_image(image_path: str, analysis_type: str = "general") -> dict:
+    """Analyze an image with structured output."""
+    prompts = {
+        "general": """Describe this image in detail. Return JSON with:
+            {"subject": "...", "setting": "...", "colors": [...], "mood": "...", "objects": [...]}""",
+        "product": """Analyze this product image. Return JSON with:
+            {"name": "...", "category": "...", "features": [...], "condition": "...", "estimated_price": "..."}""",
+        "scene": """Analyze the scene. Return JSON with:
+            {"location_type": "...", "time_of_day": "...", "weather": "...", "people_count": 0, "activities": [...]}"""
+    }
+
+    image_b64 = encode_image(image_path)
+
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": "You are an image analysis expert. Always respond with valid JSON."
+            },
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": prompts[analysis_type]},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/png;base64,{image_b64}", "detail": "high"}
+                    }
+                ]
+            }
+        ],
+        response_format={"type": "json_object"},
+        max_tokens=800
+    )
+
+    return json.loads(response.choices[0].message.content)
+
+# Usage
+result = analyze_image("storefront.jpg", "scene")
+print(json.dumps(result, indent=2))</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content">Always request structured output (JSON) when you need to programmatically process the image analysis results. Combine with <code>response_format={"type": "json_object"}</code> for guaranteed valid JSON.</span>
+            </div>
+        </div>
+
+        <!-- Section 6: Document/Receipt OCR -->
+        <div class="section">
+            <h2>📄 Document &amp; Receipt OCR with Vision</h2>
+            <p>Vision models can extract structured data from documents without traditional OCR libraries. This works remarkably well for receipts, invoices, business cards, and forms.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from openai import OpenAI
+from pydantic import BaseModel
+import json
+
+client = OpenAI()
+
+class ReceiptItem(BaseModel):
+    name: str
+    quantity: int
+    unit_price: float
+    total: float
+
+class ReceiptData(BaseModel):
+    store_name: str
+    date: str
+    items: list[ReceiptItem]
+    subtotal: float
+    tax: float
+    total: float
+    payment_method: str
+
+def extract_receipt(image_path: str) -> ReceiptData:
+    """Extract structured data from a receipt image."""
+    image_b64 = encode_image(image_path)
+
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": "Extract all receipt information into structured JSON. Be precise with numbers."
+            },
+            {
+                "role": "user",
+                "content": [
+                    {
+                        "type": "text",
+                        "text": """Extract all data from this receipt. Return JSON matching this schema:
+{
+    "store_name": "string",
+    "date": "YYYY-MM-DD",
+    "items": [{"name": "string", "quantity": int, "unit_price": float, "total": float}],
+    "subtotal": float,
+    "tax": float,
+    "total": float,
+    "payment_method": "string"
+}"""
+                    },
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/jpeg;base64,{image_b64}", "detail": "high"}
+                    }
+                ]
+            }
+        ],
+        response_format={"type": "json_object"},
+        max_tokens=1500
+    )
+
+    data = json.loads(response.choices[0].message.content)
+    return ReceiptData(**data)
+
+# Usage
+receipt = extract_receipt("grocery_receipt.jpg")
+print(f"Store: {receipt.store_name}")
+print(f"Total: ${receipt.total:.2f}")
+for item in receipt.items:
+    print(f"  {item.name}: {item.quantity} x ${item.unit_price:.2f} = ${item.total:.2f}")</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <span class="callout-content">For production OCR pipelines, validate extracted numbers (e.g., check that item totals sum to subtotal). Vision models occasionally misread digits — add arithmetic verification as a post-processing step.</span>
+            </div>
+        </div>
+
+        <!-- Section 7: Chart/Graph Interpretation -->
+        <div class="section">
+            <h2>📊 Chart &amp; Graph Interpretation</h2>
+            <p>Vision models can read bar charts, line graphs, pie charts, and complex dashboards — converting visual data back into structured, queryable information.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>def interpret_chart(image_path: str, question: str = None) -> dict:
+    """Interpret a chart/graph image and extract data points."""
+    image_b64 = encode_image(image_path)
+
+    system_prompt = """You are a data visualization expert. When analyzing charts:
+1. Identify the chart type (bar, line, pie, scatter, etc.)
+2. Extract axis labels, legend, and title
+3. Extract approximate data values
+4. Note any trends or anomalies
+
+Return structured JSON with your analysis."""
+
+    user_prompt = "Analyze this chart and extract all visible data."
+    if question:
+        user_prompt += f"\n\nAlso answer this specific question: {question}"
+
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": system_prompt},
+            {
+                "role": "user",
+                "content": [
+                    {"type": "text", "text": user_prompt},
+                    {
+                        "type": "image_url",
+                        "image_url": {"url": f"data:image/png;base64,{image_b64}", "detail": "high"}
+                    }
+                ]
+            }
+        ],
+        response_format={"type": "json_object"},
+        max_tokens=2000
+    )
+
+    return json.loads(response.choices[0].message.content)
+
+# Usage
+chart_data = interpret_chart(
+    "quarterly_revenue.png",
+    question="Which quarter had the highest growth rate?"
+)
+print(json.dumps(chart_data, indent=2))
+# Output:
+# {
+#   "chart_type": "bar_chart",
+#   "title": "Quarterly Revenue 2024",
+#   "x_axis": "Quarter",
+#   "y_axis": "Revenue ($ millions)",
+#   "data": [
+#     {"quarter": "Q1", "value": 12.3},
+#     {"quarter": "Q2", "value": 15.1},
+#     {"quarter": "Q3", "value": 18.7},
+#     {"quarter": "Q4", "value": 22.4}
+#   ],
+#   "answer": "Q4 had the highest growth rate at 19.8% over Q3"
+# }</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 8: Multi-Image Comparison -->
+        <div class="section">
+            <h2>🔀 Multi-Image Comparison</h2>
+            <p>Send multiple images in a single request to compare, contrast, or analyze relationships between them. This is powerful for A/B testing, before/after analysis, and quality inspection.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>def compare_images(image_paths: list[str], comparison_type: str = "general") -> dict:
+    """Compare multiple images and return structured differences."""
+    prompts = {
+        "general": "Compare these images. Identify similarities and differences.",
+        "before_after": "These are before/after images. Describe all changes in detail.",
+        "quality": "Compare these images for quality. Which is better and why?",
+        "design": "Compare these UI/design mockups. List all visual differences."
+    }
+
+    content = [{"type": "text", "text": prompts[comparison_type] + " Return JSON."}]
+
+    for i, path in enumerate(image_paths):
+        image_b64 = encode_image(path)
+        content.append({
+            "type": "image_url",
+            "image_url": {"url": f"data:image/png;base64,{image_b64}", "detail": "high"}
+        })
+
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": "You are a visual comparison expert. Be thorough and precise."
+            },
+            {"role": "user", "content": content}
+        ],
+        response_format={"type": "json_object"},
+        max_tokens=2000
+    )
+
+    return json.loads(response.choices[0].message.content)
+
+# Usage: Compare two UI designs
+differences = compare_images(
+    ["design_v1.png", "design_v2.png"],
+    comparison_type="design"
+)
+print(f"Found {len(differences.get('changes', []))} differences")
+for change in differences.get("changes", []):
+    print(f"  - {change}")</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <span class="callout-content"><strong>Token cost scales with images:</strong> Each high-detail image adds 750-1,500 tokens. Comparing 5 images at high detail could cost 5,000+ input tokens just for the images alone. Use "low" detail for initial screening, then "high" for detailed analysis.</span>
+            </div>
+        </div>
+
+        <!-- Section 9: Vision + Text Combined Workflows -->
+        <div class="section">
+            <h2>🔗 Vision + Text Combined Workflows</h2>
+            <p>The real power of multi-modal AI emerges when you combine vision capabilities with text reasoning in multi-step workflows. Process images, extract data, then reason about the results.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+from openai import AsyncOpenAI
+
+client = AsyncOpenAI()
+
+async def visual_document_workflow(image_path: str) -> dict:
+    """Multi-step workflow: extract → validate → summarize."""
+
+    image_b64 = encode_image(image_path)
+    image_content = {
+        "type": "image_url",
+        "image_url": {"url": f"data:image/png;base64,{image_b64}", "detail": "high"}
+    }
+
+    # Step 1: Extract all text and structure
+    extract_response = await client.chat.completions.create(
+        model="gpt-4o",
+        messages=[{
+            "role": "user",
+            "content": [
+                {"type": "text", "text": "Extract ALL text from this document. Preserve structure and formatting. Return as JSON with sections."},
+                image_content
+            ]
+        }],
+        response_format={"type": "json_object"},
+        max_tokens=3000
+    )
+    extracted = json.loads(extract_response.choices[0].message.content)
+
+    # Step 2: Validate and classify (text-only, cheaper)
+    classify_response = await client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "system",
+                "content": "Classify documents and validate extracted data."
+            },
+            {
+                "role": "user",
+                "content": f"""Given this extracted document data:
+{json.dumps(extracted, indent=2)}
+
+Classify the document type and validate the data. Return JSON:
+{{"document_type": "...", "confidence": 0.0-1.0, "issues": [...], "key_entities": [...]}}"""
+            }
+        ],
+        response_format={"type": "json_object"},
+        max_tokens=500
+    )
+    classification = json.loads(classify_response.choices[0].message.content)
+
+    # Step 3: Generate actionable summary
+    summary_response = await client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{
+            "role": "user",
+            "content": f"""Summarize this {classification['document_type']} in 2-3 sentences.
+Key entities: {classification['key_entities']}
+Extracted content: {json.dumps(extracted)}"""
+        }],
+        max_tokens=200
+    )
+
+    return {
+        "extracted_data": extracted,
+        "classification": classification,
+        "summary": summary_response.choices[0].message.content
+    }
+
+# Usage
+result = asyncio.run(visual_document_workflow("contract_page1.png"))
+print(f"Type: {result['classification']['document_type']}")
+print(f"Summary: {result['summary']}")</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content"><strong>Cost optimization pattern:</strong> Use the expensive vision model (GPT-4o) only for the image-dependent step. Route follow-up text reasoning to cheaper models (GPT-4o-mini) to reduce costs by 10-20x on subsequent steps.</span>
+            </div>
+        </div>
+
+        <!-- Section 10: Building a Visual Q&A Agent -->
+        <div class="section">
+            <h2>🤖 Building a Visual Q&amp;A Agent</h2>
+            <p>Combine vision with conversational memory to build an agent that can answer follow-up questions about images — maintaining context across multiple turns.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from openai import OpenAI
+from dataclasses import dataclass, field
+
+@dataclass
+class VisualQAAgent:
+    """A visual Q&A agent with conversation memory."""
+    client: OpenAI = field(default_factory=OpenAI)
+    model: str = "gpt-4o"
+    messages: list = field(default_factory=list)
+    images_loaded: int = 0
+
+    def __post_init__(self):
+        self.messages = [{
+            "role": "system",
+            "content": """You are a visual analysis assistant. You can see and reason
+about images the user shares. Answer questions precisely. If you're uncertain
+about visual details, say so. Reference specific parts of the image in your answers."""
+        }]
+
+    def load_image(self, image_path: str, context: str = ""):
+        """Add an image to the conversation context."""
+        image_b64 = encode_image(image_path)
+        content = []
+        if context:
+            content.append({"type": "text", "text": context})
+        content.append({
+            "type": "image_url",
+            "image_url": {"url": f"data:image/png;base64,{image_b64}", "detail": "high"}
+        })
+        self.messages.append({"role": "user", "content": content})
+        self.images_loaded += 1
+
+        # Get initial description
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=self.messages,
+            max_tokens=500
+        )
+        reply = response.choices[0].message.content
+        self.messages.append({"role": "assistant", "content": reply})
+        return reply
+
+    def ask(self, question: str) -> str:
+        """Ask a follow-up question about loaded images."""
+        self.messages.append({"role": "user", "content": question})
+
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=self.messages,
+            max_tokens=800
+        )
+        reply = response.choices[0].message.content
+        self.messages.append({"role": "assistant", "content": reply})
+        return reply
+
+    def reset(self):
+        """Clear conversation history."""
+        self.__post_init__()
+
+# Usage
+agent = VisualQAAgent()
+
+# Load an image
+desc = agent.load_image("dashboard.png", "Here's our analytics dashboard")
+print(f"Initial: {desc}")
+
+# Ask follow-up questions
+print(agent.ask("What's the trend in the top-right chart?"))
+print(agent.ask("Are there any metrics that look concerning?"))
+print(agent.ask("Summarize the key insights in 3 bullet points"))</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 11: Limitations & Best Practices -->
+        <div class="section">
+            <h2>⚠️ Limitations &amp; Best Practices</h2>
+
+            <div class="callout callout-danger">
+                <span class="callout-icon">🚨</span>
+                <span class="callout-content"><strong>Known Limitations:</strong> Vision models cannot reliably count objects (&gt;10), read very small text, identify specific people by face, understand spatial relationships precisely (left/right/distance), or process images with heavy text overlays accurately.</span>
+            </div>
+
+            <h3>Best Practices</h3>
+            <ul>
+                <li><strong>Resize before sending</strong> — Images are internally resized anyway; sending 4K images wastes upload time</li>
+                <li><strong>Use appropriate detail level</strong> — "low" for simple presence checks, "high" for text extraction</li>
+                <li><strong>Be specific in prompts</strong> — "Count the red cars" works better than "What's in this image?"</li>
+                <li><strong>Validate numerical outputs</strong> — Cross-check extracted numbers with arithmetic verification</li>
+                <li><strong>Handle failures gracefully</strong> — Models may refuse if image is unclear, sensitive, or too complex</li>
+                <li><strong>Compress images</strong> — JPEG at 85% quality is usually sufficient; PNG only for text-heavy docs</li>
+                <li><strong>Batch when possible</strong> — Multiple images in one call is cheaper than separate calls</li>
+            </ul>
+
+            <h3>Security Considerations</h3>
+            <ul>
+                <li>Never send images containing sensitive personal data (IDs, medical records) without consent</li>
+                <li>Be aware that image URLs in requests are logged by the provider</li>
+                <li>Base64 encoding increases payload size by ~33% — factor into rate limits</li>
+                <li>Validate image sources before sending to prevent SSRF via URL-based image inputs</li>
+            </ul>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <span class="callout-content"><strong>Cost awareness:</strong> A single high-detail image costs 750-1,500 tokens (~$0.01-0.02 on GPT-4o). Processing 1,000 product images at high detail costs approximately $15-20 in input tokens alone.</span>
+            </div>
+        </div>
+
+        <!-- Section 12: Common Mistakes -->
+        <div class="section">
+            <h2>❌ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>🖼️ Sending Huge Uncompressed Images</h4>
+                    <p>Uploading raw 4K/8K images that exceed size limits or waste bandwidth.</p>
+                    <div class="card-detail">Resize images to a maximum of 2048px on the longest side before encoding. Use JPEG compression at 85% quality for photos. The model's internal processing caps at 2048×2048 anyway, so larger images just waste upload time and API latency without improving results.</div>
+                </div>
+                <div class="card">
+                    <h4>🔤 Trusting OCR Without Validation</h4>
+                    <p>Accepting extracted numbers and text at face value without cross-checking.</p>
+                    <div class="card-detail">Always validate extracted numerical data. If a receipt has 3 items at $5 each, verify the total equals $15. Implement checksums, arithmetic verification, and confidence thresholds. For critical data (financial, medical), use multiple model calls and compare results.</div>
+                </div>
+                <div class="card">
+                    <h4>💰 Using High Detail for Everything</h4>
+                    <p>Setting detail="high" on all images regardless of the task requirements.</p>
+                    <div class="card-detail">Use "low" detail (85 tokens) for simple yes/no questions, object presence detection, and general scene classification. Reserve "high" detail (750+ tokens) for text extraction, fine-grained analysis, and chart reading. This can reduce vision costs by 10x for screening tasks.</div>
+                </div>
+                <div class="card">
+                    <h4>🔄 One Image Per API Call</h4>
+                    <p>Making separate API calls for each image instead of batching them together.</p>
+                    <div class="card-detail">Group related images into a single API call (up to 20 images for GPT-4o). This reduces overhead from system prompts, gives the model context across images for comparison, and reduces total API calls. Only separate calls when images require fundamentally different analysis types.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>🧠 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>📷 Images Are First-Class Inputs</h4>
+                    <p>Modern LLMs natively understand images — no separate OCR or CV pipeline needed.</p>
+                    <div class="card-detail">GPT-4o, Claude 3.5 Sonnet, and Gemini 1.5 Pro all accept images directly in the messages array alongside text. This unified interface means you can combine visual understanding with reasoning in a single model call, dramatically simplifying architectures that previously required separate OCR, object detection, and NLP stages.</div>
+                </div>
+                <div class="card">
+                    <h4>🏗️ Structure Your Output</h4>
+                    <p>Always request JSON output for programmatic image analysis pipelines.</p>
+                    <div class="card-detail">Use response_format={"type": "json_object"} combined with explicit JSON schemas in your prompt. This ensures parseable output for downstream processing. Define Pydantic models for type-safe validation of extracted data, and always include error handling for malformed responses.</div>
+                </div>
+                <div class="card">
+                    <h4>💡 Optimize Cost with Detail Levels</h4>
+                    <p>Strategic use of "low" vs "high" detail can reduce vision costs by 10x.</p>
+                    <div class="card-detail">Implement a two-pass approach: first scan with "low" detail to classify and filter, then process only relevant images at "high" detail. Route follow-up text reasoning to cheaper models. A well-optimized pipeline can process thousands of images at a fraction of the naive approach's cost.</div>
+                </div>
+                <div class="card">
+                    <h4>🔗 Combine Modalities for Power</h4>
+                    <p>Multi-step workflows mixing vision and text reasoning unlock real-world applications.</p>
+                    <div class="card-detail">The most powerful patterns use vision for extraction, then text models for reasoning, classification, and action. Examples: receipt → expense categorization, dashboard screenshot → anomaly alert, product photo → listing description. Each step can use the optimal model for cost and capability.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📝 Assignment</h2>
+            <p><strong>Build a Multi-Modal Document Processing Pipeline</strong></p>
+            <p>Create a Python application that processes document images (receipts, invoices, or business cards) and extracts structured data with validation.</p>
+
+            <h3>Requirements</h3>
+            <ol>
+                <li><strong>Image intake</strong> — Accept images via file path or URL, validate format and size, resize if needed</li>
+                <li><strong>Document classification</strong> — Determine document type (receipt, invoice, business card, other) using low-detail vision</li>
+                <li><strong>Data extraction</strong> — Use type-specific prompts to extract structured data with high-detail analysis</li>
+                <li><strong>Validation layer</strong> — Verify arithmetic (totals match line items), check required fields, flag low-confidence extractions</li>
+                <li><strong>Multi-image batch</strong> — Process a folder of documents, outputting a combined JSON report</li>
+                <li><strong>Error handling</strong> — Gracefully handle unreadable images, API failures, and unexpected formats</li>
+            </ol>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content"><strong>Bonus:</strong> Add a comparison mode that takes two versions of the same document (e.g., draft vs final contract) and highlights all differences in a structured report.</span>
+            </div>
+
+            <h3>Acceptance Criteria</h3>
+            <ul>
+                <li>Successfully classifies at least 3 document types with &gt;90% accuracy</li>
+                <li>Extracts all line items from a receipt with correct totals verified</li>
+                <li>Processes a batch of 5+ images in under 30 seconds</li>
+                <li>Outputs a clean JSON report with confidence scores per field</li>
+                <li>Handles corrupt/unreadable images without crashing</li>
+            </ul>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-57/day-57-teaching.html">← Day 57: Streaming</a>
+            <a href="../day-59/day-59-teaching.html">Day 59: Architecture Patterns →</a>
+        </div>
+    </main>
+
+    <footer>
+        <p>GenAI 60-Day Course &copy; 2025. Day 58 of 60 — Multi-Modal AI (Vision + Text).</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+
+        // Card expand/collapse
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

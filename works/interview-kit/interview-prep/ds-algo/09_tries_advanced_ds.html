@@ -1,0 +1,353 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>tries advanced ds</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>DS & Algo: Tries and Advanced Data Structures</h1>
+<hr>
+<h2>Trie (Prefix Tree)</h2>
+<h3>Implementation</h3>
+<pre><code class="language-java">class TrieNode {
+    TrieNode[] children = new TrieNode[26];
+    boolean isEnd = false;
+}
+
+class Trie {
+    TrieNode root = new TrieNode();
+    
+    public void insert(String word) {
+        TrieNode node = root;
+        for (char c : word.toCharArray()) {
+            int idx = c - &#39;a&#39;;
+            if (node.children[idx] == null) node.children[idx] = new TrieNode();
+            node = node.children[idx];
+        }
+        node.isEnd = true;
+    }
+    
+    public boolean search(String word) {
+        TrieNode node = findNode(word);
+        return node != null &amp;&amp; node.isEnd;
+    }
+    
+    public boolean startsWith(String prefix) {
+        return findNode(prefix) != null;
+    }
+    
+    private TrieNode findNode(String s) {
+        TrieNode node = root;
+        for (char c : s.toCharArray()) {
+            int idx = c - &#39;a&#39;;
+            if (node.children[idx] == null) return null;
+            node = node.children[idx];
+        }
+        return node;
+    }
+}</code></pre>
+<h3>Key Problems</h3>
+<p><strong>1. Word Search II (Trie + Backtracking)</strong></p>
+<pre><code class="language-java">public List&lt;String&gt; findWords(char[][] board, String[] words) {
+    Trie trie = new Trie();
+    for (String word : words) trie.insert(word);
+    
+    Set&lt;String&gt; result = new HashSet&lt;&gt;();
+    for (int i = 0; i &lt; board.length; i++)
+        for (int j = 0; j &lt; board[0].length; j++)
+            dfs(board, i, j, trie.root, new StringBuilder(), result);
+    return new ArrayList&lt;&gt;(result);
+}
+
+private void dfs(char[][] board, int r, int c, TrieNode node, StringBuilder sb, Set&lt;String&gt; result) {
+    if (r &lt; 0 || r &gt;= board.length || c &lt; 0 || c &gt;= board[0].length) return;
+    char ch = board[r][c];
+    if (ch == &#39;#&#39; || node.children[ch - &#39;a&#39;] == null) return;
+    
+    node = node.children[ch - &#39;a&#39;];
+    sb.append(ch);
+    if (node.isEnd) result.add(sb.toString());
+    
+    board[r][c] = &#39;#&#39;;
+    dfs(board, r+1, c, node, sb, result);
+    dfs(board, r-1, c, node, sb, result);
+    dfs(board, r, c+1, node, sb, result);
+    dfs(board, r, c-1, node, sb, result);
+    board[r][c] = ch;
+    sb.deleteCharAt(sb.length() - 1);
+}</code></pre>
+<p><strong>2. Design Add and Search Words (Wildcard)</strong></p>
+<pre><code class="language-java">class WordDictionary {
+    TrieNode root = new TrieNode();
+    
+    public void addWord(String word) { /* same as Trie insert */ }
+    
+    public boolean search(String word) {
+        return searchHelper(word, 0, root);
+    }
+    
+    private boolean searchHelper(String word, int idx, TrieNode node) {
+        if (idx == word.length()) return node.isEnd;
+        char c = word.charAt(idx);
+        if (c == &#39;.&#39;) {
+            for (TrieNode child : node.children) {
+                if (child != null &amp;&amp; searchHelper(word, idx + 1, child)) return true;
+            }
+            return false;
+        } else {
+            TrieNode next = node.children[c - &#39;a&#39;];
+            return next != null &amp;&amp; searchHelper(word, idx + 1, next);
+        }
+    }
+}</code></pre>
+<hr>
+<h2>Segment Tree (Range Queries)</h2>
+<h3>Implementation (Range Sum + Point Update)</h3>
+<pre><code class="language-java">class SegmentTree {
+    int[] tree;
+    int n;
+    
+    SegmentTree(int[] nums) {
+        n = nums.length;
+        tree = new int[4 * n];
+        build(nums, 1, 0, n - 1);
+    }
+    
+    private void build(int[] nums, int node, int start, int end) {
+        if (start == end) { tree[node] = nums[start]; return; }
+        int mid = (start + end) / 2;
+        build(nums, 2 * node, start, mid);
+        build(nums, 2 * node + 1, mid + 1, end);
+        tree[node] = tree[2 * node] + tree[2 * node + 1];
+    }
+    
+    public void update(int idx, int val) { update(1, 0, n - 1, idx, val); }
+    
+    private void update(int node, int start, int end, int idx, int val) {
+        if (start == end) { tree[node] = val; return; }
+        int mid = (start + end) / 2;
+        if (idx &lt;= mid) update(2 * node, start, mid, idx, val);
+        else update(2 * node + 1, mid + 1, end, idx, val);
+        tree[node] = tree[2 * node] + tree[2 * node + 1];
+    }
+    
+    public int query(int l, int r) { return query(1, 0, n - 1, l, r); }
+    
+    private int query(int node, int start, int end, int l, int r) {
+        if (r &lt; start || end &lt; l) return 0; // out of range
+        if (l &lt;= start &amp;&amp; end &lt;= r) return tree[node]; // fully in range
+        int mid = (start + end) / 2;
+        return query(2 * node, start, mid, l, r) + query(2 * node + 1, mid + 1, end, l, r);
+    }
+}
+// Time: O(log n) per query/update, O(n) build</code></pre>
+<hr>
+<h2>Binary Indexed Tree (Fenwick Tree)</h2>
+<h3>Implementation (Simpler than Segment Tree for prefix sums)</h3>
+<pre><code class="language-java">class BIT {
+    int[] tree;
+    int n;
+    
+    BIT(int n) {
+        this.n = n;
+        tree = new int[n + 1]; // 1-indexed
+    }
+    
+    // Add val to index i
+    void update(int i, int val) {
+        for (i++; i &lt;= n; i += i &amp; (-i)) tree[i] += val;
+    }
+    
+    // Sum of [0, i]
+    int prefixSum(int i) {
+        int sum = 0;
+        for (i++; i &gt; 0; i -= i &amp; (-i)) sum += tree[i];
+        return sum;
+    }
+    
+    // Sum of [l, r]
+    int rangeSum(int l, int r) {
+        return prefixSum(r) - (l &gt; 0 ? prefixSum(l - 1) : 0);
+    }
+}</code></pre>
+<p><strong>3. Count of Smaller Numbers After Self</strong></p>
+<pre><code class="language-java">public List&lt;Integer&gt; countSmaller(int[] nums) {
+    int[] sorted = nums.clone();
+    Arrays.sort(sorted);
+    Map&lt;Integer, Integer&gt; rank = new HashMap&lt;&gt;();
+    for (int i = 0; i &lt; sorted.length; i++) rank.putIfAbsent(sorted[i], i);
+    
+    BIT bit = new BIT(nums.length);
+    Integer[] result = new Integer[nums.length];
+    for (int i = nums.length - 1; i &gt;= 0; i--) {
+        int r = rank.get(nums[i]);
+        result[i] = r &gt; 0 ? bit.prefixSum(r - 1) : 0;
+        bit.update(r, 1);
+    }
+    return Arrays.asList(result);
+}</code></pre>
+<hr>
+<h2>Interval Tree / TreeMap for Intervals</h2>
+<p><strong>4. My Calendar (No Double Booking)</strong></p>
+<pre><code class="language-java">class MyCalendar {
+    TreeMap&lt;Integer, Integer&gt; calendar = new TreeMap&lt;&gt;(); // start -&gt; end
+    
+    public boolean book(int start, int end) {
+        Map.Entry&lt;Integer, Integer&gt; prev = calendar.floorEntry(start);
+        Map.Entry&lt;Integer, Integer&gt; next = calendar.ceilingEntry(start);
+        
+        if (prev != null &amp;&amp; prev.getValue() &gt; start) return false; // overlap with prev
+        if (next != null &amp;&amp; next.getKey() &lt; end) return false;     // overlap with next
+        
+        calendar.put(start, end);
+        return true;
+    }
+}</code></pre>
+<hr>
+<h2>LRU Cache (LinkedHashMap / Custom DLL + HashMap)</h2>
+<p><strong>5. LRU Cache</strong></p>
+<pre><code class="language-java">class LRUCache {
+    private final int capacity;
+    private final Map&lt;Integer, Node&gt; map;
+    private final Node head, tail; // dummy nodes
+    
+    class Node {
+        int key, value;
+        Node prev, next;
+        Node(int k, int v) { key = k; value = v; }
+    }
+    
+    public LRUCache(int capacity) {
+        this.capacity = capacity;
+        map = new HashMap&lt;&gt;();
+        head = new Node(0, 0);
+        tail = new Node(0, 0);
+        head.next = tail;
+        tail.prev = head;
+    }
+    
+    public int get(int key) {
+        if (!map.containsKey(key)) return -1;
+        Node node = map.get(key);
+        remove(node);
+        insertAtHead(node);
+        return node.value;
+    }
+    
+    public void put(int key, int value) {
+        if (map.containsKey(key)) {
+            Node node = map.get(key);
+            node.value = value;
+            remove(node);
+            insertAtHead(node);
+        } else {
+            if (map.size() == capacity) {
+                map.remove(tail.prev.key);
+                remove(tail.prev);
+            }
+            Node node = new Node(key, value);
+            map.put(key, node);
+            insertAtHead(node);
+        }
+    }
+    
+    private void remove(Node node) {
+        node.prev.next = node.next;
+        node.next.prev = node.prev;
+    }
+    
+    private void insertAtHead(Node node) {
+        node.next = head.next;
+        node.prev = head;
+        head.next.prev = node;
+        head.next = node;
+    }
+}</code></pre>
+<hr>
+<h2>When to Use What</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Need</th>
+<th>Data Structure</th>
+<th>Time</th>
+</tr></thead><tbody>
+<tr>
+<td>Prefix search / autocomplete</td>
+<td>Trie</td>
+<td>O(L) per operation</td>
+</tr>
+<tr>
+<td>Range sum query + point update</td>
+<td>BIT (Fenwick)</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>Range query + range update</td>
+<td>Segment Tree (with lazy)</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>Range min/max query</td>
+<td>Segment Tree or Sparse Table</td>
+<td>O(log n) / O(1)</td>
+</tr>
+<tr>
+<td>Interval overlap detection</td>
+<td>TreeMap or Interval Tree</td>
+<td>O(log n)</td>
+</tr>
+<tr>
+<td>LRU eviction</td>
+<td>HashMap + Doubly Linked List</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Disjoint sets / connectivity</td>
+<td>Union-Find</td>
+<td>O(α(n)) ≈ O(1)</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

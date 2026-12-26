@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 50 - Docker for LLM Services | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 50 of 60 — Week 8: Deployment & Operations</div>
+<h1>Docker for LLM Services</h1>
+<div class="subtitle">Containerization, GPU Passthrough, Multi-Stage Builds & Optimization</div>
+<div class="progress-bar"><div class="progress-fill" style="width:83%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Docker is how you ship LLM services to production — but LLM containers have unique challenges: 10-50GB model weights, GPU access requirements, CUDA driver compatibility, and long startup times. Today: building optimized Docker images for LLM services, GPU passthrough with NVIDIA Container Toolkit, multi-stage builds to minimize image size, and production patterns for containerized model serving.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>GPU Access in Docker</h3><span class="chevron">▼</span></div>
+<p class="summary">Making GPUs available inside containers</p>
+<div class="details">
+<p><strong>NVIDIA Container Toolkit:</strong></p>
+<p>• Provides GPU access to Docker containers</p>
+<p>• Handles CUDA driver mapping (host driver → container)</p>
+<p>• No need to install CUDA drivers inside container</p>
+<p>• Install: apt install nvidia-container-toolkit</p>
+<p><strong>Docker run with GPU:</strong></p>
+<p>• docker run --gpus all — all GPUs visible</p>
+<p>• docker run --gpus '"device=0,1"' — specific GPUs</p>
+<p>• docker run --gpus 1 — first N GPUs</p>
+<p><strong>Docker Compose GPU access:</strong></p>
+<p>• deploy.resources.reservations.devices[0].capabilities: [gpu]</p>
+<p>• deploy.resources.reservations.devices[0].count: 1 (or "all")</p>
+<p><strong>Driver compatibility:</strong></p>
+<p>• Container CUDA version must be ≤ host driver CUDA version</p>
+<p>• Host has driver 535 (CUDA 12.2) → container can use CUDA ≤ 12.2</p>
+<p>• Base image: nvidia/cuda:12.1-runtime-ubuntu22.04</p>
+<p>• Check compatibility: nvidia-smi vs container CUDA</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Model Weight Management</h3><span class="chevron">▼</span></div>
+<p class="summary">Handling 10-50GB model files in containers</p>
+<div class="details">
+<p><strong>The problem:</strong></p>
+<p>• Llama-3-8B: ~16GB weights</p>
+<p>• Llama-3-70B: ~130GB weights</p>
+<p>• Embedding these in Docker image = 130GB image (terrible!)</p>
+<p><strong>Strategy 1: Volume mount (recommended)</strong></p>
+<p>• Store model weights on host filesystem</p>
+<p>• Mount into container: -v /models:/app/models</p>
+<p>• Image stays small (~2-5GB base + code)</p>
+<p>• Download models separately (huggingface-cli download)</p>
+<p><strong>Strategy 2: Shared storage</strong></p>
+<p>• NFS/EFS volume shared across nodes</p>
+<p>• All containers mount same model directory</p>
+<p>• Download once, serve from many containers</p>
+<p>• Good for Kubernetes deployments</p>
+<p><strong>Strategy 3: Model in image (rare)</strong></p>
+<p>• Only for small models (< 2GB)</p>
+<p>• Embedding models, small classifiers</p>
+<p>• Self-contained deployment (no external deps)</p>
+<p><strong>Download strategy:</strong></p>
+<p>• Init container: download model before main container starts</p>
+<p>• Pre-baked: download during CI/CD, store in registry</p>
+<p>• Lazy load: download on first request (terrible UX)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Multi-Stage Builds</h3><span class="chevron">▼</span></div>
+<p class="summary">Minimizing image size for faster deployments</p>
+<div class="details">
+<p><strong>Why multi-stage for LLM:</strong></p>
+<p>• Build stage: compile extensions, install build deps (GCC, etc.)</p>
+<p>• Runtime stage: only runtime deps (much smaller)</p>
+<p>• Build deps: 2-3GB of compilers, headers, dev libraries</p>
+<p>• Runtime: just Python + libraries = much smaller</p>
+<p><strong>Typical stages:</strong></p>
+<p>• Stage 1 (builder): Install all deps, compile CUDA extensions</p>
+<p>• Stage 2 (runtime): Copy only installed packages from builder</p>
+<p>• Result: 5GB image instead of 12GB</p>
+<p><strong>Layer caching optimization:</strong></p>
+<p>• COPY requirements.txt first (changes rarely)</p>
+<p>• RUN pip install -r requirements.txt (cached if requirements unchanged)</p>
+<p>• COPY . . (application code, changes often)</p>
+<p>• Order matters: most stable layers first</p>
+<p><strong>Common optimizations:</strong></p>
+<p>• --no-cache-dir for pip (save 500MB+)</p>
+<p>• Remove __pycache__, .pyc files</p>
+<p>• Use slim/alpine base images where possible</p>
+<p>• Don't install unnecessary CUDA components</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Base Images for LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Choosing the right foundation image</p>
+<div class="details">
+<p><strong>NVIDIA CUDA images:</strong></p>
+<p>• nvidia/cuda:12.1-base — minimal CUDA runtime</p>
+<p>• nvidia/cuda:12.1-runtime — CUDA runtime + cuBLAS, cuDNN</p>
+<p>• nvidia/cuda:12.1-devel — includes compilers (for building)</p>
+<p>• Use "runtime" for serving, "devel" for building</p>
+<p><strong>PyTorch images:</strong></p>
+<p>• pytorch/pytorch:2.1.0-cuda12.1-cudnn8-runtime</p>
+<p>• Pre-installed PyTorch + CUDA (saves build time)</p>
+<p>• Large (~7GB) but reliable</p>
+<p><strong>vLLM pre-built images:</strong></p>
+<p>• vllm/vllm-openai:latest — ready to use</p>
+<p>• Just mount model and run</p>
+<p>• Best for production if using vLLM</p>
+<p><strong>Custom base for API services (non-GPU):</strong></p>
+<p>• python:3.11-slim — for API gateway, workers</p>
+<p>• No CUDA needed for non-inference services</p>
+<p>• Much smaller: 200MB vs 5GB</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Health Checks & Readiness</h3><span class="chevron">▼</span></div>
+<p class="summary">Docker health checks for LLM containers</p>
+<div class="details">
+<p><strong>The startup problem:</strong></p>
+<p>• LLM container starts → loads model (30-120 seconds)</p>
+<p>• During load: container is "running" but not ready</p>
+<p>• Without health check: traffic routed to unready container = errors</p>
+<p><strong>Docker HEALTHCHECK:</strong></p>
+<p>• HEALTHCHECK --interval=10s --timeout=5s --start-period=120s</p>
+<p>• CMD curl -f http://localhost:8000/health || exit 1</p>
+<p>• start-period: grace period for model loading</p>
+<p>• Marks container unhealthy until model is loaded</p>
+<p><strong>Readiness vs liveness:</strong></p>
+<p>• Liveness: "is the process alive?" (restart if not)</p>
+<p>• Readiness: "can it serve requests?" (don't route traffic if not)</p>
+<p>• LLM: always alive, but not ready until model loaded</p>
+<p><strong>Health endpoint implementation:</strong></p>
+<p>• /health → checks: process running, GPU accessible</p>
+<p>• /ready → checks: model loaded, can generate tokens</p>
+<p>• /health/gpu → checks: CUDA available, memory sufficient</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Container Networking for LLM Stack</h3><span class="chevron">▼</span></div>
+<p class="summary">How containers communicate in the LLM stack</p>
+<div class="details">
+<p><strong>Docker Compose networking:</strong></p>
+<p>• All services on same network by default</p>
+<p>• Reference by service name: http://vllm:8000</p>
+<p>• Expose only API gateway externally (port 8000:8000)</p>
+<p>• Internal services: no external ports needed</p>
+<p><strong>Service discovery:</strong></p>
+<p>• Docker DNS resolves service names automatically</p>
+<p>• api → vllm: http://vllm:8000/v1/chat/completions</p>
+<p>• api → redis: redis://redis:6379</p>
+<p>• api → postgres: postgresql://postgres:5432/db</p>
+<p><strong>Network isolation:</strong></p>
+<p>• Create separate networks for different concerns</p>
+<p>• Frontend network: only API gateway exposed</p>
+<p>• Backend network: vLLM, Redis, Postgres (internal only)</p>
+<p>• GPU services: on backend network only</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Production Docker Patterns</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Image Registry & CI/CD</h3><span class="chevron">▼</span></div>
+<p class="summary">Building and deploying container images</p>
+<div class="details">
+<p><strong>Registry options:</strong></p>
+<p>• Docker Hub: public images, free tier available</p>
+<p>• AWS ECR: private, integrated with EKS</p>
+<p>• GCR/Artifact Registry: Google Cloud integration</p>
+<p>• GitHub Container Registry: free for open source</p>
+<p><strong>CI/CD pipeline:</strong></p>
+<p>1. Push code → trigger CI</p>
+<p>2. Build Docker image (multi-stage)</p>
+<p>3. Run tests inside container</p>
+<p>4. Push to registry (tagged with git SHA)</p>
+<p>5. Deploy to staging → run integration tests</p>
+<p>6. Promote to production</p>
+<p><strong>Tagging strategy:</strong></p>
+<p>• :latest — current stable (auto-updated)</p>
+<p>• :v1.2.3 — semantic version (immutable)</p>
+<p>• :sha-abc123 — git commit (for traceability)</p>
+<p>• Never use :latest in production (non-reproducible)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Shared Memory for LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">IPC and shared memory requirements</p>
+<div class="details">
+<p><strong>Why LLMs need shared memory:</strong></p>
+<p>• PyTorch uses /dev/shm for inter-process communication</p>
+<p>• DataLoader workers share tensors via shared memory</p>
+<p>• Tensor parallelism (multi-GPU): NCCL uses shared memory</p>
+<p><strong>Docker default: 64MB shared memory</strong></p>
+<p>• Way too small for LLM workloads</p>
+<p>• Symptoms: "RuntimeError: unable to open shared memory"</p>
+<p>• Fix: --shm-size=1g (or higher)</p>
+<p><strong>Docker Compose:</strong></p>
+<p>• shm_size: '1gb' per service</p>
+<p>• Or: mount tmpfs at /dev/shm</p>
+<p>• For multi-GPU: may need 4-8GB shared memory</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Resource Limits</h3><span class="chevron">▼</span></div>
+<p class="summary">Constraining container resource usage</p>
+<div class="details">
+<p><strong>Memory limits:</strong></p>
+<p>• LLM inference: needs model_size + KV-cache + overhead</p>
+<p>• 8B model: ~20GB RAM minimum</p>
+<p>• Set memory limit slightly above expected usage</p>
+<p>• OOM killer: container killed if exceeds limit</p>
+<p><strong>CPU limits:</strong></p>
+<p>• API gateway: 2-4 CPUs sufficient</p>
+<p>• vLLM: needs CPUs for tokenization, scheduling (4-8 CPUs)</p>
+<p>• Don't over-constrain: CPU bottleneck = wasted GPU</p>
+<p><strong>GPU memory:</strong></p>
+<p>• Docker doesn't limit GPU memory by default</p>
+<p>• vLLM: --gpu-memory-utilization 0.9 (use 90% of VRAM)</p>
+<p>• Reserve 10% for CUDA overhead and peaks</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Logging in Containers</h3><span class="chevron">▼</span></div>
+<p class="summary">Getting logs out of containerized LLM services</p>
+<div class="details">
+<p><strong>Docker logging drivers:</strong></p>
+<p>• json-file (default): logs stored on host filesystem</p>
+<p>• fluentd: forward to log aggregator</p>
+<p>• awslogs: direct to CloudWatch</p>
+<p><strong>Best practices for LLM containers:</strong></p>
+<p>• Log to stdout/stderr (Docker captures automatically)</p>
+<p>• Structured JSON logs (parseable by aggregators)</p>
+<p>• Set log rotation: max-size=100m, max-file=3</p>
+<p>• vLLM logs: --disable-log-requests (reduce noise in prod)</p>
+<p><strong>Log aggregation stack:</strong></p>
+<p>• ELK (Elasticsearch + Logstash + Kibana)</p>
+<p>• Loki + Grafana (lighter weight)</p>
+<p>• CloudWatch/Cloud Logging (managed)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Security Hardening</h3><span class="chevron">▼</span></div>
+<p class="summary">Securing Docker containers for production</p>
+<div class="details">
+<p><strong>Non-root user:</strong></p>
+<p>• RUN useradd -m appuser && USER appuser</p>
+<p>• Never run as root in production</p>
+<p>• Exception: GPU access may require specific group membership</p>
+<p><strong>Read-only filesystem:</strong></p>
+<p>• --read-only flag (write only to mounted volumes)</p>
+<p>• Prevents: malware writing to container, persistence attacks</p>
+<p>• Mount tmpfs for /tmp if needed</p>
+<p><strong>Secrets management:</strong></p>
+<p>• Never bake secrets into images (ENV in Dockerfile = visible to all)</p>
+<p>• Use: Docker secrets, environment variables at runtime</p>
+<p>• Mount secrets as files: --mount type=secret</p>
+<p><strong>Image scanning:</strong></p>
+<p>• Scan for vulnerabilities: docker scout, trivy, snyk</p>
+<p>• Pin base image versions (no :latest in FROM)</p>
+<p>• Rebuild regularly to pick up security patches</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Development vs Production Images</h3><span class="chevron">▼</span></div>
+<p class="summary">Different builds for different environments</p>
+<div class="details">
+<p><strong>Development image:</strong></p>
+<p>• Includes: debugger, dev tools, test frameworks</p>
+<p>• Volume mount code (hot reload)</p>
+<p>• --reload flag for FastAPI</p>
+<p>• Larger but more useful for development</p>
+<p><strong>Production image:</strong></p>
+<p>• Minimal: only runtime dependencies</p>
+<p>• No dev tools, no debugger, no test code</p>
+<p>• Non-root user, read-only where possible</p>
+<p>• Health checks configured</p>
+<p>• Exact version pins in requirements.txt</p>
+<p><strong>Build arg pattern:</strong></p>
+<p>• ARG ENV=production</p>
+<p>• RUN if [ "$ENV" = "development" ]; then pip install debugpy pytest; fi</p>
+<p>• Build: docker build --build-arg ENV=development -t myapp:dev .</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Docker for LLMs</h2>
+<div class="analogy-box">
+<h4>🚢 The Shipping Container Analogy</h4>
+<p><strong>Docker containers for LLMs are like shipping containers for heavy machinery.</strong> A standard container works great for consumer goods (web apps), but heavy machinery (LLM + GPU) needs special handling: reinforced floors (GPU passthrough), oversized dimensions (50GB model weights), special loading equipment (NVIDIA toolkit), and longer loading times (model initialization). The container format is the same, but the contents require extra infrastructure.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🎭 The Stage Props Analogy for Multi-Stage Builds</h4>
+<p><strong>Building an LLM image is like preparing a theater show.</strong> Backstage (build stage), you need carpentry tools, paint, raw materials — bulky stuff. On stage (runtime), you only need the finished props. Multi-stage build = build the props backstage, carry only the finished props to the stage. Audience (users) never sees the mess backstage, and the stage isn't cluttered with tools.</p>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 Docker for LLM Services Checklist</h4>
+<ul>
+<li>NVIDIA Container Toolkit installed on host for GPU access</li>
+<li>Model weights mounted as volumes, NOT baked into image</li>
+<li>Multi-stage builds: separate build and runtime stages</li>
+<li>--shm-size=1g or higher for PyTorch shared memory</li>
+<li>Health check with start-period for model loading time</li>
+<li>Non-root user, pinned base images, scanned for vulnerabilities</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">Production Dockerfile for LLM API</h3>
+<div class="code-block">
+<pre><span class="comment"># Stage 1: Builder</span>
+<span class="keyword">FROM</span> python:3.11-slim <span class="keyword">AS</span> builder
+
+<span class="keyword">WORKDIR</span> /build
+<span class="keyword">COPY</span> requirements.txt .
+
+<span class="comment"># Install dependencies (cached layer)</span>
+<span class="keyword">RUN</span> pip install --no-cache-dir --prefix=/install -r requirements.txt
+
+<span class="comment"># Stage 2: Runtime</span>
+<span class="keyword">FROM</span> python:3.11-slim <span class="keyword">AS</span> runtime
+
+<span class="comment"># Security: non-root user</span>
+<span class="keyword">RUN</span> useradd -m -r appuser && \
+    mkdir /app && chown appuser:appuser /app
+
+<span class="comment"># Copy installed packages from builder</span>
+<span class="keyword">COPY</span> --from=builder /install /usr/local
+
+<span class="comment"># Copy application code</span>
+<span class="keyword">WORKDIR</span> /app
+<span class="keyword">COPY</span> --chown=appuser:appuser ./app ./app
+
+<span class="comment"># Switch to non-root</span>
+<span class="keyword">USER</span> appuser
+
+<span class="comment"># Health check</span>
+<span class="keyword">HEALTHCHECK</span> --interval=10s --timeout=5s --start-period=10s --retries=3 \
+    CMD python -c "import httpx; httpx.get('http://localhost:8000/health').raise_for_status()"
+
+<span class="keyword">EXPOSE</span> 8000
+
+<span class="keyword">CMD</span> [<span class="string">"uvicorn"</span>, <span class="string">"app.main:app"</span>, <span class="string">"--host"</span>, <span class="string">"0.0.0.0"</span>, <span class="string">"--port"</span>, <span class="string">"8000"</span>]</pre>
+</div>
+
+<h3 style="margin-top:1.5rem;">vLLM GPU Container (docker-compose)</h3>
+<div class="code-block">
+<pre><span class="comment"># docker-compose.yml excerpt for vLLM</span>
+  <span class="function">vllm</span>:
+    image: vllm/vllm-openai:v0.4.0
+    command: >
+      --model /models/Meta-Llama-3-8B-Instruct
+      --port 8000
+      --gpu-memory-utilization 0.9
+      --max-model-len 8192
+      --enable-prefix-caching
+    volumes:
+      - /data/models:/models:ro  <span class="comment"># Read-only model mount</span>
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    shm_size: <span class="string">'1gb'</span>
+    healthcheck:
+      test: [<span class="string">"CMD"</span>, <span class="string">"curl"</span>, <span class="string">"-f"</span>, <span class="string">"http://localhost:8000/health"</span>]
+      interval: 10s
+      timeout: 5s
+      start_period: 120s  <span class="comment"># Model loading time</span>
+      retries: 5</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">GPU in Docker Fundamentals</span><p class="activity-desc">Install NVIDIA Container Toolkit. Run nvidia-smi inside container. Explain driver compatibility. "The GPU is on the host — Docker just provides a window into it."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Building LLM Dockerfiles</span><p class="activity-desc">Multi-stage build for API service. vLLM container with model mount. Optimize layers for caching. Show: image size before/after optimization (12GB → 5GB).</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Docker Compose Full Stack</span><p class="activity-desc">Complete stack: API + vLLM + Redis + Postgres + Qdrant. Networking, health checks, resource limits. Test: docker-compose up → full system running.</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Production Hardening</span><p class="activity-desc">Non-root user, read-only filesystem, secrets management. Image scanning for vulnerabilities. Logging configuration.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">CI/CD Pipeline</span><p class="activity-desc">Build → test → push to registry pipeline. Tagging strategy. "Tomorrow: Kubernetes for scaling this to multiple GPUs and nodes."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Baking model weights into Docker image</h4><p>A 70B model = 130GB Docker image. Pulling this takes 30 minutes. Any code change = rebuild entire 130GB image. ALWAYS mount models as volumes. Image should be small (code + dependencies only).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Default shared memory (64MB)</h4><p>PyTorch DataLoader workers and NCCL multi-GPU communication need shared memory. Docker's 64MB default causes cryptic "unable to open shared memory object" errors. Always set --shm-size=1g minimum.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: No health check start period</h4><p>LLM containers take 30-120 seconds to load models. Without start_period, Docker marks container unhealthy before model loads → restarts it → infinite loop. Set start_period ≥ model load time.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Using :latest base images</h4><p>FROM nvidia/cuda:latest → your build works today, breaks tomorrow when CUDA version changes. Pin exact versions: FROM nvidia/cuda:12.1.1-runtime-ubuntu22.04. Reproducible builds are non-negotiable.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Running as root in production</h4><p>Root in container = root-level access to host resources if container is compromised. Always create and switch to non-root user. The only exception: if GPU group membership requires it (rare with modern toolkit).</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Layer Order Matters</h4><p>Put least-changing layers first: base image → system deps → pip install → copy code. If only code changes, Docker rebuilds only the last layer. Saves minutes on every build.</p></div>
+<div class="tip-card"><h4>⚡ BuildKit for Speed</h4><p>DOCKER_BUILDKIT=1 enables parallel layer building, better caching, and secret mounting (no secrets in layers). Use --mount=type=cache for pip cache across builds. 2-3× faster builds.</p></div>
+<div class="tip-card"><h4>📊 Monitor Container GPU Usage</h4><p>nvidia-smi inside container shows GPU memory/utilization. Export as Prometheus metrics for monitoring. Alert if GPU utilization < 50% (means you're paying for idle GPU) or > 95% (OOM risk).</p></div>
+<div class="tip-card"><h4>🔄 Graceful Shutdown</h4><p>STOPSIGNAL SIGTERM + handle SIGTERM in your app. On shutdown: stop accepting new requests, finish in-flight requests (drain), then exit. Prevents dropped requests during deploys.</p></div>
+<div class="tip-card"><h4>🛡️ .dockerignore</h4><p>Add: .git, __pycache__, *.pyc, models/, .env, node_modules. Without .dockerignore, Docker copies your 50GB model directory into build context (even if you don't COPY it). Builds go from 2 seconds to 10 minutes.</p></div>
+<div class="tip-card"><h4>🚀 Pre-pull Base Images</h4><p>NVIDIA CUDA images are 3-5GB. Pre-pull them on your CI/build machines. First build without pre-pull: 10 minutes downloading base. With pre-pull: instant start, only build your layers.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-49/day-49-teaching.html" class="nav-prev">&larr; Day 49: Week 7 Project: Complete LLM Backend</a>
+<a href="../day-51/day-51-teaching.html" class="nav-next">Day 51: Kubernetes for LLM &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 50: Docker for LLM Services</p><p style="margin-top:.5rem;">Week 8 of 9 | <a href="../day-51/day-51-teaching.html">Next: Kubernetes for LLM →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

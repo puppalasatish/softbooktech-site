@@ -1,0 +1,280 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>cdn</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Content Delivery Network (CDN)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Cache and serve static content (images, videos, JS, CSS)</li>
+<li>Dynamic content acceleration (API responses)</li>
+<li>Edge computing (run logic at edge)</li>
+<li>SSL/TLS termination</li>
+<li>DDoS protection</li>
+<li>Geographic load balancing</li>
+<li>Cache invalidation (purge)</li>
+<li>Analytics (bandwidth, cache hit ratio, latency)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Global coverage: 200+ PoPs (Points of Presence)</li>
+<li>Latency: < 50ms to nearest edge for 95% of users</li>
+<li>Throughput: Petabits/sec aggregate</li>
+<li>Availability: 99.999%</li>
+<li>Cache hit ratio: > 95% for popular content</li>
+</ul>
+<h2>2. Architecture</h2>
+<pre><code>┌──────────┐    DNS     ┌──────────────┐
+│  User    │───────────▶│ DNS + GSLB   │
+└──────────┘            │ (nearest PoP)│
+     │                  └──────────────┘
+     │ (directed to nearest edge)
+     ▼
+┌─────────────────────────────────────────────────────────┐
+│                     EDGE LAYER                           │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐             │
+│  │ PoP NYC  │  │ PoP LON  │  │ PoP TKY  │  ...200+   │
+│  │┌────────┐│  │┌────────┐│  │┌────────┐│             │
+│  ││Cache   ││  ││Cache   ││  ││Cache   ││             │
+│  ││(SSD+RAM││  ││(SSD+RAM││  ││(SSD+RAM││             │
+│  │└────────┘│  │└────────┘│  │└────────┘│             │
+│  └──────────┘  └──────────┘  └──────────┘             │
+└─────────────────────────────────────────────────────────┘
+          │ (cache miss)
+          ▼
+┌─────────────────────────────────────────────────────────┐
+│                    MID-TIER LAYER                         │
+│  ┌──────────────┐  ┌──────────────┐                    │
+│  │Regional Cache│  │Regional Cache│                    │
+│  │(US-East)     │  │(EU-West)     │  ...5-10 regions   │
+│  └──────────────┘  └──────────────┘                    │
+└─────────────────────────────────────────────────────────┘
+          │ (cache miss)
+          ▼
+┌─────────────────────────────────────────────────────────┐
+│                    ORIGIN LAYER                           │
+│  ┌──────────────┐  ┌──────────────┐                    │
+│  │Origin Server │  │Object Storage│                    │
+│  │(Customer)    │  │(S3)          │                    │
+│  └──────────────┘  └──────────────┘                    │
+└─────────────────────────────────────────────────────────┘</code></pre>
+<h2>3. Request Flow</h2>
+<pre><code>1. User requests: https://cdn.example.com/images/hero.jpg
+2. DNS resolution: cdn.example.com → CNAME → CDN&#39;s GSLB
+3. GSLB returns IP of nearest healthy PoP (based on geo IP, latency, load)
+4. User connects to edge server
+5. Edge checks local cache:
+   a. CACHE HIT → return immediately (99% of requests)
+   b. CACHE MISS → check mid-tier → if miss → fetch from origin
+6. Store in cache for future requests
+7. Return to user with appropriate headers (Cache-Control, ETag, etc.)</code></pre>
+<h2>4. Key Design: Caching Strategy</h2>
+<h3>Cache Key</h3>
+<pre><code>Cache key = hash(URL + Vary headers + query params + device type)
+
+Examples:
+- Same URL, different Accept-Encoding → different cache entries (gzip vs br)
+- Same URL, different device → different cache entries (mobile vs desktop)
+- Query params: ?width=200 → different from ?width=400</code></pre>
+<h3>Cache Hierarchy</h3>
+<pre><code>L1: RAM (hot content) — 64GB per edge server
+    - Top 1000 objects
+    - &lt; 1ms access
+    
+L2: SSD (warm content) — 10TB per edge server
+    - Top 100K objects
+    - &lt; 5ms access
+    
+L3: Regional cache (shared across PoP)
+    - Reduces origin load
+    - &lt; 20ms access
+    
+Origin: Final fallback
+    - 100-500ms access (depends on distance)</code></pre>
+<h3>Eviction Policies</h3>
+<pre><code>LRU (Least Recently Used): Default, good general case
+LFU (Least Frequently Used): Better for CDN (popular content stays)
+Size-weighted: Large objects evicted first (store more small objects)
+TTL-based: Honor Cache-Control max-age from origin
+
+CDN-optimized eviction:
+- Score = frequency &#215; (1 / size) &#215; (1 / age)
+- Popular small objects score highest (stay in cache)
+- Large, rarely accessed objects evicted first</code></pre>
+<h2>5. Key Design: Cache Invalidation</h2>
+<pre><code>Options:
+
+1. TTL-based (passive):
+   - Object expires after max-age
+   - Simple, eventual consistency
+   - Problem: Stale content until TTL expires
+
+2. Purge API (active):
+   POST /purge
+   Body: { &quot;urls&quot;: [&quot;https://cdn.example.com/images/hero.jpg&quot;] }
+   - Fan-out purge request to all edge servers
+   - Latency: 5-30 seconds for global purge
+   
+3. Soft purge (stale-while-revalidate):
+   - Mark object as stale, but serve it while fetching fresh version
+   - User gets fast response (stale), next request gets fresh
+   - Best UX: No cache miss latency
+
+4. Versioned URLs:
+   - /images/hero-v2.jpg or /images/hero.jpg?v=abc123
+   - Never invalidate — new URL, new cache entry
+   - Best practice for static assets (CSS, JS)</code></pre>
+<h2>6. Key Design: Global Server Load Balancing (GSLB)</h2>
+<pre><code>DNS-based routing:
+User DNS query → Authoritative DNS → Return IP of best PoP
+
+Routing decisions based on:
+1. Geographic proximity (IP → geolocation DB → nearest PoP)
+2. PoP health (health checks every 10 seconds)
+3. PoP load (% capacity utilization)
+4. Network conditions (real-time latency measurements)
+5. Cost (some networks are cheaper to serve from)
+
+Anycast alternative:
+- Same IP announced from all PoPs via BGP
+- Internet routing directs user to nearest PoP automatically
+- Pros: No DNS TTL issues, instant failover
+- Cons: Less control over routing decisions
+
+Production: Combination
+- Anycast for initial routing
+- DNS for fine-grained control
+- Real-time traffic management for overrides</code></pre>
+<h2>7. Origin Shield (Collapse Requests)</h2>
+<pre><code>Problem: Popular object expires → 200 edge servers all request from origin simultaneously
+→ Origin overwhelmed (thundering herd)
+
+Solution: Origin shield (request coalescing)
+- Only ONE mid-tier server fetches from origin
+- All edge servers in region share that one fetch result
+- Implementation: Distributed lock per cache key
+
+Flow:
+Edge miss → Regional shield:
+  - First request: Lock + fetch from origin
+  - Concurrent requests: Wait for first to complete
+  - All get same response
+  
+Benefit: Origin sees 1 request instead of 200</code></pre>
+<h2>8. Monitoring</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Metric</th>
+<th>Target</th>
+</tr></thead><tbody>
+<tr>
+<td>Cache hit ratio</td>
+<td>> 95% (edge), > 99% (with mid-tier)</td>
+</tr>
+<tr>
+<td>Origin offload</td>
+<td>> 98% of requests served from cache</td>
+</tr>
+<tr>
+<td>P50 latency</td>
+<td>< 20ms</td>
+</tr>
+<tr>
+<td>P99 latency</td>
+<td>< 100ms</td>
+</tr>
+<tr>
+<td>Bandwidth</td>
+<td>Within provisioned capacity</td>
+</tr>
+<tr>
+<td>Error rate (5xx)</td>
+<td>< 0.01%</td>
+</tr>
+<tr>
+<td>Time to first byte</td>
+<td>< 50ms (cache hit)</td>
+</tr>
+<tr>
+<td>Purge propagation</td>
+<td>< 30 seconds globally</td>
+</tr>
+</tbody></table></div>
+<h2>9. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>More PoPs vs fewer</td>
+<td>Latency vs operational cost</td>
+</tr>
+<tr>
+<td>Large cache vs small</td>
+<td>Hit ratio vs hardware cost</td>
+</tr>
+<tr>
+<td>TTL long vs short</td>
+<td>Hit ratio vs freshness</td>
+</tr>
+<tr>
+<td>Push vs pull caching</td>
+<td>Freshness vs origin load</td>
+</tr>
+<tr>
+<td>Anycast vs DNS routing</td>
+<td>Simplicity vs control</td>
+</tr>
+<tr>
+<td>SSD vs RAM cache</td>
+<td>Capacity vs speed</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

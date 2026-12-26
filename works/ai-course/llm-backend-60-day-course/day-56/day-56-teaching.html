@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 56 - Capstone Implementation & Demo | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px)}.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}.theme-toggle:hover{background:var(--primary);color:#fff}.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}h3{font-size:1.1rem;font-weight:600}h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}.concept-card.expanded .chevron{transform:rotate(180deg)}.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}.concept-card .details p{margin-bottom:.8rem}.concept-card .details strong{color:var(--text)}.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}.key-box p{line-height:1.8;color:var(--text-muted)}.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}.callout ul{margin-top:.5rem;padding-left:1.5rem}.callout li{margin-bottom:.3rem}.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}.timeline-item:last-child{border-bottom:none}.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}.activity{font-weight:600;margin-top:.3rem;font-size:1rem}.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}.footer a{color:var(--primary);text-decoration:none}@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 56 of 60 — Week 9: Capstone & Advanced Topics</div>
+<h1>Capstone: Implementation & Demo</h1>
+<div class="subtitle">Building, Testing & Presenting Your Production LLM Backend</div>
+<div class="progress-bar"><div class="progress-fill" style="width:93%"></div></div>
+</div>
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Execution day. You build the capstone project from yesterday's design: a production-grade AI Research Assistant with RAG, streaming, auth, caching, and monitoring. Focus on getting a working end-to-end demo, then layering in production features. By end of session: a fully functional system you can demo in an interview, push to GitHub, and show employers.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Build Phase 1: Foundation</h3><span class="chevron">▼</span></div>
+<p class="summary">Docker Compose + FastAPI skeleton running</p>
+<div class="details">
+<p><strong>Step 1: Docker Compose up</strong></p>
+<p>• All services start: API, Redis, Postgres, Qdrant, vLLM</p>
+<p>• Verify each service is accessible from API container</p>
+<p>• Health check endpoint returns 200</p>
+<p><strong>Step 2: FastAPI application skeleton</strong></p>
+<p>• main.py with CORS, middleware registration</p>
+<p>• Router modules imported and mounted</p>
+<p>• Pydantic models for request/response</p>
+<p>• OpenAPI docs accessible at /docs</p>
+<p><strong>Step 3: Database initialization</strong></p>
+<p>• SQLAlchemy models defined (User, Document, Session)</p>
+<p>• Alembic migration or create_all on startup</p>
+<p>• Redis connection pool configured</p>
+<p>• Qdrant client connected and collection created</p>
+<p><strong>Checkpoint: curl http://localhost:8000/health → {"status": "ok"}</strong></p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Build Phase 2: Auth & Rate Limiting</h3><span class="chevron">▼</span></div>
+<p class="summary">Secure the API before adding features</p>
+<div class="details">
+<p><strong>API key auth middleware:</strong></p>
+<p>• Extract from Authorization: Bearer sk-xxx header</p>
+<p>• Hash and lookup in database</p>
+<p>• Attach user object to request state</p>
+<p>• Return 401 if invalid or missing</p>
+<p><strong>Rate limiter implementation:</strong></p>
+<p>• Token bucket algorithm in Redis</p>
+<p>• Key: rate_limit:{user_id}</p>
+<p>• Check tier → get limit → enforce</p>
+<p>• Return 429 with Retry-After header</p>
+<p><strong>Seed data:</strong></p>
+<p>• Create test user with known API key</p>
+<p>• Set tier to "pro" for development</p>
+<p>• Checkpoint: authenticated request succeeds, bad key returns 401</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Build Phase 3: Document Pipeline</h3><span class="chevron">▼</span></div>
+<p class="summary">Upload, parse, chunk, embed, index</p>
+<div class="details">
+<p><strong>Upload endpoint:</strong></p>
+<p>• Accept PDF via multipart form upload</p>
+<p>• Validate: file type, size limit (50MB)</p>
+<p>• Save metadata to Postgres (status: processing)</p>
+<p>• Queue for async processing</p>
+<p><strong>Processing pipeline:</strong></p>
+<p>• Parse PDF → extract text (PyPDF2 or pdfplumber)</p>
+<p>• Split into chunks (RecursiveCharacterTextSplitter)</p>
+<p>• Embed each chunk (sentence-transformers)</p>
+<p>• Upsert into Qdrant with metadata payload</p>
+<p>• Update document status: ready</p>
+<p><strong>Search endpoint:</strong></p>
+<p>• Embed query → search Qdrant (top-K)</p>
+<p>• Filter by user's documents only</p>
+<p>• Return: text chunks + scores + metadata</p>
+<p>• Checkpoint: upload PDF, search it, get relevant chunks</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Build Phase 4: RAG Chat</h3><span class="chevron">▼</span></div>
+<p class="summary">The core feature: cited answers from documents</p>
+<div class="details">
+<p><strong>Chat completion flow:</strong></p>
+<p>• Receive user message + session_id</p>
+<p>• Retrieve conversation history from Redis</p>
+<p>• Embed query → search relevant chunks</p>
+<p>• Build prompt: system + context + history + user message</p>
+<p>• Call vLLM (streaming or non-streaming)</p>
+<p>• Parse citations from response</p>
+<p>• Save message to session history</p>
+<p><strong>Prompt template:</strong></p>
+<p>• System: "You are a research assistant. Cite sources using [1], [2] format."</p>
+<p>• Context: "Based on the following documents:\n[1] {chunk1}\n[2] {chunk2}"</p>
+<p>• History: previous messages (last 5 turns)</p>
+<p>• User: current question</p>
+<p><strong>Streaming SSE:</strong></p>
+<p>• StreamingResponse with text/event-stream content type</p>
+<p>• Yield tokens as they're generated</p>
+<p>• Final event: usage stats (tokens, latency)</p>
+<p>• Checkpoint: ask question about uploaded doc, get cited streaming answer</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Build Phase 5: Production Features</h3><span class="chevron">▼</span></div>
+<p class="summary">Caching, metrics, logging for production readiness</p>
+<div class="details">
+<p><strong>Semantic cache:</strong></p>
+<p>• Embed user query → check vector similarity in cache</p>
+<p>• If similarity > 0.95: return cached response</p>
+<p>• Otherwise: generate new response → cache it</p>
+<p>• TTL: 1 hour (balance freshness vs cost)</p>
+<p><strong>Prometheus metrics:</strong></p>
+<p>• REQUEST_COUNT, REQUEST_LATENCY, TOKENS_GENERATED</p>
+<p>• CACHE_HITS, CACHE_MISSES</p>
+<p>• ACTIVE_REQUESTS gauge</p>
+<p>• Expose at /metrics endpoint</p>
+<p><strong>Structured logging:</strong></p>
+<p>• JSON format with: request_id, user_id, endpoint</p>
+<p>• Log: input_tokens, output_tokens, latency_ms, cache_hit</p>
+<p>• Error logs with full context for debugging</p>
+<p><strong>Error handling:</strong></p>
+<p>• vLLM unavailable → return 503 with retry-after</p>
+<p>• Timeout → return partial response + error</p>
+<p>• Invalid input → 422 with detailed validation errors</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Build Phase 6: Testing & Demo</h3><span class="chevron">▼</span></div>
+<p class="summary">Verify everything works, create demo script</p>
+<div class="details">
+<p><strong>Integration tests:</strong></p>
+<p>• test_auth: valid key succeeds, invalid fails</p>
+<p>• test_upload: PDF uploads and processes correctly</p>
+<p>• test_chat: question returns relevant, cited answer</p>
+<p>• test_streaming: SSE events received correctly</p>
+<p>• test_rate_limit: exceeding limit returns 429</p>
+<p><strong>Demo script (demo.py):</strong></p>
+<p>• Create API key and authenticate</p>
+<p>• Upload a sample PDF document</p>
+<p>• Wait for processing to complete</p>
+<p>• Ask 3 questions demonstrating RAG capabilities</p>
+<p>• Show streaming responses in terminal</p>
+<p>• Display metrics: tokens used, latency, cache status</p>
+<p><strong>README documentation:</strong></p>
+<p>• Architecture diagram (Mermaid)</p>
+<p>• Quick start: docker-compose up + run demo</p>
+<p>• API reference with curl examples</p>
+<p>• Design decisions and trade-offs</p>
+<p>• Future improvements section</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Implementation Patterns</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Dependency Injection Pattern</h3><span class="chevron">▼</span></div>
+<p class="summary">Clean service initialization in FastAPI</p>
+<div class="details">
+<p><strong>FastAPI Depends() for services:</strong></p>
+<p>• get_db() → yields database session</p>
+<p>• get_redis() → returns Redis client</p>
+<p>• get_current_user() → authenticates and returns User</p>
+<p>• get_inference_client() → returns vLLM client</p>
+<p><strong>Benefits:</strong></p>
+<p>• Testable: swap real services for mocks in tests</p>
+<p>• Clean: no global state, explicit dependencies</p>
+<p>• Reusable: same dependency in multiple endpoints</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Graceful Degradation</h3><span class="chevron">▼</span></div>
+<p class="summary">What happens when components fail</p>
+<div class="details">
+<p><strong>vLLM down:</strong></p>
+<p>• Return cached response if available</p>
+<p>• Fallback to OpenAI API if configured</p>
+<p>• Otherwise: 503 Service Unavailable with ETA</p>
+<p><strong>Qdrant down:</strong></p>
+<p>• Chat without RAG context (lower quality)</p>
+<p>• Inform user: "Answering without document context"</p>
+<p>• Log degradation for alerting</p>
+<p><strong>Redis down:</strong></p>
+<p>• Skip caching (every request hits GPU)</p>
+<p>• Rate limiting fails-open (allow all, alert team)</p>
+<p>• Session history unavailable (treat as new session)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Presentation Tips</h3><span class="chevron">▼</span></div>
+<p class="summary">How to present this in an interview</p>
+<div class="details">
+<p><strong>Structure your explanation:</strong></p>
+<p>1. Problem statement (30 seconds): what does it solve?</p>
+<p>2. Architecture (1 minute): show diagram, explain flow</p>
+<p>3. Live demo (2 minutes): run demo.py, show streaming</p>
+<p>4. Technical decisions (2 minutes): why vLLM, why Qdrant, trade-offs</p>
+<p>5. Production readiness (1 minute): auth, caching, monitoring</p>
+<p><strong>Impress with details:</strong></p>
+<p>• "Semantic caching reduces GPU cost by 35%"</p>
+<p>• "Streaming gives 200ms TTFT for better UX"</p>
+<p>• "Rate limiting uses token bucket with per-tier limits"</p>
+<p>• "I chose Qdrant over pgvector because..."</p>
+<p><strong>Be ready for follow-ups:</strong></p>
+<p>• "How would you scale this to 1000 req/sec?"</p>
+<p>• "What happens if the GPU pod crashes?"</p>
+<p>• "How do you handle hallucinations?"</p>
+<p>• "What would you add with more time?"</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Context</h2>
+<div class="analogy-box">
+<h4>🎬 The Movie Production Analogy</h4>
+<p><strong>Yesterday was pre-production (planning). Today is filming day.</strong> The script (design) is done. The set (Docker Compose) is built. Now you execute: film scene by scene (phase by phase), check each take (test each component), and wrap with a complete film (working demo). Don't reshoot scenes that work (don't over-engineer working code). Ship it.</p>
+</div>
+<div class="callout callout-takeaway">
+<h4>🎯 Demo Day Checklist</h4>
+<ul>
+<li>docker-compose up starts all services without errors</li>
+<li>API docs accessible at /docs (Swagger UI)</li>
+<li>Authentication works (valid key → 200, invalid → 401)</li>
+<li>Document upload and processing completes</li>
+<li>Chat returns cited, streaming responses from documents</li>
+<li>Metrics endpoint exposes Prometheus data</li>
+<li>README has: architecture diagram, setup, API examples</li>
+<li>demo.py runs end-to-end without manual intervention</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">Core Chat Endpoint</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> fastapi <span class="keyword">import</span> APIRouter, Depends, HTTPException
+<span class="keyword">from</span> fastapi.responses <span class="keyword">import</span> StreamingResponse
+<span class="keyword">from</span> app.services.inference <span class="keyword">import</span> InferenceService
+<span class="keyword">from</span> app.services.retrieval <span class="keyword">import</span> RetrievalService
+<span class="keyword">from</span> app.services.cache <span class="keyword">import</span> SemanticCache
+<span class="keyword">from</span> app.middleware.auth <span class="keyword">import</span> get_current_user
+<span class="keyword">import</span> json, time
+
+router = APIRouter(prefix=<span class="string">"/v1/chat"</span>)
+
+<span class="keyword">@router.post</span>(<span class="string">"/completions"</span>)
+<span class="keyword">async def</span> <span class="function">chat_completion</span>(
+    request: ChatRequest,
+    user = Depends(get_current_user),
+    inference: InferenceService = Depends(),
+    retrieval: RetrievalService = Depends(),
+    cache: SemanticCache = Depends(),
+):
+    start = time.perf_counter()
+    
+    <span class="comment"># Check semantic cache</span>
+    cached = <span class="keyword">await</span> cache.get(request.messages[-1].content, user.id)
+    <span class="keyword">if</span> cached:
+        <span class="keyword">return</span> cached
+    
+    <span class="comment"># Retrieve relevant context</span>
+    chunks = <span class="keyword">await</span> retrieval.search(
+        query=request.messages[-1].content,
+        user_id=user.id,
+        top_k=5
+    )
+    
+    <span class="comment"># Build prompt with context and history</span>
+    prompt = inference.build_rag_prompt(
+        messages=request.messages,
+        context_chunks=chunks
+    )
+    
+    <span class="comment"># Stream response</span>
+    <span class="keyword">if</span> request.stream:
+        <span class="keyword">return</span> StreamingResponse(
+            inference.stream_generate(prompt),
+            media_type=<span class="string">"text/event-stream"</span>
+        )
+    
+    <span class="comment"># Non-streaming response</span>
+    response = <span class="keyword">await</span> inference.generate(prompt)
+    
+    <span class="comment"># Cache the response</span>
+    <span class="keyword">await</span> cache.set(request.messages[-1].content, user.id, response)
+    
+    <span class="keyword">return</span> ChatResponse(
+        choices=[Choice(message=response)],
+        usage=Usage(
+            prompt_tokens=prompt.token_count,
+            completion_tokens=response.token_count,
+            total_tokens=prompt.token_count + response.token_count
+        ),
+        latency_ms=int((time.perf_counter() - start) * 1000)
+    )</pre>
+</div>
+
+<h3 style="margin-top:1.5rem;">Demo Script</h3>
+<div class="code-block">
+<pre><span class="comment">#!/usr/bin/env python3</span>
+<span class="comment"># demo.py - End-to-end demonstration of the Research Assistant API</span>
+
+<span class="keyword">import</span> httpx, time, json
+
+BASE_URL = <span class="string">"http://localhost:8000"</span>
+API_KEY = <span class="string">"sk-demo-key-12345"</span>
+headers = {<span class="string">"Authorization"</span>: f<span class="string">"Bearer {API_KEY}"</span>}
+
+<span class="keyword">def</span> <span class="function">demo</span>():
+    print(<span class="string">"=== AI Research Assistant Demo ===\n"</span>)
+    
+    <span class="comment"># 1. Health check</span>
+    r = httpx.get(f<span class="string">"{BASE_URL}/health"</span>)
+    print(f<span class="string">"Health: {r.json()['status']}"</span>)
+    
+    <span class="comment"># 2. Upload a document</span>
+    print(<span class="string">"\n--- Uploading document ---"</span>)
+    <span class="keyword">with</span> open(<span class="string">"sample.pdf"</span>, <span class="string">"rb"</span>) <span class="keyword">as</span> f:
+        r = httpx.post(
+            f<span class="string">"{BASE_URL}/v1/documents"</span>,
+            files={<span class="string">"file"</span>: f},
+            headers=headers
+        )
+    doc_id = r.json()[<span class="string">"id"</span>]
+    print(f<span class="string">"Document uploaded: {doc_id}"</span>)
+    
+    <span class="comment"># 3. Wait for processing</span>
+    <span class="keyword">while</span> True:
+        r = httpx.get(f<span class="string">"{BASE_URL}/v1/documents/{doc_id}"</span>, headers=headers)
+        <span class="keyword">if</span> r.json()[<span class="string">"status"</span>] == <span class="string">"ready"</span>:
+            <span class="keyword">break</span>
+        time.sleep(2)
+    print(<span class="string">"Document processed and indexed!"</span>)
+    
+    <span class="comment"># 4. Ask a question (streaming)</span>
+    print(<span class="string">"\n--- Asking question (streaming) ---"</span>)
+    print(<span class="string">"Q: What are the main findings?\n"</span>)
+    print(<span class="string">"A: "</span>, end=<span class="string">""</span>, flush=True)
+    
+    <span class="keyword">with</span> httpx.stream(<span class="string">"POST"</span>, f<span class="string">"{BASE_URL}/v1/chat/completions"</span>,
+        json={<span class="string">"messages"</span>: [{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: <span class="string">"What are the main findings?"</span>}], <span class="string">"stream"</span>: True},
+        headers=headers
+    ) <span class="keyword">as</span> response:
+        <span class="keyword">for</span> line <span class="keyword">in</span> response.iter_lines():
+            <span class="keyword">if</span> line.startswith(<span class="string">"data: "</span>):
+                data = json.loads(line[6:])
+                <span class="keyword">if</span> content := data.get(<span class="string">"choices"</span>, [{}])[0].get(<span class="string">"delta"</span>, {}).get(<span class="string">"content"</span>):
+                    print(content, end=<span class="string">""</span>, flush=True)
+    
+    print(<span class="string">"\n\n=== Demo Complete ==="</span>)
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    demo()</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:30</span><br><span class="activity">Phase 1-2: Foundation + Auth</span><p class="activity-desc">Docker Compose running. FastAPI skeleton with routers. Auth middleware working. Rate limiting active. Health check passes. "Infrastructure first, features second."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 1:00</span><br><span class="activity">Phase 3: Document Pipeline</span><p class="activity-desc">PDF upload, parsing, chunking, embedding. Vector store indexing. Search endpoint verified. "Can upload a doc and find relevant chunks."</p></div>
+<div class="timeline-item"><span class="time">1:00 – 1:30</span><br><span class="activity">Phase 4: RAG Chat</span><p class="activity-desc">Prompt building with context. vLLM integration. Streaming SSE. Session memory. Citations in responses. "The core feature works end-to-end."</p></div>
+<div class="timeline-item"><span class="time">1:30 – 2:00</span><br><span class="activity">Phase 5: Production Features</span><p class="activity-desc">Semantic caching. Prometheus metrics. Structured logging. Error handling. Fallback strategies. "It's not just a demo, it's production-ready."</p></div>
+<div class="timeline-item"><span class="time">2:00 – 2:30</span><br><span class="activity">Phase 6: Testing & Documentation</span><p class="activity-desc">Integration tests passing. Demo script runs clean. README with architecture diagram. Push to GitHub. "Ready for the interview."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Perfecting one phase before moving on</h4><p>Spending 2 hours on auth when the core RAG feature isn't built yet. Get ALL phases to "working" before making any phase "perfect." A complete demo beats a partially perfect project every time.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Not testing incrementally</h4><p>Building 5 components, then testing at the end. "Nothing works and I don't know which piece broke." Test after EACH phase. Phase 1 works → Phase 2 works → Integration works. Incremental confidence.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Forgetting the demo script</h4><p>Amazing project but the interviewer has to figure out how to test it manually. demo.py should run with zero setup beyond docker-compose up. Self-documenting, self-demonstrating. Make it impossible to NOT see how good your project is.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: No error messages in responses</h4><p>API returns 500 with empty body. User has no idea what went wrong. Always return structured error: {"error": {"code": "rate_limited", "message": "...", "retry_after": 30}}. Good error messages = professional API.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Leaving debug logs and TODO comments</h4><p>Production code with print("DEBUG: got here") and # TODO: fix this later. Clean up before pushing. grep for TODO, print(, debugger. Professional code = clean code.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Working > Perfect</h4><p>A working demo with 80% features beats a broken demo with 100% features. Prioritize: end-to-end flow working first, then polish. Cut scope if running behind. The demo MUST work when you present it.</p></div>
+<div class="tip-card"><h4>⚡ Commit Often</h4><p>git commit after each working milestone. If you break something, you can always revert. Clean commits also show methodical development in your GitHub history. "feat: add streaming SSE support" tells a story.</p></div>
+<div class="tip-card"><h4>📊 Include a Grafana Screenshot</h4><p>If you can show a Grafana dashboard with real metrics from your running system, it instantly communicates production-readiness. Even a simple dashboard with request rate + latency + GPU metrics is impressive.</p></div>
+<div class="tip-card"><h4>🔄 Seed Data Script</h4><p>Include seed.py that creates test users, uploads sample documents, and populates the system. Anyone cloning your repo can see it in action within minutes. Remove ALL friction from "clone to demo."</p></div>
+<div class="tip-card"><h4>🛡️ Environment Variables</h4><p>.env.example with ALL configuration documented. Comments explaining each variable. Sensible defaults for local development. No secrets in source code. This shows you understand 12-factor app principles.</p></div>
+<div class="tip-card"><h4>🚀 Record a Demo Video</h4><p>Record yourself running the demo (2-3 minutes). Put it in the README as a GIF or link. Recruiters/engineers who won't clone the repo will still watch a video. Accessibility > requiring local setup.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-55/day-55-teaching.html" class="nav-prev">&larr; Day 55: Capstone Project: Design Phase</a>
+<a href="../day-57/day-57-teaching.html" class="nav-next">Day 57: Speculative Decoding &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 56: Capstone Implementation & Demo</p><p style="margin-top:.5rem;">Week 9 of 9 | <a href="../day-57/day-57-teaching.html">Next: Speculative Decoding →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 5 — Python Environment & Async Tooling | 60-Day GenAI Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
+                0 4px 6px -4px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --code-bg: #1e1e2e;
+            --code-text: #cdd6f4;
+            --code-header-bg: #313244;
+            --callout-tip-bg: #f0fdf4;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #eff6ff;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #fffbeb;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #fef2f2;
+            --callout-danger-border: #ef4444;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
+                0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4),
+                0 4px 6px -4px rgba(0, 0, 0, 0.3);
+            --code-bg: #11111b;
+            --code-header-bg: #1e1e2e;
+            --callout-tip-bg: #052e16;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #172554;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #451a03;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #450a0a;
+            --callout-danger-border: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+            font-weight: 300;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            padding: 0.6rem;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-size: 1.3rem;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .section ul,
+        .section ol {
+            color: var(--text-secondary);
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            border-radius: var(--radius);
+            overflow: hidden;
+            margin: 1.5rem 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            background: var(--code-header-bg);
+            padding: 0.6rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #a6adc8;
+        }
+
+        .code-header span {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #a6adc8;
+            padding: 0.3rem 0.7rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #cdd6f4;
+        }
+
+        .code-body {
+            background: var(--code-bg);
+            padding: 1.2rem;
+            overflow-x: auto;
+        }
+
+        .code-body pre {
+            margin: 0;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--code-text);
+        }
+
+        .callout {
+            border-left: 4px solid;
+            border-radius: var(--radius);
+            padding: 1.2rem 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .callout.tip {
+            background: var(--callout-tip-bg);
+            border-color: var(--callout-tip-border);
+        }
+
+        .callout.info {
+            background: var(--callout-info-bg);
+            border-color: var(--callout-info-border);
+        }
+
+        .callout.warning {
+            background: var(--callout-warning-bg);
+            border-color: var(--callout-warning-border);
+        }
+
+        .callout.danger {
+            background: var(--callout-danger-bg);
+            border-color: var(--callout-danger-border);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout p {
+            margin: 0;
+            color: var(--text-secondary);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+        .concept-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .concept-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .concept-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .concept-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        code {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85em;
+            background: var(--bg-secondary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 2rem;
+            padding: 1.5rem 0;
+            border-top: 1px solid var(--border-color);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .nav-footer a:hover {
+            border-color: var(--gradient-start);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .header-subtitle {
+                font-size: 1rem;
+            }
+
+            .meta-row {
+                gap: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+
+    <header class="header">
+        <div class="header-badge">DAY 5 OF 60</div>
+        <h1>Python Environment & Async Tooling</h1>
+        <p class="header-subtitle">Set up a professional Python development environment with virtual environments, project structure, and async patterns for AI applications</p>
+        <div class="meta-row">
+            <span class="meta-item">⏱️ 45 minutes</span>
+            <span class="meta-item">📅 Week 1: Foundations</span>
+            <span class="meta-item">🔧 Hands-On Lab</span>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Create and manage Python virtual environments for project isolation</li>
+                <li>Use <code>pip</code> and <code>requirements.txt</code> for reproducible dependency management</li>
+                <li>Understand and write <code>async</code>/<code>await</code> code for concurrent API calls</li>
+                <li>Structure a GenAI project following professional conventions</li>
+                <li>Securely manage API keys using <code>python-dotenv</code> and <code>.env</code> files</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Why Environment Setup Matters -->
+        <div class="section">
+            <h2>🧹 Why Environment Setup Matters</h2>
+            <p>Think of environment setup like <strong>cleaning your kitchen before cooking</strong>. You wouldn't mix yesterday's ingredients with today's recipe — and you shouldn't mix project dependencies either.</p>
+
+            <div class="callout info">
+                <div class="callout-title">💡 The Real Problem</div>
+                <p>Project A needs <code>openai==1.30</code>, but Project B requires <code>openai==1.75</code>. Without isolation, updating one project breaks the other. Virtual environments solve this completely.</p>
+            </div>
+
+            <h3>Benefits of Proper Environment Setup</h3>
+            <ul>
+                <li><strong>Isolation</strong> — Each project has its own dependencies, no conflicts</li>
+                <li><strong>Reproducibility</strong> — Anyone can recreate your exact environment from <code>requirements.txt</code></li>
+                <li><strong>Security</strong> — API keys stay in <code>.env</code>, never committed to version control</li>
+                <li><strong>Professionalism</strong> — Standard project structure makes collaboration effortless</li>
+            </ul>
+        </div>
+
+        <!-- Section 3: Virtual Environments -->
+        <div class="section">
+            <h2>📦 Virtual Environments</h2>
+            <p>A virtual environment is a self-contained directory tree containing a Python installation plus installed packages. Every GenAI project should have its own.</p>
+
+            <h3>Creating a Virtual Environment</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span>terminal</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre># Create the virtual environment
+python -m venv .venv</pre>
+                </div>
+            </div>
+
+            <h3>Activation Commands</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Platform</th>
+                        <th>Command</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Windows (PowerShell)</td>
+                        <td><code>.venv\Scripts\Activate.ps1</code></td>
+                    </tr>
+                    <tr>
+                        <td>Windows (cmd)</td>
+                        <td><code>.venv\Scripts\activate.bat</code></td>
+                    </tr>
+                    <tr>
+                        <td>macOS / Linux</td>
+                        <td><code>source .venv/bin/activate</code></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ How to Verify</div>
+                <p>When activated, your terminal prompt will show <code>(.venv)</code> at the beginning. Run <code>which python</code> (or <code>where python</code> on Windows) — it should point to your <code>.venv/</code> directory.</p>
+            </div>
+
+            <h3>Why Not Use Global Python?</h3>
+            <ul>
+                <li>Global installs create version conflicts between projects</li>
+                <li>You can't easily share your exact dependency list with collaborators</li>
+                <li>Upgrading one package may break unrelated projects</li>
+                <li>CI/CD pipelines need reproducible environments</li>
+            </ul>
+        </div>
+
+        <!-- Section 4: Project Structure -->
+        <div class="section">
+            <h2>📁 Project Structure</h2>
+            <p>A well-organized GenAI project follows a consistent folder layout. Here's the standard structure we'll use throughout this course:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>project-layout</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>my-genai-project/
+├── .venv/                  # Virtual environment (git-ignored)
+├── .env                    # API keys & secrets (git-ignored)
+├── .gitignore              # Files to exclude from git
+├── pyproject.toml          # Project metadata & build config
+├── requirements.txt        # Pinned dependencies
+├── README.md               # Project documentation
+├── src/
+│   ├── __init__.py
+│   ├── agent.py            # Main agent logic
+│   ├── prompts.py          # System prompts & templates
+│   └── tools.py            # Tool definitions
+├── tests/
+│   ├── __init__.py
+│   ├── test_agent.py
+│   └── test_tools.py
+└── scripts/
+    └── run_agent.py        # Entry point scripts</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">📋 Key Files Explained</div>
+                <p><strong>pyproject.toml</strong> — Modern Python project metadata (replaces setup.py). <strong>requirements.txt</strong> — Pinned dependency versions for reproducibility. <strong>.env</strong> — Secret values loaded at runtime, never committed to git.</p>
+            </div>
+        </div>
+
+        <!-- Section 5: Essential Packages -->
+        <div class="section">
+            <h2>📚 Essential Packages</h2>
+            <p>These are the core packages you'll use throughout this GenAI course. Install them all with a single <code>pip install -r requirements.txt</code>.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Package</th>
+                        <th>Purpose</th>
+                        <th>Version</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>pydantic-ai</code></td>
+                        <td>Agent framework with type-safe tool definitions</td>
+                        <td>≥0.1</td>
+                    </tr>
+                    <tr>
+                        <td><code>openai</code></td>
+                        <td>Official OpenAI API client</td>
+                        <td>≥1.30</td>
+                    </tr>
+                    <tr>
+                        <td><code>anthropic</code></td>
+                        <td>Official Anthropic/Claude API client</td>
+                        <td>≥0.30</td>
+                    </tr>
+                    <tr>
+                        <td><code>httpx</code></td>
+                        <td>Async-first HTTP client (replaces requests)</td>
+                        <td>≥0.27</td>
+                    </tr>
+                    <tr>
+                        <td><code>python-dotenv</code></td>
+                        <td>Load .env variables into environment</td>
+                        <td>≥1.0</td>
+                    </tr>
+                    <tr>
+                        <td><code>tiktoken</code></td>
+                        <td>OpenAI tokenizer for counting tokens</td>
+                        <td>≥0.7</td>
+                    </tr>
+                    <tr>
+                        <td><code>chromadb</code></td>
+                        <td>Vector database for embeddings & RAG</td>
+                        <td>≥0.5</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Version Pinning</div>
+                <p>Always pin exact versions in production: <code>openai==1.75.0</code>. Use <code>pip freeze > requirements.txt</code> to capture current versions. Range specifiers (≥) are fine for development.</p>
+            </div>
+        </div>
+
+        <!-- Section 6: Setting Up a Project from Scratch -->
+        <div class="section">
+            <h2>💻 Code: Setting Up a Project from Scratch</h2>
+            <p>Follow these exact steps to create a new GenAI project with proper isolation and secret management:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>setup-commands.sh</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre># 1. Create project directory
+mkdir my-genai-agent && cd my-genai-agent
+
+# 2. Create virtual environment
+python -m venv .venv
+
+# 3. Activate it (Windows PowerShell)
+.venv\Scripts\Activate.ps1
+
+# 4. Upgrade pip
+python -m pip install --upgrade pip
+
+# 5. Install core packages
+pip install pydantic-ai openai anthropic httpx python-dotenv
+
+# 6. Freeze dependencies
+pip freeze > requirements.txt
+
+# 7. Create project structure
+mkdir src tests scripts
+touch src/__init__.py tests/__init__.py</pre>
+                </div>
+            </div>
+
+            <h3>The .env File</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span>.env</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre># API Keys — NEVER commit this file to git
+OPENAI_API_KEY=sk-proj-your-key-here
+ANTHROPIC_API_KEY=sk-ant-your-key-here
+
+# Configuration
+MODEL_NAME=gpt-4o
+MAX_TOKENS=4096
+TEMPERATURE=0.7</pre>
+                </div>
+            </div>
+
+            <h3>The .gitignore</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span>.gitignore</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre># Virtual environment
+.venv/
+venv/
+env/
+
+# Secrets
+.env
+.env.local
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+dist/
+*.egg-info/
+
+# IDE
+.vscode/
+.idea/</pre>
+                </div>
+            </div>
+
+            <h3>Loading Environment Variables in Code</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span>src/config.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>import os
+from dotenv import load_dotenv
+
+# Load .env file into os.environ
+load_dotenv()
+
+# Access variables (with defaults for safety)
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY")
+MODEL_NAME = os.getenv("MODEL_NAME", "gpt-4o")
+MAX_TOKENS = int(os.getenv("MAX_TOKENS", "4096"))
+
+if not OPENAI_API_KEY:
+    raise ValueError("OPENAI_API_KEY not found in .env file!")</pre>
+                </div>
+            </div>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 Security Rule</div>
+                <p>Never hardcode API keys in source files. Never commit <code>.env</code> to git. If you accidentally commit a key, rotate it immediately — git history preserves deleted content forever.</p>
+            </div>
+        </div>
+
+        <!-- Section 7: Async/Await Fundamentals -->
+        <div class="section">
+            <h2>⚡ Async/Await Fundamentals</h2>
+            <p>AI applications spend most of their time <strong>waiting</strong> — waiting for API responses, waiting for database queries, waiting for file I/O. Async programming lets you do useful work during those waits.</p>
+
+            <h3>Why AI Apps Need Async</h3>
+            <ul>
+                <li>A single LLM API call takes 1-10 seconds</li>
+                <li>Making 5 sequential calls = 5-50 seconds of waiting</li>
+                <li>With async, 5 concurrent calls complete in the time of the slowest one</li>
+                <li>PydanticAI, httpx, and modern frameworks are all async-first</li>
+            </ul>
+
+            <h3>The Event Loop Mental Model</h3>
+            <p>Think of the event loop as a <strong>restaurant with one waiter</strong>. The waiter doesn't stand at one table waiting for diners to finish eating — they take orders, deliver food, and check on tables in rotation. Similarly, the event loop switches between tasks whenever one is waiting.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>async_basics.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>import asyncio
+
+# A coroutine — defined with 'async def'
+async def fetch_data(name: str, delay: float) -> str:
+    """Simulate an API call that takes time."""
+    print(f"  Starting {name}...")
+    await asyncio.sleep(delay)  # Non-blocking wait
+    print(f"  Finished {name}!")
+    return f"{name} result"
+
+# Running coroutines concurrently
+async def main():
+    # asyncio.gather runs all tasks at the same time
+    results = await asyncio.gather(
+        fetch_data("Task A", 2.0),
+        fetch_data("Task B", 1.5),
+        fetch_data("Task C", 1.0),
+    )
+    print(f"All results: {results}")
+
+# Entry point
+asyncio.run(main())</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Key Concepts</div>
+                <p><code>async def</code> declares a coroutine. <code>await</code> pauses execution until the result is ready (without blocking other tasks). <code>asyncio.gather()</code> runs multiple coroutines concurrently. <code>asyncio.run()</code> starts the event loop from synchronous code.</p>
+            </div>
+        </div>
+
+        <!-- Section 8: Sync vs Async Comparison -->
+        <div class="section">
+            <h2>⏱️ Code: Sync vs Async Comparison</h2>
+            <p>Let's demonstrate the dramatic performance difference between sequential and concurrent API calls:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>sync_vs_async.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>import asyncio
+import time
+
+# --- Simulating API calls (each takes 2 seconds) ---
+
+def sync_api_call(task_id: int) -> str:
+    """Synchronous: blocks the entire program."""
+    time.sleep(2)  # Simulates network latency
+    return f"Result {task_id}"
+
+async def async_api_call(task_id: int) -> str:
+    """Asynchronous: allows other tasks to run during wait."""
+    await asyncio.sleep(2)  # Non-blocking wait
+    return f"Result {task_id}"
+
+# --- Sequential approach (SLOW) ---
+def run_sync():
+    start = time.perf_counter()
+    results = []
+    for i in range(5):
+        results.append(sync_api_call(i))
+    elapsed = time.perf_counter() - start
+    print(f"Sync: 5 calls took {elapsed:.1f}s")  # ~10 seconds!
+    return results
+
+# --- Concurrent approach (FAST) ---
+async def run_async():
+    start = time.perf_counter()
+    results = await asyncio.gather(
+        *[async_api_call(i) for i in range(5)]
+    )
+    elapsed = time.perf_counter() - start
+    print(f"Async: 5 calls took {elapsed:.1f}s")  # ~2 seconds!
+    return results
+
+# Run both and compare
+if __name__ == "__main__":
+    print("--- Sequential (Sync) ---")
+    run_sync()
+
+    print("\n--- Concurrent (Async) ---")
+    asyncio.run(run_async())</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">📊 Performance Impact</div>
+                <p><strong>Sync:</strong> 5 × 2s = 10 seconds total. <strong>Async:</strong> max(2s, 2s, 2s, 2s, 2s) = 2 seconds total. That's a <strong>5× speedup</strong> — and with real API calls, the difference is even more dramatic since network latency varies.</p>
+            </div>
+        </div>
+
+        <!-- Section 9: httpx Async Client -->
+        <div class="section">
+            <h2>🌐 Code: httpx Async Client</h2>
+            <p><code>httpx</code> is the modern Python HTTP client that supports async natively. It's what PydanticAI uses under the hood for API calls.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>async_http_client.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>import asyncio
+import httpx
+import time
+
+async def fetch_url(client: httpx.AsyncClient, url: str) -> dict:
+    """Fetch a URL and return status + response time."""
+    start = time.perf_counter()
+    response = await client.get(url)
+    elapsed = time.perf_counter() - start
+    return {
+        "url": url,
+        "status": response.status_code,
+        "time": f"{elapsed:.2f}s",
+        "size": len(response.content),
+    }
+
+async def main():
+    urls = [
+        "https://httpbin.org/delay/1",
+        "https://httpbin.org/delay/1",
+        "https://httpbin.org/delay/1",
+        "https://httpbin.org/json",
+        "https://httpbin.org/headers",
+    ]
+
+    # Use a shared client (connection pooling!)
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        start = time.perf_counter()
+
+        # Fire all requests concurrently
+        tasks = [fetch_url(client, url) for url in urls]
+        results = await asyncio.gather(*tasks)
+
+        total = time.perf_counter() - start
+
+    # Print results
+    for r in results:
+        print(f"  {r['url']}: {r['status']} ({r['time']})")
+    print(f"\n  Total time: {total:.2f}s (vs ~5s sequential)")
+
+if __name__ == "__main__":
+    asyncio.run(main())</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Best Practice: Shared Client</div>
+                <p>Always use <code>async with httpx.AsyncClient() as client:</code> to share a single client instance. This enables connection pooling, keeps TCP connections alive between requests, and is significantly faster than creating a new client per request.</p>
+            </div>
+        </div>
+
+        <!-- Section 10: Common Mistakes -->
+        <div class="section">
+            <h2>🚫 Common Mistakes</h2>
+            <p>These are the most frequent environment and async errors that trip up beginners. Avoid all of them from day one.</p>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 Mistake 1: Committing .env Files</div>
+                <p>If your <code>.env</code> file ends up in git history, your API keys are exposed forever — even if you delete the file later. Always add <code>.env</code> to <code>.gitignore</code> before your first commit.</p>
+            </div>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 Mistake 2: Global pip Installs</div>
+                <p>Running <code>pip install</code> without an active virtual environment installs packages globally, contaminating your system Python. Always verify you see <code>(.venv)</code> in your terminal prompt first.</p>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Mistake 3: Forgetting to Activate venv</div>
+                <p>If imports fail with <code>ModuleNotFoundError</code>, you probably forgot to activate. Check with <code>which python</code> — if it points to your system Python, activate first!</p>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Mistake 4: Blocking the Event Loop</div>
+                <p>Using <code>time.sleep()</code> or <code>requests.get()</code> inside an async function blocks the entire event loop. Use <code>asyncio.sleep()</code> and <code>httpx</code> instead. If you must call sync code, use <code>asyncio.to_thread()</code>.</p>
+            </div>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>blocking_vs_nonblocking.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre># ❌ WRONG — blocks the event loop
+import requests
+
+async def bad_fetch():
+    response = requests.get("https://api.example.com/data")  # BLOCKS!
+    return response.json()
+
+# ✅ CORRECT — non-blocking
+import httpx
+
+async def good_fetch():
+    async with httpx.AsyncClient() as client:
+        response = await client.get("https://api.example.com/data")
+        return response.json()
+
+# ✅ ALSO CORRECT — wrap sync code in a thread
+import asyncio
+
+async def wrapped_sync():
+    response = await asyncio.to_thread(
+        requests.get, "https://api.example.com/data"
+    )
+    return response.json()</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 11: Key Takeaways -->
+        <div class="section">
+            <h2>🧠 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="concept-card">
+                    <h4>🔒 Isolate Everything</h4>
+                    <p>Every project gets its own virtual environment. No exceptions. Use <code>python -m venv .venv</code> and activate before any pip install.</p>
+                </div>
+                <div class="concept-card">
+                    <h4>🗝️ Secrets Stay Secret</h4>
+                    <p>API keys live in <code>.env</code>, loaded by <code>python-dotenv</code>. The <code>.gitignore</code> ensures they never reach version control.</p>
+                </div>
+                <div class="concept-card">
+                    <h4>⚡ Async by Default</h4>
+                    <p>AI apps are I/O bound. Use <code>async/await</code> with <code>httpx</code> and <code>asyncio.gather()</code> for concurrent API calls. 5× speedup is typical.</p>
+                </div>
+                <div class="concept-card">
+                    <h4>📐 Structure Matters</h4>
+                    <p>Use <code>src/</code>, <code>tests/</code>, <code>requirements.txt</code>, and <code>pyproject.toml</code>. Consistent structure makes projects instantly navigable.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Assignment -->
+        <div class="section">
+            <h2>📝 Assignment</h2>
+            <p>Complete these 4 tasks to solidify your understanding. You'll build on this project structure throughout the course.</p>
+
+            <h3>Task 1: Project Setup</h3>
+            <p>Create a new project called <code>genai-day5-lab</code> with proper structure: virtual environment, <code>.env</code> with your API key, <code>.gitignore</code>, and <code>requirements.txt</code> with at least 5 packages from the essential packages table.</p>
+
+            <h3>Task 2: Config Module</h3>
+            <p>Write a <code>src/config.py</code> that loads environment variables using <code>python-dotenv</code>, validates that required keys exist, and raises clear errors if they're missing. Import it from another file to verify it works.</p>
+
+            <h3>Task 3: Async Speed Test</h3>
+            <p>Write a script that makes 10 HTTP requests using <code>httpx</code> — first sequentially, then concurrently with <code>asyncio.gather()</code>. Print the timing for both approaches. Use <code>https://httpbin.org/delay/1</code> as the target URL.</p>
+
+            <h3>Task 4: Event Loop Exploration</h3>
+            <p>Create an async function that simulates 3 different "AI agent" tasks running concurrently (e.g., "searching the web", "querying database", "generating response"). Each task should print progress messages and take different durations. Use <code>asyncio.gather()</code> to run them all and observe the interleaved output.</p>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Success Criteria</div>
+                <p>Your async speed test should show at least a 5× speedup over sequential. Your config module should raise <code>ValueError</code> with a helpful message if API keys are missing. Your project should have zero files that would expose secrets.</p>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-04/day-04-teaching.html">← Day 4: LLM API Landscape</a>
+            <a href="../day-06/day-06-teaching.html">Day 6: Pydantic Fundamentals →</a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>60-Day GenAI Course — Week 1: Foundations — Day 5 of 60</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const codeBody = btn.closest('.code-block').querySelector('.code-body pre');
+            navigator.clipboard.writeText(codeBody.textContent).then(() => {
+                const original = btn.textContent;
+                btn.textContent = 'Copied!';
+                setTimeout(() => { btn.textContent = original; }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

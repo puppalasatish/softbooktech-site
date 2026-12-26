@@ -1,0 +1,1427 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 52 — Capstone 3: AI Coding Assistant | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .demo-block {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin: 1.2rem 0;
+        }
+
+        .demo-block h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .demo-user,
+        .demo-assistant {
+            padding: 0.8rem 1rem;
+            border-radius: 8px;
+            margin-bottom: 0.6rem;
+            font-size: 0.92rem;
+            line-height: 1.6;
+        }
+
+        .demo-user {
+            background: rgba(124, 58, 237, 0.08);
+            border-left: 3px solid var(--gradient-start);
+            color: var(--text-primary);
+        }
+
+        .demo-assistant {
+            background: rgba(16, 185, 129, 0.08);
+            border-left: 3px solid var(--callout-tip);
+            color: var(--text-secondary);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <div class="header-content">
+            <span class="badge">DAY 52 OF 60</span>
+            <h1>Capstone 3: AI Coding Assistant</h1>
+            <p>Week 8: Capstone Projects — Build a multi-agent coding assistant that explains, generates, reviews, and fixes code</p>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Project Overview -->
+        <div class="section">
+            <h2>💻 Project Overview</h2>
+            <p>Today we build an <strong>AI Coding Assistant</strong> — a multi-agent system that understands code at a deep level and can explain, generate, review, and fix it. Unlike simple code completion tools, our assistant reasons about code semantics, identifies potential bugs, suggests improvements, and can generate entire implementations from natural language specifications.</p>
+            <p>This capstone integrates prompt engineering, agent routing, context management, and structured outputs into a cohesive developer tool. Each agent specializes in one mode of code interaction, and a router intelligently dispatches requests based on user intent.</p>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">📌</span>
+                <div class="callout-content">
+                    <strong>What you'll build:</strong> A 4-agent coding assistant (Code Explainer, Code Generator, Code Reviewer, Bug Fixer) orchestrated by an intent-detection router, with context management for file contents, language detection, and conversation history.
+                </div>
+            </div>
+
+            <h3>Why Multi-Agent for Coding Assistance?</h3>
+            <ul>
+                <li><strong>Specialized prompts</strong> — Each agent has prompts tuned for its specific task</li>
+                <li><strong>Better accuracy</strong> — A focused reviewer catches more bugs than a generalist</li>
+                <li><strong>Composable workflows</strong> — Generate code, then automatically review it</li>
+                <li><strong>Clear separation</strong> — Explanation vs generation require different reasoning strategies</li>
+                <li><strong>Extensibility</strong> — Easy to add new agents (refactor, test generator, documenter)</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Architecture -->
+        <div class="section">
+            <h2>📐 Architecture</h2>
+            <p>Our coding assistant follows a router-based architecture where user intent determines which specialized agent handles the request.</p>
+
+            <h3>System Architecture</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Component</th>
+                        <th>Role</th>
+                        <th>Input</th>
+                        <th>Output</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Router</strong></td>
+                        <td>Detect user intent</td>
+                        <td>User message + context</td>
+                        <td>Agent selection + parsed params</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Code Explainer</strong></td>
+                        <td>Explain code logic</td>
+                        <td>Code snippet + question</td>
+                        <td>Structured explanation</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Code Generator</strong></td>
+                        <td>Write code from spec</td>
+                        <td>Natural language spec</td>
+                        <td>Implementation + tests</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Code Reviewer</strong></td>
+                        <td>Find bugs &amp; improve</td>
+                        <td>Code to review</td>
+                        <td>Issues + suggestions</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Bug Fixer</strong></td>
+                        <td>Diagnose &amp; fix errors</td>
+                        <td>Code + error message</td>
+                        <td>Root cause + fix</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Design principle:</strong> The router acts as a lightweight classifier, not a full LLM call. It uses keyword matching and simple heuristics first, falling back to LLM classification only when intent is ambiguous. This keeps latency low for obvious requests.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: Code Explainer Agent -->
+        <div class="section">
+            <h2>🔍 Step 1: Code Explainer Agent</h2>
+            <p>The Code Explainer breaks down code into understandable parts. It identifies the purpose, logic flow, key concepts, and potential gotchas — adapting its explanation depth based on code complexity.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import openai
+from dataclasses import dataclass, field
+from typing import Optional
+
+@dataclass
+class ExplanationResult:
+    summary: str
+    step_by_step: list[str]
+    key_concepts: list[str]
+    complexity: str  # "beginner", "intermediate", "advanced"
+    potential_issues: list[str] = field(default_factory=list)
+
+class CodeExplainerAgent:
+    """Agent that explains code in a structured, educational format."""
+
+    SYSTEM_PROMPT = """You are an expert code explainer. Given a code snippet,
+provide a clear, structured explanation that includes:
+1. A one-sentence summary of what the code does
+2. A step-by-step walkthrough of the logic
+3. Key programming concepts used
+4. Complexity level (beginner/intermediate/advanced)
+5. Any potential issues or edge cases
+
+Respond in JSON format with keys: summary, step_by_step, key_concepts,
+complexity, potential_issues.
+
+Adapt your explanation depth to the code complexity. For simple code,
+be concise. For complex code, explain underlying patterns and design choices."""
+
+    def __init__(self, client: openai.OpenAI, model: str = "gpt-4o"):
+        self.client = client
+        self.model = model
+
+    def explain(self, code: str, language: str = "auto",
+                question: Optional[str] = None) -> ExplanationResult:
+        """Explain a code snippet with optional focused question."""
+
+        user_message = f"Language: {language}\n\nCode:\n```\n{code}\n```"
+        if question:
+            user_message += f"\n\nSpecific question: {question}"
+
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": user_message}
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.3
+        )
+
+        data = json.loads(response.choices[0].message.content)
+        return ExplanationResult(
+            summary=data["summary"],
+            step_by_step=data["step_by_step"],
+            key_concepts=data["key_concepts"],
+            complexity=data["complexity"],
+            potential_issues=data.get("potential_issues", [])
+        )</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content">
+                    <strong>Temperature setting:</strong> We use 0.3 for explanations — low enough for accuracy but with some variability for natural-sounding language. Code generation uses 0.2, while creative tasks might use 0.7+.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 4: Code Generator Agent -->
+        <div class="section">
+            <h2>⚙️ Step 2: Code Generator Agent</h2>
+            <p>The Code Generator transforms natural language specifications into working implementations. It produces not just code, but also usage examples and basic tests to verify correctness.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>@dataclass
+class GeneratedCode:
+    code: str
+    language: str
+    explanation: str
+    usage_example: str
+    test_cases: list[str] = field(default_factory=list)
+    dependencies: list[str] = field(default_factory=list)
+
+class CodeGeneratorAgent:
+    """Agent that generates code from natural language specifications."""
+
+    SYSTEM_PROMPT = """You are an expert code generator. Given a natural language
+specification, produce clean, well-structured, production-ready code.
+
+Guidelines:
+- Write idiomatic code for the target language
+- Include proper error handling
+- Add type hints / type annotations where appropriate
+- Follow SOLID principles and clean code practices
+- Include docstrings/comments for complex logic
+- Generate at least 2 test cases
+
+Respond in JSON format with keys: code, language, explanation,
+usage_example, test_cases, dependencies.
+
+The code should be complete and runnable — not pseudocode or fragments."""
+
+    def __init__(self, client: openai.OpenAI, model: str = "gpt-4o"):
+        self.client = client
+        self.model = model
+
+    def generate(self, spec: str, language: str = "python",
+                 constraints: Optional[list[str]] = None) -> GeneratedCode:
+        """Generate code from a natural language specification."""
+
+        user_message = f"Target language: {language}\n\nSpecification:\n{spec}"
+        if constraints:
+            user_message += f"\n\nConstraints:\n" + "\n".join(
+                f"- {c}" for c in constraints
+            )
+
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": user_message}
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.2
+        )
+
+        data = json.loads(response.choices[0].message.content)
+        return GeneratedCode(
+            code=data["code"],
+            language=data.get("language", language),
+            explanation=data["explanation"],
+            usage_example=data["usage_example"],
+            test_cases=data.get("test_cases", []),
+            dependencies=data.get("dependencies", [])
+        )</code></pre>
+            </div>
+
+            <h3>Key Design Decisions</h3>
+            <ul>
+                <li><strong>Low temperature (0.2)</strong> — Prioritizes correctness over creativity in generated code</li>
+                <li><strong>JSON output format</strong> — Structured response enables downstream parsing and display</li>
+                <li><strong>Constraints parameter</strong> — Lets users specify "no external deps" or "must be async"</li>
+                <li><strong>Test cases included</strong> — Generated code comes with verification built-in</li>
+            </ul>
+        </div>
+
+        <!-- Section 5: Code Reviewer Agent -->
+        <div class="section">
+            <h2>🔎 Step 3: Code Reviewer Agent</h2>
+            <p>The Code Reviewer analyzes code for bugs, security issues, performance problems, and style violations. It provides actionable suggestions ranked by severity.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from enum import Enum
+
+class Severity(Enum):
+    CRITICAL = "critical"   # Security vulnerabilities, data loss risks
+    HIGH = "high"           # Bugs that will cause failures
+    MEDIUM = "medium"       # Performance issues, bad practices
+    LOW = "low"             # Style issues, minor improvements
+
+@dataclass
+class ReviewIssue:
+    severity: Severity
+    category: str  # "bug", "security", "performance", "style", "logic"
+    line_range: str
+    description: str
+    suggestion: str
+    code_fix: Optional[str] = None
+
+@dataclass
+class ReviewResult:
+    issues: list[ReviewIssue]
+    overall_quality: str  # "excellent", "good", "needs_work", "poor"
+    score: int  # 1-10
+    positive_aspects: list[str]
+    summary: str
+
+class CodeReviewerAgent:
+    """Agent that performs thorough code review with actionable feedback."""
+
+    SYSTEM_PROMPT = """You are a senior software engineer performing a code review.
+Analyze the code for:
+
+1. **Bugs**: Logic errors, off-by-one, null references, race conditions
+2. **Security**: Injection, XSS, hardcoded secrets, improper validation
+3. **Performance**: N+1 queries, unnecessary allocations, blocking calls
+4. **Style**: Naming conventions, code organization, DRY violations
+5. **Logic**: Edge cases, error handling gaps, incorrect assumptions
+
+For each issue provide:
+- severity: critical/high/medium/low
+- category: bug/security/performance/style/logic
+- line_range: affected lines (e.g., "15-20")
+- description: clear explanation of the problem
+- suggestion: how to fix it
+- code_fix: corrected code (if applicable)
+
+Also provide: overall_quality, score (1-10), positive_aspects, summary.
+Respond in JSON format."""
+
+    def __init__(self, client: openai.OpenAI, model: str = "gpt-4o"):
+        self.client = client
+        self.model = model
+
+    def review(self, code: str, language: str = "auto",
+               focus: Optional[list[str]] = None) -> ReviewResult:
+        """Review code and return structured feedback."""
+
+        user_message = f"Language: {language}\n\nCode to review:\n```\n{code}\n```"
+        if focus:
+            user_message += f"\n\nFocus areas: {', '.join(focus)}"
+
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": user_message}
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.3
+        )
+
+        data = json.loads(response.choices[0].message.content)
+        issues = [
+            ReviewIssue(
+                severity=Severity(i["severity"]),
+                category=i["category"],
+                line_range=i["line_range"],
+                description=i["description"],
+                suggestion=i["suggestion"],
+                code_fix=i.get("code_fix")
+            )
+            for i in data.get("issues", [])
+        ]
+
+        return ReviewResult(
+            issues=sorted(issues, key=lambda x: list(Severity).index(x.severity)),
+            overall_quality=data["overall_quality"],
+            score=data["score"],
+            positive_aspects=data.get("positive_aspects", []),
+            summary=data["summary"]
+        )</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 6: Bug Fixer Agent -->
+        <div class="section">
+            <h2>🐛 Step 4: Bug Fixer Agent</h2>
+            <p>The Bug Fixer takes code and an error message (or unexpected behavior description), diagnoses the root cause, and produces a corrected version with an explanation of what went wrong.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>@dataclass
+class BugFixResult:
+    root_cause: str
+    explanation: str
+    fixed_code: str
+    changes_made: list[str]
+    prevention_tips: list[str]
+    confidence: float  # 0.0 to 1.0
+
+class BugFixerAgent:
+    """Agent that diagnoses bugs and produces fixes."""
+
+    SYSTEM_PROMPT = """You are an expert debugger. Given code and an error
+description, you must:
+
+1. Identify the ROOT CAUSE (not just the symptom)
+2. Explain WHY the bug occurs (what assumption is violated)
+3. Provide the FIXED code (complete, runnable)
+4. List all CHANGES made
+5. Give PREVENTION tips to avoid similar bugs
+6. Rate your CONFIDENCE (0.0-1.0) in the fix
+
+Think step by step:
+- What does the error message tell us?
+- Where in the code could this originate?
+- What are the data flow paths that lead here?
+- What's the minimal fix that resolves the issue?
+
+Respond in JSON format with keys: root_cause, explanation, fixed_code,
+changes_made, prevention_tips, confidence."""
+
+    def __init__(self, client: openai.OpenAI, model: str = "gpt-4o"):
+        self.client = client
+        self.model = model
+
+    def fix(self, code: str, error: str,
+            language: str = "auto",
+            context: Optional[str] = None) -> BugFixResult:
+        """Diagnose and fix a bug given code and error description."""
+
+        user_message = f"Language: {language}\n\n"
+        user_message += f"Code with bug:\n```\n{code}\n```\n\n"
+        user_message += f"Error/Problem:\n{error}"
+        if context:
+            user_message += f"\n\nAdditional context:\n{context}"
+
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[
+                {"role": "system", "content": self.SYSTEM_PROMPT},
+                {"role": "user", "content": user_message}
+            ],
+            response_format={"type": "json_object"},
+            temperature=0.2
+        )
+
+        data = json.loads(response.choices[0].message.content)
+        return BugFixResult(
+            root_cause=data["root_cause"],
+            explanation=data["explanation"],
+            fixed_code=data["fixed_code"],
+            changes_made=data.get("changes_made", []),
+            prevention_tips=data.get("prevention_tips", []),
+            confidence=data.get("confidence", 0.8)
+        )</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    <strong>Confidence scoring:</strong> The Bug Fixer reports its confidence in the fix. If confidence is below 0.6, the orchestrator can flag it as "needs human review" and present alternative hypotheses rather than auto-applying the fix.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 7: Router -->
+        <div class="section">
+            <h2>🧭 Step 5: Intent Router</h2>
+            <p>The Router classifies user intent and dispatches to the appropriate agent. It uses a two-tier approach: fast keyword matching for obvious cases, LLM classification for ambiguous inputs.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import re
+from enum import Enum
+
+class Intent(Enum):
+    EXPLAIN = "explain"
+    GENERATE = "generate"
+    REVIEW = "review"
+    FIX = "fix"
+    UNKNOWN = "unknown"
+
+class IntentRouter:
+    """Routes user requests to the appropriate coding agent."""
+
+    # Fast keyword patterns (checked first, before LLM call)
+    PATTERNS = {
+        Intent.EXPLAIN: [
+            r"\b(explain|what does|how does|walk me through|break down)\b",
+            r"\b(understand|meaning of|purpose of|what is)\b",
+        ],
+        Intent.GENERATE: [
+            r"\b(write|create|generate|implement|build|make)\b",
+            r"\b(function|class|module|script|program) (that|which|to)\b",
+        ],
+        Intent.REVIEW: [
+            r"\b(review|check|analyze|audit|inspect)\b",
+            r"\b(improve|optimize|refactor|clean up)\b",
+            r"\b(any (issues|bugs|problems)|code quality)\b",
+        ],
+        Intent.FIX: [
+            r"\b(fix|debug|error|bug|broken|doesn't work)\b",
+            r"\b(traceback|exception|crash|failing)\b",
+            r"\b(wrong output|unexpected|not working)\b",
+        ],
+    }
+
+    CLASSIFIER_PROMPT = """Classify the user's intent into one of:
+- explain: User wants code explained or concepts clarified
+- generate: User wants new code written from a description
+- review: User wants existing code reviewed for quality/bugs
+- fix: User has a bug or error they need resolved
+
+User message: {message}
+
+Respond with just the intent word (explain/generate/review/fix)."""
+
+    def __init__(self, client: openai.OpenAI, model: str = "gpt-4o-mini"):
+        self.client = client
+        self.model = model  # Use smaller model for classification
+
+    def route(self, message: str, has_code: bool = False,
+              has_error: bool = False) -> Intent:
+        """Determine intent using keyword matching then LLM fallback."""
+
+        # Tier 1: Fast keyword matching
+        scores = {intent: 0 for intent in Intent if intent != Intent.UNKNOWN}
+        message_lower = message.lower()
+
+        for intent, patterns in self.PATTERNS.items():
+            for pattern in patterns:
+                if re.search(pattern, message_lower):
+                    scores[intent] += 1
+
+        # Contextual boosting
+        if has_error:
+            scores[Intent.FIX] += 2
+        if has_code and scores[Intent.GENERATE] > 0:
+            scores[Intent.REVIEW] += 1  # Code + "write" likely means review
+
+        # If clear winner, return immediately (no LLM call needed)
+        max_score = max(scores.values())
+        if max_score >= 2:
+            winners = [i for i, s in scores.items() if s == max_score]
+            if len(winners) == 1:
+                return winners[0]
+
+        # Tier 2: LLM classification for ambiguous cases
+        return self._llm_classify(message)
+
+    def _llm_classify(self, message: str) -> Intent:
+        """Use LLM for ambiguous intent classification."""
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[{
+                "role": "user",
+                "content": self.CLASSIFIER_PROMPT.format(message=message)
+            }],
+            temperature=0,
+            max_tokens=10
+        )
+        result = response.choices[0].message.content.strip().lower()
+        try:
+            return Intent(result)
+        except ValueError:
+            return Intent.UNKNOWN</code></pre>
+            </div>
+
+            <h3>Router Design Tradeoffs</h3>
+            <ul>
+                <li><strong>Keyword-first</strong> — ~80% of requests resolve without an LLM call (faster, cheaper)</li>
+                <li><strong>Contextual boosting</strong> — Presence of error traces or code blocks influences classification</li>
+                <li><strong>Smaller model</strong> — Router uses gpt-4o-mini since classification is simple</li>
+                <li><strong>Graceful fallback</strong> — Unknown intent triggers a clarification prompt</li>
+            </ul>
+        </div>
+
+        <!-- Section 8: Context Management -->
+        <div class="section">
+            <h2>📂 Step 6: Context Management</h2>
+            <p>Good coding assistance requires understanding the broader context — what language is being used, what other files exist, and what the conversation history reveals about the user's intent.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import re
+from pathlib import Path
+from dataclasses import dataclass, field
+
+@dataclass
+class CodeContext:
+    code: str
+    language: str
+    filename: Optional[str] = None
+    error_message: Optional[str] = None
+    related_files: dict[str, str] = field(default_factory=dict)
+    conversation_history: list[dict] = field(default_factory=list)
+
+class ContextManager:
+    """Manages code context for the coding assistant."""
+
+    LANGUAGE_EXTENSIONS = {
+        ".py": "python", ".js": "javascript", ".ts": "typescript",
+        ".java": "java", ".cpp": "cpp", ".c": "c", ".go": "go",
+        ".rs": "rust", ".rb": "ruby", ".php": "php", ".swift": "swift",
+        ".kt": "kotlin", ".cs": "csharp", ".sql": "sql",
+    }
+
+    LANGUAGE_PATTERNS = {
+        "python": [r"^\s*def\s+\w+", r"^\s*import\s+", r"^\s*class\s+\w+:"],
+        "javascript": [r"\bconst\s+\w+\s*=", r"\bfunction\s+\w+", r"=>\s*{"],
+        "typescript": [r":\s*(string|number|boolean)", r"\binterface\s+", r"\btype\s+\w+\s*="],
+        "java": [r"\bpublic\s+(class|static|void)", r"\bSystem\.out"],
+        "rust": [r"\bfn\s+\w+", r"\blet\s+mut\s+", r"\bimpl\s+"],
+        "go": [r"\bfunc\s+\w+", r"\bpackage\s+\w+", r":="],
+    }
+
+    def __init__(self, max_history: int = 10):
+        self.max_history = max_history
+        self.history: list[dict] = []
+
+    def detect_language(self, code: str,
+                        filename: Optional[str] = None) -> str:
+        """Detect programming language from filename or code patterns."""
+
+        # Try filename extension first
+        if filename:
+            ext = Path(filename).suffix.lower()
+            if ext in self.LANGUAGE_EXTENSIONS:
+                return self.LANGUAGE_EXTENSIONS[ext]
+
+        # Pattern matching fallback
+        scores = {}
+        for lang, patterns in self.LANGUAGE_PATTERNS.items():
+            score = sum(1 for p in patterns if re.search(p, code, re.MULTILINE))
+            if score > 0:
+                scores[lang] = score
+
+        if scores:
+            return max(scores, key=scores.get)
+        return "unknown"
+
+    def extract_code_blocks(self, message: str) -> list[tuple[str, str]]:
+        """Extract code blocks from a message (with language hints)."""
+        pattern = r"```(\w*)\n(.*?)```"
+        matches = re.findall(pattern, message, re.DOTALL)
+        return [(lang or "auto", code.strip()) for lang, code in matches]
+
+    def extract_error(self, message: str) -> Optional[str]:
+        """Extract error messages from user input."""
+        error_patterns = [
+            r"(Traceback.*?)(?=\n\n|\Z)",
+            r"(Error:.*?)(?=\n\n|\Z)",
+            r"(Exception.*?)(?=\n\n|\Z)",
+            r"(FAILED.*?)(?=\n\n|\Z)",
+        ]
+        for pattern in error_patterns:
+            match = re.search(pattern, message, re.DOTALL)
+            if match:
+                return match.group(1).strip()
+        return None
+
+    def build_context(self, message: str,
+                      filename: Optional[str] = None) -> CodeContext:
+        """Build complete context from a user message."""
+        code_blocks = self.extract_code_blocks(message)
+        code = code_blocks[0][1] if code_blocks else ""
+        lang_hint = code_blocks[0][0] if code_blocks else "auto"
+
+        language = (lang_hint if lang_hint != "auto"
+                    else self.detect_language(code, filename))
+
+        error = self.extract_error(message)
+
+        return CodeContext(
+            code=code,
+            language=language,
+            filename=filename,
+            error_message=error,
+            conversation_history=self.history[-self.max_history:]
+        )
+
+    def add_to_history(self, role: str, content: str):
+        """Add a message to conversation history."""
+        self.history.append({"role": role, "content": content})
+        if len(self.history) > self.max_history * 2:
+            self.history = self.history[-self.max_history:]</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 9: Full Implementation -->
+        <div class="section">
+            <h2>🏗️ Full Implementation: Orchestrator</h2>
+            <p>The orchestrator ties everything together — it takes user input, builds context, routes to the right agent, and formats the response. It also supports chained operations (e.g., generate then review).</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import json
+import openai
+from typing import Union
+
+class CodingAssistant:
+    """Main orchestrator for the AI Coding Assistant."""
+
+    def __init__(self, api_key: str, model: str = "gpt-4o"):
+        self.client = openai.OpenAI(api_key=api_key)
+        self.model = model
+
+        # Initialize agents
+        self.router = IntentRouter(self.client)
+        self.explainer = CodeExplainerAgent(self.client, model)
+        self.generator = CodeGeneratorAgent(self.client, model)
+        self.reviewer = CodeReviewerAgent(self.client, model)
+        self.fixer = BugFixerAgent(self.client, model)
+        self.context_mgr = ContextManager()
+
+    def process(self, message: str,
+                filename: Optional[str] = None) -> dict:
+        """Process a user message and return structured response."""
+
+        # Build context
+        ctx = self.context_mgr.build_context(message, filename)
+        self.context_mgr.add_to_history("user", message)
+
+        # Route to appropriate agent
+        intent = self.router.route(
+            message,
+            has_code=bool(ctx.code),
+            has_error=bool(ctx.error_message)
+        )
+
+        # Dispatch to agent
+        result = self._dispatch(intent, ctx, message)
+
+        # Format response
+        response = self._format_response(intent, result)
+        self.context_mgr.add_to_history("assistant", response["text"])
+
+        return response
+
+    def _dispatch(self, intent: Intent, ctx: CodeContext,
+                  message: str) -> Union[
+                      ExplanationResult, GeneratedCode,
+                      ReviewResult, BugFixResult, dict]:
+        """Dispatch to the appropriate agent based on intent."""
+
+        if intent == Intent.EXPLAIN:
+            return self.explainer.explain(
+                ctx.code, ctx.language,
+                question=message if not ctx.code else None
+            )
+        elif intent == Intent.GENERATE:
+            return self.generator.generate(
+                spec=message, language=ctx.language
+            )
+        elif intent == Intent.REVIEW:
+            return self.reviewer.review(ctx.code, ctx.language)
+        elif intent == Intent.FIX:
+            return self.fixer.fix(
+                ctx.code,
+                error=ctx.error_message or message,
+                language=ctx.language
+            )
+        else:
+            return {"error": "I'm not sure what you'd like me to do. "
+                    "Try: explain, generate, review, or fix code."}
+
+    def _format_response(self, intent: Intent, result) -> dict:
+        """Format agent result into user-friendly response."""
+
+        if isinstance(result, dict) and "error" in result:
+            return {"intent": "unknown", "text": result["error"]}
+
+        if intent == Intent.EXPLAIN:
+            text = f"## Explanation\n\n**Summary:** {result.summary}\n\n"
+            text += "### Step by Step\n"
+            for i, step in enumerate(result.step_by_step, 1):
+                text += f"{i}. {step}\n"
+            text += f"\n**Complexity:** {result.complexity}\n"
+            if result.potential_issues:
+                text += "\n### ⚠️ Potential Issues\n"
+                for issue in result.potential_issues:
+                    text += f"- {issue}\n"
+            return {"intent": "explain", "text": text, "data": result}
+
+        elif intent == Intent.GENERATE:
+            text = f"## Generated Code\n\n{result.explanation}\n\n"
+            text += f"```{result.language}\n{result.code}\n```\n\n"
+            text += f"### Usage\n```{result.language}\n{result.usage_example}\n```"
+            if result.test_cases:
+                text += "\n\n### Tests\n"
+                for test in result.test_cases:
+                    text += f"```{result.language}\n{test}\n```\n"
+            return {"intent": "generate", "text": text, "data": result}
+
+        elif intent == Intent.REVIEW:
+            text = f"## Code Review (Score: {result.score}/10)\n\n"
+            text += f"**Quality:** {result.overall_quality}\n\n"
+            text += f"{result.summary}\n\n"
+            if result.issues:
+                text += "### Issues Found\n"
+                for issue in result.issues:
+                    icon = {"critical": "🔴", "high": "🟠",
+                            "medium": "🟡", "low": "🔵"}
+                    text += (f"\n{icon.get(issue.severity.value, '⚪')} "
+                            f"**[{issue.severity.value.upper()}]** "
+                            f"{issue.description}\n")
+                    text += f"   → {issue.suggestion}\n"
+            if result.positive_aspects:
+                text += "\n### ✅ Positive Aspects\n"
+                for pos in result.positive_aspects:
+                    text += f"- {pos}\n"
+            return {"intent": "review", "text": text, "data": result}
+
+        elif intent == Intent.FIX:
+            text = f"## Bug Fix (Confidence: {result.confidence:.0%})\n\n"
+            text += f"**Root Cause:** {result.root_cause}\n\n"
+            text += f"{result.explanation}\n\n"
+            text += f"### Fixed Code\n```\n{result.fixed_code}\n```\n\n"
+            text += "### Changes Made\n"
+            for change in result.changes_made:
+                text += f"- {change}\n"
+            if result.prevention_tips:
+                text += "\n### Prevention Tips\n"
+                for tip in result.prevention_tips:
+                    text += f"- {tip}\n"
+            return {"intent": "fix", "text": text, "data": result}
+
+        return {"intent": intent.value, "text": str(result)}</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">📌</span>
+                <div class="callout-content">
+                    <strong>Orchestrator pattern:</strong> The CodingAssistant class follows the Mediator pattern — agents don't know about each other, only the orchestrator coordinates them. This makes it trivial to add new agents without modifying existing ones.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 10: Demo Interactions -->
+        <div class="section">
+            <h2>🎮 Demo Interactions</h2>
+            <p>Here's how the AI Coding Assistant handles different types of requests in practice.</p>
+
+            <div class="demo-block">
+                <h4>Example 1: Code Explanation</h4>
+                <div class="demo-user"><strong>User:</strong> Explain this code:<br><code>result = [x**2 for x in range(10) if x % 2 == 0]</code></div>
+                <div class="demo-assistant"><strong>Assistant:</strong> This is a list comprehension that generates squares of even numbers from 0-9.<br><br><strong>Step by step:</strong><br>1. <code>range(10)</code> generates numbers 0 through 9<br>2. <code>if x % 2 == 0</code> filters to only even numbers (0, 2, 4, 6, 8)<br>3. <code>x**2</code> squares each remaining number<br>4. Result: [0, 4, 16, 36, 64]<br><br><strong>Complexity:</strong> Beginner</div>
+            </div>
+
+            <div class="demo-block">
+                <h4>Example 2: Bug Fix</h4>
+                <div class="demo-user"><strong>User:</strong> Fix this — getting IndexError:<br><code>def get_last(items): return items[len(items)]</code></div>
+                <div class="demo-assistant"><strong>Assistant:</strong> <strong>Root Cause:</strong> Off-by-one error. <code>len(items)</code> gives the count, but list indices are 0-based, so the last valid index is <code>len(items) - 1</code>.<br><br><strong>Fix:</strong> <code>return items[len(items) - 1]</code><br>Or more Pythonically: <code>return items[-1]</code><br><br><strong>Confidence:</strong> 98%</div>
+            </div>
+
+            <div class="demo-block">
+                <h4>Example 3: Code Generation</h4>
+                <div class="demo-user"><strong>User:</strong> Write a Python function that retries an async operation with exponential backoff, max 3 attempts.</div>
+                <div class="demo-assistant"><strong>Assistant:</strong> Generated an async retry decorator with configurable max_retries, base_delay, and backoff_factor. Includes proper exception handling, jitter, and type annotations. Test cases cover: successful first try, success on retry, and max retries exceeded.</div>
+            </div>
+
+            <div class="demo-block">
+                <h4>Example 4: Code Review</h4>
+                <div class="demo-user"><strong>User:</strong> Review this authentication handler for security issues.</div>
+                <div class="demo-assistant"><strong>Assistant:</strong> Score: 4/10 — Needs Work<br><br>🔴 <strong>[CRITICAL]</strong> Password stored in plaintext — use bcrypt/argon2<br>🔴 <strong>[CRITICAL]</strong> SQL injection via string concatenation<br>🟠 <strong>[HIGH]</strong> No rate limiting on login attempts<br>🟡 <strong>[MEDIUM]</strong> Session token not rotated after login<br><br>✅ Good: Proper HTTPS redirect, CORS headers configured</div>
+            </div>
+        </div>
+
+        <!-- Section 11: Extension Challenges -->
+        <div class="section">
+            <h2>🚀 Extension Challenges</h2>
+            <p>Push your coding assistant further with these advanced features. Each builds on the base system in meaningful ways.</p>
+
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🧪 Test Generator Agent</h4>
+                    <p>Add an agent that generates comprehensive test suites</p>
+                    <div class="card-detail">
+                        Build a TestGeneratorAgent that analyzes code structure to produce unit tests with edge cases, mocks for dependencies, and property-based tests. Use the Code Reviewer's output to prioritize what to test — critical paths and identified bug-prone areas get tested first. Support pytest, Jest, and JUnit output formats.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>📝 Documentation Agent</h4>
+                    <p>Auto-generate docs, READMEs, and API references</p>
+                    <div class="card-detail">
+                        Create a DocumentationAgent that produces docstrings, README files, and API documentation. It should understand function signatures, class hierarchies, and module relationships. Include examples generated from the Code Generator and support multiple doc formats (Google style, NumPy style, JSDoc, Javadoc).
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔄 Refactoring Agent</h4>
+                    <p>Suggest and apply code refactorings with confidence</p>
+                    <div class="card-detail">
+                        Implement a RefactoringAgent that identifies code smells (long methods, god classes, feature envy) and suggests specific refactoring patterns (Extract Method, Strategy Pattern, etc.). Chain it with the Code Reviewer — issues marked as "style" get automatically routed to the refactorer for actionable transformation suggestions.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🌐 Multi-File Context</h4>
+                    <p>Understand cross-file dependencies and project structure</p>
+                    <div class="card-detail">
+                        Extend the ContextManager to handle multi-file projects. Parse import graphs, understand module boundaries, and provide agents with relevant context from other files. Use tree-sitter for fast AST parsing, build a dependency graph, and implement intelligent context window management to stay within token limits while maximizing relevance.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Key Takeaways -->
+        <div class="section">
+            <h2>🎯 Key Takeaways</h2>
+            <p>Core lessons from building a multi-agent coding assistant.</p>
+
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🧭 Router-First Architecture</h4>
+                    <p>Intent detection is the critical first step in any multi-agent system</p>
+                    <div class="card-detail">
+                        A well-designed router saves tokens and latency by dispatching to specialized agents immediately. Use keyword heuristics for the 80% case and LLM classification only when ambiguous. The router should be the cheapest and fastest component — use smaller models or even rule-based approaches when possible.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>📋 Structured Outputs</h4>
+                    <p>JSON responses enable rich UIs and downstream processing</p>
+                    <div class="card-detail">
+                        Every agent returns structured data (dataclasses/JSON), not raw text. This enables: syntax highlighting in responses, severity sorting in reviews, confidence thresholds for auto-applying fixes, and easy serialization for logging and replay. Always validate JSON responses and have fallbacks for malformed outputs.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🎚️ Task-Tuned Parameters</h4>
+                    <p>Different coding tasks require different LLM configurations</p>
+                    <div class="card-detail">
+                        Code generation needs low temperature (0.2) for correctness. Explanations can be slightly higher (0.3) for natural language. Reviews need consistency (0.3). Bug fixing needs precision (0.2). The model choice also matters — use powerful models for generation/review, and lightweight models for routing/classification.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔗 Composable Agents</h4>
+                    <p>Real power comes from chaining agents together</p>
+                    <div class="card-detail">
+                        The true value of multi-agent architecture emerges in chains: Generate → Review → Fix → Generate (iterate until review passes). Or: Explain → identify gaps → Generate tests. Each agent's structured output becomes the next agent's structured input. Design interfaces that make chaining natural and type-safe.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-51/day-51-teaching.html">← Day 51: Capstone 2</a>
+            <a href="../day-53/day-53-teaching.html">Day 53: Capstone 4 →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Mastery Course © 2025 | Day 52 of 60 — Capstone 3: AI Coding Assistant</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+    </script>
+</body>
+</html>

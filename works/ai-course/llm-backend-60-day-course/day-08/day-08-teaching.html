@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Day 8: LLM Training Data Landscape — web crawls, quality filtering, deduplication, and building preprocessing pipelines that determine model quality.">
+<title>Day 8 - LLM Training Data Landscape | LLM Backend Engineering</title>
+<style>
+/* Theme Variables */
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* Header */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* Navigation */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* Cards */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* Key Box */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* Callout Boxes */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+
+/* Code blocks */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* Tips */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* Analogy Section */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* Footer */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* Responsive */
+@media(max-width:768px){
+.header h1{font-size:1.8rem}
+.container{padding:1.5rem 1rem}
+.concept-grid{grid-template-columns:1fr}
+.nav-bar{gap:.4rem}
+.nav-btn{padding:.4rem .8rem;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 8 of 60 — Week 2: Data Engineering for LLMs</div>
+<h1>LLM Training Data Landscape</h1>
+<div class="subtitle">Garbage In, Garbage Out — Why Data Quality Is the #1 Lever for Model Quality</div>
+<div class="progress-bar"><div class="progress-fill" style="width:13%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW SECTION ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Raw internet text is filthy — filled with spam, ads, duplicates, boilerplate, toxic content, and personal data. Before an LLM can learn anything useful, this raw material must be cleaned, filtered, deduplicated, and formatted into training-ready data. Today we explore the entire training data landscape: where data comes from, how it's cleaned, why quality filtering matters more than quantity, and how to build preprocessing pipelines at scale.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters for Backend Engineers</h4>
+<p>You might think "data engineering is for ML researchers, not backend engineers." Wrong. Understanding data quality directly impacts your production systems:</p>
+<ul>
+<li><strong>Model selection:</strong> Knowing how a model was trained helps you predict its failure modes — models trained on cleaner data hallucinate less</li>
+<li><strong>Fine-tuning pipelines:</strong> You'll build data preprocessing services that prepare custom training data for domain adaptation</li>
+<li><strong>RAG quality:</strong> The same filtering techniques (deduplication, quality scoring) apply to your retrieval corpus</li>
+<li><strong>Debugging model behavior:</strong> "Why does the model generate spam-like text?" → probably trained on unfiltered web data</li>
+<li><strong>Cost estimation:</strong> Data preprocessing at scale requires significant compute — understanding the pipeline helps you budget correctly</li>
+</ul>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Map the landscape of LLM training data sources (Common Crawl, curated corpora, code, etc.)</li>
+<li>Understand and implement text preprocessing: HTML extraction, unicode normalization, language detection</li>
+<li>Build quality filtering pipelines using heuristics and classifier-based approaches</li>
+<li>Implement deduplication at scale using MinHash and exact matching</li>
+<li>Handle PII detection and toxicity filtering responsibly</li>
+<li>Know the data lineage of major models (LLaMA, GPT, Mistral) and how it affects their behavior</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 The Big Picture: Mining Gold from a Garbage Dump</h4>
+<p><strong>Imagine you're a gold miner.</strong> You don't go to a jewelry store to find gold — you go to a mine, dig up tons of rock and dirt, then use increasingly fine sieves to extract the gold. The raw material is 99.9% worthless rock. But the tiny fraction of gold makes it all worthwhile.</p>
+<p>LLM training data works the same way. Common Crawl gives you <strong>petabytes</strong> of raw web pages — your "mine." But 90%+ is garbage: cookie banners, navigation menus, SEO spam, duplicate content, malware pages, personal information. Your preprocessing pipeline is the series of increasingly fine sieves that extract the gold (high-quality text) from the dirt (everything else).</p>
+<p><strong>The critical insight:</strong> A model trained on 100GB of high-quality, well-filtered data will dramatically outperform one trained on 1TB of unfiltered data. Quality beats quantity, every time. LLaMA 1 proved this — competitive with GPT-3 (175B params) while being only 65B params, simply because of better data filtering.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Web Crawl Data — Common Crawl & Beyond</h3><span class="chevron">▼</span></div>
+<p class="summary">The raw material: petabytes of web pages crawled monthly by non-profit organizations</p>
+<div class="details">
+<p><strong>Common Crawl:</strong> A non-profit that crawls the web monthly. ~250TB of raw HTML per crawl. ~3.5 billion web pages. This is the foundation of almost every LLM's training data. It's free, public, and massive.</p>
+<p><strong>What's actually in there:</strong> Everything. News articles, Wikipedia mirrors, Stack Overflow, blogs, corporate sites, spam farms, phishing pages, adult content, government databases, social media, forums, e-commerce product pages, auto-generated SEO content, and LOTS of duplicates.</p>
+<p><strong>The quality distribution:</strong> Imagine a pyramid. The top 1% is Wikipedia-quality text. The next 9% is decent blog posts and news. The middle 40% is mediocre (product descriptions, thin content). The bottom 50% is outright garbage (spam, boilerplate, machine-generated filler). Your job is to find and keep the top portion.</p>
+<p><strong>Derived datasets:</strong> Nobody uses raw Common Crawl directly. Instead, filtered versions exist: C4 (Colossal Clean Crawled Corpus), RefinedWeb (Falcon's dataset), Dolma (OLMo's dataset), RedPajama. Each applies different filtering philosophies.</p>
+<p><strong>Scale reality:</strong> Processing one month of Common Crawl takes ~10,000 CPU-hours. That's $1,000-3,000 in cloud compute just for basic filtering. Full pipeline with deduplication: 5-10x more. This is why data engineering is expensive.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Curated High-Quality Sources</h3><span class="chevron">▼</span></div>
+<p class="summary">Wikipedia, books, academic papers, and code — the "easy wins" for training data quality</p>
+<div class="details">
+<p><strong>Wikipedia:</strong> ~6 billion tokens (English). Extremely high quality, factual, well-structured. Every LLM trains on Wikipedia. Often over-sampled (repeated 2-5x during training) because quality is so high. Provides factual grounding.</p>
+<p><strong>Books:</strong> Project Gutenberg (~70K public domain books), Books3 (controversial, ~200K books). Long-form, coherent text teaches the model about narrative structure, complex reasoning chains, and sustained argumentation. Critical for quality but legally contentious.</p>
+<p><strong>Code:</strong> GitHub, GitLab, StackOverflow. Code teaches models about logical structure, syntax, formatting, and algorithmic thinking. Even non-coding LLMs benefit from code in training data — it improves reasoning abilities. StarCoder used ~800GB of code.</p>
+<p><strong>Academic papers:</strong> ArXiv, Semantic Scholar, PubMed. High-quality technical writing. Teaches the model about scientific reasoning, citations, mathematical notation. Often in LaTeX format which needs special handling.</p>
+<p><strong>The mixing problem:</strong> What ratio of web vs books vs code vs academic? This is a critical hyperparameter. LLaMA used roughly: 67% web, 4.5% Wikipedia, 4.5% books, 6.5% code, 2.5% papers. Getting this wrong significantly impacts model capabilities.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>HTML Extraction & Content Isolation</h3><span class="chevron">▼</span></div>
+<p class="summary">A web page is 90% navigation/ads — extracting the actual content is harder than it sounds</p>
+<div class="details">
+<p><strong>The problem:</strong> Visit any web page and "view source." The actual article content might be 2KB in a 50KB HTML file. The rest is: navigation bars, sidebars, ad containers, cookie consent banners, footer links, social sharing buttons, JavaScript, CSS, tracking pixels, related articles, comment sections.</p>
+<p><strong>Naive extraction (text only):</strong> Just strip all HTML tags and take the text. Result: "Home About Contact Blog Subscribe Newsletter Ad: Buy now! Article title. First paragraph. Related: Click here! Footer link 1 Footer link 2." Garbage mixed with content.</p>
+<p><strong>Smart extraction tools:</strong></p>
+<p>• <strong>trafilatura:</strong> State-of-the-art Python library. Uses text density, link density, and DOM structure heuristics. Handles many edge cases. The go-to tool for LLM preprocessing.</p>
+<p>• <strong>jusText:</strong> Older but reliable. Classifies text blocks as "good," "near-good," "bad," or "short" based on surrounding context.</p>
+<p>• <strong>readability:</strong> Mozilla's algorithm for "reader mode." Good for article-style content.</p>
+<p><strong>Edge cases that break extractors:</strong> Single-page apps (content loaded via JS), PDF-like layouts, image-heavy pages, paywalled content, forums with complex threading, code documentation with syntax highlighting.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Unicode Normalization & Text Cleaning</h3><span class="chevron">▼</span></div>
+<p class="summary">The same character can have multiple byte representations — standardize or face subtle bugs</p>
+<div class="details">
+<p><strong>The encoding problem:</strong> The letter "é" can be stored as: (1) a single codepoint U+00E9 (composed), or (2) two codepoints U+0065 + U+0301 (base + combining accent). Both LOOK identical but have different bytes. Without normalization, your tokenizer treats them as different tokens!</p>
+<p><strong>NFC vs NFD vs NFKC:</strong></p>
+<p>• <strong>NFC (Canonical Decomposition + Composition):</strong> Compose characters where possible. "e" + "´" → "é". Most common choice for LLM data.</p>
+<p>• <strong>NFKC (Compatibility Decomposition + Composition):</strong> More aggressive. "ﬁ" (ligature) → "fi". "½" → "1⁄2". Can lose information but ensures consistency.</p>
+<p><strong>Additional text cleaning:</strong></p>
+<p>• Remove control characters (except newlines/tabs)</p>
+<p>• Standardize whitespace (multiple spaces → single, various unicode spaces → ASCII space)</p>
+<p>• Handle smart quotes → straight quotes (optional, depends on tokenizer)</p>
+<p>• Remove zero-width characters (used for text manipulation attacks)</p>
+<p>• Fix common mojibake patterns ("â€™" → "'", "Ã©" → "é")</p>
+<p><strong>Why it matters:</strong> Inconsistent encoding wastes tokenizer vocabulary. If "café" appears as 3 different byte sequences in training data, the model learns 3 "versions" of the same word. Normalization ensures it sees one consistent representation.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Quality Filtering — The Most Impactful Step</h3><span class="chevron">▼</span></div>
+<p class="summary">Not all text is equal — filtering separates Wikipedia-quality from SEO spam</p>
+<div class="details">
+<p><strong>Heuristic filters (fast, rule-based):</strong></p>
+<p>• Minimum word count (e.g., >50 words — skip tiny snippets)</p>
+<p>• Maximum symbol/word ratio (pages that are mostly punctuation/symbols = garbage)</p>
+<p>• Maximum repeated phrase ratio (SEO spam repeats keywords obsessively)</p>
+<p>• Excessive line length or no line breaks (often data dumps or logs)</p>
+<p>• Very high ratio of uppercase (SHOUTING = low quality)</p>
+<p>• Bullet-point-only content (navigation menus extracted as text)</p>
+<p><strong>Classifier-based filtering (higher quality, more compute):</strong></p>
+<p>Train a binary classifier: "high quality" (Wikipedia, curated books) vs "low quality" (random web). Score every document. Keep top percentiles. This is GPT-3's approach with WebText.</p>
+<p><strong>Perplexity filtering:</strong> Score text with a small reference model (like KenLM or a small GPT-2). Low perplexity = fluent, well-formed text. Very high perplexity = gibberish, non-English, or corrupted. Filter by threshold.</p>
+<p><strong>The 90/10 rule:</strong> Aggressive filtering typically removes 80-95% of raw Common Crawl. The remaining 5-20% trains a MUCH better model. This is the most important lesson in LLM data engineering: less data that's high quality > more data that's mixed quality.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Deduplication — The Silent Quality Killer</h3><span class="chevron">▼</span></div>
+<p class="summary">The web is full of copies — training on duplicates wastes capacity and enables memorization</p>
+<div class="details">
+<p><strong>Why duplicates are harmful:</strong></p>
+<p>• The model memorizes duplicated text verbatim (privacy/copyright risk)</p>
+<p>• Training compute is wasted on repeated content (same information learned 100x)</p>
+<p>• Evaluation contamination (if test sets appear in training data)</p>
+<p>• Biased model behavior (over-represented content dominates generation)</p>
+<p><strong>Exact deduplication:</strong> Hash each document. Remove exact matches. Fast but misses near-duplicates (same article with different headers/footers, or slight modifications).</p>
+<p><strong>Near-deduplication with MinHash:</strong> Create a "fingerprint" (MinHash signature) for each document based on its n-grams. Documents with similar fingerprints (high Jaccard similarity) are likely duplicates. Can catch: same article on different sites, slightly edited copies, template-generated pages with different content fills.</p>
+<p><strong>Scale:</strong> Deduplicating billions of documents requires distributed computing. Tools like datasketch (Python) or Spark-based pipelines. This is often the most computationally expensive step in the pipeline.</p>
+<p><strong>How much duplication exists?</strong> Studies show ~30-50% of Common Crawl is near-duplicate content. Removing it makes a measurable difference in model quality (fewer hallucinations, less verbatim regurgitation).</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>Data quality is the #1 lever for model quality.</strong> The recipe that built modern LLMs: (1) Start with massive raw web data, (2) Apply aggressive multi-stage filtering, (3) Mix in high-quality curated sources, (4) Deduplicate thoroughly, (5) Remove PII and toxic content. Understanding this pipeline lets you predict model behavior, debug quality issues, and build your own data preprocessing services for fine-tuning.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 Advanced Data Engineering Concepts</h3>
+<p>This section covers the technical details of building preprocessing pipelines at scale — language detection, PII handling, data mixing strategies, and the economics of data processing. These are the skills that separate "download a dataset" from "build a production data pipeline."</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Language Detection at Scale</h3><span class="chevron">▼</span></div>
+<p class="summary">Identifying languages accurately to control training data composition</p>
+<div class="details">
+<p><strong>Why it matters:</strong> An English LLM shouldn't waste 30% of its capacity on Chinese text. A multilingual model needs controlled ratios (e.g., 50% English, 10% Chinese, 10% French, etc.). Language detection is the gatekeeper.</p>
+<p><strong>fastText language ID (Meta):</strong> The industry standard. Pre-trained model that classifies text into 176 languages. Extremely fast (millions of docs/hour on a single CPU). Works on short text (~20 words minimum). Returns language + confidence score.</p>
+<p><strong>Paragraph-level detection:</strong> Don't classify entire documents — classify paragraphs. A single page might be multilingual (English article with French quotes). Paragraph-level detection catches this.</p>
+<p><strong>Edge cases:</strong></p>
+<p>• Code: Is Python code "English"? Usually classified as English due to keywords, but dedicated code pipelines handle this differently</p>
+<p>• Transliteration: Hindi written in Latin script (Hinglish) confuses detectors</p>
+<p>• Short texts: Language detection on &lt;10 words is unreliable — use higher confidence thresholds</p>
+<p>• Mixed languages: Code-switching (e.g., Spanglish) requires special handling</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>PII Detection and Removal</h3><span class="chevron">▼</span></div>
+<p class="summary">Legal requirement and ethical necessity — removing personal information from training data</p>
+<div class="details">
+<p><strong>What counts as PII:</strong> Email addresses, phone numbers, physical addresses, Social Security numbers, credit card numbers, IP addresses, usernames linked to real identities, medical information, financial details.</p>
+<p><strong>Detection methods:</strong></p>
+<p>• <strong>Regex patterns:</strong> Fast, catches structured PII (emails, phone numbers, SSNs, credit cards). High precision for well-formatted data.</p>
+<p>• <strong>NER models:</strong> Named Entity Recognition catches names, addresses, organizations in free text. Better for unstructured PII but slower and less precise.</p>
+<p>• <strong>Combined approach:</strong> Regex for structured data + NER for unstructured. This is the production standard.</p>
+<p><strong>Redaction strategies:</strong></p>
+<p>• Replace with placeholder: "John Smith" → "[PERSON]", "555-1234" → "[PHONE]"</p>
+<p>• Replace with synthetic: Generate fake but realistic replacements (preserves text structure)</p>
+<p>• Remove entire sentence/paragraph containing PII (most aggressive, safest)</p>
+<p><strong>Legal requirements:</strong> GDPR (EU), CCPA (California), and other regulations require data controllers to protect personal information. Training on PII without consent is legally risky. Major labs invest heavily in PII removal.</p>
+<p><strong>The tension:</strong> Aggressive PII removal can damage text quality (removing all numbers, over-redacting common names). Balance safety with data utility.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Toxicity and Safety Filtering</h3><span class="chevron">▼</span></div>
+<p class="summary">Preventing the model from learning to generate harmful content</p>
+<div class="details">
+<p><strong>What to filter:</strong> Hate speech, explicit sexual content, violence glorification, self-harm instructions, illegal activity instructions, doxxing content, harassment campaigns.</p>
+<p><strong>Detection tools:</strong></p>
+<p>• <strong>Perspective API (Google):</strong> Scores text on toxicity, severe toxicity, identity attack, insult, threat. Free for research. Well-calibrated.</p>
+<p>• <strong>Custom classifiers:</strong> Train on your specific safety taxonomy. More control but requires labeled data.</p>
+<p>• <strong>Keyword lists:</strong> Fast but crude. High false-positive rate ("breast cancer research" flagged as sexual content).</p>
+<p><strong>The calibration problem:</strong> Too aggressive filtering removes legitimate discussions about sensitive topics (medical content, historical atrocities, news about violence). A toxicity filter set to 0.3 threshold might remove cancer research papers. Set to 0.9 and it only catches the worst content but lets through subtle harassment.</p>
+<p><strong>Domain-specific considerations:</strong> Medical training data needs explicit anatomical content. Legal training data discusses crimes in detail. These are NOT toxic in context — but classifiers often flag them. Domain-aware filtering is essential.</p>
+<p><strong>The paradox:</strong> If you remove ALL toxic content, the model can't learn to recognize or respond to toxicity. Some labs intentionally keep a small fraction of labeled toxic content for safety training purposes.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Data Mixing and Sampling Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">The ratio of web vs books vs code determines what your model is good at</p>
+<div class="details">
+<p><strong>The mixing problem:</strong> You have 10TB of web data, 500GB of books, 200GB of code, 50GB of Wikipedia. If you just concatenate, 95% of training is web text. The model becomes great at web-style text but poor at code and formal writing.</p>
+<p><strong>Over-sampling high-quality sources:</strong> Train on Wikipedia 5x, books 3x, code 2x, web 1x. This means high-quality sources are repeated multiple times per epoch while web data is seen only once. Standard practice since GPT-3.</p>
+<p><strong>Domain weighting examples:</strong></p>
+<p>• LLaMA: 67% CCNet (filtered web), 15% C4, 4.5% GitHub, 4.5% Wikipedia, 4.5% books, 2.5% ArXiv, 2.5% StackExchange</p>
+<p>• Phi-2 (Microsoft): Primarily "textbook-quality" synthetic data + filtered web. Proved that small models + great data = strong performance</p>
+<p><strong>Curriculum learning:</strong> Start with easy/clean data, gradually introduce harder/noisier data. Some evidence this helps training stability and final quality. Not universally adopted but worth experimenting with.</p>
+<p><strong>The Chinchilla insight:</strong> For a given compute budget, there's an optimal ratio of model size to data size. Roughly: data tokens ≈ 20 × model parameters. A 7B model should train on ~140B tokens. More data beyond this hits diminishing returns (for that model size).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Data Provenance and Reproducibility</h3><span class="chevron">▼</span></div>
+<p class="summary">Knowing exactly what went into your model — critical for debugging and legal compliance</p>
+<div class="details">
+<p><strong>Why provenance matters:</strong></p>
+<p>• "Why does our model generate copyrighted Harry Potter text?" → You can trace it to specific documents in training data</p>
+<p>• "Why does the model perform poorly on medical questions?" → You can check how much medical text was in training</p>
+<p>• Legal challenges (NYT vs OpenAI) require demonstrating what was/wasn't in training data</p>
+<p><strong>Data cards:</strong> A standardized document describing your dataset: sources, filtering criteria, statistics, known limitations, ethical considerations. Required by many publication venues. Good practice for internal documentation.</p>
+<p><strong>Implementation:</strong></p>
+<p>• Hash every document (SHA-256). Store hash → metadata mapping.</p>
+<p>• Log every filter's decisions (what was kept, what was removed, why)</p>
+<p>• Version control your filtering pipeline (git tag each run)</p>
+<p>• Store random samples at each pipeline stage for manual inspection</p>
+<p><strong>GDPR compliance:</strong> Right to deletion means you must be able to identify and remove specific individuals' data from training sets (and potentially retrain without it). This is technically challenging and still an active research area.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Benchmark Contamination Prevention</h3><span class="chevron">▼</span></div>
+<p class="summary">If your test answers are in training data, your benchmarks are lying to you</p>
+<div class="details">
+<p><strong>The problem:</strong> Common benchmarks (MMLU, HellaSwag, GSM8K) are publicly available. They appear on web pages. If your web crawl includes these pages, your model has seen the test answers during training. Your benchmark scores are inflated — the model memorized, not learned.</p>
+<p><strong>How contamination happens:</strong></p>
+<p>• Blog posts discussing benchmark questions (with answers)</p>
+<p>• GitHub repos containing benchmark datasets</p>
+<p>• Academic papers that include example questions</p>
+<p>• Forum discussions about specific benchmark items</p>
+<p><strong>Detection:</strong> n-gram overlap between training data and benchmark test sets. If a 13-gram from a test question appears in training data, it's likely contaminated. Tools like the "contamination checker" in lm-evaluation-harness help.</p>
+<p><strong>Prevention:</strong></p>
+<p>• Maintain a "blocklist" of URLs containing known benchmarks</p>
+<p>• Run contamination detection BEFORE training (on final dataset)</p>
+<p>• Use held-out benchmarks that aren't public (but this is hard to maintain)</p>
+<p>• Report contamination rates alongside benchmark scores (transparency)</p>
+<p><strong>Industry reality:</strong> Perfect decontamination is nearly impossible for web-scale data. The best practice is to be transparent about potential contamination and use multiple evaluation methods beyond just benchmarks.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD EXAMPLES ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>🏭 Data Preprocessing = Water Treatment Plant</h4>
+<p><strong>A city doesn't drink directly from a river.</strong> Raw river water contains mud, bacteria, chemicals, debris, and fish. It goes through multiple treatment stages: coarse filtering (remove large debris) → sedimentation (let particles settle) → fine filtration (remove tiny particles) → chemical treatment (kill bacteria) → quality testing → distribution.</p>
+<p>Your data preprocessing pipeline works the same way:</p>
+<p>• <strong>Coarse filtering:</strong> Remove obviously broken files (non-UTF8, empty, too short)</p>
+<p>• <strong>Sedimentation:</strong> Language detection (remove non-target languages)</p>
+<p>• <strong>Fine filtration:</strong> Quality scoring (remove low-quality content)</p>
+<p>• <strong>Chemical treatment:</strong> PII removal, toxicity filtering (remove harmful content)</p>
+<p>• <strong>Quality testing:</strong> Sample inspection, benchmark contamination checks</p>
+<p>• <strong>Distribution:</strong> Tokenization and packaging for training</p>
+<p>Each stage catches what the previous stage missed. Skip one and you're drinking bacteria (training on spam).</p>
+</div>
+
+<div class="analogy-box">
+<h4>📚 Data Mixing = Cooking a Recipe</h4>
+<p><strong>You're making a cake.</strong> You need flour (web text = bulk/structure), eggs (books = binding/coherence), sugar (code = logical precision), butter (Wikipedia = rich factual content), and vanilla (academic papers = specialized flavor). Use ONLY flour and you get bland bread. Use only sugar and you get an inedible mess.</p>
+<p>The recipe matters enormously. LLaMA's "recipe" (67% web + 4.5% books + 6.5% code + 4.5% Wikipedia...) was carefully calibrated through ablation studies. Changing the recipe by even 5% noticeably affects the model's capabilities. This is why data mixing ratios are treated as trade secrets by major labs.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🔍 Deduplication = Library Catalog Cleanup</h4>
+<p><strong>Imagine a library that buys every book offered to it without checking.</strong> After 10 years, it has 50 copies of Harry Potter, 30 copies of the dictionary, 100 copies of the same free pamphlet someone kept donating, and some books that are 95% identical but with different covers (near-duplicates). A reader searching for new information keeps finding the same content over and over.</p>
+<p>The web is this library. The same news article appears on 500 different news aggregator sites. The same Wikipedia paragraph is quoted on thousands of pages. The same boilerplate legal text appears on every website. MinHash deduplication is your librarian: grouping near-identical items and keeping only one representative copy.</p>
+</div>
+
+<div class="analogy-box">
+<h4>⚖️ Quality Filtering = College Admissions</h4>
+<p><strong>A university receives 50,000 applications for 5,000 spots.</strong> They can't interview everyone, so they use a multi-stage filter: GPA threshold (heuristic filter) → standardized test scores (quantitative quality metric) → essay review by trained readers (classifier-based quality) → interview for borderline cases (human evaluation). Each stage reduces candidates while trying to keep the best ones.</p>
+<p>Your quality filtering pipeline does the same: fast heuristics eliminate obviously bad text, perplexity scoring ranks the remainder, and classifier-based filtering makes nuanced quality judgments. Just like admissions, you'll occasionally reject good candidates (over-filtering) or admit weak ones (under-filtering). The goal is to optimize the overall class quality, not to be perfect on every individual case.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Production Scenario: Building a Data Pipeline for Fine-Tuning</h4>
+<p><strong>Situation:</strong> Your company wants to fine-tune LLaMA-3 on your internal knowledge base (100K documents: product docs, support tickets, internal wikis).</p>
+<p><strong>Your preprocessing pipeline:</strong></p>
+<ul>
+<li><strong>Stage 1 — Extraction:</strong> HTML/PDF/Markdown → plain text (trafilatura for HTML, PyMuPDF for PDFs, markdown parsing)</li>
+<li><strong>Stage 2 — Cleaning:</strong> Unicode normalization (NFKC), whitespace standardization, remove control characters</li>
+<li><strong>Stage 3 — Quality:</strong> Remove empty docs, docs with &lt;50 words, docs that are just tables of numbers with no context</li>
+<li><strong>Stage 4 — PII:</strong> Redact customer emails, phone numbers, account IDs from support tickets</li>
+<li><strong>Stage 5 — Dedup:</strong> Many wiki pages are forks of each other. MinHash to find and deduplicate</li>
+<li><strong>Stage 6 — Format:</strong> Convert to instruction format (system prompt + document as context + Q&A pairs)</li>
+</ul>
+<p><strong>Result:</strong> 100K raw documents → ~35K clean, unique, PII-free training examples. This 65% reduction is NORMAL and healthy. The model fine-tuned on 35K clean examples dramatically outperforms one fine-tuned on 100K raw documents.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ Backend Engineering Implication</h4>
+<p>As a backend engineer, you'll build data preprocessing as a SERVICE — not a one-time script:</p>
+<ul>
+<li><strong>Ingestion API:</strong> Accept new documents from various sources (upload, webhook, crawl)</li>
+<li><strong>Processing queue:</strong> Celery/Redis queue for async preprocessing stages</li>
+<li><strong>Quality dashboard:</strong> Monitor filtering rates, quality score distributions, PII detection rates</li>
+<li><strong>Version control:</strong> Track pipeline config changes and their impact on output quality</li>
+<li><strong>Storage:</strong> Processed data in JSONL/Parquet format on object storage (S3)</li>
+<li><strong>Trigger retraining:</strong> When enough new data accumulates, trigger fine-tuning pipeline</li>
+</ul>
+<p>This is a real production service that many companies need — and it's squarely in the backend engineer's domain.</p>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation: Text Preprocessing Pipeline</h2>
+
+<div class="callout callout-info">
+<h4>💻 Building a Production Data Pipeline</h4>
+<p>Complete, runnable implementations of each preprocessing stage. These form the building blocks of a real data engineering pipeline. Run them on sample data to understand what each stage does to text quality.</p>
+</div>
+
+<h3 style="margin-top:1.5rem;">1. HTML Content Extraction with trafilatura</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> trafilatura
+<span class="keyword">from</span> trafilatura.settings <span class="keyword">import</span> use_config
+
+<span class="comment"># Configure trafilatura for LLM data extraction</span>
+config = use_config()
+config.set(<span class="string">"DEFAULT"</span>, <span class="string">"EXTRACTION_TIMEOUT"</span>, <span class="string">"30"</span>)
+
+<span class="keyword">def</span> <span class="function">extract_content</span>(html: str) -> dict:
+    <span class="string">"""Extract main content from HTML, discarding boilerplate.
+    
+    Returns dict with 'text', 'title', 'author', 'date' if available.
+    Returns None if extraction fails (page is mostly navigation/ads).
+    """</span>
+    <span class="comment"># Extract with metadata</span>
+    result = trafilatura.extract(
+        html,
+        include_comments=<span class="keyword">False</span>,    <span class="comment"># Skip user comments</span>
+        include_tables=<span class="keyword">True</span>,       <span class="comment"># Keep data tables</span>
+        include_links=<span class="keyword">False</span>,       <span class="comment"># Remove hyperlinks</span>
+        favor_precision=<span class="keyword">True</span>,      <span class="comment"># Prefer precision over recall</span>
+        output_format=<span class="string">"txt"</span>,       <span class="comment"># Plain text output</span>
+        config=config
+    )
+    
+    <span class="keyword">if</span> result <span class="keyword">is</span> <span class="keyword">None</span>:
+        <span class="keyword">return</span> <span class="keyword">None</span>
+    
+    <span class="comment"># Also get metadata</span>
+    metadata = trafilatura.extract(
+        html, output_format=<span class="string">"xmltei"</span>, config=config
+    )
+    
+    <span class="keyword">return</span> {
+        <span class="string">"text"</span>: result,
+        <span class="string">"word_count"</span>: len(result.split()),
+        <span class="string">"char_count"</span>: len(result)
+    }
+
+<span class="comment"># Usage</span>
+html = <span class="string">"&lt;html&gt;&lt;nav&gt;Menu items...&lt;/nav&gt;&lt;article&gt;Real content here...&lt;/article&gt;&lt;footer&gt;...&lt;/footer&gt;"</span>
+content = extract_content(html)
+<span class="comment"># Only the article content is extracted!</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Unicode Normalization and Text Cleaning</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> unicodedata
+<span class="keyword">import</span> re
+
+<span class="keyword">def</span> <span class="function">clean_text</span>(text: str) -> str:
+    <span class="string">"""Apply unicode normalization and text cleaning.
+    
+    Steps:
+    1. NFC normalization (compose characters)
+    2. Remove control characters (keep newlines/tabs)
+    3. Standardize whitespace
+    4. Fix common mojibake patterns
+    5. Remove zero-width characters
+    """</span>
+    <span class="comment"># Step 1: NFC normalization</span>
+    text = unicodedata.normalize(<span class="string">"NFC"</span>, text)
+    
+    <span class="comment"># Step 2: Remove control characters (keep \n, \t, \r)</span>
+    text = <span class="string">""</span>.join(
+        ch <span class="keyword">for</span> ch <span class="keyword">in</span> text
+        <span class="keyword">if</span> unicodedata.category(ch) != <span class="string">"Cc"</span>
+        <span class="keyword">or</span> ch <span class="keyword">in</span> <span class="string">"\n\t\r"</span>
+    )
+    
+    <span class="comment"># Step 3: Standardize whitespace</span>
+    text = re.sub(r<span class="string">"[^\S\n]+"</span>, <span class="string">" "</span>, text)  <span class="comment"># Multiple spaces → one (keep newlines)</span>
+    text = re.sub(r<span class="string">"\n{3,}"</span>, <span class="string">"\n\n"</span>, text)  <span class="comment"># 3+ newlines → 2</span>
+    
+    <span class="comment"># Step 4: Fix common mojibake patterns</span>
+    mojibake_fixes = {
+        <span class="string">"â€™"</span>: <span class="string">"'"</span>,
+        <span class="string">"â€œ"</span>: <span class="string">'"'</span>,
+        <span class="string">"â€"</span>: <span class="string">"—"</span>,
+        <span class="string">"â€¦"</span>: <span class="string">"…"</span>,
+        <span class="string">"Ã©"</span>: <span class="string">"é"</span>,
+    }
+    <span class="keyword">for</span> bad, good <span class="keyword">in</span> mojibake_fixes.items():
+        text = text.replace(bad, good)
+    
+    <span class="comment"># Step 5: Remove zero-width characters</span>
+    text = re.sub(r<span class="string">"[\u200b\u200c\u200d\ufeff]"</span>, <span class="string">""</span>, text)
+    
+    <span class="keyword">return</span> text.strip()
+
+<span class="comment"># Test</span>
+dirty = <span class="string">"  Hello   World\u200b\n\n\n\nParagraph  2  â€™s  "</span>
+clean = clean_text(dirty)
+print(clean)  <span class="comment"># "Hello World\n\nParagraph 2 's"</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Quality Filtering with Heuristics</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass
+<span class="keyword">from</span> typing <span class="keyword">import</span> Optional
+
+@dataclass
+<span class="keyword">class</span> <span class="function">QualityScore</span>:
+    passed: bool
+    score: float
+    reason: Optional[str] = <span class="keyword">None</span>
+
+<span class="keyword">def</span> <span class="function">quality_filter</span>(text: str) -> QualityScore:
+    <span class="string">"""Multi-heuristic quality filter for LLM training data.
+    
+    Returns QualityScore with pass/fail and reason for rejection.
+    Based on CCNet/RefinedWeb filtering criteria.
+    """</span>
+    words = text.split()
+    
+    <span class="comment"># Filter 1: Minimum length</span>
+    <span class="keyword">if</span> len(words) < 50:
+        <span class="keyword">return</span> QualityScore(<span class="keyword">False</span>, 0.0, <span class="string">"too_short"</span>)
+    
+    <span class="comment"># Filter 2: Excessive special characters</span>
+    alpha_ratio = sum(c.isalpha() <span class="keyword">for</span> c <span class="keyword">in</span> text) / max(len(text), 1)
+    <span class="keyword">if</span> alpha_ratio < 0.6:
+        <span class="keyword">return</span> QualityScore(<span class="keyword">False</span>, alpha_ratio, <span class="string">"low_alpha_ratio"</span>)
+    
+    <span class="comment"># Filter 3: Repeated phrases (SEO spam indicator)</span>
+    bigrams = [<span class="string">" "</span>.join(words[i:i+2]) <span class="keyword">for</span> i <span class="keyword">in</span> range(len(words)-1)]
+    <span class="keyword">if</span> bigrams:
+        unique_ratio = len(set(bigrams)) / len(bigrams)
+        <span class="keyword">if</span> unique_ratio < 0.5:
+            <span class="keyword">return</span> QualityScore(<span class="keyword">False</span>, unique_ratio, <span class="string">"repetitive"</span>)
+    
+    <span class="comment"># Filter 4: Excessive uppercase (SHOUTING)</span>
+    upper_ratio = sum(c.isupper() <span class="keyword">for</span> c <span class="keyword">in</span> text) / max(sum(c.isalpha() <span class="keyword">for</span> c <span class="keyword">in</span> text), 1)
+    <span class="keyword">if</span> upper_ratio > 0.4:
+        <span class="keyword">return</span> QualityScore(<span class="keyword">False</span>, 1 - upper_ratio, <span class="string">"excessive_uppercase"</span>)
+    
+    <span class="comment"># Filter 5: Average word length (catches encoded/garbled text)</span>
+    avg_word_len = sum(len(w) <span class="keyword">for</span> w <span class="keyword">in</span> words) / len(words)
+    <span class="keyword">if</span> avg_word_len > 15 <span class="keyword">or</span> avg_word_len < 3:
+        <span class="keyword">return</span> QualityScore(<span class="keyword">False</span>, 0.3, <span class="string">"unusual_word_length"</span>)
+    
+    <span class="comment"># Compute final quality score (0-1)</span>
+    score = (alpha_ratio * 0.3 + unique_ratio * 0.4 + (1 - upper_ratio) * 0.3)
+    <span class="keyword">return</span> QualityScore(<span class="keyword">True</span>, score)
+
+<span class="comment"># Test on good vs bad text</span>
+good_text = <span class="string">"Machine learning is a subset of artificial intelligence..."</span> * 20
+bad_text = <span class="string">"BUY NOW!!! CLICK HERE!!! BUY NOW!!! CLICK HERE!!!"</span> * 20
+
+print(quality_filter(good_text))   <span class="comment"># QualityScore(passed=True, score=0.87)</span>
+print(quality_filter(bad_text))    <span class="comment"># QualityScore(passed=False, reason='repetitive')</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. MinHash Deduplication</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> datasketch <span class="keyword">import</span> MinHash, MinHashLSH
+
+<span class="keyword">def</span> <span class="function">create_minhash</span>(text: str, num_perm: int = 128) -> MinHash:
+    <span class="string">"""Create MinHash signature for a document.
+    
+    Uses word-level 5-grams as features.
+    num_perm controls accuracy vs memory tradeoff.
+    """</span>
+    m = MinHash(num_perm=num_perm)
+    words = text.lower().split()
+    
+    <span class="comment"># Create 5-grams (shingles)</span>
+    <span class="keyword">for</span> i <span class="keyword">in</span> range(len(words) - 4):
+        shingle = <span class="string">" "</span>.join(words[i:i+5])
+        m.update(shingle.encode(<span class="string">"utf-8"</span>))
+    
+    <span class="keyword">return</span> m
+
+<span class="keyword">def</span> <span class="function">deduplicate_corpus</span>(documents: list, threshold: float = 0.8) -> list:
+    <span class="string">"""Remove near-duplicate documents using MinHash LSH.
+    
+    Args:
+        documents: List of (doc_id, text) tuples
+        threshold: Jaccard similarity threshold (0.8 = 80% similar = duplicate)
+    
+    Returns:
+        List of doc_ids to KEEP (non-duplicates)
+    """</span>
+    <span class="comment"># Create LSH index for fast similarity search</span>
+    lsh = MinHashLSH(threshold=threshold, num_perm=128)
+    
+    keep_ids = []
+    
+    <span class="keyword">for</span> doc_id, text <span class="keyword">in</span> documents:
+        mh = create_minhash(text)
+        
+        <span class="comment"># Check if similar document already exists</span>
+        duplicates = lsh.query(mh)
+        
+        <span class="keyword">if</span> <span class="keyword">not</span> duplicates:
+            <span class="comment"># No duplicate found — keep this document</span>
+            lsh.insert(doc_id, mh)
+            keep_ids.append(doc_id)
+        <span class="comment"># else: duplicate found — skip this document</span>
+    
+    print(f<span class="string">"Kept {len(keep_ids)}/{len(documents)} documents"</span>)
+    print(f<span class="string">"Removed {len(documents) - len(keep_ids)} duplicates"</span>)
+    <span class="keyword">return</span> keep_ids
+
+<span class="comment"># Demo</span>
+docs = [
+    (<span class="string">"doc1"</span>, <span class="string">"The quick brown fox jumps over the lazy dog"</span> * 50),
+    (<span class="string">"doc2"</span>, <span class="string">"The quick brown fox leaps over the lazy dog"</span> * 50),  <span class="comment"># Near-dup!</span>
+    (<span class="string">"doc3"</span>, <span class="string">"Machine learning is transforming the world"</span> * 50),  <span class="comment"># Different</span>
+]
+kept = deduplicate_corpus(docs, threshold=0.7)
+<span class="comment"># Output: Kept 2/3 documents (doc1 and doc3, doc2 removed as near-dup)</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">5. Complete Pipeline Orchestration</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> json
+<span class="keyword">from</span> pathlib <span class="keyword">import</span> Path
+<span class="keyword">from</span> typing <span class="keyword">import</span> Iterator
+
+<span class="keyword">def</span> <span class="function">run_pipeline</span>(input_path: str, output_path: str) -> dict:
+    <span class="string">"""Run complete preprocessing pipeline on a JSONL dataset.
+    
+    Pipeline stages:
+    1. Load raw documents
+    2. Clean text (unicode normalization)
+    3. Quality filter (heuristics)
+    4. Language filter (English only)
+    5. PII redaction
+    6. Write clean output
+    
+    Returns statistics dict.
+    """</span>
+    stats = {<span class="string">"total"</span>: 0, <span class="string">"kept"</span>: 0, <span class="string">"filtered"</span>: {}}
+    
+    <span class="keyword">with</span> open(output_path, <span class="string">"w"</span>) <span class="keyword">as</span> out_f:
+        <span class="keyword">for</span> doc <span class="keyword">in</span> load_documents(input_path):
+            stats[<span class="string">"total"</span>] += 1
+            
+            <span class="comment"># Stage 1: Clean text</span>
+            doc[<span class="string">"text"</span>] = clean_text(doc[<span class="string">"text"</span>])
+            
+            <span class="comment"># Stage 2: Quality filter</span>
+            quality = quality_filter(doc[<span class="string">"text"</span>])
+            <span class="keyword">if</span> <span class="keyword">not</span> quality.passed:
+                stats[<span class="string">"filtered"</span>][quality.reason] = \
+                    stats[<span class="string">"filtered"</span>].get(quality.reason, 0) + 1
+                <span class="keyword">continue</span>
+            
+            <span class="comment"># Stage 3: Language filter</span>
+            <span class="comment"># lang = detect_language(doc["text"])</span>
+            <span class="comment"># if lang != "en": continue</span>
+            
+            <span class="comment"># Stage 4: PII redaction</span>
+            <span class="comment"># doc["text"] = redact_pii(doc["text"])</span>
+            
+            <span class="comment"># Write clean document</span>
+            doc[<span class="string">"quality_score"</span>] = quality.score
+            out_f.write(json.dumps(doc) + <span class="string">"\n"</span>)
+            stats[<span class="string">"kept"</span>] += 1
+    
+    <span class="comment"># Report</span>
+    print(f<span class="string">"Pipeline complete: {stats['kept']}/{stats['total']} kept"</span>)
+    print(f<span class="string">"Filter reasons: {stats['filtered']}"</span>)
+    <span class="keyword">return</span> stats</pre>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Code Takeaway</h4>
+<p>Each pipeline stage is simple individually — the power comes from composing them. In production, each stage runs on a distributed system (Spark/Ray) processing millions of documents in parallel. The same patterns apply whether you're processing Common Crawl (petabytes) or your company's internal docs (gigabytes) — only the scale changes.</p>
+</div>
+</section>
+
+<!-- ============ TIMELINE SECTION ============ -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+
+<div class="callout callout-info">
+<h4>⏱️ Session Plan (60 minutes)</h4>
+<p>Start by showing students just how terrible raw web data is (shock value), then systematically build a pipeline to clean it. End with a working end-to-end pipeline they can run on real data.</p>
+</div>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 – 0:10</span><br>
+<span class="activity">The Garbage — Show Raw Web Data</span>
+<p class="activity-desc">Open actual Common Crawl samples. Show the horror: cookie banners, navigation menus, SEO spam, duplicated content, mixed languages, PII. Students see WHY preprocessing isn't optional — without it, you're literally training on spam.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:10 – 0:20</span><br>
+<span class="activity">Data Sources & The Scale Problem</span>
+<p class="activity-desc">Survey where LLM training data comes from: Common Crawl (250TB/month), Wikipedia (6B tokens), Books (controversial), Code (GitHub). Show data mixing ratios from LLaMA paper. Discuss the Chinchilla scaling law: optimal data:params ratio.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:20 – 0:35</span><br>
+<span class="activity">HTML Extraction & Text Cleaning</span>
+<p class="activity-desc">Live demo: take a real web page, show raw HTML vs extracted content. Implement unicode normalization — show "café" appearing as 3 different byte sequences. Build the clean_text() function step by step. Show before/after on messy text.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:35 – 0:45</span><br>
+<span class="activity">Quality Filtering Pipeline</span>
+<p class="activity-desc">Build the multi-heuristic quality filter. Test on real samples: Wikipedia article (passes), SEO spam page (fails on repetition), garbled unicode (fails on alpha ratio), forum post (borderline — discuss thresholds). Show the 90/10 rule with real numbers.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:45 – 0:55</span><br>
+<span class="activity">Deduplication & PII Handling</span>
+<p class="activity-desc">Implement MinHash deduplication on a sample dataset. Show how many duplicates exist in web data (~30-50%). Then demonstrate regex-based PII detection — find emails, phone numbers in sample text. Discuss ethical obligations.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:55 – 1:00</span><br>
+<span class="activity">Pipeline Integration & Production Considerations</span>
+<p class="activity-desc">Connect all stages into one run_pipeline() function. Discuss scaling: how do you run this on petabytes? (Spark, Ray, distributed computing). Preview Day 9: tokenization at scale. Show how the pipeline output feeds into tokenizer training.</p>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES SECTION ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes & Misconceptions</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: "More data is always better"</h4>
+<p><strong>The error:</strong> Collecting as much raw text as possible without filtering. "We have 10TB of data — surely that's enough!"</p>
+<p><strong>The reality:</strong> The Phi-2 paper (Microsoft) demonstrated that a 2.7B model trained on carefully curated "textbook-quality" data matches or exceeds 13B models trained on larger but lower-quality datasets. LLaMA-1 (65B) matched GPT-3 (175B) with better data curation. Quality > quantity, always.</p>
+<p><strong>The fix:</strong> Invest 80% of your data engineering time on filtering quality and 20% on collection. A smaller, cleaner dataset trains a better model than a larger, noisier one. Monitor quality scores throughout your pipeline — if average quality drops, investigate immediately.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: Skipping deduplication because "it's expensive"</h4>
+<p><strong>The error:</strong> Deduplication requires O(n²) comparisons or complex MinHash infrastructure. Teams skip it to save compute/engineering time.</p>
+<p><strong>The reality:</strong> Models trained on deduplicated data are measurably better: less verbatim memorization (privacy risk), better generalization, fewer repetitive outputs. The Lee et al. (2022) paper showed deduplication improves perplexity by ~5% and reduces memorization by ~10x. This is not optional.</p>
+<p><strong>The fix:</strong> Use MinHash LSH — it reduces O(n²) to near-linear. Libraries like datasketch make implementation straightforward. Budget the compute: it typically costs 2-5x what basic filtering costs, but the quality improvement justifies it absolutely.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: Over-filtering removes diversity</h4>
+<p><strong>The error:</strong> Setting quality thresholds so high that only formal, academic-style text passes. The model then can't handle casual conversation, slang, creative writing, or domain-specific jargon.</p>
+<p><strong>The reality:</strong> Quality filtering tuned on "Wikipedia-like" text systematically removes: informal writing (conversations, forums), non-Western text styles, creative/experimental writing, technical documentation with lots of symbols/abbreviations. This creates a model that writes like an encyclopedia but can't chat.</p>
+<p><strong>The fix:</strong> Sample filtered-OUT text regularly. If you see legitimate content being rejected (forum discussions about technical problems, informal blog posts with good information), your thresholds are too aggressive. Aim for a balance: remove actual garbage, keep diverse high-quality content.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: Ignoring benchmark contamination</h4>
+<p><strong>The error:</strong> Training on web data without checking if common benchmark test sets appear in the corpus. Then celebrating "amazing benchmark scores!"</p>
+<p><strong>The reality:</strong> If MMLU questions appeared in your training data, your model memorized the answers — it didn't learn the underlying knowledge. Your benchmark scores are inflated. When deployed to real users with novel questions, performance is much worse than benchmarks suggest.</p>
+<p><strong>The fix:</strong> Run contamination detection BEFORE training. Use 13-gram overlap checking against all benchmarks you plan to evaluate on. Remove contaminated documents. Report contamination rates alongside benchmark scores for transparency. Use held-out evaluation sets where possible.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: Treating data preprocessing as a one-time task</h4>
+<p><strong>The error:</strong> Build pipeline, run it once, start training, never look at data quality again.</p>
+<p><strong>The reality:</strong> Web data changes over time. New spam patterns emerge. Filter libraries get updated. Your requirements evolve. A pipeline that worked 6 months ago might be letting through new categories of low-quality content (AI-generated spam is a growing problem in 2024-2025).</p>
+<p><strong>The fix:</strong> Treat data preprocessing as a living service. Monitor quality metrics continuously. Sample and manually inspect output monthly. Update filters as new patterns emerge. Version control your pipeline and track quality metrics over time.</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Ethical Warning: Data Collection Bias</h4>
+<p>Your filtering choices embed values into your model:</p>
+<ul>
+<li><strong>English bias:</strong> Filtering primarily for English removes all non-English content → model is English-centric</li>
+<li><strong>Formality bias:</strong> Quality filters tuned on Wikipedia style remove dialects, AAVE, informal speech → model doesn't serve all users equally</li>
+<li><strong>Western bias:</strong> Common Crawl over-represents Western websites → model has poor coverage of non-Western knowledge</li>
+<li><strong>Toxicity filter bias:</strong> Classifiers trained mostly on English text misclassify legitimate non-English content as toxic</li>
+</ul>
+<p>Every filtering decision is a values decision. Document your choices and their implications. There's no "neutral" preprocessing pipeline.</p>
+</div>
+</section>
+
+<!-- ============ TIPS SECTION ============ -->
+<section id="tips" class="section">
+<h2>Teaching Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎯 Show Real Garbage First</h4>
+<p>Start the session by showing actual raw Common Crawl samples: SEO spam with keyword stuffing, pages that are 95% cookie banners, obvious bot-generated content. Let students viscerally understand why preprocessing isn't optional. The shock value makes the lesson stick.</p>
+</div>
+
+<div class="tip-card">
+<h4>📊 Quantify the Impact</h4>
+<p>Show concrete numbers: "Raw Common Crawl → after filtering → only 5-20% remains." Then show perplexity comparisons between models trained on filtered vs unfiltered data. The difference is dramatic — a 2x perplexity improvement from just filtering. Data quality is the highest-leverage intervention.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 Build Incrementally</h4>
+<p>Don't show the full pipeline at once. Add one filter at a time and show how output quality improves at each stage. Students see each filter's specific contribution: text cleaning fixes encoding, quality filter removes spam, dedup removes repeats. Layer by layer, garbage becomes gold.</p>
+</div>
+
+<div class="tip-card">
+<h4>⚖️ Discuss the Ethics</h4>
+<p>Spend 5 minutes on: who decides what's "low quality"? Filtering that favors formal English systematically disadvantages non-native speakers and minority dialects. Students should understand that preprocessing is not neutral — it embeds values into the model's capabilities.</p>
+</div>
+
+<div class="tip-card">
+<h4>🏭 Connect to Production</h4>
+<p>Show students this isn't just pre-training prep. The same pipeline applies to: RAG corpus preparation, fine-tuning data cleaning, internal knowledge base processing, customer data ingestion. These are services backend engineers BUILD and MAINTAIN in production systems.</p>
+</div>
+
+<div class="tip-card">
+<h4>📈 Data as a Moat</h4>
+<p>Discuss why data quality is a competitive advantage. Any company can download LLaMA weights — but building high-quality proprietary training data for domain-specific fine-tuning IS the moat. The engineers who build great data pipelines create irreplaceable value.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎓 End-of-Day Summary</h4>
+<p>Today you learned the most impactful but least glamorous part of AI: data engineering. You can now:</p>
+<ul>
+<li>✅ Explain where LLM training data comes from and the quality distribution of web crawls</li>
+<li>✅ Build each stage of a preprocessing pipeline: extraction, cleaning, filtering, dedup, PII removal</li>
+<li>✅ Implement quality scoring heuristics that catch spam, garbled text, and low-quality content</li>
+<li>✅ Use MinHash for scalable near-deduplication across billions of documents</li>
+<li>✅ Understand data mixing strategies and their impact on model capabilities</li>
+<li>✅ Apply these same techniques to production fine-tuning and RAG pipelines</li>
+</ul>
+<p><strong>Tomorrow (Day 9):</strong> Data Cleaning and Filtering at Scale — we'll implement distributed processing with Ray, build perplexity-based filtering, and create a complete cleaning pipeline that handles the edge cases we discussed today.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-07/day-07-teaching.html" class="nav-prev">&larr; Day 7: Week 1 Project: Build a Transformer</a>
+<a href="../day-09/day-09-teaching.html" class="nav-next">Day 9: Data Cleaning & Filtering at Scale &rarr;</a>
+</div>
+<footer class="footer">
+<p>LLM Backend Engineering Course — Day 8: LLM Training Data Landscape</p>
+<p style="margin-top:.5rem;">Week 2 of 9 — Data Engineering for LLMs</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

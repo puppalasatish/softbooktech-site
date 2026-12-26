@@ -1,0 +1,1084 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Day 14: Week 2 Project — Build a complete LLM data pipeline from raw data to evaluation-ready training and test sets.">
+<title>Day 14 - Week 2 Project: Data Pipeline | LLM Backend Engineering</title>
+<style>
+/* Theme Variables */
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* Header */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* Navigation */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* Cards */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* Key Box */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* Callout Boxes */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+
+/* Code blocks */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* Tips */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* Analogy Section */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* Project-specific styles */
+.project-spec{background:var(--surface);border:2px solid var(--primary);border-radius:var(--radius);padding:2rem;margin:1.5rem 0}
+.project-spec h3{color:var(--primary);margin-bottom:1rem}
+.project-spec ul{padding-left:1.5rem;color:var(--text-muted)}
+.project-spec li{margin-bottom:.5rem;font-size:.92rem;line-height:1.7}
+
+/* Footer */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* Responsive */
+@media(max-width:768px){
+.header h1{font-size:1.8rem}
+.container{padding:1.5rem 1rem}
+.concept-grid{grid-template-columns:1fr}
+.nav-bar{gap:.4rem}
+.nav-btn{padding:.4rem .8rem;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">🏗️ Day 14 of 60 — Week 2 Project Day</div>
+<h1>Week 2 Project: Data Pipeline</h1>
+<div class="subtitle">Build an End-to-End LLM Data Pipeline — From Raw Text to Training-Ready Datasets</div>
+<div class="progress-bar"><div class="progress-fill" style="width:23%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW SECTION ============ -->
+<section id="overview" class="section active">
+<h2>Project Overview</h2>
+
+<div class="key-box">
+<h3>🏗️ What You're Building Today</h3>
+<p>A complete, production-quality data pipeline that takes raw text from multiple sources, cleans it, tokenizes it, formats it into instruction-response pairs, deduplicates against evaluation data, splits into train/val/test sets, and produces ready-to-use JSONL files for model training. This integrates EVERYTHING from Days 8-13 into a single working system.</p>
+</div>
+
+<div class="project-spec">
+<h3>📋 Project Specification</h3>
+<ul>
+<li><strong>Input:</strong> Raw text from 2+ sources (web scrape, documentation, Q&A forum)</li>
+<li><strong>Step 1 — Ingest:</strong> Load raw data, detect format, normalize encoding</li>
+<li><strong>Step 2 — Clean:</strong> Remove boilerplate, fix encoding, filter quality (perplexity, length, language)</li>
+<li><strong>Step 3 — Tokenize:</strong> Apply tokenizer, compute token counts, filter by length</li>
+<li><strong>Step 4 — Format:</strong> Convert to instruction-response format (ChatML or Alpaca)</li>
+<li><strong>Step 5 — Deduplicate:</strong> Exact dedup + fuzzy dedup (MinHash), contamination check against eval set</li>
+<li><strong>Step 6 — Split:</strong> Train (90%) / Validation (5%) / Test (5%) with stratification</li>
+<li><strong>Step 7 — Validate:</strong> Run quality checks, compute statistics, generate data card</li>
+<li><strong>Output:</strong> train.jsonl, val.jsonl, test.jsonl + data_card.json with full statistics</li>
+</ul>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why a Project Day?</h4>
+<p>Days 8-13 taught individual skills in isolation. Today you integrate them into a SYSTEM. This is the difference between "I know Python" and "I can build software." Real ML engineering is about connecting components into reliable, reproducible pipelines — not running notebook cells one at a time.</p>
+<ul>
+<li><strong>Integration challenges:</strong> Each step's output must match the next step's expected input. Data formats, edge cases, and error handling matter.</li>
+<li><strong>Reproducibility:</strong> Given the same raw inputs, the pipeline must produce the same outputs every time. No randomness without fixed seeds.</li>
+<li><strong>Observability:</strong> At each step, log statistics (row count in, row count out, % filtered). You need to know WHERE data is being lost.</li>
+<li><strong>Portfolio value:</strong> "I built a data pipeline" is a concrete skill that hiring managers recognize. This project is portfolio-worthy.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🏭 The Factory Assembly Line Analogy</h4>
+<p><strong>A data pipeline is like a food processing factory:</strong></p>
+<p>• <strong>Raw materials dock (Ingestion):</strong> Trucks arrive with different crops (text sources). You unload, inspect, and stage them.</p>
+<p>• <strong>Washing station (Cleaning):</strong> Remove dirt, pesticides, and bruised items. Quality control rejects contaminated batches.</p>
+<p>• <strong>Processing line (Tokenization + Formatting):</strong> Cut, package, and label everything in standard containers (JSONL format with token counts).</p>
+<p>• <strong>Quality inspection (Dedup + Validation):</strong> Check for duplicates, contamination, and defects. Nothing leaves the factory without passing inspection.</p>
+<p>• <strong>Shipping (Train/Val/Test Split):</strong> Package into separate shipments for different destinations (training vs evaluation).</p>
+<p>The key insight: each station has clear input/output specs, quality metrics, and rejection criteria. The factory (pipeline) runs the same way every time, producing consistent quality.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Pipeline Architecture: DAG vs Linear</h3><span class="chevron">▼</span></div>
+<p class="summary">How to structure processing steps — dependency graphs and parallel execution</p>
+<div class="details">
+<p><strong>Linear pipeline:</strong> Step 1 → Step 2 → Step 3 → ... Each step depends on the previous. Simple to build, easy to debug, but can't parallelize.</p>
+<p><strong>DAG (Directed Acyclic Graph):</strong> Steps can run in parallel when they don't depend on each other. Example: cleaning source A and source B can happen simultaneously, then merge before deduplication.</p>
+<p><strong>For this project, use linear:</strong> It's your first pipeline. Linear is correct, debuggable, and sufficient. You can optimize to DAG later when you have multiple data sources that process independently.</p>
+<p><strong>Key principle:</strong> Each step is a FUNCTION: takes data in, produces data out, logs statistics. Pure functions are testable and composable.</p>
+<p><strong>Pipeline runners (for production):</strong></p>
+<p>• <strong>Apache Airflow:</strong> Schedule and monitor DAG pipelines. Used at most companies.</p>
+<p>• <strong>Prefect/Dagster:</strong> Modern alternatives with better developer experience.</p>
+<p>• <strong>Simple script:</strong> For today's project, a Python script with clear step functions is perfect. Don't over-engineer.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Data Contracts Between Steps</h3><span class="chevron">▼</span></div>
+<p class="summary">Define exact schemas for data flowing between pipeline stages</p>
+<div class="details">
+<p><strong>The problem without contracts:</strong> Step 2 adds a "quality_score" field. Step 3 expects "score". Pipeline silently produces wrong output. Nobody notices until training fails hours later.</p>
+<p><strong>Solution — define schemas:</strong></p>
+<p>• After ingestion: {"id": str, "text": str, "source": str, "metadata": dict}</p>
+<p>• After cleaning: {"id": str, "text": str, "source": str, "quality_score": float, "language": str}</p>
+<p>• After tokenization: {"id": str, "text": str, "token_count": int, "tokens": list}</p>
+<p>• After formatting: {"id": str, "messages": [{"role": str, "content": str}], "token_count": int}</p>
+<p>• Final output: {"messages": [...]} (one per line in JSONL)</p>
+<p><strong>Validation at each boundary:</strong> After each step, validate output against expected schema. Fail LOUDLY if schema doesn't match. This catches bugs immediately instead of hours downstream.</p>
+<p><strong>Implementation:</strong> Use Pydantic models or simple assertions. Check: all required fields present, correct types, values in expected ranges.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Streaming vs Batch Processing</h3><span class="chevron">▼</span></div>
+<p class="summary">Process all data at once or one record at a time — memory and performance tradeoffs</p>
+<div class="details">
+<p><strong>Batch (load all into memory):</strong> Simple. Load entire dataset, process, save. Works for datasets that fit in RAM (up to ~50GB with enough memory). Most data pipeline projects start here.</p>
+<p><strong>Streaming (process one record at a time):</strong> Uses constant memory regardless of dataset size. Essential for datasets larger than RAM. Slightly more complex code (generators, iterators).</p>
+<p><strong>For this project:</strong> Use streaming (Python generators) from the start. It's not much harder than batch, and it teaches the right patterns for production. Plus, it works regardless of dataset size.</p>
+<p><strong>Pattern:</strong></p>
+<p>• Each step is a generator: yields processed records one by one</p>
+<p>• Steps compose: clean(tokenize(ingest(source))) — lazy evaluation</p>
+<p>• Only the final write step materializes the full dataset</p>
+<p><strong>Hybrid approach:</strong> Stream through most steps, but batch for deduplication (needs to compare all records). Load only the dedup-relevant fields (hashes) into memory, keep full records on disk.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Observability: Logging Pipeline Statistics</h3><span class="chevron">▼</span></div>
+<p class="summary">Every step reports: rows in, rows out, rows filtered, time taken</p>
+<div class="details">
+<p><strong>Why observability matters:</strong> "My training failed" → "How much data came through?" → "Uh... I don't know." Without stats, debugging is impossible. With stats, you immediately see WHERE the problem is.</p>
+<p><strong>What to log at each step:</strong></p>
+<p>• Input count: how many records entered this step</p>
+<p>• Output count: how many records passed</p>
+<p>• Filter rate: what % was removed (and why)</p>
+<p>• Duration: how long did this step take</p>
+<p>• Distribution stats: mean/median token count, language distribution, quality score histogram</p>
+<p><strong>The data card (output):</strong></p>
+<p>A JSON file summarizing the entire pipeline run:</p>
+<p>• Source breakdown (how much data from each source)</p>
+<p>• Cleaning statistics (% removed by each filter)</p>
+<p>• Token count distribution (mean, median, p95, max)</p>
+<p>• Deduplication rate</p>
+<p>• Final split sizes (train/val/test counts)</p>
+<p>• Timestamp, pipeline version, git commit hash</p>
+<p><strong>This data card is crucial for reproducibility:</strong> months later, you can see exactly how this dataset was produced, what was filtered, and what the characteristics are.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Error Handling and Recovery</h3><span class="chevron">▼</span></div>
+<p class="summary">Gracefully handle bad records without crashing the entire pipeline</p>
+<div class="details">
+<p><strong>The reality:</strong> Raw data is messy. Some records will have encoding errors, missing fields, impossibly long text, or invalid formats. Your pipeline must handle these gracefully.</p>
+<p><strong>Strategies:</strong></p>
+<p>• <strong>Skip and log:</strong> Bad record? Log it to an error file, increment error counter, continue processing. Don't crash the entire pipeline for one bad record.</p>
+<p>• <strong>Threshold-based abort:</strong> If error rate exceeds 5%, something is systematically wrong (bad source, format change). Abort and alert rather than producing a mostly-empty dataset.</p>
+<p>• <strong>Quarantine:</strong> Move problematic records to a separate file for manual review. Maybe they're fixable with a different cleaning approach.</p>
+<p><strong>Checkpointing:</strong> For long pipelines (hours to run), save intermediate state. If step 5 crashes, you can restart from step 5's input instead of re-running steps 1-4. Save intermediate JSONL files between steps.</p>
+<p><strong>Idempotency:</strong> Running the pipeline twice with the same input should produce the same output. No random operations without fixed seeds. No dependency on external state that might change.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Testing Data Pipelines</h3><span class="chevron">▼</span></div>
+<p class="summary">Unit tests for each step, integration tests for the full pipeline</p>
+<div class="details">
+<p><strong>Unit tests (per step):</strong></p>
+<p>• Cleaning: "This HTML text → should produce this plain text"</p>
+<p>• Tokenization: "This text → should have N tokens"</p>
+<p>• Formatting: "This raw Q&A → should produce this ChatML format"</p>
+<p>• Dedup: "These 5 records with 2 duplicates → should produce 3 unique records"</p>
+<p><strong>Integration test (full pipeline):</strong></p>
+<p>• 20 carefully crafted test records (covering edge cases)</p>
+<p>• Run full pipeline end-to-end</p>
+<p>• Assert: correct number of outputs, correct format, correct split ratios</p>
+<p><strong>Property-based tests:</strong></p>
+<p>• Output should never have more records than input (pipeline only removes, never adds)</p>
+<p>• All output records should have required schema fields</p>
+<p>• Token counts should be within configured min/max bounds</p>
+<p>• No record should appear in both train and test splits</p>
+<p><strong>Regression tests:</strong></p>
+<p>• Save expected output for a fixed input set ("golden file")</p>
+<p>• After any code change, re-run and diff against golden file</p>
+<p>• Any unexpected diff = either a bug or an intentional change that needs review</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ CONCEPTS SECTION ============ -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Pipeline Components</h2>
+
+<div class="key-box">
+<h3>🔧 Implementation Details for Each Pipeline Stage</h3>
+<p>This section covers the detailed design of each pipeline component — what it does, how it handles edge cases, and what its interface looks like.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Stage 1: Multi-Source Ingestion</h3><span class="chevron">▼</span></div>
+<p class="summary">Load data from multiple formats and sources into a unified internal representation</p>
+<div class="details">
+<p><strong>Supported sources for this project:</strong></p>
+<p>• JSONL files (one JSON object per line)</p>
+<p>• CSV/TSV files (with header row)</p>
+<p>• Plain text files (one document per file, or separated by blank lines)</p>
+<p>• HuggingFace datasets (load from Hub)</p>
+<p><strong>Normalization rules:</strong></p>
+<p>• All text → UTF-8 encoding (detect and convert from other encodings)</p>
+<p>• All records get a unique ID (source_name + original_index)</p>
+<p>• All records tagged with source metadata (source name, format, timestamp)</p>
+<p>• Empty records (no text content) → immediately filtered</p>
+<p><strong>Output schema:</strong> {"id": "web_00001", "text": "...", "source": "web_crawl", "metadata": {"url": "...", "date": "..."}}</p>
+<p><strong>Design decision:</strong> The ingestion step handles ALL format differences. Every downstream step sees the same unified schema regardless of where data came from. This is the Adapter Pattern from software engineering.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Stage 2: Cleaning and Quality Filtering</h3><span class="chevron">▼</span></div>
+<p class="summary">Apply Day 9 techniques: language detection, length filtering, quality scoring</p>
+<div class="details">
+<p><strong>Cleaning operations (in order):</strong></p>
+<p>1. <strong>Fix encoding:</strong> Replace mojibake, handle unicode normalization (NFC)</p>
+<p>2. <strong>Remove boilerplate:</strong> Strip HTML tags, navigation text, cookie notices, headers/footers</p>
+<p>3. <strong>Normalize whitespace:</strong> Collapse multiple spaces/newlines, trim leading/trailing</p>
+<p>4. <strong>Language filter:</strong> Detect language (fasttext/langdetect), keep only target language(s)</p>
+<p><strong>Quality filters (configurable thresholds):</strong></p>
+<p>• <strong>Length filter:</strong> Remove if &lt; 50 characters or &gt; 100,000 characters</p>
+<p>• <strong>Repetition filter:</strong> Remove if &gt;30% of text is repeated lines/paragraphs</p>
+<p>• <strong>Quality score:</strong> Simple heuristic — ratio of alphabetic chars, average word length, sentence count. Remove bottom 10%.</p>
+<p>• <strong>Blocklist filter:</strong> Remove documents containing known toxic patterns</p>
+<p><strong>Each filter logs:</strong> "Language filter removed 1,247 records (12.4% of input). Remaining: 8,753 records."</p>
+<p>This lets you tune thresholds — if a filter removes 80% of data, it's probably too aggressive.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Stage 3: Tokenization and Length Control</h3><span class="chevron">▼</span></div>
+<p class="summary">Apply tokenizer, compute token counts, enforce context window limits</p>
+<div class="details">
+<p><strong>Tokenizer selection:</strong> Use the SAME tokenizer as the target model. If fine-tuning Llama-3, use Llama-3's tokenizer. If preparing for GPT fine-tuning, use tiktoken (cl100k_base).</p>
+<p><strong>Operations:</strong></p>
+<p>• Tokenize each text → get token count</p>
+<p>• Filter: remove if token_count &lt; min_tokens (too short to be useful)</p>
+<p>• Truncate or split: if token_count &gt; max_tokens, either truncate or split into chunks</p>
+<p><strong>Chunking strategy for long documents:</strong></p>
+<p>• Split at paragraph boundaries (not mid-sentence)</p>
+<p>• Each chunk gets overlap of ~50 tokens with previous chunk (for context)</p>
+<p>• Each chunk maintains parent document ID (for potential recombination)</p>
+<p><strong>Token count stats to log:</strong></p>
+<p>• Mean, median, p25, p75, p95, max token counts</p>
+<p>• Distribution histogram (how many records in each 100-token bucket)</p>
+<p>• Total tokens in dataset (this determines training compute cost)</p>
+<p><strong>Why this matters:</strong> Training cost is proportional to total tokens. If your dataset has 1B tokens at $6/M tokens (GPT-4 fine-tuning), that's $6,000. Token count stats let you estimate costs and decide whether to filter more aggressively.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Stage 4: Instruction Format Conversion</h3><span class="chevron">▼</span></div>
+<p class="summary">Convert raw text into instruction-response pairs using templates and heuristics</p>
+<div class="details">
+<p><strong>For pre-existing Q&A data:</strong> Already has question and answer fields → map directly to instruction/response.</p>
+<p><strong>For raw text (documents):</strong> Generate instruction-response pairs:</p>
+<p>• "Summarize the following text:" → [document] / [summary]</p>
+<p>• "What are the key points of:" → [document] / [bullet points]</p>
+<p>• Extract Q&A from FAQ-style documents (split on "Q:" / "A:" patterns)</p>
+<p><strong>Output format (ChatML-style):</strong></p>
+<p>{"messages": [{"role": "system", "content": "..."}, {"role": "user", "content": "..."}, {"role": "assistant", "content": "..."}]}</p>
+<p><strong>Validation:</strong></p>
+<p>• Every record must have at least one user message and one assistant message</p>
+<p>• System message is optional (add default if not present)</p>
+<p>• No empty content fields</p>
+<p>• Total tokens (all messages combined) must fit within model's context window</p>
+<p><strong>Multi-turn conversations:</strong> Some sources have conversation threads. These become multi-message sequences: user → assistant → user → assistant → ...</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Stage 5: Deduplication and Contamination Check</h3><span class="chevron">▼</span></div>
+<p class="summary">Remove duplicates within training data AND check against evaluation sets</p>
+<div class="details">
+<p><strong>Exact deduplication:</strong></p>
+<p>• Hash each record's text content (SHA-256 of normalized text)</p>
+<p>• Remove records with duplicate hashes (keep first occurrence)</p>
+<p>• Typical removal rate: 5-30% depending on source quality</p>
+<p><strong>Fuzzy deduplication (MinHash LSH):</strong></p>
+<p>• Compute MinHash signatures (128 permutations)</p>
+<p>• Records with Jaccard similarity &gt; 0.8 are near-duplicates</p>
+<p>• Keep the longest/highest-quality version from each cluster</p>
+<p>• Typical additional removal: 5-15%</p>
+<p><strong>Contamination check against eval set:</strong></p>
+<p>• Load evaluation dataset (test set)</p>
+<p>• Check each training record against eval set using n-gram overlap (from Day 13)</p>
+<p>• Remove ANY training record that significantly overlaps with eval</p>
+<p>• Log: "Removed 47 records due to eval contamination"</p>
+<p><strong>This step is CRITICAL:</strong> Without it, your evaluation scores are meaningless (model memorized test answers). Always dedup training against ALL evaluation data before training.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Stage 6: Train/Val/Test Split</h3><span class="chevron">▼</span></div>
+<p class="summary">Partition data into training, validation, and test sets with proper stratification</p>
+<div class="details">
+<p><strong>Standard split ratios:</strong></p>
+<p>• Training: 90% (used for model training)</p>
+<p>• Validation: 5% (used during training for early stopping / hyperparameter tuning)</p>
+<p>• Test: 5% (held out — ONLY used for final evaluation, NEVER for training decisions)</p>
+<p><strong>Stratification:</strong> Ensure each split has similar distribution of:</p>
+<p>• Sources (if training has 60% web / 40% docs, val and test should too)</p>
+<p>• Difficulty levels (if applicable)</p>
+<p>• Topic categories</p>
+<p>• Token length buckets</p>
+<p><strong>Preventing leakage:</strong></p>
+<p>• If multiple records came from the same source document, they ALL go in the same split (no partial document leakage)</p>
+<p>• Group-aware splitting: group by source document ID, then split groups</p>
+<p><strong>Deterministic splitting:</strong> Use fixed random seed so splits are reproducible. Same input + same config = same splits every time.</p>
+<p><strong>Output format:</strong> Three separate JSONL files (train.jsonl, val.jsonl, test.jsonl). Each line is a complete training example in the target format.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD SECTION ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Pipeline Architecture</h2>
+
+<div class="analogy-box">
+<h4>🏢 How Companies Actually Build Data Pipelines</h4>
+<p><strong>Small startup (1-5 ML engineers):</strong> Python script with clear functions for each step. Run manually or via cron job. Store outputs in S3/GCS. Config in YAML file. Simple, effective, maintainable.</p>
+<p><strong>Medium company (5-20 ML engineers):</strong> Apache Airflow or Prefect orchestrating the pipeline. Each step is a containerized task. Results tracked in experiment tracker (MLflow/W&B). Automated triggers on new data arrival.</p>
+<p><strong>Large company (50+ ML engineers):</strong> Custom data infrastructure. Spark for distributed processing. Feature stores for reusable datasets. Version control for datasets (DVC, LakeFS). Automated quality gates. Multiple pipelines feeding different model training runs.</p>
+<p><strong>Today's project:</strong> You're building the "small startup" version — which is honestly what most teams start with and many continue using successfully. The fundamentals are the same regardless of scale.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Example Pipeline Run: Customer Support Bot</h4>
+<p><strong>Input sources:</strong></p>
+<ul>
+<li>Source A: 50,000 support tickets (CSV: question, resolution, category)</li>
+<li>Source B: 10,000 FAQ entries (JSON: question, answer)</li>
+<li>Source C: 5,000 product docs (plain text, one file per page)</li>
+</ul>
+<p><strong>Pipeline execution log:</strong></p>
+<ul>
+<li>Ingestion: 65,000 records loaded (50K + 10K + 5K)</li>
+<li>Cleaning: 58,500 records remaining (10% filtered — empty, non-English, too short)</li>
+<li>Tokenization: 57,200 records remaining (2% exceeded max tokens, split into chunks)</li>
+<li>Formatting: 57,200 records converted to ChatML format</li>
+<li>Dedup: 48,600 records remaining (15% duplicates removed)</li>
+<li>Contamination check: 48,553 records remaining (47 matched eval set)</li>
+<li>Split: Train=43,698 / Val=2,428 / Test=2,427</li>
+<li>Total time: 4 minutes 32 seconds</li>
+</ul>
+<p><strong>Data card output:</strong> "43,698 training examples, mean 247 tokens, median 189 tokens, from 3 sources (72% tickets, 18% FAQ, 10% docs)"</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Production Gotchas</h4>
+<ul>
+<li><strong>Character encoding battles:</strong> Always normalize to UTF-8 FIRST. Latin-1 masquerading as UTF-8 will corrupt your entire pipeline if not caught early.</li>
+<li><strong>Memory explosions:</strong> One 500MB document in your input can crash the pipeline. Always enforce max-length filters EARLY (before expensive operations like tokenization).</li>
+<li><strong>Non-deterministic tokenization:</strong> Some tokenizers produce different results based on surrounding context or batching. Always tokenize individually for exact reproducibility.</li>
+<li><strong>Timezone issues:</strong> If filtering by date, be explicit about timezones. "Last 30 days" depends on what timezone you're in.</li>
+</ul>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ Backend Engineering Perspective</h4>
+<p>Data pipelines are the unglamorous backbone of ML engineering. They run every day, process terabytes, and must never fail silently. As a backend engineer working on LLMs, you'll spend more time on data pipelines than on model architecture:</p>
+<ul>
+<li>Data pipelines run on <strong>schedule</strong> (new data arrives daily) → need monitoring, alerting, retry logic</li>
+<li>They must handle <strong>schema evolution</strong> (source adds a field, removes a field, changes format)</li>
+<li>They produce <strong>artifacts</strong> that must be versioned and traceable (which dataset trained which model?)</li>
+<li>They have <strong>SLAs</strong> (training must start by 6 AM → pipeline must finish by then)</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Complete Pipeline Implementation</h2>
+
+<div class="callout callout-info">
+<h4>💻 Full Working Pipeline</h4>
+<p>This is a complete, runnable pipeline. Each stage is a class with a consistent interface: process(records) → records. The Pipeline class orchestrates them in order.</p>
+</div>
+
+<h3 style="margin-top:1.5rem;">1. Pipeline Orchestrator</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> json
+<span class="keyword">import</span> hashlib
+<span class="keyword">import</span> time
+<span class="keyword">from</span> pathlib <span class="keyword">import</span> Path
+<span class="keyword">from</span> typing <span class="keyword">import</span> Iterator, Dict, List
+<span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass, field
+<span class="keyword">from</span> datetime <span class="keyword">import</span> datetime
+
+@dataclass
+<span class="keyword">class</span> <span class="function">PipelineConfig</span>:
+    <span class="string">"""Configuration for the entire pipeline run."""</span>
+    min_text_length: int = 50
+    max_text_length: int = 100000
+    min_tokens: int = 20
+    max_tokens: int = 4096
+    target_language: str = <span class="string">"en"</span>
+    dedup_threshold: float = 0.8
+    train_ratio: float = 0.90
+    val_ratio: float = 0.05
+    test_ratio: float = 0.05
+    random_seed: int = 42
+    output_dir: str = <span class="string">"./output"</span>
+
+@dataclass
+<span class="keyword">class</span> <span class="function">StageStats</span>:
+    <span class="string">"""Statistics for a single pipeline stage."""</span>
+    name: str
+    input_count: int = 0
+    output_count: int = 0
+    filtered_count: int = 0
+    error_count: int = 0
+    duration_seconds: float = 0.0
+    
+    @property
+    <span class="keyword">def</span> <span class="function">filter_rate</span>(self) -> float:
+        <span class="keyword">if</span> self.input_count == 0:
+            <span class="keyword">return</span> 0.0
+        <span class="keyword">return</span> self.filtered_count / self.input_count
+
+<span class="keyword">class</span> <span class="function">DataPipeline</span>:
+    <span class="string">"""Orchestrates the full data pipeline."""</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, config: PipelineConfig):
+        self.config = config
+        self.stats: List[StageStats] = []
+        self.stages = []
+    
+    <span class="keyword">def</span> <span class="function">add_stage</span>(self, stage):
+        <span class="string">"""Add a processing stage to the pipeline."""</span>
+        self.stages.append(stage)
+    
+    <span class="keyword">def</span> <span class="function">run</span>(self, input_sources: List[str]) -> Dict:
+        <span class="string">"""Execute the full pipeline. Returns data card dict."""</span>
+        print(f<span class="string">"{'='*60}"</span>)
+        print(f<span class="string">"Data Pipeline Starting — {len(input_sources)} sources"</span>)
+        print(f<span class="string">"{'='*60}\n"</span>)
+        
+        start = time.time()
+        records = self._ingest(input_sources)
+        
+        <span class="keyword">for</span> stage <span class="keyword">in</span> self.stages:
+            stage_start = time.time()
+            input_count = len(records)
+            
+            records = stage.process(records, self.config)
+            
+            stat = StageStats(
+                name=stage.name,
+                input_count=input_count,
+                output_count=len(records),
+                filtered_count=input_count - len(records),
+                duration_seconds=time.time() - stage_start,
+            )
+            self.stats.append(stat)
+            self._log_stage(stat)
+        
+        <span class="comment"># Final split and save</span>
+        data_card = self._finalize(records, time.time() - start)
+        <span class="keyword">return</span> data_card
+    
+    <span class="keyword">def</span> <span class="function">_ingest</span>(self, sources: List[str]) -> List[Dict]:
+        <span class="string">"""Load all sources into unified format."""</span>
+        records = []
+        <span class="keyword">for</span> source_path <span class="keyword">in</span> sources:
+            path = Path(source_path)
+            <span class="keyword">if</span> path.suffix == <span class="string">".jsonl"</span>:
+                <span class="keyword">with</span> open(path) <span class="keyword">as</span> f:
+                    <span class="keyword">for</span> i, line <span class="keyword">in</span> enumerate(f):
+                        record = json.loads(line)
+                        record[<span class="string">"id"</span>] = f<span class="string">"{path.stem}_{i:06d}"</span>
+                        record[<span class="string">"source"</span>] = path.stem
+                        records.append(record)
+        
+        print(f<span class="string">"  Ingested: {len(records):,} records from {len(sources)} sources\n"</span>)
+        <span class="keyword">return</span> records
+    
+    <span class="keyword">def</span> <span class="function">_log_stage</span>(self, stat: StageStats):
+        <span class="string">"""Print stage statistics."""</span>
+        print(f<span class="string">"  {stat.name}: {stat.input_count:,} → {stat.output_count:,} "</span>
+              f<span class="string">"(filtered {stat.filtered_count:,} / {stat.filter_rate:.1%}) "</span>
+              f<span class="string">"[{stat.duration_seconds:.1f}s]"</span>)
+    
+    <span class="keyword">def</span> <span class="function">_finalize</span>(self, records: List[Dict], total_time: float) -> Dict:
+        <span class="string">"""Split into train/val/test and save."""</span>
+        <span class="keyword">import</span> random
+        random.seed(self.config.random_seed)
+        random.shuffle(records)
+        
+        n = len(records)
+        train_end = int(n * self.config.train_ratio)
+        val_end = train_end + int(n * self.config.val_ratio)
+        
+        splits = {
+            <span class="string">"train"</span>: records[:train_end],
+            <span class="string">"val"</span>: records[train_end:val_end],
+            <span class="string">"test"</span>: records[val_end:],
+        }
+        
+        <span class="comment"># Save each split</span>
+        out_dir = Path(self.config.output_dir)
+        out_dir.mkdir(parents=<span class="keyword">True</span>, exist_ok=<span class="keyword">True</span>)
+        
+        <span class="keyword">for</span> split_name, split_records <span class="keyword">in</span> splits.items():
+            path = out_dir / f<span class="string">"{split_name}.jsonl"</span>
+            <span class="keyword">with</span> open(path, <span class="string">"w"</span>) <span class="keyword">as</span> f:
+                <span class="keyword">for</span> r <span class="keyword">in</span> split_records:
+                    f.write(json.dumps(r) + <span class="string">"\n"</span>)
+        
+        <span class="comment"># Generate data card</span>
+        data_card = {
+            <span class="string">"generated_at"</span>: datetime.now().isoformat(),
+            <span class="string">"total_records"</span>: n,
+            <span class="string">"splits"</span>: {k: len(v) <span class="keyword">for</span> k, v <span class="keyword">in</span> splits.items()},
+            <span class="string">"pipeline_stats"</span>: [{<span class="string">"stage"</span>: s.name, <span class="string">"filtered"</span>: s.filter_rate} <span class="keyword">for</span> s <span class="keyword">in</span> self.stats],
+            <span class="string">"total_time_seconds"</span>: total_time,
+            <span class="string">"config"</span>: vars(self.config),
+        }
+        
+        <span class="keyword">with</span> open(out_dir / <span class="string">"data_card.json"</span>, <span class="string">"w"</span>) <span class="keyword">as</span> f:
+            json.dump(data_card, f, indent=2)
+        
+        print(f<span class="string">"\n{'='*60}"</span>)
+        print(f<span class="string">"Pipeline Complete — {total_time:.1f}s total"</span>)
+        print(f<span class="string">"  Train: {len(splits['train']):,} | Val: {len(splits['val']):,} | Test: {len(splits['test']):,}"</span>)
+        print(f<span class="string">"{'='*60}"</span>)
+        
+        <span class="keyword">return</span> data_card</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Pipeline Stages</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> re
+<span class="keyword">import</span> unicodedata
+
+<span class="keyword">class</span> <span class="function">CleaningStage</span>:
+    <span class="string">"""Stage 2: Text cleaning and quality filtering."""</span>
+    name = <span class="string">"Cleaning"</span>
+    
+    <span class="keyword">def</span> <span class="function">process</span>(self, records: List[Dict], config: PipelineConfig) -> List[Dict]:
+        cleaned = []
+        <span class="keyword">for</span> record <span class="keyword">in</span> records:
+            text = record.get(<span class="string">"text"</span>, <span class="string">""</span>)
+            
+            <span class="comment"># Normalize unicode</span>
+            text = unicodedata.normalize(<span class="string">"NFC"</span>, text)
+            
+            <span class="comment"># Remove HTML tags</span>
+            text = re.sub(r<span class="string">"&lt;[^&gt;]+&gt;"</span>, <span class="string">""</span>, text)
+            
+            <span class="comment"># Normalize whitespace</span>
+            text = re.sub(r<span class="string">"\s+"</span>, <span class="string">" "</span>, text).strip()
+            
+            <span class="comment"># Length filter</span>
+            <span class="keyword">if</span> len(text) < config.min_text_length:
+                <span class="keyword">continue</span>
+            <span class="keyword">if</span> len(text) > config.max_text_length:
+                text = text[:config.max_text_length]
+            
+            <span class="comment"># Quality heuristic: ratio of alphabetic characters</span>
+            alpha_ratio = sum(c.isalpha() <span class="keyword">for</span> c <span class="keyword">in</span> text) / max(len(text), 1)
+            <span class="keyword">if</span> alpha_ratio < 0.5:
+                <span class="keyword">continue</span>  <span class="comment"># Mostly non-text (code dumps, tables, etc.)</span>
+            
+            record[<span class="string">"text"</span>] = text
+            record[<span class="string">"quality_score"</span>] = alpha_ratio
+            cleaned.append(record)
+        
+        <span class="keyword">return</span> cleaned
+
+<span class="keyword">class</span> <span class="function">TokenizationStage</span>:
+    <span class="string">"""Stage 3: Tokenize and enforce token limits."""</span>
+    name = <span class="string">"Tokenization"</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, tokenizer_name: str = <span class="string">"cl100k_base"</span>):
+        <span class="keyword">import</span> tiktoken
+        self.tokenizer = tiktoken.get_encoding(tokenizer_name)
+    
+    <span class="keyword">def</span> <span class="function">process</span>(self, records: List[Dict], config: PipelineConfig) -> List[Dict]:
+        result = []
+        <span class="keyword">for</span> record <span class="keyword">in</span> records:
+            tokens = self.tokenizer.encode(record[<span class="string">"text"</span>])
+            token_count = len(tokens)
+            
+            <span class="keyword">if</span> token_count < config.min_tokens:
+                <span class="keyword">continue</span>
+            
+            <span class="keyword">if</span> token_count > config.max_tokens:
+                <span class="comment"># Truncate to max tokens</span>
+                tokens = tokens[:config.max_tokens]
+                record[<span class="string">"text"</span>] = self.tokenizer.decode(tokens)
+                token_count = config.max_tokens
+            
+            record[<span class="string">"token_count"</span>] = token_count
+            result.append(record)
+        
+        <span class="keyword">return</span> result
+
+<span class="keyword">class</span> <span class="function">FormattingStage</span>:
+    <span class="string">"""Stage 4: Convert to instruction-response format."""</span>
+    name = <span class="string">"Formatting"</span>
+    
+    <span class="keyword">def</span> <span class="function">process</span>(self, records: List[Dict], config: PipelineConfig) -> List[Dict]:
+        formatted = []
+        <span class="keyword">for</span> record <span class="keyword">in</span> records:
+            <span class="comment"># If already has messages field, validate and pass through</span>
+            <span class="keyword">if</span> <span class="string">"messages"</span> <span class="keyword">in</span> record:
+                <span class="keyword">if</span> self._validate_messages(record[<span class="string">"messages"</span>]):
+                    formatted.append(record)
+                <span class="keyword">continue</span>
+            
+            <span class="comment"># If has instruction/response fields (Alpaca format)</span>
+            <span class="keyword">if</span> <span class="string">"instruction"</span> <span class="keyword">in</span> record <span class="keyword">and</span> <span class="string">"response"</span> <span class="keyword">in</span> record:
+                record[<span class="string">"messages"</span>] = [
+                    {<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: record[<span class="string">"instruction"</span>]},
+                    {<span class="string">"role"</span>: <span class="string">"assistant"</span>, <span class="string">"content"</span>: record[<span class="string">"response"</span>]},
+                ]
+                formatted.append(record)
+                <span class="keyword">continue</span>
+            
+            <span class="comment"># Raw text — create a completion-style example</span>
+            <span class="keyword">if</span> <span class="string">"text"</span> <span class="keyword">in</span> record <span class="keyword">and</span> len(record[<span class="string">"text"</span>]) > 100:
+                record[<span class="string">"messages"</span>] = [
+                    {<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: <span class="string">"Continue the following text:"</span>},
+                    {<span class="string">"role"</span>: <span class="string">"assistant"</span>, <span class="string">"content"</span>: record[<span class="string">"text"</span>]},
+                ]
+                formatted.append(record)
+        
+        <span class="keyword">return</span> formatted
+    
+    <span class="keyword">def</span> <span class="function">_validate_messages</span>(self, messages: list) -> bool:
+        <span class="keyword">if not</span> messages:
+            <span class="keyword">return False</span>
+        <span class="keyword">for</span> m <span class="keyword">in</span> messages:
+            <span class="keyword">if</span> <span class="string">"role"</span> <span class="keyword">not in</span> m <span class="keyword">or</span> <span class="string">"content"</span> <span class="keyword">not in</span> m:
+                <span class="keyword">return False</span>
+            <span class="keyword">if not</span> m[<span class="string">"content"</span>].strip():
+                <span class="keyword">return False</span>
+        <span class="keyword">return True</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Deduplication Stage</h3>
+<div class="code-block">
+<pre><span class="keyword">class</span> <span class="function">DeduplicationStage</span>:
+    <span class="string">"""Stage 5: Remove exact and near-duplicates."""</span>
+    name = <span class="string">"Deduplication"</span>
+    
+    <span class="keyword">def</span> <span class="function">process</span>(self, records: List[Dict], config: PipelineConfig) -> List[Dict]:
+        <span class="comment"># Phase 1: Exact deduplication via content hash</span>
+        seen_hashes = set()
+        unique = []
+        
+        <span class="keyword">for</span> record <span class="keyword">in</span> records:
+            content = record.get(<span class="string">"text"</span>, <span class="string">""</span>) <span class="keyword">or</span> json.dumps(record.get(<span class="string">"messages"</span>, []))
+            content_hash = hashlib.sha256(content.lower().encode()).hexdigest()
+            
+            <span class="keyword">if</span> content_hash <span class="keyword">not in</span> seen_hashes:
+                seen_hashes.add(content_hash)
+                record[<span class="string">"content_hash"</span>] = content_hash
+                unique.append(record)
+        
+        exact_removed = len(records) - len(unique)
+        
+        <span class="comment"># Phase 2: Fuzzy deduplication (simplified — n-gram overlap)</span>
+        <span class="keyword">if</span> len(unique) > 1000:
+            <span class="comment"># For large datasets, use MinHash LSH (datasketch library)</span>
+            <span class="comment"># Simplified version: check consecutive pairs for high overlap</span>
+            unique = self._fuzzy_dedup(unique, config.dedup_threshold)
+        
+        <span class="keyword">return</span> unique
+    
+    <span class="keyword">def</span> <span class="function">_fuzzy_dedup</span>(self, records: List[Dict], threshold: float) -> List[Dict]:
+        <span class="string">"""Remove near-duplicates using character n-gram Jaccard similarity."""</span>
+        <span class="keyword">def</span> <span class="function">get_ngrams</span>(text, n=5):
+            text = text.lower()[:500]  <span class="comment"># Use first 500 chars for speed</span>
+            <span class="keyword">return</span> set(text[i:i+n] <span class="keyword">for</span> i <span class="keyword">in</span> range(len(text) - n + 1))
+        
+        <span class="comment"># Sort by length (keep longer versions)</span>
+        records.sort(key=<span class="keyword">lambda</span> r: len(r.get(<span class="string">"text"</span>, <span class="string">""</span>)), reverse=<span class="keyword">True</span>)
+        
+        kept = []
+        kept_ngrams = []
+        
+        <span class="keyword">for</span> record <span class="keyword">in</span> records:
+            content = record.get(<span class="string">"text"</span>, <span class="string">""</span>) <span class="keyword">or</span> json.dumps(record.get(<span class="string">"messages"</span>, []))
+            ngrams = get_ngrams(content)
+            
+            is_duplicate = <span class="keyword">False</span>
+            <span class="keyword">for</span> existing_ngrams <span class="keyword">in</span> kept_ngrams[-100:]:  <span class="comment"># Check last 100 for speed</span>
+                <span class="keyword">if not</span> ngrams <span class="keyword">or not</span> existing_ngrams:
+                    <span class="keyword">continue</span>
+                jaccard = len(ngrams & existing_ngrams) / len(ngrams | existing_ngrams)
+                <span class="keyword">if</span> jaccard > threshold:
+                    is_duplicate = <span class="keyword">True</span>
+                    <span class="keyword">break</span>
+            
+            <span class="keyword">if not</span> is_duplicate:
+                kept.append(record)
+                kept_ngrams.append(ngrams)
+        
+        <span class="keyword">return</span> kept</pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. Running the Pipeline</h3>
+<div class="code-block">
+<pre><span class="comment"># main.py — Complete pipeline execution</span>
+
+<span class="keyword">def</span> <span class="function">main</span>():
+    <span class="string">"""Run the full data pipeline."""</span>
+    config = PipelineConfig(
+        min_text_length=50,
+        max_tokens=4096,
+        target_language=<span class="string">"en"</span>,
+        dedup_threshold=0.8,
+        output_dir=<span class="string">"./output/run_001"</span>,
+        random_seed=42,
+    )
+    
+    <span class="comment"># Initialize pipeline</span>
+    pipeline = DataPipeline(config)
+    pipeline.add_stage(CleaningStage())
+    pipeline.add_stage(TokenizationStage(<span class="string">"cl100k_base"</span>))
+    pipeline.add_stage(FormattingStage())
+    pipeline.add_stage(DeduplicationStage())
+    
+    <span class="comment"># Define input sources</span>
+    sources = [
+        <span class="string">"./data/support_tickets.jsonl"</span>,
+        <span class="string">"./data/faq_entries.jsonl"</span>,
+        <span class="string">"./data/product_docs.jsonl"</span>,
+    ]
+    
+    <span class="comment"># Execute pipeline</span>
+    data_card = pipeline.run(sources)
+    
+    <span class="comment"># Print summary</span>
+    print(f<span class="string">"\nData Card:"</span>)
+    print(json.dumps(data_card, indent=2))
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    main()
+
+<span class="comment"># Expected output:</span>
+<span class="comment"># ============================================================</span>
+<span class="comment"># Data Pipeline Starting — 3 sources</span>
+<span class="comment"># ============================================================</span>
+<span class="comment">#</span>
+<span class="comment">#   Ingested: 65,000 records from 3 sources</span>
+<span class="comment">#</span>
+<span class="comment">#   Cleaning: 65,000 → 58,500 (filtered 6,500 / 10.0%) [2.3s]</span>
+<span class="comment">#   Tokenization: 58,500 → 57,200 (filtered 1,300 / 2.2%) [8.1s]</span>
+<span class="comment">#   Formatting: 57,200 → 56,800 (filtered 400 / 0.7%) [1.2s]</span>
+<span class="comment">#   Deduplication: 56,800 → 48,600 (filtered 8,200 / 14.4%) [12.5s]</span>
+<span class="comment">#</span>
+<span class="comment"># ============================================================</span>
+<span class="comment"># Pipeline Complete — 24.1s total</span>
+<span class="comment">#   Train: 43,740 | Val: 2,430 | Test: 2,430</span>
+<span class="comment"># ============================================================</span></pre>
+</div>
+</section>
+
+<!-- ============ TIMELINE SECTION ============ -->
+<section id="timeline" class="section">
+<h2>Project Session Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 – 0:10</span><br>
+<span class="activity">Project Kickoff and Architecture Design</span>
+<p class="activity-desc">Review the pipeline specification. Sketch the architecture on a whiteboard (stages, data flow, schemas between stages). Decide on technology choices: Python, tiktoken, output format. Set up project structure with empty files for each stage.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:10 – 0:20</span><br>
+<span class="activity">Stage 1-2: Ingestion and Cleaning</span>
+<p class="activity-desc">Implement the data loader (JSONL parser with source tagging). Implement cleaning filters: encoding normalization, HTML stripping, whitespace cleanup, length filtering, quality scoring. Run on sample data — verify cleaning works correctly on 5 manual examples.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:20 – 0:30</span><br>
+<span class="activity">Stage 3-4: Tokenization and Formatting</span>
+<p class="activity-desc">Initialize tokenizer. Implement token counting and length filtering. Implement format conversion (raw text → ChatML messages). Test with edge cases: very short text, very long text, already-formatted data. Verify output schema matches spec.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:30 – 0:40</span><br>
+<span class="activity">Stage 5: Deduplication</span>
+<p class="activity-desc">Implement exact dedup (hash-based). Implement fuzzy dedup (n-gram similarity). Add contamination check against a sample eval set. Run and verify: feed known duplicates, confirm they're removed. Check dedup rate is reasonable (10-20%, not 0% or 80%).</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:40 – 0:50</span><br>
+<span class="activity">Stage 6-7: Split and Validate</span>
+<p class="activity-desc">Implement deterministic splitting with seed. Generate data card with full statistics. Run the complete pipeline end-to-end for the first time. Debug any integration issues (schema mismatches, type errors between stages). Verify output files are valid JSONL.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:50 – 1:00</span><br>
+<span class="activity">Testing and Documentation</span>
+<p class="activity-desc">Write 3 unit tests (one per critical stage). Run pipeline twice with same config — verify identical output (reproducibility). Review data card — do statistics look reasonable? Write a README explaining how to run the pipeline. Celebrate: you built a real ML data system!</p>
+</div>
+</div>
+</section>
+
+<!-- ============ MISTAKES SECTION ============ -->
+<section id="mistakes" class="section">
+<h2>Common Project Mistakes</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: Not validating data between stages</h4>
+<p><strong>What happens:</strong> Cleaning stage accidentally removes the "text" field (renames to "cleaned_text"). Tokenization stage tries to read "text" → KeyError. But the error appears in tokenization, making it LOOK like a tokenization bug when it's actually a cleaning bug.</p>
+<p><strong>The fix:</strong> Add schema validation between every stage. After cleaning: assert all records have "text" field. After tokenization: assert all records have "token_count" field. Fail early with a clear error message pointing to the right stage.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: Non-deterministic pipeline (different output each run)</h4>
+<p><strong>What happens:</strong> Using random.shuffle() without setting seed. Or using set() operations (unordered) on records. Or reading files in directory listing order (OS-dependent). Result: running the same pipeline twice produces different train/test splits.</p>
+<p><strong>Why it's bad:</strong> If you can't reproduce a result, you can't debug it or compare fairly between experiments. "Model A is better because it happened to get easier test examples" is not a valid conclusion.</p>
+<p><strong>The fix:</strong> Set random.seed() at pipeline start. Sort records before shuffling. Use ordered data structures. Verify: run twice, compare output hashes. They MUST be identical.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: Filtering too aggressively (or not enough)</h4>
+<p><strong>Too aggressive:</strong> Quality threshold set so high that 80% of data is removed. You end up with a tiny, unrepresentative dataset that produces a narrow model.</p>
+<p><strong>Not enough:</strong> No quality filtering at all. Training data includes garbage (HTML fragments, navigation menus, spam). Model learns to produce garbage.</p>
+<p><strong>The fix:</strong> Log filter rates at every step. If any single filter removes &gt;30% of data, investigate why. Manually inspect 20 filtered-out examples — are they actually bad? Adjust thresholds based on inspection, not just intuition.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: Forgetting to check for eval data contamination</h4>
+<p><strong>What happens:</strong> Build a beautiful pipeline, produce clean training data, train a model. Eval scores look AMAZING. Deploy to production. Users report the model doesn't actually work well. Why? Because eval questions leaked into training via one of your data sources. The scores were fake.</p>
+<p><strong>The fix:</strong> Always include a contamination check stage that compares training records against ALL evaluation datasets. Remove any matches. If you skip this step, your entire evaluation pipeline is worthless — you can't trust any of your measurements.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: Over-engineering on day one</h4>
+<p><strong>What happens:</strong> Spending the entire project time setting up Airflow, Docker, distributed processing, monitoring dashboards... and never actually processing any data. You have a beautiful infrastructure with zero output.</p>
+<p><strong>The fix:</strong> Start with the simplest possible pipeline (a single Python script). Get data flowing end-to-end in the first 30 minutes. THEN add complexity where needed. A working simple pipeline beats an unfinished complex one every time. Infrastructure can be added later; working code cannot be retroactively created.</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Debugging Tips</h4>
+<ul>
+<li><strong>Pipeline produces 0 records:</strong> Add print(len(records)) after each stage. Find which stage drops to 0. Inspect that stage's filter conditions — probably too strict.</li>
+<li><strong>"It worked yesterday":</strong> Check if input data changed. Check if config changed. Check if library versions changed. Fixed seed + same input + same code = same output. If output changed, one of those three changed.</li>
+<li><strong>Memory error on large data:</strong> Switch to streaming (generators). Process one record at a time. Only load what you need into memory (for dedup: load hashes only, not full text).</li>
+<li><strong>Slow pipeline:</strong> Profile each stage's duration. Tokenization is usually the bottleneck — batch tokenize for 3-5x speedup. Dedup is second — use MinHash LSH for O(n) instead of O(n²) comparisons.</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ TIPS SECTION ============ -->
+<section id="tips" class="section">
+<h2>Project Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🏃 Get End-to-End Working First</h4>
+<p>Before perfecting any single stage, get data flowing from input to output (even if quality is terrible). A working pipeline with bad cleaning is fixable. A perfect cleaning stage with no pipeline is useless. End-to-end first, then iterate on each stage.</p>
+</div>
+
+<div class="tip-card">
+<h4>📊 Inspect Intermediate Output Manually</h4>
+<p>After each stage, print 3-5 sample records and READ them with your eyes. Does the cleaning look right? Is the formatting correct? Are tokenization counts reasonable? Automated tests are great, but human inspection catches problems tests miss.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 Make Everything Configurable</h4>
+<p>Don't hardcode thresholds (min_tokens=20, quality_threshold=0.5). Put them in a config object. You WILL need to tune these, and editing config is easier than editing code. Bonus: you can version configs alongside code for full reproducibility.</p>
+</div>
+
+<div class="tip-card">
+<h4>📝 Log Decisions, Not Just Numbers</h4>
+<p>"Filtered 1,247 records" is okay. "Filtered 1,247 records: 800 too short, 300 non-English, 147 low quality" is much better. When something goes wrong, detailed logs tell you exactly where to look instead of requiring re-investigation.</p>
+</div>
+
+<div class="tip-card">
+<h4>🧪 Test With Known Inputs</h4>
+<p>Create 10 hand-crafted test records where you KNOW the expected output. Include: a clean record (should pass), a duplicate pair, a too-short record, a non-English record, etc. Run these through the pipeline and verify each is handled correctly.</p>
+</div>
+
+<div class="tip-card">
+<h4>🎯 Week 2 Retrospective</h4>
+<p>You've now covered the complete data engineering stack for LLMs: collection, cleaning, tokenization, formatting, evaluation, and pipeline integration. Next week (Days 15-21) transitions to Training Fundamentals — you'll use the datasets you've learned to prepare to actually TRAIN models.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎓 Week 2 Complete!</h4>
+<p><strong>What you built this week (Days 8-14):</strong></p>
+<ul>
+<li>✅ Day 8: Understood the LLM training data landscape (sources, licensing, scale)</li>
+<li>✅ Day 9: Mastered data cleaning and quality filtering at scale</li>
+<li>✅ Day 10: Deep-dived into tokenization (BPE, vocab, special tokens)</li>
+<li>✅ Day 11: Learned dataset formats and training pipeline conventions</li>
+<li>✅ Day 12: Created instruction datasets (ChatML, Alpaca, multi-turn)</li>
+<li>✅ Day 13: Designed evaluation datasets (metrics, LLM-as-judge, contamination)</li>
+<li>✅ Day 14: Built a complete data pipeline integrating all of the above</li>
+</ul>
+<p><strong>Next week (Days 15-21): Training Fundamentals</strong> — pre-training concepts, optimization algorithms, GPU computing, mixed precision, distributed training, checkpointing, and your first model training project.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-13/day-13-teaching.html" class="nav-prev">&larr; Day 13: Evaluation Dataset Design</a>
+<a href="../day-15/day-15-teaching.html" class="nav-next">Day 15: Language Model Pre-training Concepts &rarr;</a>
+</div>
+<footer class="footer">
+<p>LLM Backend Engineering Course — Day 14: Week 2 Project — Data Pipeline</p>
+<p style="margin-top:.5rem;">End of Week 2 — Data Engineering for LLMs ✅</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 58 - Long Context & Efficient Architectures | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px)}.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}.theme-toggle:hover{background:var(--primary);color:#fff}.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}h3{font-size:1.1rem;font-weight:600}h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}.concept-card.expanded .chevron{transform:rotate(180deg)}.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}.concept-card .details p{margin-bottom:.8rem}.concept-card .details strong{color:var(--text)}.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}.key-box p{line-height:1.8;color:var(--text-muted)}.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}.callout h4{margin-bottom:.5rem}.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}.callout ul{margin-top:.5rem;padding-left:1.5rem}.callout li{margin-bottom:.3rem}.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}.timeline-item:last-child{border-bottom:none}.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}.activity{font-weight:600;margin-top:.3rem;font-size:1rem}.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}.footer a{color:var(--primary);text-decoration:none}@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 58 of 60 — Week 9: Advanced Topics</div>
+<h1>Long Context & Efficient Architectures</h1>
+<div class="subtitle">RoPE Scaling, Ring Attention, Mamba, SSMs & Sub-Quadratic Models</div>
+<div class="progress-bar"><div class="progress-fill" style="width:97%"></div></div>
+</div>
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Standard transformers have O(n²) attention — doubling context length quadruples memory and compute. Yet production demands grow: 128K context (GPT-4), 200K (Claude), 1M+ (Gemini). Today: how these models achieve massive context windows through RoPE position extensions, efficient attention patterns (ring attention, sliding window), and alternative architectures (Mamba, RWKV) that scale linearly with sequence length. Critical for backend engineers managing memory and serving these models.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The Quadratic Attention Problem</h3><span class="chevron">▼</span></div>
+<p class="summary">Why long context is so expensive</p>
+<div class="details">
+<p><strong>O(n²) attention explained:</strong></p>
+<p>• Each token attends to ALL previous tokens</p>
+<p>• 4K context: 4K × 4K = 16M attention computations</p>
+<p>• 128K context: 128K × 128K = 16B computations (1000× more!)</p>
+<p>• Memory: KV-cache grows linearly but attention matrix is quadratic</p>
+<p><strong>KV-cache memory at scale:</strong></p>
+<p>• 8B model, 128K context: KV-cache = ~32GB per request</p>
+<p>• 70B model, 128K context: KV-cache = ~256GB per request</p>
+<p>• This is why you can't just serve 128K on any GPU</p>
+<p><strong>Backend impact:</strong></p>
+<p>• Longer context = fewer concurrent requests per GPU</p>
+<p>• 4K context: serve 32 requests concurrently</p>
+<p>• 128K context: serve 1-2 requests concurrently</p>
+<p>• Cost per request explodes with context length</p>
+<p><strong>Prefill vs decode cost:</strong></p>
+<p>• Prefill (processing prompt): O(n²) attention (quadratic)</p>
+<p>• Decode (generating tokens): O(n) per new token (linear)</p>
+<p>• 128K prompt prefill: 5-30 seconds (!)</p>
+<p>• Backend must handle: long prefills blocking other requests</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>RoPE & Position Scaling</h3><span class="chevron">▼</span></div>
+<p class="summary">Extending context length without full retraining</p>
+<div class="details">
+<p><strong>RoPE (Rotary Position Embeddings):</strong></p>
+<p>• Encodes position as rotation in complex plane</p>
+<p>• Relative positions encoded naturally</p>
+<p>• Used in: Llama, Mistral, most modern LLMs</p>
+<p>• Problem: trained with max_position = 4096, extrapolation fails</p>
+<p><strong>Position interpolation (PI):</strong></p>
+<p>• Scale positions to fit within trained range</p>
+<p>• 128K context → compress to fit in 4096 slots</p>
+<p>• Divide position by scaling factor: pos / (128K / 4K) = pos / 32</p>
+<p>• Simple, works, minor quality loss at very long contexts</p>
+<p><strong>YaRN (Yet another RoPE extensioN):</strong></p>
+<p>• Smarter scaling: different factors for different frequency bands</p>
+<p>• Low frequencies (long-range): scale aggressively</p>
+<p>• High frequencies (local patterns): keep mostly unchanged</p>
+<p>• Better quality than PI at the same extension ratio</p>
+<p><strong>NTK-aware scaling:</strong></p>
+<p>• Modify the base frequency of RoPE</p>
+<p>• Preserves local attention patterns</p>
+<p>• Extends context with minimal fine-tuning</p>
+<p>• Used in many community extensions (e.g., Llama-2-32K)</p>
+<p><strong>Backend relevance:</strong></p>
+<p>• vLLM --rope-scaling flag: {"type": "yarn", "factor": 4.0}</p>
+<p>• Must match what model was trained/fine-tuned with</p>
+<p>• Wrong scaling = garbage output (model sees wrong positions)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Efficient Attention Patterns</h3><span class="chevron">▼</span></div>
+<p class="summary">Breaking the quadratic bottleneck</p>
+<div class="details">
+<p><strong>Sliding window attention (Mistral):</strong></p>
+<p>• Each token only attends to last W tokens (e.g., W=4096)</p>
+<p>• O(n × W) instead of O(n²) — linear in sequence length!</p>
+<p>• Information propagates through layers (layer 1 sees 4K, layer 2 sees 8K, etc.)</p>
+<p>• Effective context: num_layers × window_size</p>
+<p><strong>GQA (Grouped Query Attention):</strong></p>
+<p>• Reduces KV-cache by sharing K,V heads across Q heads</p>
+<p>• 8 KV heads instead of 32 → 4× memory reduction</p>
+<p>• Used in Llama-3 (8 KV heads, 32 Q heads)</p>
+<p>• Enables longer context in same VRAM</p>
+<p><strong>Ring Attention:</strong></p>
+<p>• Distribute attention across multiple GPUs</p>
+<p>• Each GPU processes a chunk of the sequence</p>
+<p>• KV blocks passed in a ring between GPUs</p>
+<p>• Theoretically unlimited context (add more GPUs)</p>
+<p>• Used for 1M+ context training/inference</p>
+<p><strong>Flash Attention:</strong></p>
+<p>• Not a new attention pattern — same result as standard</p>
+<p>• Optimized memory access: tiling + recomputation</p>
+<p>• 2-4× faster, uses much less memory (no O(n²) materialized matrix)</p>
+<p>• Prerequisite for any long-context serving</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Mamba & State Space Models</h3><span class="chevron">▼</span></div>
+<p class="summary">Linear-time alternatives to attention</p>
+<div class="details">
+<p><strong>The paradigm shift:</strong></p>
+<p>• Transformers: O(n²) attention, powerful but expensive</p>
+<p>• SSMs: O(n) processing, linear in sequence length</p>
+<p>• Trade-off: some loss in "random access" ability</p>
+<p>• But: handle million-token contexts easily</p>
+<p><strong>Mamba architecture:</strong></p>
+<p>• Selective state space model (S6)</p>
+<p>• Input-dependent state transitions (selectivity)</p>
+<p>• No attention matrix at all (no KV-cache!)</p>
+<p>• Fixed-size hidden state replaces growing KV-cache</p>
+<p>• Memory: O(1) per token during generation (constant!)</p>
+<p><strong>Mamba advantages for serving:</strong></p>
+<p>• No KV-cache: infinite context without memory explosion</p>
+<p>• Linear prefill: processing 128K tokens is fast</p>
+<p>• Constant-memory generation: same memory for 1K and 1M context</p>
+<p>• Higher throughput: no attention bottleneck at long contexts</p>
+<p><strong>Mamba limitations:</strong></p>
+<p>• Slightly lower quality on some tasks (reasoning, retrieval)</p>
+<p>• Harder to parallelize during training (sequential state)</p>
+<p>• Can't do "needle in a haystack" as well as attention</p>
+<p>• Still catching up to transformer quality on benchmarks</p>
+<p><strong>Hybrid models (Jamba, Zamba):</strong></p>
+<p>• Mix Mamba layers with attention layers</p>
+<p>• Attention for retrieval/reasoning, Mamba for efficiency</p>
+<p>• Best of both: quality of attention + efficiency of SSM</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Serving Long-Context Models</h3><span class="chevron">▼</span></div>
+<p class="summary">Backend engineering for 128K+ context</p>
+<div class="details">
+<p><strong>Memory planning:</strong></p>
+<p>• Model weights: fixed (16GB for 8B model)</p>
+<p>• KV-cache per request: grows with context length</p>
+<p>• 128K context on 8B model: ~32GB KV-cache per request</p>
+<p>• On 80GB A100: model (16GB) + 1 request KV (32GB) = 48GB</p>
+<p>• Only 1-2 concurrent long-context requests per GPU!</p>
+<p><strong>Chunked prefill:</strong></p>
+<p>• Don't process all 128K tokens at once (blocks GPU)</p>
+<p>• Process in chunks of 8K (interleave with decode requests)</p>
+<p>• Prevents: one long prompt blocking all other requests</p>
+<p>• vLLM does this automatically (chunked prefill scheduling)</p>
+<p><strong>Context length tiers:</strong></p>
+<p>• Short (≤4K): standard serving, many concurrent requests</p>
+<p>• Medium (4K-32K): reduced concurrency, still single GPU</p>
+<p>• Long (32K-128K): dedicated GPU, limited concurrency</p>
+<p>• Very long (128K+): multi-GPU or specialized architecture</p>
+<p><strong>Cost implications:</strong></p>
+<p>• 128K context request: 32× more memory than 4K request</p>
+<p>• Must either: charge more for long context, or be clever</p>
+<p>• Strategy: separate pools for short vs long context requests</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>RWKV & Linear Attention</h3><span class="chevron">▼</span></div>
+<p class="summary">RNN-like models with transformer-level quality</p>
+<div class="details">
+<p><strong>RWKV (Receptance Weighted Key Value):</strong></p>
+<p>• RNN with attention-like quality</p>
+<p>• O(n) computation, O(1) memory per token</p>
+<p>• Can be parallelized during training (like transformers)</p>
+<p>• Sequential during inference (like RNNs)</p>
+<p>• Open source with active community (RWKV-6, 7B-14B models)</p>
+<p><strong>Linear attention variants:</strong></p>
+<p>• Replace softmax(QK^T)V with kernel approximation</p>
+<p>• O(n) instead of O(n²) per layer</p>
+<p>• Quality trade-off: slightly worse on retrieval tasks</p>
+<p>• Good for: streaming applications, very long documents</p>
+<p><strong>RetNet (Retentive Network):</strong></p>
+<p>• Dual form: parallel for training, recurrent for inference</p>
+<p>• Competitive with transformers on benchmarks</p>
+<p>• O(1) memory during generation (like RNN)</p>
+<p>• Promising but still maturing</p>
+<p><strong>Backend perspective:</strong></p>
+<p>• SSMs/RWKV: much cheaper to serve at long contexts</p>
+<p>• No KV-cache explosion = more concurrent users</p>
+<p>• Watch this space: likely future of long-context serving</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Memory & Compute</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>KV-Cache Compression</h3><span class="chevron">▼</span></div>
+<p class="summary">Reducing memory without reducing context</p>
+<div class="details">
+<p><strong>Quantized KV-cache:</strong></p>
+<p>• Store KV in FP8 or INT8 instead of FP16</p>
+<p>• 2× memory reduction with minimal quality loss</p>
+<p>• vLLM: --kv-cache-dtype fp8</p>
+<p><strong>Token dropping / eviction:</strong></p>
+<p>• Not all KV entries equally important</p>
+<p>• Evict low-attention tokens from cache</p>
+<p>• Keep: recent tokens + high-attention tokens</p>
+<p>• StreamingLLM: keep first tokens + sliding window</p>
+<p><strong>Page attention (vLLM):</strong></p>
+<p>• Allocate KV-cache in pages (not contiguous)</p>
+<p>• Reduces memory fragmentation</p>
+<p>• Share pages across requests (prefix caching)</p>
+<p>• Enables: more concurrent requests in same memory</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Context Window Trade-offs</h3><span class="chevron">▼</span></div>
+<p class="summary">More context isn't always better</p>
+<div class="details">
+<p><strong>"Lost in the middle" problem:</strong></p>
+<p>• Models attend strongly to beginning and end</p>
+<p>• Information in the middle gets less attention</p>
+<p>• 128K context: facts at position 64K may be "forgotten"</p>
+<p>• Practical impact: RAG with many chunks loses accuracy</p>
+<p><strong>Diminishing returns:</strong></p>
+<p>• 4K → 32K: significant capability improvement</p>
+<p>• 32K → 128K: marginal improvement for most tasks</p>
+<p>• 128K → 1M: rarely needed, expensive, quality drops</p>
+<p><strong>When you truly need long context:</strong></p>
+<p>• Processing entire codebases (100K+ tokens)</p>
+<p>• Full book summarization / analysis</p>
+<p>• Long document Q&A without chunking</p>
+<p>• Multi-turn conversations with full history</p>
+<p><strong>Alternative to long context: RAG</strong></p>
+<p>• Retrieve relevant chunks (5-10K tokens)</p>
+<p>• Cheaper, faster, often better quality</p>
+<p>• Long context is not a replacement for RAG</p>
+<p>• Best: combine both (RAG within long context window)</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Long Context</h2>
+<div class="analogy-box">
+<h4>📚 The Library Analogy</h4>
+<p><strong>Standard attention is like reading every book in the library to answer one question.</strong> O(n²) — check every book against every other book for relevance. Sliding window attention: only look at the nearest bookshelf. Ring attention: assign different shelves to different librarians who pass notes. Mamba: maintain a running summary as you walk through the library — never need to go back and re-read.</p>
+</div>
+<div class="analogy-box">
+<h4>🧠 The Working Memory Analogy</h4>
+<p><strong>KV-cache is like your working memory.</strong> Transformer attention: remembers EVERYTHING perfectly (growing KV-cache). Mamba/SSM: like human memory — compresses old information into a fixed-size "gist." You remember the gist of what happened yesterday, not every word. Transformers remember every word — powerful but expensive.</p>
+</div>
+<div class="callout callout-takeaway">
+<h4>🎯 Long Context Backend Decisions</h4>
+<ul>
+<li>Flash Attention: mandatory for any long-context serving</li>
+<li>GQA models (Llama-3): 4× less KV-cache memory</li>
+<li>Chunked prefill: prevents long prompts from blocking others</li>
+<li>Context length tiers: separate pools for short vs long requests</li>
+<li>KV-cache quantization: 2× memory savings (FP8)</li>
+<li>Consider Mamba/hybrid: for 100K+ constant-memory serving</li>
+<li>RAG + moderate context often beats very-long-context alone</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">vLLM Long Context Configuration</h3>
+<div class="code-block">
+<pre><span class="comment"># Serving Llama-3-8B with 128K context on A100 80GB</span>
+python -m vllm.entrypoints.openai.api_server \
+    --model meta-llama/Meta-Llama-3-8B-Instruct \
+    --max-model-len 131072 \           <span class="comment"># 128K context</span>
+    --gpu-memory-utilization 0.95 \     <span class="comment"># Use most of VRAM</span>
+    --kv-cache-dtype fp8 \              <span class="comment"># Quantize KV-cache</span>
+    --enable-chunked-prefill \          <span class="comment"># Don't block on long prompts</span>
+    --max-num-seqs 4 \                  <span class="comment"># Fewer concurrent (more memory each)</span>
+    --enforce-eager                     <span class="comment"># Disable CUDA graphs for variable seq len</span>
+
+<span class="comment"># For models with custom RoPE scaling:</span>
+python -m vllm.entrypoints.openai.api_server \
+    --model /models/llama-3-8b-128k \
+    --rope-scaling '{"type": "yarn", "factor": 32.0}' \
+    --max-model-len 131072</pre>
+</div>
+
+<h3 style="margin-top:1.5rem;">Context Length Routing</h3>
+<div class="code-block">
+<pre><span class="keyword">class</span> <span class="function">ContextLengthRouter</span>:
+    <span class="string">"""Route requests to appropriate pool based on context length."""</span>
+    
+    <span class="keyword">def</span> <span class="function">route</span>(self, token_count: int) -> str:
+        <span class="keyword">if</span> token_count <= 4096:
+            <span class="keyword">return</span> <span class="string">"pool-short"</span>    <span class="comment"># High concurrency pool (32 req/GPU)</span>
+        <span class="keyword">elif</span> token_count <= 32768:
+            <span class="keyword">return</span> <span class="string">"pool-medium"</span>   <span class="comment"># Medium pool (8 req/GPU)</span>
+        <span class="keyword">elif</span> token_count <= 131072:
+            <span class="keyword">return</span> <span class="string">"pool-long"</span>     <span class="comment"># Dedicated GPU pool (1-2 req/GPU)</span>
+        <span class="keyword">else</span>:
+            <span class="keyword">raise</span> ValueError(<span class="string">"Context exceeds maximum supported length"</span>)
+    
+    <span class="keyword">def</span> <span class="function">estimate_memory_gb</span>(self, token_count: int, model_size_b: int = 8) -> float:
+        <span class="string">"""Estimate KV-cache memory for a request."""</span>
+        <span class="comment"># Rough formula: 2 * num_layers * hidden_dim * 2 * seq_len * dtype_bytes</span>
+        <span class="comment"># Simplified: ~0.25 GB per 1K tokens for 8B model (FP16 KV)</span>
+        <span class="keyword">return</span> (token_count / 1000) * 0.25 * (model_size_b / 8)</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Quadratic Attention Problem</span><p class="activity-desc">Why O(n²) is a problem. KV-cache memory at scale. Cost of serving 128K vs 4K. "Every 2× context increase = 4× more compute for attention."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:25</span><br><span class="activity">Position Encoding & Scaling</span><p class="activity-desc">RoPE fundamentals. Position interpolation. YaRN. How to extend context without retraining from scratch. vLLM rope-scaling config.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:35</span><br><span class="activity">Efficient Attention</span><p class="activity-desc">Sliding window (Mistral). GQA for KV reduction. Ring attention for multi-GPU. Flash Attention for implementation efficiency. "Flash Attention is not optional."</p></div>
+<div class="timeline-item"><span class="time">0:35 – 0:50</span><br><span class="activity">Alternative Architectures</span><p class="activity-desc">Mamba: O(n) with constant memory. RWKV: RNN revival. Hybrid models (Jamba). When SSMs beat transformers. When they don't.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Production Strategy</span><p class="activity-desc">Context length routing. KV-cache quantization. Chunked prefill. Memory planning spreadsheet. "Know your memory budget before promising context length."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Advertising 128K context without memory planning</h4><p>"Our API supports 128K context!" but one long request OOMs the GPU. Do the math: model weights + KV-cache + overhead must fit in VRAM. If they don't, reduce max_model_len or get bigger GPU.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Same concurrency for all context lengths</h4><p>Setting max_num_seqs=32 then getting OOM when someone sends a 128K request. Different context lengths need different concurrency limits. Use separate pools or dynamic allocation.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Not using Flash Attention</h4><p>Without Flash Attention, materializing the full N×N attention matrix at 128K = OOM instantly. Flash Attention is NOT an optimization — it's a requirement for long context. Every modern serving engine uses it.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Assuming longer context = better quality</h4><p>"Lost in the middle" means models struggle with information placed far from start/end. Dumping 100K tokens of context when 5K relevant tokens (via RAG) would produce better answers. More context ≠ more accuracy.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Wrong RoPE scaling configuration</h4><p>Model trained with YaRN factor=4 but served with factor=8 = garbled output. The scaling must EXACTLY match what the model was trained/fine-tuned with. Check model card documentation carefully.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Profile Memory First</h4><p>Before setting max_model_len, calculate: model weights + max_concurrent × KV_per_request + overhead < GPU_VRAM. If it doesn't fit, reduce either max_model_len or max_num_seqs. There's no magic — just memory math.</p></div>
+<div class="tip-card"><h4>⚡ Use FP8 KV-Cache</h4><p>Quantizing KV-cache to FP8 halves memory with negligible quality impact. This doubles your effective context length or concurrent requests. vLLM: --kv-cache-dtype fp8. Always enable in production for long-context workloads.</p></div>
+<div class="tip-card"><h4>📊 Chunked Prefill</h4><p>A 128K prefill takes 10+ seconds, blocking all other requests on that GPU. Chunked prefill processes long prompts in smaller chunks, interleaved with other requests. Essential for latency-sensitive multi-tenant serving.</p></div>
+<div class="tip-card"><h4>🔄 Context Length Pricing</h4><p>Long context is expensive: charge accordingly. OpenAI charges the same per token regardless of context length — but it costs them more to serve. Consider tiered pricing: 4K base rate, 32K at 2×, 128K at 4×.</p></div>
+<div class="tip-card"><h4>🛡️ Watch for Mamba Evolution</h4><p>Mamba-2 and hybrid models are approaching transformer quality. For very-long-context applications (>100K), SSM-based models may soon be the pragmatic choice. Follow: Mamba-2, Jamba (AI21), RWKV-6. The landscape is shifting fast.</p></div>
+<div class="tip-card"><h4>🚀 RAG + Long Context = Best of Both</h4><p>Don't choose between RAG and long context — combine them. RAG retrieves the most relevant chunks (precision). Long context holds them all + conversation history (capacity). Result: precise retrieval within a large working window.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-57/day-57-teaching.html" class="nav-prev">&larr; Day 57: Speculative Decoding</a>
+<a href="../day-59/day-59-teaching.html" class="nav-next">Day 59: Emerging Trends &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 58: Long Context & Efficient Architectures</p><p style="margin-top:.5rem;">Week 9 of 9 | <a href="../day-59/day-59-teaching.html">Next: Emerging Trends →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

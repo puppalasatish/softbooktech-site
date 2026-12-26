@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 18 — Dependency Injection in Pydantic AI | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">&#x1F319;</button>
+        <span class="badge">DAY 18 OF 60</span>
+        <h1>Dependency Injection in Pydantic AI</h1>
+        <p>Week 3: Tools &amp; Function Calling — building modular, testable agents with swappable components</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>1. Learning Objectives</h2>
+            <p>By the end of today, you will be able to:</p>
+            <ul>
+                <li>Explain what Dependency Injection (DI) is and why AI agents need it</li>
+                <li>Define dependency containers using Python <code>dataclass</code></li>
+                <li>Inject dependencies at runtime via <code>agent.run(deps=...)</code></li>
+                <li>Swap real and mock dependencies for testing vs production</li>
+                <li>Implement common DI patterns: database connections, HTTP clients, config objects</li>
+                <li>Write a complete support agent with full dependency injection</li>
+                <li>Test agents using mock dependencies without touching real services</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">&#x1F3AF; Building on Day 17</div>
+                <p>Yesterday you learned that <code>RunContext</code> carries dependencies to your tools. Today we go deeper into <strong>Dependency Injection</strong> — the design pattern that makes RunContext powerful. You'll learn how to structure deps for real-world scenarios and how DI transforms testing from painful to trivial.</p>
+            </div>
+        </section>
+
+        <!-- Section 2: What is Dependency Injection -->
+        <section>
+            <h2>2. What is Dependency Injection?</h2>
+            <p><strong>Dependency Injection</strong> (DI) is a design pattern where an object receives its dependencies from outside rather than creating them internally. Instead of a component reaching out to create what it needs, those dependencies are <em>injected</em> at the point of use.</p>
+
+            <h3>The Battery Analogy</h3>
+            <p>Think of Dependency Injection like <strong>plugging different batteries into a device</strong>:</p>
+            <ul>
+                <li><strong>Without DI:</strong> Your flashlight has batteries soldered in — you can't replace them, can't test with different batteries, and when they die the whole flashlight is trash</li>
+                <li><strong>With DI:</strong> Your flashlight has a battery compartment — pop in AA batteries for daily use, plug in rechargeable for testing, or connect to a power supply for demos</li>
+            </ul>
+            <p>The device (your agent tool) doesn't care <em>what kind</em> of battery (dependency) it gets — it just needs something that provides power (the interface). This is exactly how DI works in Pydantic AI: your tools declare what they need, and you plug in the appropriate implementation at runtime.</p>
+
+            <div class="callout">
+                <div class="callout-title">&#x1F4A1; The Core Principle</div>
+                <p><strong>"Don't call us, we'll call you"</strong> — also known as the Hollywood Principle. Your tools never create their own database connections or API clients. Instead, those are provided from the outside when the agent runs. This single idea unlocks testability, flexibility, and clean architecture.</p>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Without DI</th>
+                        <th>With DI</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Tool creates its own DB connection</td>
+                        <td>Tool receives DB connection via <code>ctx.deps</code></td>
+                    </tr>
+                    <tr>
+                        <td>Hardcoded API keys in tool code</td>
+                        <td>API keys passed in deps at runtime</td>
+                    </tr>
+                    <tr>
+                        <td>Can't test without real services</td>
+                        <td>Swap in mocks for instant testing</td>
+                    </tr>
+                    <tr>
+                        <td>One environment only</td>
+                        <td>Same code works in dev, staging, prod</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 3: Why DI in AI Agents -->
+        <section>
+            <h2>3. Why DI in AI Agents?</h2>
+            <p>AI agents are particularly well-suited for dependency injection because they interact with many external systems — databases, APIs, vector stores, and user sessions. Here's why DI is essential:</p>
+
+            <h3>Testability</h3>
+            <p>AI agent tools often call databases, APIs, or LLMs. Without DI, testing one tool means spinning up an entire infrastructure. With DI, you inject a mock that returns predetermined data — tests run in milliseconds, not minutes.</p>
+
+            <h3>Swappable Components</h3>
+            <p>Need to switch from PostgreSQL to MongoDB? Change the email provider? Use a different vector store? With DI, swap one dependency — tools don't change at all. The agent code remains identical across environments.</p>
+
+            <h3>Clean Architecture</h3>
+            <p>DI enforces separation of concerns. Your tool functions are pure logic — they receive what they need and return results. Configuration, connection management, and lifecycle concerns live outside the tool layer.</p>
+
+            <div class="callout success">
+                <div class="callout-title">&#x2705; Real-World Impact</div>
+                <p>Teams using DI in their AI agents report 3-5x faster test suites, zero "works on my machine" issues, and the ability to run agents against mock services in CI/CD pipelines without any cloud credentials.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Defining Dependencies with dataclass -->
+        <section>
+            <h2>4. Defining Dependencies with <code>dataclass</code></h2>
+            <p>In Pydantic AI, dependencies are defined as a Python <code>dataclass</code>. This gives you a clean, typed container for everything your agent's tools need at runtime.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from httpx import AsyncClient
+
+
+@dataclass
+class AgentDeps:
+    """Dependencies container for our agent.
+
+    This is the 'battery pack' — everything tools need
+    to do their job, provided from the outside.
+    """
+    # Database connection
+    db_connection: object
+
+    # HTTP client for external API calls
+    http_client: AsyncClient
+
+    # Configuration
+    api_key: str
+    environment: str  # 'development', 'staging', 'production'
+
+    # User context
+    user_id: str
+    user_email: str
+    is_admin: bool = False</pre>
+            </div>
+
+            <h3>Design Guidelines for Deps</h3>
+            <ul>
+                <li><strong>Keep it flat:</strong> One dataclass with all top-level dependencies, not nested objects</li>
+                <li><strong>Include only what tools need:</strong> Don't stuff configuration that no tool uses</li>
+                <li><strong>Prefer interfaces over implementations:</strong> Use <code>AsyncClient</code> not <code>httpx.AsyncClient</code> specifically — makes mocking easier</li>
+                <li><strong>Add defaults where sensible:</strong> <code>is_admin: bool = False</code> prevents errors when field isn't relevant</li>
+            </ul>
+
+            <div class="callout warning">
+                <div class="callout-title">&#x26A0;&#xFE0F; Don't Put Secrets in Deps Definitions</div>
+                <p>The dataclass <em>defines the shape</em> of your deps. Actual secret values (API keys, passwords) should come from environment variables or a secrets manager at runtime — never hardcoded in source.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: Injecting Dependencies at Runtime -->
+        <section>
+            <h2>5. Injecting Dependencies at Runtime</h2>
+            <p>Once you've defined your deps dataclass, you inject an instance when calling <code>agent.run()</code>. The framework automatically passes it to every tool that declares <code>ctx: RunContext[YourDeps]</code>.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+import httpx
+
+@dataclass
+class SearchDeps:
+    http_client: httpx.AsyncClient
+    api_key: str
+    max_results: int = 10
+
+# Create agent with deps_type specified
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=SearchDeps,
+    system_prompt='You help users search for information.'
+)
+
+@agent.tool
+async def search_web(
+    ctx: RunContext[SearchDeps],
+    query: str
+) -&gt; str:
+    """Search the web for information."""
+    # Access injected dependencies
+    client = ctx.deps.http_client
+    api_key = ctx.deps.api_key
+    max_results = ctx.deps.max_results
+
+    response = await client.get(
+        'https://api.search.example.com/search',
+        params={'q': query, 'limit': max_results},
+        headers={'Authorization': f'Bearer {api_key}'}
+    )
+    data = response.json()
+    return '\n'.join(r['title'] for r in data['results'])
+
+# --- At runtime: inject real dependencies ---
+async def main():
+    async with httpx.AsyncClient() as client:
+        deps = SearchDeps(
+            http_client=client,
+            api_key='sk-real-api-key-from-env',
+            max_results=5
+        )
+        result = await agent.run(
+            'Search for Python dependency injection patterns',
+            deps=deps
+        )
+        print(result.data)
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">&#x1F4A1; Key Insight</div>
+                <p>The <code>deps=</code> parameter is the injection point. Every single tool call during that <code>agent.run()</code> receives the same deps instance. This means all tools share the same HTTP client, the same database connection, and the same user context — consistent and efficient.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Swapping Real vs Mock Dependencies -->
+        <section>
+            <h2>6. Swapping Real vs Mock Dependencies</h2>
+            <p>The power of DI shines when you need to swap implementations. Same agent, same tools, different batteries plugged in.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+from typing import Protocol
+
+# Define an interface (Protocol) for the email service
+class EmailService(Protocol):
+    async def send_email(self, to: str, subject: str, body: str) -&gt; bool: ...
+
+# --- PRODUCTION implementation ---
+class RealEmailService:
+    def __init__(self, smtp_host: str, smtp_port: int):
+        self.smtp_host = smtp_host
+        self.smtp_port = smtp_port
+
+    async def send_email(self, to: str, subject: str, body: str) -&gt; bool:
+        # Real SMTP logic here
+        print(f"[PROD] Sending email to {to}: {subject}")
+        return True
+
+# --- TESTING implementation ---
+class MockEmailService:
+    def __init__(self):
+        self.sent_emails: list[dict] = []
+
+    async def send_email(self, to: str, subject: str, body: str) -&gt; bool:
+        # Just record what was sent — no real email
+        self.sent_emails.append({
+            'to': to, 'subject': subject, 'body': body
+        })
+        return True
+
+@dataclass
+class NotificationDeps:
+    email_service: EmailService
+    user_email: str
+
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=NotificationDeps,
+    system_prompt='You help send notifications to users.'
+)
+
+@agent.tool
+async def send_notification(
+    ctx: RunContext[NotificationDeps],
+    subject: str,
+    message: str
+) -&gt; str:
+    """Send an email notification to the user."""
+    success = await ctx.deps.email_service.send_email(
+        to=ctx.deps.user_email,
+        subject=subject,
+        body=message
+    )
+    return "Email sent!" if success else "Failed to send email."
+
+# --- Production usage ---
+async def production_run():
+    deps = NotificationDeps(
+        email_service=RealEmailService('smtp.company.com', 587),
+        user_email='user@company.com'
+    )
+    await agent.run('Send a welcome email', deps=deps)
+
+# --- Test usage ---
+async def test_run():
+    mock_email = MockEmailService()
+    deps = NotificationDeps(
+        email_service=mock_email,
+        user_email='test@test.com'
+    )
+    await agent.run('Send a welcome email', deps=deps)
+    # Assert what happened without sending real emails!
+    assert len(mock_email.sent_emails) == 1
+    assert mock_email.sent_emails[0]['to'] == 'test@test.com'</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">&#x2705; Same Code, Different Behavior</div>
+                <p>The <code>send_notification</code> tool is <em>identical</em> in production and testing. Only the deps change. This is the essence of dependency injection — your business logic stays pure and your environment concerns live at the edges.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: Database Dependency Pattern -->
+        <section>
+            <h2>7. Database Dependency Pattern</h2>
+            <p>Database access is the most common dependency in AI agents. Here's the recommended pattern for injecting database connections cleanly.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+from typing import Protocol, Any
+
+# Define a database protocol (interface)
+class Database(Protocol):
+    async def fetch_one(self, query: str, *args: Any) -&gt; dict | None: ...
+    async def fetch_all(self, query: str, *args: Any) -&gt; list[dict]: ...
+    async def execute(self, query: str, *args: Any) -&gt; None: ...
+
+# Real database implementation (e.g., asyncpg)
+class PostgresDB:
+    def __init__(self, pool):
+        self.pool = pool
+
+    async def fetch_one(self, query: str, *args: Any) -&gt; dict | None:
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow(query, *args)
+            return dict(row) if row else None
+
+    async def fetch_all(self, query: str, *args: Any) -&gt; list[dict]:
+        async with self.pool.acquire() as conn:
+            rows = await conn.fetch(query, *args)
+            return [dict(r) for r in rows]
+
+    async def execute(self, query: str, *args: Any) -&gt; None:
+        async with self.pool.acquire() as conn:
+            await conn.execute(query, *args)
+
+# Mock database for testing
+class MockDB:
+    def __init__(self, data: dict[str, list[dict]]):
+        self.data = data  # table_name -> rows
+        self.executed: list[str] = []
+
+    async def fetch_one(self, query: str, *args: Any) -&gt; dict | None:
+        self.executed.append(query)
+        # Return first matching row from mock data
+        for table_rows in self.data.values():
+            if table_rows:
+                return table_rows[0]
+        return None
+
+    async def fetch_all(self, query: str, *args: Any) -&gt; list[dict]:
+        self.executed.append(query)
+        for table_rows in self.data.values():
+            return table_rows
+        return []
+
+    async def execute(self, query: str, *args: Any) -&gt; None:
+        self.executed.append(query)
+
+@dataclass
+class CustomerDeps:
+    db: Database
+    current_user_id: str
+
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=CustomerDeps,
+    system_prompt='You are a customer service agent with database access.'
+)
+
+@agent.tool
+async def get_customer_orders(
+    ctx: RunContext[CustomerDeps],
+    customer_id: str
+) -&gt; str:
+    """Retrieve recent orders for a customer."""
+    orders = await ctx.deps.db.fetch_all(
+        'SELECT id, total, status FROM orders WHERE customer_id = $1 ORDER BY created_at DESC LIMIT 5',
+        customer_id
+    )
+    if not orders:
+        return f"No orders found for customer {customer_id}"
+    lines = [f"Order #{o['id']}: ${o['total']:.2f} ({o['status']})" for o in orders]
+    return '\n'.join(lines)
+
+@agent.tool
+async def get_customer_profile(
+    ctx: RunContext[CustomerDeps]
+) -&gt; str:
+    """Get the current customer's profile."""
+    profile = await ctx.deps.db.fetch_one(
+        'SELECT name, email, plan FROM customers WHERE id = $1',
+        ctx.deps.current_user_id
+    )
+    if not profile:
+        return "Customer not found"
+    return f"Name: {profile['name']}, Email: {profile['email']}, Plan: {profile['plan']}"</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">&#x1F4A1; Pattern Benefits</div>
+                <p>By using a <code>Protocol</code> for the database interface, your tools work with <em>any</em> implementation — PostgreSQL, SQLite, DynamoDB, or a simple in-memory mock. The tools don't know and don't care which database engine is behind the interface.</p>
+            </div>
+        </section>
+
+        <!-- Section 8: HTTP Client Dependency Pattern -->
+        <section>
+            <h2>8. HTTP Client Dependency Pattern</h2>
+            <p>External API calls are another prime use case for DI. Injecting an HTTP client lets you control timeouts, retries, authentication, and mock responses.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass
+from pydantic_ai import Agent, RunContext
+import httpx
+
+@dataclass
+class WeatherDeps:
+    http_client: httpx.AsyncClient
+    weather_api_key: str
+    units: str = 'metric'  # 'metric' or 'imperial'
+
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=WeatherDeps,
+    system_prompt='You provide weather information to users.'
+)
+
+@agent.tool
+async def get_weather(
+    ctx: RunContext[WeatherDeps],
+    city: str
+) -&gt; str:
+    """Get current weather for a city."""
+    response = await ctx.deps.http_client.get(
+        'https://api.openweathermap.org/data/2.5/weather',
+        params={
+            'q': city,
+            'appid': ctx.deps.weather_api_key,
+            'units': ctx.deps.units
+        }
+    )
+    if response.status_code != 200:
+        return f"Could not fetch weather for {city}"
+
+    data = response.json()
+    temp = data['main']['temp']
+    desc = data['weather'][0]['description']
+    unit = '°C' if ctx.deps.units == 'metric' else '°F'
+    return f"Weather in {city}: {temp}{unit}, {desc}"
+
+@agent.tool
+async def get_forecast(
+    ctx: RunContext[WeatherDeps],
+    city: str,
+    days: int = 3
+) -&gt; str:
+    """Get weather forecast for upcoming days."""
+    response = await ctx.deps.http_client.get(
+        'https://api.openweathermap.org/data/2.5/forecast',
+        params={
+            'q': city,
+            'appid': ctx.deps.weather_api_key,
+            'units': ctx.deps.units,
+            'cnt': days * 8  # API returns 3-hour intervals
+        }
+    )
+    if response.status_code != 200:
+        return f"Could not fetch forecast for {city}"
+
+    data = response.json()
+    # Summarize daily forecasts
+    forecasts = []
+    for i in range(0, min(days * 8, len(data['list'])), 8):
+        entry = data['list'][i]
+        temp = entry['main']['temp']
+        desc = entry['weather'][0]['description']
+        date = entry['dt_txt'].split(' ')[0]
+        forecasts.append(f"{date}: {temp}°, {desc}")
+    return '\n'.join(forecasts)
+
+# --- Usage with real HTTP client ---
+async def main():
+    async with httpx.AsyncClient(timeout=30.0) as client:
+        deps = WeatherDeps(
+            http_client=client,
+            weather_api_key='your-api-key-from-env',
+            units='metric'
+        )
+        result = await agent.run(
+            'What is the weather in London and the 3-day forecast?',
+            deps=deps
+        )
+        print(result.data)
+
+# --- Usage with mocked HTTP client for testing ---
+async def test_weather():
+    # httpx provides a MockTransport for testing!
+    def mock_handler(request: httpx.Request) -&gt; httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                'main': {'temp': 22.5},
+                'weather': [{'description': 'clear sky'}]
+            }
+        )
+
+    mock_client = httpx.AsyncClient(
+        transport=httpx.MockTransport(mock_handler)
+    )
+    deps = WeatherDeps(
+        http_client=mock_client,
+        weather_api_key='fake-key',
+        units='metric'
+    )
+    result = await agent.run('Weather in Paris?', deps=deps)
+    assert 'clear sky' in result.data</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">&#x2705; httpx MockTransport</div>
+                <p>The <code>httpx</code> library has built-in support for mock transports, making it perfect for DI testing. You get a real <code>AsyncClient</code> that behaves identically to production — just with predetermined responses. No monkey-patching needed.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: Complete Example — Support Agent with DI -->
+        <section>
+            <h2>9. Complete Example: Support Agent with DI</h2>
+            <p>Let's build a full support agent that uses dependency injection for database access, email sending, and ticket management — all swappable and testable.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass, field
+from pydantic_ai import Agent, RunContext
+from typing import Protocol, Any
+import httpx
+from datetime import datetime
+
+# --- Protocols (Interfaces) ---
+
+class TicketDB(Protocol):
+    async def get_ticket(self, ticket_id: str) -&gt; dict | None: ...
+    async def create_ticket(self, data: dict) -&gt; str: ...
+    async def update_ticket(self, ticket_id: str, updates: dict) -&gt; bool: ...
+    async def get_user_tickets(self, user_id: str) -&gt; list[dict]: ...
+
+class EmailSender(Protocol):
+    async def send(self, to: str, subject: str, body: str) -&gt; bool: ...
+
+class KnowledgeBase(Protocol):
+    async def search(self, query: str, limit: int = 5) -&gt; list[dict]: ...
+
+# --- Dependencies Container ---
+
+@dataclass
+class SupportDeps:
+    ticket_db: TicketDB
+    email_sender: EmailSender
+    knowledge_base: KnowledgeBase
+    http_client: httpx.AsyncClient
+    user_id: str
+    user_email: str
+    user_name: str
+    is_premium: bool = False
+
+# --- Agent Definition ---
+
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=SupportDeps,
+    system_prompt="""You are a helpful customer support agent. You can:
+- Look up and create support tickets
+- Search the knowledge base for answers
+- Send email confirmations
+- Escalate issues for premium users
+
+Always be polite and thorough. Check the knowledge base before creating tickets."""
+)
+
+# --- Tools ---
+
+@agent.tool
+async def search_knowledge_base(
+    ctx: RunContext[SupportDeps],
+    query: str
+) -&gt; str:
+    """Search the knowledge base for relevant articles."""
+    results = await ctx.deps.knowledge_base.search(query, limit=3)
+    if not results:
+        return "No relevant articles found in the knowledge base."
+    articles = []
+    for r in results:
+        articles.append(f"- {r['title']}: {r['summary']}")
+    return "Relevant articles:\n" + '\n'.join(articles)
+
+@agent.tool
+async def get_my_tickets(
+    ctx: RunContext[SupportDeps]
+) -&gt; str:
+    """Get all open tickets for the current user."""
+    tickets = await ctx.deps.ticket_db.get_user_tickets(ctx.deps.user_id)
+    if not tickets:
+        return "You have no open tickets."
+    lines = []
+    for t in tickets:
+        lines.append(f"#{t['id']} - {t['subject']} ({t['status']})")
+    return f"Your tickets:\n" + '\n'.join(lines)
+
+@agent.tool
+async def create_support_ticket(
+    ctx: RunContext[SupportDeps],
+    subject: str,
+    description: str,
+    priority: str = 'normal'
+) -&gt; str:
+    """Create a new support ticket."""
+    # Premium users get elevated priority
+    if ctx.deps.is_premium and priority == 'normal':
+        priority = 'high'
+
+    ticket_data = {
+        'user_id': ctx.deps.user_id,
+        'subject': subject,
+        'description': description,
+        'priority': priority,
+        'status': 'open',
+        'created_at': datetime.now().isoformat()
+    }
+    ticket_id = await ctx.deps.ticket_db.create_ticket(ticket_data)
+
+    # Send confirmation email
+    await ctx.deps.email_sender.send(
+        to=ctx.deps.user_email,
+        subject=f"Ticket #{ticket_id} Created: {subject}",
+        body=f"Hi {ctx.deps.user_name},\n\nYour ticket has been created.\nID: {ticket_id}\nPriority: {priority}\n\nWe'll get back to you soon!"
+    )
+    return f"Ticket #{ticket_id} created with {priority} priority. Confirmation sent to {ctx.deps.user_email}."
+
+@agent.tool
+async def check_ticket_status(
+    ctx: RunContext[SupportDeps],
+    ticket_id: str
+) -&gt; str:
+    """Check the status of a specific ticket."""
+    ticket = await ctx.deps.ticket_db.get_ticket(ticket_id)
+    if not ticket:
+        return f"Ticket #{ticket_id} not found."
+    return (
+        f"Ticket #{ticket_id}:\n"
+        f"  Subject: {ticket['subject']}\n"
+        f"  Status: {ticket['status']}\n"
+        f"  Priority: {ticket['priority']}\n"
+        f"  Created: {ticket['created_at']}"
+    )</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">&#x1F4A1; Architecture Note</div>
+                <p>Notice how this agent has <strong>four different external dependencies</strong> (ticket DB, email, knowledge base, HTTP client) yet none are hardcoded. In production, these connect to real services. In tests, all four are mocks. The tool code never changes.</p>
+            </div>
+        </section>
+
+        <!-- Section 10: Testing with Mock Dependencies -->
+        <section>
+            <h2>10. Testing with Mock Dependencies</h2>
+            <p>Here's how to test the support agent from Section 9 without any real services. We create mock implementations that record interactions for assertions.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from dataclasses import dataclass, field
+import httpx
+import pytest
+
+# --- Mock Implementations ---
+
+class MockTicketDB:
+    def __init__(self):
+        self.tickets: dict[str, dict] = {}
+        self.next_id = 1
+
+    async def get_ticket(self, ticket_id: str) -&gt; dict | None:
+        return self.tickets.get(ticket_id)
+
+    async def create_ticket(self, data: dict) -&gt; str:
+        ticket_id = f"TKT-{self.next_id:04d}"
+        self.next_id += 1
+        self.tickets[ticket_id] = {**data, 'id': ticket_id}
+        return ticket_id
+
+    async def update_ticket(self, ticket_id: str, updates: dict) -&gt; bool:
+        if ticket_id in self.tickets:
+            self.tickets[ticket_id].update(updates)
+            return True
+        return False
+
+    async def get_user_tickets(self, user_id: str) -&gt; list[dict]:
+        return [t for t in self.tickets.values() if t['user_id'] == user_id]
+
+class MockEmailSender:
+    def __init__(self):
+        self.sent: list[dict] = []
+
+    async def send(self, to: str, subject: str, body: str) -&gt; bool:
+        self.sent.append({'to': to, 'subject': subject, 'body': body})
+        return True
+
+class MockKnowledgeBase:
+    def __init__(self, articles: list[dict] | None = None):
+        self.articles = articles or []
+
+    async def search(self, query: str, limit: int = 5) -&gt; list[dict]:
+        # Simple keyword match for testing
+        results = [
+            a for a in self.articles
+            if query.lower() in a['title'].lower()
+        ]
+        return results[:limit]
+
+# --- Test Functions ---
+
+@pytest.mark.asyncio
+async def test_create_ticket_sends_email():
+    """Test that creating a ticket sends a confirmation email."""
+    mock_db = MockTicketDB()
+    mock_email = MockEmailSender()
+    mock_kb = MockKnowledgeBase()
+
+    deps = SupportDeps(
+        ticket_db=mock_db,
+        email_sender=mock_email,
+        knowledge_base=mock_kb,
+        http_client=httpx.AsyncClient(),
+        user_id='user-123',
+        user_email='alice@example.com',
+        user_name='Alice',
+        is_premium=False
+    )
+
+    result = await agent.run(
+        'Create a ticket: my login is broken',
+        deps=deps
+    )
+
+    # Verify ticket was created
+    assert len(mock_db.tickets) == 1
+
+    # Verify email was sent
+    assert len(mock_email.sent) == 1
+    assert mock_email.sent[0]['to'] == 'alice@example.com'
+    assert 'Created' in mock_email.sent[0]['subject']
+
+@pytest.mark.asyncio
+async def test_premium_user_gets_high_priority():
+    """Premium users should get elevated ticket priority."""
+    mock_db = MockTicketDB()
+    mock_email = MockEmailSender()
+    mock_kb = MockKnowledgeBase()
+
+    deps = SupportDeps(
+        ticket_db=mock_db,
+        email_sender=mock_email,
+        knowledge_base=mock_kb,
+        http_client=httpx.AsyncClient(),
+        user_id='user-456',
+        user_email='bob@example.com',
+        user_name='Bob',
+        is_premium=True  # Premium user!
+    )
+
+    result = await agent.run(
+        'I need help with billing',
+        deps=deps
+    )
+
+    # Premium user tickets should be high priority
+    if mock_db.tickets:
+        ticket = list(mock_db.tickets.values())[0]
+        assert ticket['priority'] == 'high'
+
+@pytest.mark.asyncio
+async def test_knowledge_base_searched_first():
+    """Agent should check KB before creating tickets."""
+    mock_kb = MockKnowledgeBase(articles=[
+        {'title': 'How to reset password', 'summary': 'Go to settings...'}
+    ])
+
+    deps = SupportDeps(
+        ticket_db=MockTicketDB(),
+        email_sender=MockEmailSender(),
+        knowledge_base=mock_kb,
+        http_client=httpx.AsyncClient(),
+        user_id='user-789',
+        user_email='charlie@example.com',
+        user_name='Charlie',
+        is_premium=False
+    )
+
+    result = await agent.run(
+        'How do I reset my password?',
+        deps=deps
+    )
+    # Agent should find the KB article and NOT create a ticket
+    assert 'reset password' in result.data.lower() or 'settings' in result.data.lower()</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">&#x2705; Test Isolation</div>
+                <p>Each test creates fresh mock instances — no shared state, no test order dependencies, no cleanup needed. Tests run in parallel, take milliseconds, and never fail due to network issues or service outages.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Common Mistakes -->
+        <section>
+            <h2>11. Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">&#x1F6AB;</div>
+                    <h4>Creating Deps Inside Tools</h4>
+                    <p>Defeats the entire purpose of DI</p>
+                    <div class="card-detail">
+                        If your tool does <code>db = connect_to_database()</code> inside itself, you've lost all DI benefits. The tool is now tightly coupled to a specific database, untestable without that database running, and impossible to swap for different environments. Always receive dependencies through <code>ctx.deps</code> — never create them inside the tool.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">&#x1F4E6;</div>
+                    <h4>Overstuffing the Deps Object</h4>
+                    <p>Too many fields makes deps unwieldy</p>
+                    <div class="card-detail">
+                        If your deps dataclass has 20+ fields, it's a code smell. Consider grouping related dependencies into sub-objects or splitting into multiple agents. Each agent should have a focused set of deps relevant to its domain. A support agent doesn't need ML model dependencies, and a search agent doesn't need email services.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">&#x1F512;</div>
+                    <h4>Hardcoding Secrets in Deps</h4>
+                    <p>API keys should come from environment</p>
+                    <div class="card-detail">
+                        Never write <code>deps = MyDeps(api_key="sk-abc123...")</code> in source code. Load secrets from environment variables (<code>os.environ['API_KEY']</code>), a secrets manager, or configuration files that are git-ignored. The deps dataclass defines the <em>shape</em>, not the <em>values</em>. Values come from the environment at runtime.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">&#x1F504;</div>
+                    <h4>Forgetting deps_type on the Agent</h4>
+                    <p>Type safety breaks without it</p>
+                    <div class="card-detail">
+                        If you forget to pass <code>deps_type=MyDeps</code> when creating the agent, you lose all type checking. Your IDE won't autocomplete <code>ctx.deps.field_name</code>, mypy won't catch typos, and errors only show up at runtime. Always declare <code>deps_type</code> — it's the contract between your agent and its tools.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>12. Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">&#x1F50C;</div>
+                    <h4>DI = Pluggable Components</h4>
+                    <p>Tools receive what they need from outside</p>
+                    <div class="card-detail">
+                        Dependency Injection means your tools declare their needs (via RunContext type) and receive implementations at runtime. Like plugging different batteries into a device — the device works the same regardless of which battery is installed. This decouples tool logic from infrastructure details.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">&#x1F9EA;</div>
+                    <h4>Testing Becomes Trivial</h4>
+                    <p>Mock everything, test in isolation</p>
+                    <div class="card-detail">
+                        With DI, testing an agent tool requires zero infrastructure. Create mock implementations of your protocols, inject them via deps, and assert on the mock's recorded interactions. Tests run in milliseconds, work offline, and never flake due to external service issues. This alone justifies using DI in every agent.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">&#x1F4CB;</div>
+                    <h4>Protocols Define Contracts</h4>
+                    <p>Use typing.Protocol for interfaces</p>
+                    <div class="card-detail">
+                        Python's <code>Protocol</code> class lets you define interfaces without inheritance. Your deps can reference protocols, and any object with matching methods satisfies the contract. This means you can swap PostgresDB for MockDB without either knowing about the other — structural subtyping at its finest.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">&#x1F3D7;&#xFE0F;</div>
+                    <h4>Architecture Scales</h4>
+                    <p>Same pattern works for simple and complex agents</p>
+                    <div class="card-detail">
+                        Whether your agent has one tool or twenty, one dependency or ten, the DI pattern scales. Start simple with a single dataclass, add dependencies as needs grow, and refactor into protocols when you need multiple implementations. The pattern grows with your application without requiring architectural changes.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Assignment -->
+        <section>
+            <h2>13. Assignment</h2>
+            <p>Build a <strong>BookStore Assistant Agent</strong> that uses dependency injection for all external interactions.</p>
+
+            <h3>Requirements</h3>
+            <ol>
+                <li><strong>Define a deps dataclass</strong> with: a <code>BookDatabase</code> protocol, an <code>PaymentService</code> protocol, an HTTP client, and user context (user_id, user_email)</li>
+                <li><strong>Implement the BookDatabase protocol</strong> with methods: <code>search_books(query)</code>, <code>get_book(book_id)</code>, <code>check_inventory(book_id)</code></li>
+                <li><strong>Implement the PaymentService protocol</strong> with: <code>charge(user_id, amount)</code>, <code>refund(user_id, transaction_id)</code></li>
+                <li><strong>Create 3+ agent tools</strong> that use these dependencies via <code>ctx.deps</code></li>
+                <li><strong>Write mock implementations</strong> of both protocols</li>
+                <li><strong>Write 3 test functions</strong> using pytest that verify tool behavior with mocked deps</li>
+            </ol>
+
+            <h3>Bonus Challenges</h3>
+            <ul>
+                <li>Add a <code>DiscountService</code> protocol that returns user-specific discounts</li>
+                <li>Implement a <code>NotificationService</code> that sends order confirmations</li>
+                <li>Make your agent handle the full purchase flow: search → check stock → apply discount → charge → confirm</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">&#x1F4DD; Submission Checklist</div>
+                <p>Your solution should include: (1) a deps dataclass with 2+ protocol-typed fields, (2) real and mock implementations of each protocol, (3) at least 3 tools using <code>ctx.deps</code>, (4) a main function showing production usage, and (5) pytest tests demonstrating mock injection.</p>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- Navigation Footer -->
+    <div class="container">
+        <div class="nav-footer">
+            <a href="../day-17/day-17-teaching.html">&larr; Day 17: RunContext</a>
+            <span style="color: var(--text-muted);">Day 18 of 60</span>
+            <a href="../day-19/day-19-teaching.html">Day 19: External API Integration &rarr;</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course &copy; 2025 | Day 18: Dependency Injection in Pydantic AI</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            updateToggleIcon(next);
+        }
+
+        function updateToggleIcon(theme) {
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = theme === 'dark' ? '\u2600\uFE0F' : '\uD83C\uDF19';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                updateToggleIcon(saved);
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const text = pre.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

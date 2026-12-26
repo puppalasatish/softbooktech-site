@@ -1,0 +1,1411 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 53 — Capstone 4: AI Document Intelligence | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <div class="header-content">
+            <span class="badge">DAY 53 OF 60</span>
+            <h1>Capstone 4: AI Document Intelligence</h1>
+            <p>Week 8: Capstone Projects — Build an intelligent document processing system that classifies, extracts, and analyzes documents</p>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Project Overview -->
+        <div class="section">
+            <h2>📄 Project Overview</h2>
+            <p>In this capstone, you'll build an <strong>AI Document Intelligence</strong> system — an end-to-end pipeline that ingests documents of various types (invoices, contracts, receipts, reports), classifies them, extracts structured information, validates the results, and enables natural-language Q&A over processed documents.</p>
+
+            <h3>What You'll Build</h3>
+            <ul>
+                <li><strong>Document Classifier</strong> — Automatically categorize documents by type</li>
+                <li><strong>Invoice Extractor</strong> — Pull vendor info, line items, totals, and dates</li>
+                <li><strong>Contract Analyzer</strong> — Identify parties, terms, obligations, and key dates</li>
+                <li><strong>Report Summarizer</strong> — Extract key findings and recommendations</li>
+                <li><strong>Validation Engine</strong> — Cross-check extracted data for consistency</li>
+                <li><strong>Document Q&A</strong> — RAG-powered conversational interface over processed docs</li>
+            </ul>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">
+                    This project combines classification, structured extraction, summarization, validation, and retrieval-augmented generation into a single production-ready pipeline.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 2: Architecture -->
+        <div class="section">
+            <h2>🏗️ System Architecture</h2>
+            <p>The Document Intelligence pipeline follows a five-stage architecture:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Stage</th>
+                        <th>Component</th>
+                        <th>Purpose</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1. Ingestion</td>
+                        <td>Document Loader</td>
+                        <td>Read PDF, DOCX, images; extract raw text via OCR if needed</td>
+                    </tr>
+                    <tr>
+                        <td>2. Classification</td>
+                        <td>Type Classifier</td>
+                        <td>Determine document type (invoice, receipt, contract, report)</td>
+                    </tr>
+                    <tr>
+                        <td>3. Extraction</td>
+                        <td>Entity Extractor</td>
+                        <td>Pull structured fields specific to each document type</td>
+                    </tr>
+                    <tr>
+                        <td>4. Validation</td>
+                        <td>Cross-Checker</td>
+                        <td>Verify consistency, flag anomalies, compute confidence</td>
+                    </tr>
+                    <tr>
+                        <td>5. Storage</td>
+                        <td>Vector Store + DB</td>
+                        <td>Store structured data and embeddings for Q&A retrieval</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <div class="callout-content">
+                    Each stage is modular — you can swap models, add document types, or replace the vector store without rewriting the entire pipeline.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 3: Document Classifier -->
+        <div class="section">
+            <h2>🔍 Step 1: Document Classifier</h2>
+            <p>The classifier takes raw document text and assigns a category. We use a structured output approach to ensure reliable JSON responses.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from openai import OpenAI
+from pydantic import BaseModel
+from enum import Enum
+from typing import Optional
+
+client = OpenAI()
+
+class DocumentType(str, Enum):
+    INVOICE = "invoice"
+    RECEIPT = "receipt"
+    CONTRACT = "contract"
+    REPORT = "report"
+    UNKNOWN = "unknown"
+
+class ClassificationResult(BaseModel):
+    document_type: DocumentType
+    confidence: float
+    reasoning: str
+    key_indicators: list[str]
+
+def classify_document(text: str) -> ClassificationResult:
+    """Classify a document into one of the supported types."""
+    response = client.beta.chat.completions.parse(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": """You are a document classification expert.
+Analyze the text and classify it as one of:
+- invoice: bills for goods/services with line items and totals
+- receipt: proof of payment, usually shorter
+- contract: legal agreements between parties
+- report: analytical documents with findings/recommendations
+
+Provide confidence (0-1) and reasoning."""
+            },
+            {"role": "user", "content": f"Classify this document:\n\n{text[:3000]}"}
+        ],
+        response_format=ClassificationResult
+    )
+    return response.choices[0].message.parsed
+
+# Example usage
+sample_text = """
+INVOICE #INV-2024-0847
+Date: March 15, 2024
+Bill To: Acme Corp, 123 Business Ave
+
+Items:
+1. Cloud Computing Services - $2,400.00
+2. Data Storage (500GB) - $150.00
+3. API Calls (1M requests) - $89.00
+
+Subtotal: $2,639.00
+Tax (8%): $211.12
+Total Due: $2,850.12
+Payment Terms: Net 30
+"""
+
+result = classify_document(sample_text)
+print(f"Type: {result.document_type}")
+print(f"Confidence: {result.confidence:.2f}")
+print(f"Reasoning: {result.reasoning}")
+print(f"Indicators: {result.key_indicators}")</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 4: Invoice Extractor -->
+        <div class="section">
+            <h2>🧾 Step 2: Invoice Extractor</h2>
+            <p>For invoices, we extract vendor details, line items, totals, and payment terms into a structured format.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic import BaseModel, Field
+from typing import Optional
+from datetime import date
+
+class LineItem(BaseModel):
+    description: str
+    quantity: float = 1.0
+    unit_price: float
+    total: float
+
+class VendorInfo(BaseModel):
+    name: str
+    address: Optional[str] = None
+    tax_id: Optional[str] = None
+
+class InvoiceData(BaseModel):
+    invoice_number: str
+    invoice_date: Optional[str] = None
+    due_date: Optional[str] = None
+    vendor: VendorInfo
+    bill_to: Optional[str] = None
+    line_items: list[LineItem]
+    subtotal: float
+    tax_amount: Optional[float] = None
+    tax_rate: Optional[str] = None
+    total_amount: float
+    payment_terms: Optional[str] = None
+    currency: str = "USD"
+
+def extract_invoice(text: str) -> InvoiceData:
+    """Extract structured invoice data from document text."""
+    response = client.beta.chat.completions.parse(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": """You are an invoice data extraction specialist.
+Extract all structured fields from the invoice text.
+Be precise with numbers — do not round or estimate.
+If a field is not present, leave it as null."""
+            },
+            {"role": "user", "content": f"Extract invoice data:\n\n{text}"}
+        ],
+        response_format=InvoiceData
+    )
+    return response.choices[0].message.parsed
+
+# Extract from sample invoice
+invoice = extract_invoice(sample_text)
+print(f"Invoice: {invoice.invoice_number}")
+print(f"Vendor: {invoice.vendor.name}")
+print(f"Items: {len(invoice.line_items)}")
+for item in invoice.line_items:
+    print(f"  - {item.description}: ${item.total:.2f}")
+print(f"Total: ${invoice.total_amount:.2f}")</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 5: Contract Analyzer -->
+        <div class="section">
+            <h2>📋 Step 3: Contract Analyzer</h2>
+            <p>Contracts require extracting parties, key terms, obligations, important dates, and potential risks.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class ContractParty(BaseModel):
+    name: str
+    role: str  # e.g., "Service Provider", "Client"
+    address: Optional[str] = None
+    representative: Optional[str] = None
+
+class Obligation(BaseModel):
+    party: str
+    description: str
+    deadline: Optional[str] = None
+    penalty_for_breach: Optional[str] = None
+
+class ContractData(BaseModel):
+    title: Optional[str] = None
+    parties: list[ContractParty]
+    effective_date: Optional[str] = None
+    expiration_date: Optional[str] = None
+    contract_value: Optional[str] = None
+    payment_schedule: Optional[str] = None
+    key_terms: list[str]
+    obligations: list[Obligation]
+    termination_clauses: list[str]
+    governing_law: Optional[str] = None
+    renewal_terms: Optional[str] = None
+    risk_flags: list[str] = Field(
+        default_factory=list,
+        description="Potential risks or unusual clauses"
+    )
+
+def analyze_contract(text: str) -> ContractData:
+    """Analyze a contract and extract structured information."""
+    response = client.beta.chat.completions.parse(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": """You are a legal document analysis expert.
+Extract structured information from contracts.
+Pay special attention to:
+- All parties and their roles
+- Financial terms and payment schedules
+- Obligations with deadlines
+- Termination and renewal clauses
+- Any unusual or risky clauses (flag these)
+
+Be thorough but precise. Only include information explicitly stated."""
+            },
+            {"role": "user", "content": f"Analyze this contract:\n\n{text[:5000]}"}
+        ],
+        response_format=ContractData
+    )
+    return response.choices[0].message.parsed
+
+# Example
+contract_text = """
+SERVICE AGREEMENT
+Between: TechCorp Inc. ("Provider") and GlobalRetail LLC ("Client")
+Effective Date: January 1, 2024
+Term: 24 months, auto-renews unless 60-day written notice
+
+Provider shall deliver cloud infrastructure services including:
+- 99.9% uptime SLA with $500/hour credit for violations
+- 24/7 technical support with 15-minute response time
+- Monthly security audits and compliance reports
+
+Client shall pay $45,000/month, due on the 1st.
+Late payments incur 1.5% monthly interest.
+Either party may terminate for material breach with 30-day cure period.
+Governed by the laws of Delaware.
+"""
+
+contract = analyze_contract(contract_text)
+print(f"Parties: {[p.name for p in contract.parties]}")
+print(f"Value: {contract.contract_value}")
+print(f"Key terms: {len(contract.key_terms)}")
+print(f"Risk flags: {contract.risk_flags}")</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 6: Report Summarizer -->
+        <div class="section">
+            <h2>📊 Step 4: Report Summarizer</h2>
+            <p>For analytical reports, we extract key findings, data points, recommendations, and action items.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class Finding(BaseModel):
+    title: str
+    description: str
+    supporting_data: Optional[str] = None
+    severity: Optional[str] = None  # "critical", "high", "medium", "low"
+
+class Recommendation(BaseModel):
+    title: str
+    description: str
+    priority: str  # "immediate", "short-term", "long-term"
+    estimated_impact: Optional[str] = None
+
+class ReportSummary(BaseModel):
+    title: str
+    report_type: str  # "quarterly", "annual", "audit", "research"
+    executive_summary: str
+    key_findings: list[Finding]
+    recommendations: list[Recommendation]
+    data_highlights: list[str]
+    action_items: list[str]
+    risks_identified: list[str]
+    methodology: Optional[str] = None
+    period_covered: Optional[str] = None
+
+def summarize_report(text: str) -> ReportSummary:
+    """Extract structured summary from an analytical report."""
+    response = client.beta.chat.completions.parse(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": """You are a business analyst specializing in report summarization.
+Extract the key information from reports:
+- Concise executive summary (2-3 sentences)
+- Key findings with severity levels
+- Actionable recommendations with priority
+- Important data points and metrics
+- Risks and action items
+
+Focus on actionable intelligence. Be precise with numbers and data."""
+            },
+            {"role": "user", "content": f"Summarize this report:\n\n{text[:6000]}"}
+        ],
+        response_format=ReportSummary
+    )
+    return response.choices[0].message.parsed
+
+# Example usage
+report_text = """
+Q4 2024 Security Audit Report
+Period: October - December 2024
+
+Executive Summary:
+Overall security posture improved 15% from Q3. Three critical 
+vulnerabilities were identified and remediated. Employee phishing 
+click rate decreased from 12% to 4% after training program.
+
+Findings:
+1. CRITICAL: Unpatched CVE-2024-3400 on 3 production servers
+2. HIGH: API keys hardcoded in 7 repositories  
+3. MEDIUM: 23% of accounts lack MFA enforcement
+4. LOW: SSL certificates expiring within 60 days on 2 services
+
+Recommendations:
+- Immediate: Implement automated patching pipeline
+- Short-term: Deploy secrets scanning in CI/CD
+- Long-term: Zero-trust architecture migration
+"""
+
+summary = summarize_report(report_text)
+print(f"Report: {summary.title}")
+print(f"Findings: {len(summary.key_findings)}")
+for f in summary.key_findings:
+    print(f"  [{f.severity}] {f.title}")</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 7: Validation & Cross-Check -->
+        <div class="section">
+            <h2>✅ Step 5: Validation &amp; Cross-Check</h2>
+            <p>After extraction, we validate the data for consistency. For invoices, this means verifying math; for contracts, checking logical consistency of dates and terms.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from dataclasses import dataclass, field
+
+@dataclass
+class ValidationIssue:
+    field: str
+    severity: str  # "error", "warning", "info"
+    message: str
+    expected: str = ""
+    actual: str = ""
+
+@dataclass
+class ValidationResult:
+    is_valid: bool
+    confidence_score: float
+    issues: list[ValidationIssue] = field(default_factory=list)
+    suggestions: list[str] = field(default_factory=list)
+
+def validate_invoice(invoice: InvoiceData) -> ValidationResult:
+    """Validate extracted invoice data for consistency."""
+    issues = []
+    
+    # Check line item totals
+    for i, item in enumerate(invoice.line_items):
+        expected_total = item.quantity * item.unit_price
+        if abs(item.total - expected_total) > 0.01:
+            issues.append(ValidationIssue(
+                field=f"line_items[{i}].total",
+                severity="error",
+                message=f"Line item total mismatch",
+                expected=f"${expected_total:.2f}",
+                actual=f"${item.total:.2f}"
+            ))
+    
+    # Check subtotal
+    calculated_subtotal = sum(item.total for item in invoice.line_items)
+    if abs(invoice.subtotal - calculated_subtotal) > 0.01:
+        issues.append(ValidationIssue(
+            field="subtotal",
+            severity="error",
+            message="Subtotal does not match sum of line items",
+            expected=f"${calculated_subtotal:.2f}",
+            actual=f"${invoice.subtotal:.2f}"
+        ))
+    
+    # Check tax calculation
+    if invoice.tax_amount and invoice.tax_rate:
+        rate_str = invoice.tax_rate.replace("%", "")
+        try:
+            rate = float(rate_str) / 100
+            expected_tax = invoice.subtotal * rate
+            if abs(invoice.tax_amount - expected_tax) > 0.01:
+                issues.append(ValidationIssue(
+                    field="tax_amount",
+                    severity="warning",
+                    message="Tax amount may not match stated rate",
+                    expected=f"${expected_tax:.2f}",
+                    actual=f"${invoice.tax_amount:.2f}"
+                ))
+        except ValueError:
+            issues.append(ValidationIssue(
+                field="tax_rate",
+                severity="info",
+                message=f"Could not parse tax rate: {invoice.tax_rate}"
+            ))
+    
+    # Check total = subtotal + tax
+    expected_total = invoice.subtotal + (invoice.tax_amount or 0)
+    if abs(invoice.total_amount - expected_total) > 0.01:
+        issues.append(ValidationIssue(
+            field="total_amount",
+            severity="error",
+            message="Total does not match subtotal + tax",
+            expected=f"${expected_total:.2f}",
+            actual=f"${invoice.total_amount:.2f}"
+        ))
+    
+    # Calculate confidence
+    error_count = sum(1 for i in issues if i.severity == "error")
+    warning_count = sum(1 for i in issues if i.severity == "warning")
+    confidence = max(0, 1.0 - (error_count * 0.2) - (warning_count * 0.05))
+    
+    return ValidationResult(
+        is_valid=error_count == 0,
+        confidence_score=confidence,
+        issues=issues,
+        suggestions=[
+            "Review flagged fields manually" if issues else "All checks passed"
+        ]
+    )
+
+# Validate our extracted invoice
+result = validate_invoice(invoice)
+print(f"Valid: {result.is_valid} | Confidence: {result.confidence_score:.2f}")
+for issue in result.issues:
+    print(f"  [{issue.severity}] {issue.field}: {issue.message}")</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content">
+                    Always validate LLM-extracted numerical data. Models can hallucinate numbers or make arithmetic errors. Cross-checking catches these issues before they propagate downstream.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 8: Document Q&A -->
+        <div class="section">
+            <h2>💬 Step 6: Document Q&amp;A (RAG)</h2>
+            <p>After processing documents, we store them in a vector database and enable natural-language queries over the entire document collection.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import json
+from dataclasses import dataclass
+
+@dataclass
+class ProcessedDocument:
+    doc_id: str
+    doc_type: str
+    raw_text: str
+    extracted_data: dict
+    metadata: dict
+
+class DocumentQA:
+    """RAG-based Q&A over processed documents."""
+    
+    def __init__(self):
+        self.documents: list[ProcessedDocument] = []
+        self.embeddings_cache: dict[str, list[float]] = {}
+    
+    def add_document(self, doc: ProcessedDocument):
+        """Add a processed document to the knowledge base."""
+        self.documents.append(doc)
+        # Generate embedding for the document
+        self.embeddings_cache[doc.doc_id] = self._get_embedding(
+            self._build_search_text(doc)
+        )
+    
+    def _build_search_text(self, doc: ProcessedDocument) -> str:
+        """Build searchable text from document and extracted data."""
+        parts = [
+            f"Document type: {doc.doc_type}",
+            f"Content: {doc.raw_text[:2000]}",
+            f"Extracted data: {json.dumps(doc.extracted_data, indent=2)[:1000]}"
+        ]
+        return "\n".join(parts)
+    
+    def _get_embedding(self, text: str) -> list[float]:
+        """Generate embedding for text."""
+        response = client.embeddings.create(
+            model="text-embedding-3-small",
+            input=text[:8000]
+        )
+        return response.data[0].embedding
+    
+    def _cosine_similarity(self, a: list[float], b: list[float]) -> float:
+        """Compute cosine similarity between two vectors."""
+        dot_product = sum(x * y for x, y in zip(a, b))
+        norm_a = sum(x ** 2 for x in a) ** 0.5
+        norm_b = sum(x ** 2 for x in b) ** 0.5
+        return dot_product / (norm_a * norm_b) if norm_a and norm_b else 0
+    
+    def retrieve(self, query: str, top_k: int = 3) -> list[ProcessedDocument]:
+        """Retrieve most relevant documents for a query."""
+        query_embedding = self._get_embedding(query)
+        
+        scored = []
+        for doc in self.documents:
+            if doc.doc_id in self.embeddings_cache:
+                score = self._cosine_similarity(
+                    query_embedding, 
+                    self.embeddings_cache[doc.doc_id]
+                )
+                scored.append((score, doc))
+        
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return [doc for _, doc in scored[:top_k]]
+    
+    def answer(self, question: str) -> str:
+        """Answer a question using RAG over processed documents."""
+        relevant_docs = self.retrieve(question)
+        
+        context_parts = []
+        for doc in relevant_docs:
+            context_parts.append(
+                f"--- Document: {doc.doc_id} (Type: {doc.doc_type}) ---\n"
+                f"Text: {doc.raw_text[:1500]}\n"
+                f"Extracted: {json.dumps(doc.extracted_data, indent=2)[:800]}"
+            )
+        
+        context = "\n\n".join(context_parts)
+        
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {
+                    "role": "system",
+                    "content": """You are a document intelligence assistant.
+Answer questions based on the provided document context.
+Always cite which document(s) your answer comes from.
+If the answer isn't in the documents, say so clearly."""
+                },
+                {
+                    "role": "user",
+                    "content": f"Context:\n{context}\n\nQuestion: {question}"
+                }
+            ]
+        )
+        return response.choices[0].message.content
+
+# Usage example
+qa = DocumentQA()
+# qa.add_document(processed_invoice)
+# qa.add_document(processed_contract)
+# answer = qa.answer("What is the total amount due on the latest invoice?")</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 9: Full Pipeline -->
+        <div class="section">
+            <h2>🔄 Full Pipeline Implementation</h2>
+            <p>Here's the complete pipeline that ties all components together into a unified document processing system.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any
+import json
+
+@dataclass
+class PipelineResult:
+    doc_id: str
+    document_type: str
+    classification_confidence: float
+    extracted_data: dict
+    validation: ValidationResult
+    processed_at: str = field(
+        default_factory=lambda: datetime.now().isoformat()
+    )
+    processing_time_ms: float = 0
+
+class DocumentIntelligencePipeline:
+    """End-to-end document processing pipeline."""
+    
+    def __init__(self):
+        self.qa_system = DocumentQA()
+        self.processed_results: list[PipelineResult] = []
+    
+    def process(self, text: str, doc_id: str = None) -> PipelineResult:
+        """Process a single document through the full pipeline."""
+        import time
+        start = time.time()
+        
+        if not doc_id:
+            doc_id = f"doc_{len(self.processed_results) + 1:04d}"
+        
+        # Stage 1: Classification
+        classification = classify_document(text)
+        doc_type = classification.document_type.value
+        
+        # Stage 2: Type-specific extraction
+        extracted_data = {}
+        if doc_type == "invoice":
+            invoice_data = extract_invoice(text)
+            extracted_data = invoice_data.model_dump()
+        elif doc_type == "contract":
+            contract_data = analyze_contract(text)
+            extracted_data = contract_data.model_dump()
+        elif doc_type == "report":
+            report_data = summarize_report(text)
+            extracted_data = report_data.model_dump()
+        else:
+            # Generic extraction for unknown types
+            extracted_data = {"raw_classification": classification.model_dump()}
+        
+        # Stage 3: Validation
+        if doc_type == "invoice":
+            validation = validate_invoice(invoice_data)
+        else:
+            validation = ValidationResult(
+                is_valid=True,
+                confidence_score=classification.confidence,
+                issues=[],
+                suggestions=["Type-specific validation not implemented"]
+            )
+        
+        # Stage 4: Store for Q&A
+        processed_doc = ProcessedDocument(
+            doc_id=doc_id,
+            doc_type=doc_type,
+            raw_text=text,
+            extracted_data=extracted_data,
+            metadata={
+                "classification_confidence": classification.confidence,
+                "processed_at": datetime.now().isoformat()
+            }
+        )
+        self.qa_system.add_document(processed_doc)
+        
+        # Build result
+        elapsed = (time.time() - start) * 1000
+        result = PipelineResult(
+            doc_id=doc_id,
+            document_type=doc_type,
+            classification_confidence=classification.confidence,
+            extracted_data=extracted_data,
+            validation=validation,
+            processing_time_ms=elapsed
+        )
+        self.processed_results.append(result)
+        
+        return result
+    
+    def query(self, question: str) -> str:
+        """Ask a question across all processed documents."""
+        return self.qa_system.answer(question)
+    
+    def get_summary(self) -> dict:
+        """Get a summary of all processed documents."""
+        type_counts = {}
+        for r in self.processed_results:
+            type_counts[r.document_type] = type_counts.get(r.document_type, 0) + 1
+        
+        return {
+            "total_documents": len(self.processed_results),
+            "by_type": type_counts,
+            "avg_confidence": sum(
+                r.classification_confidence for r in self.processed_results
+            ) / max(len(self.processed_results), 1),
+            "validation_pass_rate": sum(
+                1 for r in self.processed_results if r.validation.is_valid
+            ) / max(len(self.processed_results), 1)
+        }
+
+# Initialize and use
+pipeline = DocumentIntelligencePipeline()
+result = pipeline.process(sample_text, doc_id="INV-001")
+print(f"Processed: {result.doc_id} as {result.document_type}")
+print(f"Confidence: {result.classification_confidence:.2f}")
+print(f"Valid: {result.validation.is_valid}")
+print(f"Time: {result.processing_time_ms:.0f}ms")</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 10: Batch Processing -->
+        <div class="section">
+            <h2>📦 Batch Processing Multiple Documents</h2>
+            <p>In production, you'll process many documents at once. Here's how to handle batch processing with progress tracking, error handling, and parallel execution.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+from dataclasses import dataclass
+from typing import AsyncGenerator
+
+@dataclass
+class BatchProgress:
+    total: int
+    completed: int
+    failed: int
+    current_doc: str
+
+    @property
+    def percent(self) -> float:
+        return (self.completed + self.failed) / self.total * 100
+
+class BatchProcessor:
+    """Process multiple documents with concurrency control."""
+    
+    def __init__(self, pipeline: DocumentIntelligencePipeline, max_concurrent: int = 3):
+        self.pipeline = pipeline
+        self.max_concurrent = max_concurrent
+        self.semaphore = asyncio.Semaphore(max_concurrent)
+        self.results: list[PipelineResult] = []
+        self.errors: list[dict] = []
+    
+    async def process_one(self, doc_id: str, text: str) -> PipelineResult | None:
+        """Process a single document with concurrency limiting."""
+        async with self.semaphore:
+            try:
+                # Run sync pipeline in thread pool
+                loop = asyncio.get_event_loop()
+                result = await loop.run_in_executor(
+                    None, self.pipeline.process, text, doc_id
+                )
+                self.results.append(result)
+                return result
+            except Exception as e:
+                self.errors.append({
+                    "doc_id": doc_id,
+                    "error": str(e),
+                    "error_type": type(e).__name__
+                })
+                return None
+    
+    async def process_batch(
+        self, 
+        documents: list[tuple[str, str]]  # (doc_id, text) pairs
+    ) -> dict:
+        """Process a batch of documents concurrently."""
+        tasks = [
+            self.process_one(doc_id, text) 
+            for doc_id, text in documents
+        ]
+        
+        await asyncio.gather(*tasks)
+        
+        return {
+            "total": len(documents),
+            "successful": len(self.results),
+            "failed": len(self.errors),
+            "errors": self.errors,
+            "summary": self.pipeline.get_summary()
+        }
+
+# Usage
+async def run_batch():
+    pipeline = DocumentIntelligencePipeline()
+    processor = BatchProcessor(pipeline, max_concurrent=5)
+    
+    documents = [
+        ("INV-001", sample_text),
+        ("CTR-001", contract_text),
+        ("RPT-001", report_text),
+        # ... more documents
+    ]
+    
+    results = await processor.process_batch(documents)
+    print(f"Processed: {results['successful']}/{results['total']}")
+    print(f"Failed: {results['failed']}")
+    print(f"Summary: {results['summary']}")
+    
+    # Query across all documents
+    answer = pipeline.query("Which documents have payment terms?")
+    print(f"\nQ&A: {answer}")
+
+# asyncio.run(run_batch())</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <div class="callout-content">
+                    Use concurrency limiting (semaphore) to avoid rate limits from the API. Start with 3-5 concurrent requests and adjust based on your tier.
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 11: Extension Challenges -->
+        <div class="section">
+            <h2>🚀 Extension Challenges</h2>
+            <p>Push your Document Intelligence system further with these advanced extensions:</p>
+
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🖼️ Multi-Modal OCR</h4>
+                    <p>Process scanned documents and images</p>
+                    <div class="card-detail">
+                        Integrate GPT-4o Vision to handle scanned PDFs, photographed receipts, and handwritten notes. Use the vision model to first extract text from images, then feed it into your classification and extraction pipeline. Handle rotation, poor lighting, and partial occlusion gracefully.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔗 Cross-Document Linking</h4>
+                    <p>Detect relationships between documents</p>
+                    <div class="card-detail">
+                        Build a system that links related documents — matching invoices to their contracts, connecting receipts to purchase orders, and identifying document chains (amendment → original contract). Use entity matching on names, dates, and amounts to establish connections automatically.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>📈 Trend Analysis Dashboard</h4>
+                    <p>Visualize patterns across document collections</p>
+                    <div class="card-detail">
+                        Create a dashboard that surfaces trends: spending patterns from invoices, obligation deadlines from contracts, recurring findings in audit reports. Use time-series analysis to predict future invoices and flag unusual spending. Generate automated weekly digests.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🛡️ Compliance Checker</h4>
+                    <p>Automated regulatory compliance validation</p>
+                    <div class="card-detail">
+                        Build a compliance engine that checks contracts against regulatory requirements (GDPR data clauses, SOX controls, industry-specific regulations). Flag missing required clauses, non-standard liability limits, or terms that conflict with company policies. Generate compliance reports with pass/fail status.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Key Takeaways -->
+        <div class="section">
+            <h2>🎯 Key Takeaways</h2>
+            <p>Core lessons from building an AI Document Intelligence system:</p>
+
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🏗️ Modular Pipeline Design</h4>
+                    <p>Each stage is independent and replaceable</p>
+                    <div class="card-detail">
+                        Designing the pipeline as discrete stages (classify → extract → validate → store) allows you to improve each component independently. You can swap models, add document types, or change storage backends without rewriting the system. This modularity is essential for production systems that evolve over time.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>✅ Validate Everything</h4>
+                    <p>Never trust LLM outputs without cross-checking</p>
+                    <div class="card-detail">
+                        LLMs can hallucinate numbers, misread dates, or invent line items. Always validate extracted data against mathematical constraints (do totals add up?), logical constraints (is the due date after the invoice date?), and format constraints (is this a valid currency amount?). Validation catches 80% of extraction errors.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>📐 Structured Outputs</h4>
+                    <p>Pydantic models enforce reliable extraction</p>
+                    <div class="card-detail">
+                        Using Pydantic models with OpenAI's structured output feature guarantees you get valid JSON conforming to your schema. This eliminates parsing errors, ensures type safety, and makes downstream code simpler. Define precise models for each document type with optional fields for graceful handling of missing data.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔍 RAG for Document Q&A</h4>
+                    <p>Embeddings unlock conversational access to docs</p>
+                    <div class="card-detail">
+                        Storing both raw text and extracted structured data as embeddings enables powerful natural-language queries across your entire document collection. Users can ask "What's our total outstanding invoices?" or "Which contracts expire this quarter?" without knowing SQL or document locations. This transforms static documents into a queryable knowledge base.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-52/day-52-teaching.html">← Day 52: Capstone 3</a>
+            <a href="../day-54/day-54-teaching.html">Day 54: Deployment with FastAPI →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 53 of 60 — Capstone 4: AI Document Intelligence</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+    </script>
+</body>
+</html>

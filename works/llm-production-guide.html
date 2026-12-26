@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Best Architecture for LLM Systems — End-to-End Production Guide</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --bg2: #111827;
+      --card: rgba(17, 24, 39, 0.88);
+      --card-solid: #172033;
+      --text: #e5e7eb;
+      --muted: #93a4bd;
+      --border: #2c3c58;
+      --primary: #00a78e;
+      --primary-2: #f59e0b;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+      --radius: 14px;
+      --radius-pill: 999px;
+    }
+
+    [data-theme="light"] {
+      --bg: #f3f6fb;
+      --bg2: #e8eef7;
+      --card: rgba(255, 255, 255, 0.92);
+      --card-solid: #ffffff;
+      --text: #12243d;
+      --muted: #4b607d;
+      --border: #c9d8eb;
+      --primary: #006f64;
+      --primary-2: #c77d00;
+      --accent: #0369a1;
+      --danger: #b91c1c;
+      --ok: #15803d;
+      --shadow: 0 10px 24px rgba(11, 18, 32, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Trebuchet MS", "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(1000px 500px at 0% 0%, rgba(0, 167, 142, 0.12), transparent 70%),
+        radial-gradient(1200px 600px at 100% 100%, rgba(56, 189, 248, 0.1), transparent 70%),
+        linear-gradient(155deg, var(--bg), var(--bg2));
+      min-height: 100vh;
+      line-height: 1.55;
+    }
+
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(147, 164, 189, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(147, 164, 189, 0.08) 1px, transparent 1px);
+      background-size: 26px 26px;
+      mask-image: radial-gradient(circle at 50% 35%, black 35%, transparent 100%);
+      pointer-events: none;
+      z-index: -1;
+    }
+
+    .wrap {
+      width: min(1180px, 94vw);
+      margin: 0 auto;
+      padding: 18px 0 40px;
+    }
+
+    .hero {
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background:
+        linear-gradient(135deg, rgba(0, 167, 142, 0.2), rgba(17, 24, 39, 0.6), rgba(245, 158, 11, 0.18), rgba(56, 189, 248, 0.15));
+      box-shadow: var(--shadow);
+      padding: 26px;
+      margin-bottom: 16px;
+      animation: fadeUp 0.65s ease both;
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: var(--radius-pill);
+      background: rgba(56, 189, 248, 0.12);
+      color: var(--text);
+      padding: 5px 12px;
+      font-size: 0.78rem;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      font-weight: 700;
+    }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      background: var(--card);
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.25s;
+      font-weight: 700;
+    }
+
+    .theme-btn:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.4rem, 2.6vw, 2.2rem);
+      line-height: 1.2;
+    }
+
+    .hero p {
+      margin: 8px 0 0;
+      color: var(--muted);
+      max-width: 85ch;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1.8fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 16px;
+      animation: fadeUp 0.75s ease both;
+    }
+
+    .control {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: var(--card);
+      backdrop-filter: blur(8px);
+      padding: 10px;
+    }
+
+    input[type="search"],
+    select {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--card-solid);
+      color: var(--text);
+      padding: 10px;
+      font: inherit;
+    }
+
+    .section-title {
+      margin: 8px 0 10px;
+      font-size: 1.18rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sub {
+      color: var(--muted);
+      margin: 0 0 12px;
+      font-size: 0.95rem;
+    }
+
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      transition: all 0.25s;
+      animation: fadeUp 0.8s ease both;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(56, 189, 248, 0.6);
+    }
+
+    .card h3 {
+      margin: 0 0 8px;
+      font-size: 1.02rem;
+    }
+
+    .pill-row {
+      display: flex;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin: 6px 0 10px;
+    }
+
+    .pill {
+      border: 1px solid rgba(0, 167, 142, 0.5);
+      background: rgba(0, 167, 142, 0.12);
+      border-radius: var(--radius-pill);
+      padding: 3px 10px;
+      font-size: 0.76rem;
+      color: var(--text);
+      font-weight: 700;
+    }
+
+    .mini {
+      font-size: 0.86rem;
+      color: var(--muted);
+      margin-top: 8px;
+    }
+
+    .diagram {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      margin-bottom: 16px;
+      animation: fadeUp 0.95s ease both;
+    }
+
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(120px, 1fr));
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .flow-step {
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      background: rgba(56, 189, 248, 0.08);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      min-height: 122px;
+      opacity: 0;
+      transform: translateY(8px);
+      animation: reveal 0.45s ease forwards;
+    }
+
+    .flow-step:nth-child(1) { animation-delay: 0.04s; }
+    .flow-step:nth-child(2) { animation-delay: 0.08s; }
+    .flow-step:nth-child(3) { animation-delay: 0.12s; }
+    .flow-step:nth-child(4) { animation-delay: 0.16s; }
+    .flow-step:nth-child(5) { animation-delay: 0.20s; }
+    .flow-step:nth-child(6) { animation-delay: 0.24s; }
+
+    .flow-step strong {
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+
+    .flow-step span {
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .flow-step::after {
+      content: "→";
+      position: absolute;
+      right: -9px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--primary-2);
+      font-weight: 800;
+      font-size: 1.05rem;
+    }
+
+    .flow-step:last-child::after {
+      content: "";
+    }
+
+    .example-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .example {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      padding: 12px;
+      animation: fadeUp 1.02s ease both;
+    }
+
+    .example h4 {
+      margin: 0 0 6px;
+    }
+
+    .list {
+      margin: 0;
+      padding-left: 18px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .list li {
+      margin: 4px 0;
+    }
+
+    .deep {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--card);
+      box-shadow: var(--shadow);
+      padding: 14px;
+      animation: fadeUp 1.1s ease both;
+      margin-bottom: 16px;
+    }
+
+    .phase-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .phase {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(0, 167, 142, 0.08);
+      padding: 10px;
+    }
+
+    .phase h5 {
+      margin: 0 0 6px;
+      font-size: 0.95rem;
+    }
+
+    .ok {
+      color: var(--ok);
+      font-weight: 700;
+    }
+
+    .miss {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
+    .stack-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 0.88rem;
+    }
+
+    .stack-table th,
+    .stack-table td {
+      border: 1px solid var(--border);
+      padding: 8px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    .stack-table th {
+      background: rgba(56, 189, 248, 0.14);
+    }
+
+    .footer-note {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(9px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes reveal {
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @media (max-width: 980px) {
+      .controls {
+        grid-template-columns: 1fr;
+      }
+
+      .cards {
+        grid-template-columns: 1fr;
+      }
+
+      .example-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .flow {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .flow-step::after {
+        content: "";
+      }
+
+      .phase-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .hero {
+        padding: 16px;
+      }
+
+      .wrap {
+        width: min(1180px, 96vw);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-top">
+        <div class="tag">Production LLM Blueprint</div>
+        <button class="theme-btn" id="themeToggle" type="button">Switch Theme</button>
+      </div>
+      <h1>Best Architecture for LLM-Based Systems in Production</h1>
+      <p>
+        This page gives a simple, complete end-to-end architecture. It also gives multiple real examples,
+        and one deep example with phases, what to do, and what you must not miss.
+      </p>
+    </section>
+
+    <section class="controls">
+      <div class="control">
+        <label for="search" class="sub">Search architecture parts or examples</label>
+        <input id="search" type="search" placeholder="Try: RAG, security, healthcare, cost...">
+      </div>
+      <div class="control">
+        <label for="filterType" class="sub">Filter by category</label>
+        <select id="filterType">
+          <option value="all">All</option>
+          <option value="core">Core architecture blocks</option>
+          <option value="examples">Examples</option>
+          <option value="deep">Deep dive phases</option>
+        </select>
+      </div>
+      <div class="control">
+        <label for="filterLevel" class="sub">Choose system style</label>
+        <select id="filterLevel">
+          <option value="all">Any style</option>
+          <option value="rag">RAG first</option>
+          <option value="agent">Agent workflows</option>
+          <option value="fine-tuned">Fine-tuned model</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="diagram filter-item" data-kind="core" data-style="rag agent fine-tuned">
+      <h2 class="section-title">1) End-to-End Production Architecture (Simple View)</h2>
+      <p class="sub">This is the full path from user request to safe, reliable answer.</p>
+      <div class="flow" aria-label="LLM architecture flow">
+        <article class="flow-step"><strong>1. Channel Layer</strong><span>Web app, mobile app, API gateway</span></article>
+        <article class="flow-step"><strong>2. App Orchestrator</strong><span>Session, routing, prompts, workflow</span></article>
+        <article class="flow-step"><strong>3. Context Layer</strong><span>RAG, vector DB, memory, policy data</span></article>
+        <article class="flow-step"><strong>4. Model Layer</strong><span>GPT-4.1/4o, Claude, Llama, Mistral</span></article>
+        <article class="flow-step"><strong>5. Safety + Guardrails</strong><span>PII checks, content policy, output checks</span></article>
+        <article class="flow-step"><strong>6. Ops Layer</strong><span>Monitoring, tracing, feedback, cost control</span></article>
+      </div>
+    </section>
+
+    <section class="cards" id="coreCards">
+      <article class="card filter-item" data-kind="core" data-style="rag agent fine-tuned">
+        <h3>Input + API Edge</h3>
+        <div class="pill-row">
+          <span class="pill">Tech</span><span class="pill">Security</span>
+        </div>
+        <p class="mini">Use: Cloudflare, AWS API Gateway, NGINX, FastAPI, Express.js. Add auth with Auth0, Azure AD, or Cognito.</p>
+      </article>
+
+      <article class="card filter-item" data-kind="core" data-style="rag agent fine-tuned">
+        <h3>Workflow and Prompt Orchestration</h3>
+        <div class="pill-row">
+          <span class="pill">Control</span><span class="pill">Prompting</span>
+        </div>
+        <p class="mini">Use: LangGraph, LlamaIndex, Semantic Kernel, custom Python services. Keep prompts versioned in Git.</p>
+      </article>
+
+      <article class="card filter-item" data-kind="core" data-style="rag agent">
+        <h3>Knowledge + Retrieval (RAG)</h3>
+        <div class="pill-row">
+          <span class="pill">Data</span><span class="pill">Search</span>
+        </div>
+        <p class="mini">Use: Pinecone, Weaviate, Milvus, pgvector. Use embedding models from OpenAI or BGE family. Add reranking with Cohere or Cross-Encoder models.</p>
+      </article>
+
+      <article class="card filter-item" data-kind="core" data-style="agent">
+        <h3>Agent Tooling Layer</h3>
+        <div class="pill-row">
+          <span class="pill">Automation</span><span class="pill">Actions</span>
+        </div>
+        <p class="mini">Use: MCP servers, tool APIs, function calling. Add tool permission checks before every action.</p>
+      </article>
+
+      <article class="card filter-item" data-kind="core" data-style="fine-tuned rag">
+        <h3>Model Serving Layer</h3>
+        <div class="pill-row">
+          <span class="pill">Inference</span><span class="pill">Fallback</span>
+        </div>
+        <p class="mini">Use: OpenAI API, Azure OpenAI, Anthropic API, vLLM, TGI, Bedrock. Add fallback model and timeout policy.</p>
+      </article>
+
+      <article class="card filter-item" data-kind="core" data-style="rag agent fine-tuned">
+        <h3>Observability + Evaluation</h3>
+        <div class="pill-row">
+          <span class="pill">Quality</span><span class="pill">Cost</span>
+        </div>
+        <p class="mini">Use: Langfuse, Arize Phoenix, Weights & Biases, Datadog, Prometheus, Grafana. Track latency, hallucination rate, token cost.</p>
+      </article>
+    </section>
+
+    <section class="example-grid">
+      <article class="example filter-item" data-kind="examples" data-style="rag">
+        <h4>Example A: Customer Support Assistant</h4>
+        <ul class="list">
+          <li>User asks support question in chat.</li>
+          <li>System pulls data from FAQ + tickets (RAG).</li>
+          <li>LLM gives answer with source links.</li>
+          <li>Frameworks: FastAPI, LangChain/LlamaIndex, Pinecone, OpenAI GPT-4o.</li>
+        </ul>
+      </article>
+
+      <article class="example filter-item" data-kind="examples" data-style="agent">
+        <h4>Example B: Internal Dev Agent</h4>
+        <ul class="list">
+          <li>Developer asks to create code and PR notes.</li>
+          <li>Agent reads repo, runs tests, suggests patch.</li>
+          <li>Approvals required before write actions.</li>
+          <li>Frameworks: MCP, LangGraph, GitHub APIs, Claude or GPT model.</li>
+        </ul>
+      </article>
+
+      <article class="example filter-item" data-kind="examples" data-style="fine-tuned">
+        <h4>Example C: Invoice Extraction</h4>
+        <ul class="list">
+          <li>System reads PDFs and extracts fields.</li>
+          <li>Fine-tuned model improves domain format quality.</li>
+          <li>Human review for low-confidence outputs.</li>
+          <li>Frameworks: OCR (Azure Form Recognizer), fine-tuned model on Bedrock or custom LoRA pipeline.</li>
+        </ul>
+      </article>
+    </section>
+
+    <section class="deep filter-item" data-kind="deep" data-style="rag">
+      <h2 class="section-title">2) Deep Example: Healthcare Q&A Assistant (RAG) by Phases</h2>
+      <p class="sub">Goal: Doctors ask patient-policy questions and get safe, fast, explainable answers.</p>
+
+      <div class="phase-grid">
+        <article class="phase">
+          <h5>Phase 0: Discovery and Risk Planning</h5>
+          <ul class="list">
+            <li>Define users: doctor, nurse, support staff.</li>
+            <li>Define hard limits: no diagnosis suggestions, no final medical decisions.</li>
+            <li>Pick regulations: HIPAA/GDPR based on region.</li>
+          </ul>
+          <p class="mini"><span class="miss">Do not miss:</span> Legal sign-off before MVP.</p>
+        </article>
+
+        <article class="phase">
+          <h5>Phase 1: Data and RAG Foundation</h5>
+          <ul class="list">
+            <li>Collect trusted sources: hospital SOP, policy docs, approved medical guides.</li>
+            <li>Chunk data + metadata (source, date, owner).</li>
+            <li>Create embeddings and store in vector DB.</li>
+          </ul>
+          <p class="mini"><span class="miss">Do not miss:</span> Data freshness workflow and source ownership.</p>
+        </article>
+
+        <article class="phase">
+          <h5>Phase 2: Core LLM Service</h5>
+          <ul class="list">
+            <li>Build orchestrator: query rewrite, retrieve, rerank, answer.</li>
+            <li>Add strict prompt template: answer only with provided context.</li>
+            <li>Return citations for every answer block.</li>
+          </ul>
+          <p class="mini"><span class="miss">Do not miss:</span> Citation enforcement. No citation = no answer.</p>
+        </article>
+
+        <article class="phase">
+          <h5>Phase 3: Safety and Compliance</h5>
+          <ul class="list">
+            <li>Add PII detection and masking on input/output.</li>
+            <li>Add unsafe content checks and policy guardrails.</li>
+            <li>Audit logs for every request and model response.</li>
+          </ul>
+          <p class="mini"><span class="miss">Do not miss:</span> Retention policy and access control audits.</p>
+        </article>
+
+        <article class="phase">
+          <h5>Phase 4: Pilot + Human-in-the-Loop</h5>
+          <ul class="list">
+            <li>Deploy to one hospital department first.</li>
+            <li>Flag low-confidence answers for human review.</li>
+            <li>Collect feedback with simple thumbs up/down + notes.</li>
+          </ul>
+          <p class="mini"><span class="ok">Must do:</span> Weekly review meetings with domain experts.</p>
+        </article>
+
+        <article class="phase">
+          <h5>Phase 5: Production and Continuous Improvement</h5>
+          <ul class="list">
+            <li>Set SLOs: latency, uptime, answer quality.</li>
+            <li>Run evaluation set every release.</li>
+            <li>Add automatic fallback model + rollback.</li>
+          </ul>
+          <p class="mini"><span class="miss">Do not miss:</span> Cost guardrails and token budget alerts.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="card filter-item" data-kind="deep" data-style="rag agent fine-tuned">
+      <h2 class="section-title">3) Explicit Tech Stack You Can Use</h2>
+      <table class="stack-table">
+        <thead>
+          <tr>
+            <th>Layer</th>
+            <th>Recommended Options</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Frontend</td>
+            <td>Next.js, React, Tailwind CSS</td>
+            <td>Fast UI, strong ecosystem, easy API integration</td>
+          </tr>
+          <tr>
+            <td>Backend API</td>
+            <td>FastAPI (Python) or NestJS (Node.js)</td>
+            <td>Clear architecture, async support, easy model calls</td>
+          </tr>
+          <tr>
+            <td>Orchestration</td>
+            <td>LangGraph, LlamaIndex, Semantic Kernel</td>
+            <td>Better control of multi-step LLM workflows</td>
+          </tr>
+          <tr>
+            <td>Model Providers</td>
+            <td>OpenAI, Azure OpenAI, Anthropic, AWS Bedrock</td>
+            <td>Production-grade APIs, scaling, enterprise features</td>
+          </tr>
+          <tr>
+            <td>Vector DB</td>
+            <td>Pinecone, Weaviate, Milvus, PostgreSQL + pgvector</td>
+            <td>Efficient retrieval for RAG</td>
+          </tr>
+          <tr>
+            <td>Guardrails</td>
+            <td>Guardrails AI, NeMo Guardrails, custom policy service</td>
+            <td>Reduce unsafe output and policy violations</td>
+          </tr>
+          <tr>
+            <td>Observability</td>
+            <td>Langfuse, Arize Phoenix, Datadog, Grafana</td>
+            <td>Track quality, latency, and cost end to end</td>
+          </tr>
+          <tr>
+            <td>CI/CD + Infra</td>
+            <td>GitHub Actions, Docker, Kubernetes, Terraform</td>
+            <td>Reliable deploy and repeatable infrastructure</td>
+          </tr>
+        </tbody>
+      </table>
+      <p class="mini">Simple rule: start with RAG + strong guardrails. Add agents only when needed. Fine-tune only after you have real feedback data.</p>
+    </section>
+
+    <p class="footer-note">
+      Built for practical use in production teams. Language is intentionally simple.
+    </p>
+  </main>
+
+  <script>
+    const themeToggle = document.getElementById('themeToggle');
+    const html = document.documentElement;
+    const searchInput = document.getElementById('search');
+    const filterType = document.getElementById('filterType');
+    const filterLevel = document.getElementById('filterLevel');
+    const allItems = Array.from(document.querySelectorAll('.filter-item'));
+
+    const savedTheme = localStorage.getItem('llm_arch_theme');
+    if (savedTheme) {
+      html.setAttribute('data-theme', savedTheme);
+    }
+
+    themeToggle.addEventListener('click', () => {
+      const isDark = html.getAttribute('data-theme') !== 'light';
+      const next = isDark ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      localStorage.setItem('llm_arch_theme', next);
+    });
+
+    function applyFilters() {
+      const q = searchInput.value.trim().toLowerCase();
+      const kind = filterType.value;
+      const style = filterLevel.value;
+
+      allItems.forEach((item) => {
+        const text = item.textContent.toLowerCase();
+        const itemKind = item.dataset.kind || '';
+        const itemStyle = item.dataset.style || '';
+
+        const okText = !q || text.includes(q);
+        const okKind = kind === 'all' || itemKind === kind;
+        const okStyle = style === 'all' || itemStyle.includes(style);
+
+        item.style.display = okText && okKind && okStyle ? '' : 'none';
+      });
+    }
+
+    searchInput.addEventListener('input', applyFilters);
+    filterType.addEventListener('change', applyFilters);
+    filterLevel.addEventListener('change', applyFilters);
+  </script>
+</body>
+</html>

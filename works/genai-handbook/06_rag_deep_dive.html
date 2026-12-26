@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAG Deep Dive | Gen AI Knowledge Portal</title>
+  <link rel="stylesheet" href="assets/styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>mermaid.initialize({startOnLoad:false, theme:'neutral'});</script>
+</head>
+<body>
+  <div class="reading-progress" style="position:fixed;top:0;left:0;height:3px;background:linear-gradient(90deg,#1a56db,#7c3aed);z-index:9999;width:0;transition:width 0.1s;"></div>
+  <nav class="top-nav">
+    <div class="top-nav__logo"><div class="top-nav__logo-icon">AI</div>Gen AI Portal</div>
+    <div class="top-nav__links">
+      <a href="index_gen_ai.html" class="top-nav__link">Dashboard</a>
+      <a href="01_gen_ai_concepts.html" class="top-nav__link">Concepts</a>
+      <a href="02_backend_llms.html" class="top-nav__link">Backend</a>
+      <a href="03_ai_architecture_concepts.html" class="top-nav__link">Architecture</a>
+      <a href="04_agentic_ai_architecture.html" class="top-nav__link">Agentic AI</a>
+      <a href="05_gen_ai_cheatsheet.html" class="top-nav__link">Cheatsheet</a>
+      <a href="13_mindmap.html" class="top-nav__link">Mindmap</a>
+    </div>
+    <div class="top-nav__actions">
+      <div class="search-box"><span class="search-box__icon">🔍</span><input type="text" placeholder="Search... (Ctrl+K)" /></div>
+      <button class="theme-toggle">🌙</button>
+    </div>
+  </nav>
+
+  <aside class="sidebar">
+    <div class="sidebar__section">
+      <div class="sidebar__title">RAG Topics</div>
+      <a class="sidebar__nav-item active" data-target="rag-overview">RAG Overview</a>
+      <a class="sidebar__nav-item" data-target="chunking">Chunking Strategies</a>
+      <a class="sidebar__nav-item" data-target="embeddings">Embedding Models</a>
+      <a class="sidebar__nav-item" data-target="vector-dbs">Vector Databases</a>
+      <a class="sidebar__nav-item" data-target="retrieval">Retrieval & Re-ranking</a>
+      <a class="sidebar__nav-item" data-target="advanced-rag">Advanced RAG</a>
+      <a class="sidebar__nav-item" data-target="graph-rag">Graph RAG</a>
+      <a class="sidebar__nav-item" data-target="evaluation">RAG Evaluation</a>
+    </div>
+  </aside>
+
+  <main class="main-content">
+    <div class="content-wrapper">
+      <div class="breadcrumbs">
+        <a href="index_gen_ai.html">Home</a><span class="breadcrumbs__separator">›</span><span>RAG Deep Dive</span>
+      </div>
+
+      <div class="page-header">
+        <h1 class="page-header__title">RAG Deep Dive</h1>
+        <p class="page-header__subtitle">Complete guide to Retrieval Augmented Generation — from basic pipelines to production-grade Graph RAG and Agentic RAG systems.</p>
+        <div class="page-header__meta">
+          <span class="badge badge--intermediate">Intermediate → Advanced</span>
+          <span class="tag">20+ Topics</span>
+        </div>
+      </div>
+
+      <!-- RAG Overview -->
+      <div class="content-section expanded" data-section-id="rag-overview">
+        <div class="content-section__header">
+          <span class="content-section__toggle">▶</span>
+          <h2 class="content-section__title">RAG Overview & Architecture</h2>
+          <span class="badge badge--intermediate">Intermediate</span>
+        </div>
+        <div class="content-section__body">
+          <div class="info-box info-box--definition">
+            <div class="info-box__title">What is RAG?</div>
+            <p><strong>Retrieval Augmented Generation</strong> combines information retrieval with text generation. Instead of relying solely on the LLM's training data, RAG retrieves relevant documents from a knowledge base and includes them in the prompt, grounding the response in factual, up-to-date information.</p>
+          </div>
+
+          <div class="info-box info-box--tip">
+            <div class="info-box__title">Why RAG?</div>
+            <p>LLMs have 3 key limitations RAG solves: (1) <strong>Knowledge cutoff</strong> — can't answer about recent events. (2) <strong>No private data</strong> — doesn't know your company's documents. (3) <strong>Hallucination</strong> — makes up facts. RAG provides real context to ground responses.</p>
+          </div>
+
+          <div class="diagram-container">
+            <div class="diagram-container__title">RAG Architecture — Two Phases</div>
+            <div class="diagram-container__diagram">
+              <div class="mermaid">
+graph TB
+    subgraph "Phase 1: Indexing - Offline"
+        A[📁 Raw Documents] --> B[📝 Document Loader]
+        B --> C[✂️ Text Splitter/Chunker]
+        C --> D[📊 Embedding Model]
+        D --> E[(🗄️ Vector Store)]
+        C --> F[(📄 Document Store)]
+    end
+    
+    subgraph "Phase 2: Querying - Online"
+        G[❓ User Query] --> H[📊 Query Embedding]
+        H --> I[🔍 Similarity Search]
+        E --> I
+        I --> J[📋 Top-K Results]
+        J --> K[⚖️ Re-ranker]
+        K --> L[📋 Context Assembly]
+        F --> L
+        L --> M[🤖 LLM + Prompt]
+        G --> M
+        M --> N[✅ Grounded Answer]
+    end
+    
+    style A fill:#dbeafe,color:#1e40af
+    style E fill:#dcfce7,color:#166534
+    style M fill:#fef3c7,color:#92400e
+    style N fill:#ede9fe,color:#5b21b6
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chunking -->
+      <div class="content-section" data-section-id="chunking">
+        <div class="content-section__header">
+          <span class="content-section__toggle">▶</span>
+          <h2 class="content-section__title">Chunking Strategies</h2>
+          <span class="badge badge--intermediate">Intermediate</span>
+        </div>
+        <div class="content-section__body">
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>Strategy</th><th>How It Works</th><th>Pros</th><th>Cons</th><th>Best For</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Fixed-Size</strong></td><td>Split every N characters with overlap</td><td>Simple, predictable</td><td>May split mid-sentence</td><td>Uniform documents</td></tr>
+                <tr><td><strong>Recursive Character</strong></td><td>Split by paragraphs → sentences → words progressively</td><td>Respects structure</td><td>Variable chunk sizes</td><td>Most text documents</td></tr>
+                <tr><td><strong>Semantic</strong></td><td>Use embeddings to find natural break points</td><td>Meaning-preserving</td><td>Expensive, slower</td><td>Complex documents</td></tr>
+                <tr><td><strong>Document-based</strong></td><td>Split by document structure (headings, pages)</td><td>Preserves context</td><td>Uneven sizes</td><td>Structured docs (PDFs, manuals)</td></tr>
+                <tr><td><strong>Sentence-based</strong></td><td>Split by sentence boundaries</td><td>Complete thoughts</td><td>May be too small</td><td>FAQs, short-form content</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="info-box info-box--tip">
+            <div class="info-box__title">Best Practices</div>
+            <p>• <strong>Chunk size:</strong> 256-1024 tokens (sweet spot for most models)<br>
+            • <strong>Overlap:</strong> 10-20% between chunks prevents context loss at boundaries<br>
+            • <strong>Metadata:</strong> Always store source, page number, section heading with chunks<br>
+            • <strong>LangChain splitters:</strong> PlainTextSplitter and RecursiveCharacterTextSplitter are most common</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vector Databases -->
+      <div class="content-section" data-section-id="vector-dbs">
+        <div class="content-section__header">
+          <span class="content-section__toggle">▶</span>
+          <h2 class="content-section__title">Vector Databases</h2>
+          <span class="badge badge--intermediate">Intermediate</span>
+        </div>
+        <div class="content-section__body">
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>Database</th><th>Type</th><th>Key Feature</th><th>Best For</th></tr></thead>
+              <tbody>
+                <tr><td><strong>FAISS</strong></td><td>Library (local)</td><td>GPU support, multiple indexes, extremely fast</td><td>Research, local apps, high-performance</td></tr>
+                <tr><td><strong>Pinecone</strong></td><td>Managed cloud</td><td>Fully managed, auto-scaling, metadata filtering</td><td>Production SaaS, quick start</td></tr>
+                <tr><td><strong>Qdrant</strong></td><td>Self-hosted/cloud</td><td>Rich filtering, payload storage, Rust performance</td><td>Complex metadata queries</td></tr>
+                <tr><td><strong>Chroma</strong></td><td>Embedded/server</td><td>Simple API, great for prototyping, LangChain native</td><td>Development, small projects</td></tr>
+                <tr><td><strong>Weaviate</strong></td><td>Self-hosted/cloud</td><td>GraphQL, hybrid search built-in, multi-modal</td><td>Enterprise, multi-modal search</td></tr>
+                <tr><td><strong>pgvector</strong></td><td>PostgreSQL extension</td><td>Use existing Postgres infrastructure</td><td>When you already use PostgreSQL</td></tr>
+                <tr><td><strong>Milvus</strong></td><td>Distributed</td><td>Massive scale, billion+ vectors</td><td>Very large datasets, enterprise</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="info-box info-box--example">
+            <div class="info-box__title">FAISS (from course)</div>
+            <p>Used as the primary vector store in the course. Key capabilities: multiple indexing methods (Flat, IVF, HNSW), GPU acceleration, distributed search, extremely fast retrieval. Index structure: chunks + embedding vectors → index → vector store (index + doc store + index-to-docid mapping).</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Retrieval & Re-ranking -->
+      <div class="content-section" data-section-id="retrieval">
+        <div class="content-section__header">
+          <span class="content-section__toggle">▶</span>
+          <h2 class="content-section__title">Retrieval Strategies & Re-ranking</h2>
+          <span class="badge badge--advanced">Advanced</span>
+        </div>
+        <div class="content-section__body">
+          <div class="topic-block">
+            <h3 class="topic-block__title">Retrieval Methods</h3>
+            <div class="info-box info-box--tip">
+              <div class="info-box__title">Hybrid Search (Recommended for Production)</div>
+              <p>Combine keyword search (BM25/TF-IDF) with semantic search (embeddings). BM25 excels at exact matches and rare terms. Embeddings excel at meaning and synonyms. Together they provide the best recall.</p>
+              <p style="margin-top:0.5rem;"><strong>Fusion strategies:</strong> Reciprocal Rank Fusion (RRF), weighted linear combination, learned fusion scores.</p>
+            </div>
+          </div>
+
+          <div class="topic-block">
+            <h3 class="topic-block__title">Re-ranking</h3>
+            <div class="info-box info-box--definition">
+              <div class="info-box__title">What is Re-ranking?</div>
+              <p>Initial retrieval (bi-encoder) is fast but approximate. Re-ranking (cross-encoder) is expensive but highly accurate. The pattern: retrieve top-50 with embeddings → re-rank to top-5 with cross-encoder → send to LLM.</p>
+            </div>
+            <div class="info-box info-box--example">
+              <div class="info-box__title">Query Rewriting</div>
+              <p>Use an LLM to reformulate the user's query for better retrieval: expand abbreviations, add context, generate multiple query variations (multi-query), decompose complex questions into sub-questions.</p>
+            </div>
+          </div>
+
+          <div class="topic-block">
+            <h3 class="topic-block__title">Context Compression</h3>
+            <div class="info-box info-box--definition">
+              <div class="info-box__title">Why Compress?</div>
+              <p>Retrieved chunks may contain irrelevant information. Context compression extracts only the relevant sentences/passages from retrieved chunks, reducing token usage and improving answer quality.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Advanced RAG -->
+      <div class="content-section" data-section-id="advanced-rag">
+        <div class="content-section__header">
+          <span class="content-section__toggle">▶</span>
+          <h2 class="content-section__title">Advanced RAG Patterns</h2>
+          <span class="badge badge--advanced">Advanced</span>
+        </div>
+        <div class="content-section__body">
+          <div class="topic-block">
+            <div class="table-wrapper">
+              <table>
+                <thead><tr><th>Pattern</th><th>Description</th><th>When to Use</th></tr></thead>
+                <tbody>
+                  <tr><td><strong>Multi-Query RAG</strong></td><td>Generate multiple query variations, retrieve for each, merge results</td><td>Ambiguous queries</td></tr>
+                  <tr><td><strong>Step-Back RAG</strong></td><td>Generate broader/abstract question first, then specific</td><td>Complex reasoning</td></tr>
+                  <tr><td><strong>Self-RAG</strong></td><td>Model decides when to retrieve and self-evaluates relevance</td><td>Adaptive retrieval</td></tr>
+                  <tr><td><strong>Corrective RAG (CRAG)</strong></td><td>Evaluate retrieval quality, if poor → web search fallback</td><td>Unreliable knowledge bases</td></tr>
+                  <tr><td><strong>Agentic RAG</strong></td><td>Agent orchestrates retrieval, can iterate and refine</td><td>Research tasks, complex queries</td></tr>
+                  <tr><td><strong>Parent Document RAG</strong></td><td>Index small chunks but retrieve parent (larger) documents</td><td>Context-dependent content</td></tr>
+                  <tr><td><strong>Hypothetical Document RAG (HyDE)</strong></td><td>Generate hypothetical answer, embed it, search with that</td><td>When query and documents use different language</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Graph RAG -->
+      <div class="content-section" data-section-id="graph-rag">
+        <div class="content-section__header">
+          <span class="content-section__toggle">▶</span>
+          <h2 class="content-section__title">Graph RAG</h2>
+          <span class="badge badge--advanced">Advanced</span>
+        </div>
+        <div class="content-section__body">
+          <div class="info-box info-box--definition">
+            <div class="info-box__title">What is Graph RAG?</div>
+            <p>Graph RAG combines knowledge graphs with vector search. Documents are processed to extract entities and relationships, forming a graph. Queries can traverse relationships for multi-hop reasoning that pure vector search cannot do.</p>
+          </div>
+          <div class="diagram-container">
+            <div class="diagram-container__diagram">
+              <div class="mermaid">
+graph LR
+    Docs[📄 Documents] --> Extract[🔍 Entity Extraction]
+    Extract --> KG[(🕸️ Knowledge Graph)]
+    Extract --> Embed[📊 Embeddings]
+    Embed --> VDB[(Vector DB)]
+    
+    Query[❓ Query] --> GraphSearch[🕸️ Graph Traversal]
+    Query --> VectorSearch[🔍 Vector Search]
+    KG --> GraphSearch
+    VDB --> VectorSearch
+    
+    GraphSearch --> Merge[🔀 Result Fusion]
+    VectorSearch --> Merge
+    Merge --> LLM[🤖 LLM]
+    LLM --> Answer[✅ Multi-hop Answer]
+    
+    style KG fill:#fef3c7,color:#92400e
+    style VDB fill:#dcfce7,color:#166534
+              </div>
+            </div>
+          </div>
+          <div class="info-box info-box--example">
+            <div class="info-box__title">When Graph RAG Shines</div>
+            <p>"Who reports to the manager of the person who wrote document X?" — requires traversing relationships (author → manager → reports). Pure vector search can't do this. Graph RAG combines structured traversal + semantic understanding.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Evaluation -->
+      <div class="content-section" data-section-id="evaluation">
+        <div class="content-section__header">
+          <span class="content-section__toggle">▶</span>
+          <h2 class="content-section__title">RAG Evaluation</h2>
+          <span class="badge badge--advanced">Advanced</span>
+        </div>
+        <div class="content-section__body">
+          <div class="table-wrapper">
+            <table>
+              <thead><tr><th>Metric</th><th>What It Measures</th><th>Range</th><th>Good Score</th></tr></thead>
+              <tbody>
+                <tr><td><strong>Precision@K</strong></td><td>Of K retrieved docs, how many are relevant?</td><td>0-1</td><td>&gt; 0.7</td></tr>
+                <tr><td><strong>Recall@K</strong></td><td>Of all relevant docs, how many did we retrieve?</td><td>0-1</td><td>&gt; 0.8</td></tr>
+                <tr><td><strong>F1 Score</strong></td><td>Balanced measure of precision and recall</td><td>0-1</td><td>&gt; 0.75</td></tr>
+                <tr><td><strong>MRR</strong></td><td>How well does the system rank relevant docs?</td><td>0-1</td><td>&gt; 0.6</td></tr>
+                <tr><td><strong>Faithfulness</strong></td><td>Is the answer grounded in retrieved context?</td><td>0-1</td><td>&gt; 0.9</td></tr>
+                <tr><td><strong>Answer Relevance</strong></td><td>Does the answer address the question?</td><td>0-1</td><td>&gt; 0.85</td></tr>
+                <tr><td><strong>Context Relevance</strong></td><td>Are retrieved chunks relevant to the query?</td><td>0-1</td><td>&gt; 0.7</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="info-box info-box--tip">
+            <div class="info-box__title">Evaluation Tools</div>
+            <p><strong>RAGAS:</strong> Framework for evaluating RAG pipelines (faithfulness, answer relevancy, context precision/recall)<br>
+            <strong>DeepEval:</strong> Unit testing for LLM outputs<br>
+            <strong>LangSmith:</strong> Tracing + evaluation in one platform</p>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+  <button class="back-to-top">↑</button>
+  <script src="assets/app.js"></script>
+</body>
+</html>

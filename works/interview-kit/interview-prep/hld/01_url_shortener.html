@@ -1,0 +1,237 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>url shortener</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: URL Shortener (like bit.ly)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Shorten a long URL to a short URL</li>
+<li>Redirect short URL to original URL</li>
+<li>Custom short URLs (optional)</li>
+<li>Link analytics (click count, location, device)</li>
+<li>Link expiration (TTL)</li>
+<li>User accounts with link management</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Very low latency for redirects (< 10ms)</li>
+<li>High availability (99.99%)</li>
+<li>Short URLs should not be predictable (security)</li>
+<li>Scale: 100M URLs created/day, 10:1 read/write ratio</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Write: 100M URLs/day ≈ 1200 URLs/sec
+Read: 1B redirects/day ≈ 12000 reads/sec
+
+Storage (5 years):
+- 100M &#215; 365 &#215; 5 = 182.5B URLs
+- Each URL record: ~500 bytes (original URL + metadata)
+- Total: 182.5B &#215; 500 = ~91 TB
+
+Bandwidth:
+- Incoming: 1200 &#215; 500 bytes = 600 KB/s
+- Outgoing: 12000 &#215; 500 bytes = 6 MB/s</code></pre>
+<h2>3. API Design</h2>
+<pre><code>POST /api/v1/urls
+Body: { &quot;long_url&quot;: &quot;https://...&quot;, &quot;custom_alias&quot;: &quot;optional&quot;, &quot;ttl&quot;: 3600 }
+Response: { &quot;short_url&quot;: &quot;https://short.ly/abc123&quot;, &quot;expires_at&quot;: &quot;...&quot; }
+
+GET /{short_code}
+Response: 301/302 Redirect to long URL
+
+GET /api/v1/urls/{short_code}/stats
+Response: { &quot;clicks&quot;: 1234, &quot;created_at&quot;: &quot;...&quot;, &quot;top_locations&quot;: [...] }
+
+DELETE /api/v1/urls/{short_code}
+Response: 204 No Content</code></pre>
+<h2>4. Data Model</h2>
+<pre><code class="language-sql">urls:
+  id: bigint (PK)
+  short_code: varchar(7) (UNIQUE INDEX)
+  long_url: text
+  user_id: bigint (FK, nullable)
+  created_at: timestamp
+  expires_at: timestamp (nullable)
+  click_count: bigint (denormalized)
+
+analytics:
+  id: bigint (PK)
+  short_code: varchar(7) (INDEX)
+  clicked_at: timestamp
+  ip_address: varchar(45)
+  user_agent: text
+  referrer: text
+  country: varchar(2)</code></pre>
+<h2>5. High-Level Architecture</h2>
+<pre><code>┌─────────┐     ┌──────────────┐     ┌────────────────┐
+│ Client  │────▶│ Load Balancer│────▶│ API Servers    │
+└─────────┘     └──────────────┘     └────────────────┘
+                                            │
+                    ┌───────────────────────┤
+                    ▼                       ▼
+            ┌──────────────┐     ┌──────────────────┐
+            │ Redis Cache  │     │ URL Database     │
+            │ (short→long) │     │ (MySQL/Postgres) │
+            └──────────────┘     └──────────────────┘
+                                          │
+                                          ▼
+                                 ┌──────────────────┐
+                                 │ Analytics (Kafka │
+                                 │ → ClickHouse)   │
+                                 └──────────────────┘</code></pre>
+<h2>6. Key Design Decisions</h2>
+<h3>Short Code Generation</h3>
+<p><strong>Option A: Base62 encoding of auto-increment ID</strong></p>
+<ul>
+<li>Pros: Simple, no collisions</li>
+<li>Cons: Predictable (sequential)</li>
+<li>Fix: Use random offset or XOR with secret</li>
+</ul>
+<p><strong>Option B: Random generation + check</strong></p>
+<ul>
+<li>Generate random 7-char Base62 string</li>
+<li>Check for collision → regenerate if exists</li>
+<li>Collision probability: 62^7 = 3.5 trillion combinations</li>
+</ul>
+<p><strong>Option C: Pre-generated key service</strong></p>
+<ul>
+<li>Background service pre-generates unique keys</li>
+<li>API servers fetch keys in batches (1000 at a time)</li>
+<li>No collision checking needed at write time</li>
+<li>✅ Best for high throughput</li>
+</ul>
+<h3>Redirect: 301 vs 302</h3>
+<ul>
+<li><strong>301 (Permanent):</strong> Browser caches → fewer hits to server → less analytics</li>
+<li><strong>302 (Temporary):</strong> Always hits server → accurate analytics</li>
+<li>Default: 302 for analytics, 301 option for performance</li>
+</ul>
+<h2>7. Scaling</h2>
+<h3>Read Heavy (10:1 ratio)</h3>
+<ul>
+<li><strong>Cache layer:</strong> Redis/Memcached for popular URLs (90%+ cache hit)</li>
+<li><strong>Read replicas:</strong> 5-10 MySQL read replicas</li>
+<li><strong>CDN:</strong> Edge caching for 301 redirects</li>
+</ul>
+<h3>Write Scaling</h3>
+<ul>
+<li><strong>Key generation service:</strong> Pre-generate to avoid DB pressure</li>
+<li><strong>Async analytics:</strong> Kafka queue → batch processing</li>
+<li><strong>Sharding:</strong> By short_code hash (consistent hashing)</li>
+</ul>
+<h3>Database Sharding</h3>
+<ul>
+<li>Shard by short_code (first char or hash)</li>
+<li>26+26+10 = 62 natural shards</li>
+<li>Consistent hashing for balanced distribution</li>
+</ul>
+<h2>8. Bottlenecks & Solutions</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Bottleneck</th>
+<th>Solution</th>
+</tr></thead><tbody>
+<tr>
+<td>DB writes at peak</td>
+<td>Key pre-generation, write batching</td>
+</tr>
+<tr>
+<td>Cache miss storms</td>
+<td>Bloom filter, request coalescing</td>
+</tr>
+<tr>
+<td>Hot URLs (viral)</td>
+<td>Multi-layer cache, CDN</td>
+</tr>
+<tr>
+<td>Analytics volume</td>
+<td>Kafka buffering, batch writes to ClickHouse</td>
+</tr>
+<tr>
+<td>Expired URL cleanup</td>
+<td>Background TTL service, lazy deletion</td>
+</tr>
+</tbody></table></div>
+<h2>9. Security Considerations</h2>
+<ul>
+<li>Rate limiting per IP/user (prevent abuse)</li>
+<li>Malware URL detection (Google Safe Browsing API)</li>
+<li>No enumeration (random codes, not sequential)</li>
+<li>CAPTCHA for anonymous users at high volume</li>
+<li>Abuse reporting endpoint</li>
+</ul>
+<h2>10. Trade-offs Discussion</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>301 vs 302</td>
+<td>Performance vs analytics accuracy</td>
+</tr>
+<tr>
+<td>6 vs 7 char codes</td>
+<td>URL length vs collision probability</td>
+</tr>
+<tr>
+<td>SQL vs NoSQL</td>
+<td>ACID guarantees vs write throughput</td>
+</tr>
+<tr>
+<td>Pre-generated keys</td>
+<td>Extra complexity vs no collision at write</td>
+</tr>
+<tr>
+<td>Cache TTL</td>
+<td>Memory usage vs cache hit rate</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

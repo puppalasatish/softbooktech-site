@@ -1,0 +1,342 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>dynamic programming</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>DS & Algo: Dynamic Programming</h1>
+<h2>Framework for DP Problems</h2>
+<ul>
+<li><strong>Define State</strong> — What does dp[i] (or dp[i][j]) represent?</li>
+<li><strong>Base Case</strong> — What's the answer for the smallest subproblem?</li>
+<li><strong>Transition</strong> — How does dp[i] relate to previous states?</li>
+<li><strong>Answer</strong> — Where do I read the final answer?</li>
+</ul>
+<hr>
+<h2>Pattern 1: 1D DP (Linear)</h2>
+<p><strong>1. Climbing Stairs</strong></p>
+<pre><code class="language-java">// dp[i] = ways to reach step i
+public int climbStairs(int n) {
+    int prev2 = 1, prev1 = 1;
+    for (int i = 2; i &lt;= n; i++) {
+        int curr = prev1 + prev2;
+        prev2 = prev1;
+        prev1 = curr;
+    }
+    return prev1;
+}
+// Space optimized from O(n) to O(1)</code></pre>
+<p><strong>2. House Robber</strong></p>
+<pre><code class="language-java">// dp[i] = max money robbing houses 0..i
+// Transition: dp[i] = max(dp[i-1], dp[i-2] + nums[i])
+public int rob(int[] nums) {
+    int prev2 = 0, prev1 = 0;
+    for (int num : nums) {
+        int curr = Math.max(prev1, prev2 + num);
+        prev2 = prev1;
+        prev1 = curr;
+    }
+    return prev1;
+}</code></pre>
+<p><strong>3. Coin Change (Minimum coins)</strong></p>
+<pre><code class="language-java">// dp[amount] = min coins to make that amount
+public int coinChange(int[] coins, int amount) {
+    int[] dp = new int[amount + 1];
+    Arrays.fill(dp, amount + 1); // impossible value
+    dp[0] = 0;
+    for (int i = 1; i &lt;= amount; i++) {
+        for (int coin : coins) {
+            if (coin &lt;= i) dp[i] = Math.min(dp[i], dp[i - coin] + 1);
+        }
+    }
+    return dp[amount] &gt; amount ? -1 : dp[amount];
+}</code></pre>
+<p><strong>4. Longest Increasing Subsequence (LIS)</strong></p>
+<pre><code class="language-java">// O(n log n) with patience sorting
+public int lengthOfLIS(int[] nums) {
+    List&lt;Integer&gt; tails = new ArrayList&lt;&gt;(); // tails[i] = smallest tail of IS of length i+1
+    for (int num : nums) {
+        int pos = Collections.binarySearch(tails, num);
+        if (pos &lt; 0) pos = -(pos + 1);
+        if (pos == tails.size()) tails.add(num);
+        else tails.set(pos, num);
+    }
+    return tails.size();
+}</code></pre>
+<p><strong>5. Word Break</strong></p>
+<pre><code class="language-java">// dp[i] = can we segment s[0..i-1]?
+public boolean wordBreak(String s, List&lt;String&gt; wordDict) {
+    Set&lt;String&gt; dict = new HashSet&lt;&gt;(wordDict);
+    boolean[] dp = new boolean[s.length() + 1];
+    dp[0] = true;
+    for (int i = 1; i &lt;= s.length(); i++) {
+        for (int j = 0; j &lt; i; j++) {
+            if (dp[j] &amp;&amp; dict.contains(s.substring(j, i))) {
+                dp[i] = true;
+                break;
+            }
+        }
+    }
+    return dp[s.length()];
+}</code></pre>
+<hr>
+<h2>Pattern 2: 2D DP (Grid / Two Dimensions)</h2>
+<p><strong>6. Unique Paths</strong></p>
+<pre><code class="language-java">// dp[i][j] = number of paths to reach (i, j)
+public int uniquePaths(int m, int n) {
+    int[] dp = new int[n];
+    Arrays.fill(dp, 1);
+    for (int i = 1; i &lt; m; i++) {
+        for (int j = 1; j &lt; n; j++) {
+            dp[j] += dp[j-1]; // dp[j] already holds value from row above
+        }
+    }
+    return dp[n-1];
+}</code></pre>
+<p><strong>7. Longest Common Subsequence</strong></p>
+<pre><code class="language-java">// dp[i][j] = LCS of text1[0..i-1] and text2[0..j-1]
+public int longestCommonSubsequence(String text1, String text2) {
+    int m = text1.length(), n = text2.length();
+    int[][] dp = new int[m + 1][n + 1];
+    for (int i = 1; i &lt;= m; i++) {
+        for (int j = 1; j &lt;= n; j++) {
+            if (text1.charAt(i-1) == text2.charAt(j-1))
+                dp[i][j] = dp[i-1][j-1] + 1;
+            else
+                dp[i][j] = Math.max(dp[i-1][j], dp[i][j-1]);
+        }
+    }
+    return dp[m][n];
+}</code></pre>
+<p><strong>8. Edit Distance</strong></p>
+<pre><code class="language-java">// dp[i][j] = min ops to convert word1[0..i-1] to word2[0..j-1]
+public int minDistance(String word1, String word2) {
+    int m = word1.length(), n = word2.length();
+    int[][] dp = new int[m + 1][n + 1];
+    for (int i = 0; i &lt;= m; i++) dp[i][0] = i;
+    for (int j = 0; j &lt;= n; j++) dp[0][j] = j;
+    
+    for (int i = 1; i &lt;= m; i++) {
+        for (int j = 1; j &lt;= n; j++) {
+            if (word1.charAt(i-1) == word2.charAt(j-1))
+                dp[i][j] = dp[i-1][j-1];
+            else
+                dp[i][j] = 1 + Math.min(dp[i-1][j-1],    // replace
+                                Math.min(dp[i-1][j],       // delete
+                                         dp[i][j-1]));     // insert
+        }
+    }
+    return dp[m][n];
+}</code></pre>
+<hr>
+<h2>Pattern 3: Knapsack</h2>
+<p><strong>9. 0/1 Knapsack</strong></p>
+<pre><code class="language-java">// dp[w] = max value achievable with capacity w
+public int knapsack(int[] weights, int[] values, int capacity) {
+    int[] dp = new int[capacity + 1];
+    for (int i = 0; i &lt; weights.length; i++) {
+        for (int w = capacity; w &gt;= weights[i]; w--) { // reverse to avoid reuse
+            dp[w] = Math.max(dp[w], dp[w - weights[i]] + values[i]);
+        }
+    }
+    return dp[capacity];
+}</code></pre>
+<p><strong>10. Unbounded Knapsack (Coin Change Combinations)</strong></p>
+<pre><code class="language-java">// dp[amount] = number of ways to make amount
+public int change(int amount, int[] coins) {
+    int[] dp = new int[amount + 1];
+    dp[0] = 1;
+    for (int coin : coins) { // iterate coins first to avoid duplicate combinations
+        for (int a = coin; a &lt;= amount; a++) {
+            dp[a] += dp[a - coin];
+        }
+    }
+    return dp[amount];
+}</code></pre>
+<p><strong>11. Partition Equal Subset Sum</strong></p>
+<pre><code class="language-java">// Can we find subset with sum = totalSum / 2?
+public boolean canPartition(int[] nums) {
+    int sum = Arrays.stream(nums).sum();
+    if (sum % 2 != 0) return false;
+    int target = sum / 2;
+    boolean[] dp = new boolean[target + 1];
+    dp[0] = true;
+    for (int num : nums) {
+        for (int j = target; j &gt;= num; j--) {
+            dp[j] = dp[j] || dp[j - num];
+        }
+    }
+    return dp[target];
+}</code></pre>
+<hr>
+<h2>Pattern 4: Interval DP</h2>
+<p><strong>12. Longest Palindromic Substring</strong></p>
+<pre><code class="language-java">// Expand around center approach (O(n&#178;) time, O(1) space)
+public String longestPalindrome(String s) {
+    int start = 0, maxLen = 0;
+    for (int i = 0; i &lt; s.length(); i++) {
+        int len1 = expand(s, i, i);     // odd length
+        int len2 = expand(s, i, i + 1); // even length
+        int len = Math.max(len1, len2);
+        if (len &gt; maxLen) {
+            maxLen = len;
+            start = i - (len - 1) / 2;
+        }
+    }
+    return s.substring(start, start + maxLen);
+}
+private int expand(String s, int l, int r) {
+    while (l &gt;= 0 &amp;&amp; r &lt; s.length() &amp;&amp; s.charAt(l) == s.charAt(r)) { l--; r++; }
+    return r - l - 1;
+}</code></pre>
+<p><strong>13. Matrix Chain Multiplication (Burst Balloons)</strong></p>
+<pre><code class="language-java">// dp[i][j] = max coins from bursting balloons i to j
+public int maxCoins(int[] nums) {
+    int n = nums.length;
+    int[] arr = new int[n + 2]; // pad with 1s
+    arr[0] = arr[n + 1] = 1;
+    System.arraycopy(nums, 0, arr, 1, n);
+    
+    int[][] dp = new int[n + 2][n + 2];
+    for (int len = 1; len &lt;= n; len++) {
+        for (int i = 1; i &lt;= n - len + 1; i++) {
+            int j = i + len - 1;
+            for (int k = i; k &lt;= j; k++) { // k is last to burst
+                dp[i][j] = Math.max(dp[i][j],
+                    dp[i][k-1] + arr[i-1] * arr[k] * arr[j+1] + dp[k+1][j]);
+            }
+        }
+    }
+    return dp[1][n];
+}</code></pre>
+<hr>
+<h2>Pattern 5: State Machine DP</h2>
+<p><strong>14. Best Time to Buy and Sell Stock (Multiple Transactions, Cooldown)</strong></p>
+<pre><code class="language-java">// States: hold (have stock), sold (just sold), rest (cooldown)
+public int maxProfit(int[] prices) {
+    int hold = Integer.MIN_VALUE, sold = 0, rest = 0;
+    for (int price : prices) {
+        int prevSold = sold;
+        sold = hold + price;         // sell today
+        hold = Math.max(hold, rest - price); // buy today (from rest)
+        rest = Math.max(rest, prevSold);     // do nothing or come from cooldown
+    }
+    return Math.max(sold, rest);
+}</code></pre>
+<hr>
+<h2>Pattern 6: Bitmask DP</h2>
+<p><strong>15. Travelling Salesman Problem (TSP)</strong></p>
+<pre><code class="language-java">// dp[mask][i] = min cost to visit cities in mask, ending at i
+public int tsp(int[][] dist) {
+    int n = dist.length;
+    int[][] dp = new int[1 &lt;&lt; n][n];
+    for (int[] row : dp) Arrays.fill(row, Integer.MAX_VALUE / 2);
+    dp[1][0] = 0; // start at city 0
+    
+    for (int mask = 1; mask &lt; (1 &lt;&lt; n); mask++) {
+        for (int u = 0; u &lt; n; u++) {
+            if ((mask &amp; (1 &lt;&lt; u)) == 0) continue;
+            for (int v = 0; v &lt; n; v++) {
+                if ((mask &amp; (1 &lt;&lt; v)) != 0) continue;
+                int newMask = mask | (1 &lt;&lt; v);
+                dp[newMask][v] = Math.min(dp[newMask][v], dp[mask][u] + dist[u][v]);
+            }
+        }
+    }
+    int fullMask = (1 &lt;&lt; n) - 1;
+    int ans = Integer.MAX_VALUE;
+    for (int i = 0; i &lt; n; i++) ans = Math.min(ans, dp[fullMask][i] + dist[i][0]);
+    return ans;
+}
+// Time: O(2^n * n^2), Space: O(2^n * n)</code></pre>
+<hr>
+<h2>When to Use DP — Quick Decision Matrix</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Signal</th>
+<th>Likely DP Type</th>
+</tr></thead><tbody>
+<tr>
+<td>"Minimum/Maximum" + "number of ways"</td>
+<td>Classic DP</td>
+</tr>
+<tr>
+<td>Choices at each step (take/skip)</td>
+<td>Knapsack</td>
+</tr>
+<tr>
+<td>String comparison (diff, LCS)</td>
+<td>2D DP</td>
+</tr>
+<tr>
+<td>Grid traversal (paths/costs)</td>
+<td>2D DP</td>
+</tr>
+<tr>
+<td>Sequence (longest increasing/decreasing)</td>
+<td>1D DP / Binary Search</td>
+</tr>
+<tr>
+<td>Buy/sell with constraints</td>
+<td>State Machine DP</td>
+</tr>
+<tr>
+<td>Visit all nodes exactly once</td>
+<td>Bitmask DP</td>
+</tr>
+<tr>
+<td>"Can I achieve X?" → true/false</td>
+<td>DP (often knapsack variant)</td>
+</tr>
+</tbody></table></div>
+<h2>Space Optimization Tips</h2>
+<ul>
+<li>If dp[i] depends only on dp[i-1], use two variables or 1D array</li>
+<li>If dp[i][j] depends only on dp[i-1][*], use 1D array (iterate right-to-left for 0/1 knapsack)</li>
+<li>Rolling array: keep only last 2 rows for grid DP</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

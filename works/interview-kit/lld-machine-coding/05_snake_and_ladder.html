@@ -1,0 +1,268 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>snake and ladder</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Snake and Ladder Game</h1>
+<h2>Problem Statement</h2>
+<p>Design a multiplayer Snake and Ladder game:</p>
+<ul>
+<li>Configurable board size, snakes, and ladders</li>
+<li>Support N players with turn-based play</li>
+<li>Dice rolling (single or multiple dice)</li>
+<li>Win condition: reach or exceed final cell</li>
+</ul>
+<h2>Class Diagram</h2>
+<pre><code>┌────────────────────────┐        ┌────────────────────────┐
+│   Game                 │        │   Board                │
+├────────────────────────┤        ├────────────────────────┤
+│ - board: Board         │ 1    1│ - size: int            │
+│ - players: Queue       │───────▶│ - snakes: Map&lt;int,int&gt; │
+│ - dice: Dice           │        │ - ladders: Map&lt;int,int&gt;│
+│ - winner: Player       │        ├────────────────────────┤
+│ - status: GameStatus   │        │ + getNewPosition(pos)  │
+├────────────────────────┤        │ + hasSnake(pos)        │
+│ + play()               │        │ + hasLadder(pos)       │
+│ + rollAndMove()        │        └────────────────────────┘
+│ + isGameOver()         │
+└────────────────────────┘        ┌────────────────────────┐
+                                  │   Player               │
+┌────────────────────────┐        ├────────────────────────┤
+│   Dice                 │        │ - name: String         │
+├────────────────────────┤        │ - position: int        │
+│ - count: int           │        │ - id: int              │
+│ - faces: int           │        ├────────────────────────┤
+├────────────────────────┤        │ + getPosition()        │
+│ + roll(): int          │        │ + setPosition(int)     │
+└────────────────────────┘        └────────────────────────┘</code></pre>
+<h2>Implementation</h2>
+<pre><code class="language-java">public class Board {
+    private final int size;
+    private final Map&lt;Integer, Integer&gt; snakes;  // head → tail
+    private final Map&lt;Integer, Integer&gt; ladders; // bottom → top
+    
+    public Board(int size, Map&lt;Integer, Integer&gt; snakes, Map&lt;Integer, Integer&gt; ladders) {
+        this.size = size;
+        validateBoard(snakes, ladders);
+        this.snakes = new HashMap&lt;&gt;(snakes);
+        this.ladders = new HashMap&lt;&gt;(ladders);
+    }
+    
+    private void validateBoard(Map&lt;Integer, Integer&gt; snakes, Map&lt;Integer, Integer&gt; ladders) {
+        for (var entry : snakes.entrySet()) {
+            if (entry.getKey() &lt;= entry.getValue())
+                throw new IllegalArgumentException(&quot;Snake head must be above tail&quot;);
+            if (ladders.containsKey(entry.getKey()))
+                throw new IllegalArgumentException(&quot;Cell can&#39;t have both snake and ladder&quot;);
+        }
+        for (var entry : ladders.entrySet()) {
+            if (entry.getKey() &gt;= entry.getValue())
+                throw new IllegalArgumentException(&quot;Ladder bottom must be below top&quot;);
+        }
+    }
+    
+    public int getNewPosition(int position) {
+        if (snakes.containsKey(position)) {
+            System.out.println(&quot;Bitten by snake! Sliding from &quot; + position + &quot; to &quot; + snakes.get(position));
+            return snakes.get(position);
+        }
+        if (ladders.containsKey(position)) {
+            System.out.println(&quot;Climbed ladder! Moving from &quot; + position + &quot; to &quot; + ladders.get(position));
+            return ladders.get(position);
+        }
+        return position;
+    }
+    
+    public int getSize() { return size; }
+}
+
+public class Dice {
+    private final int count; // number of dice
+    private final int faces; // faces per die
+    private final Random random;
+    
+    public Dice(int count, int faces) {
+        this.count = count;
+        this.faces = faces;
+        this.random = new Random();
+    }
+    
+    public int roll() {
+        int total = 0;
+        for (int i = 0; i &lt; count; i++) {
+            total += random.nextInt(faces) + 1;
+        }
+        return total;
+    }
+}
+
+public class Player {
+    private final String name;
+    private int position;
+    
+    public Player(String name) {
+        this.name = name;
+        this.position = 0; // Start before board
+    }
+    
+    public String getName() { return name; }
+    public int getPosition() { return position; }
+    public void setPosition(int position) { this.position = position; }
+}</code></pre>
+<pre><code class="language-java">public class Game {
+    private final Board board;
+    private final Dice dice;
+    private final Queue&lt;Player&gt; players;
+    private Player winner;
+    private GameStatus status;
+    
+    public Game(Board board, Dice dice, List&lt;Player&gt; playerList) {
+        this.board = board;
+        this.dice = dice;
+        this.players = new LinkedList&lt;&gt;(playerList);
+        this.status = GameStatus.IN_PROGRESS;
+    }
+    
+    public void play() {
+        while (status == GameStatus.IN_PROGRESS) {
+            Player current = players.poll();
+            int diceValue = dice.roll();
+            
+            System.out.println(current.getName() + &quot; rolled &quot; + diceValue);
+            
+            int newPosition = current.getPosition() + diceValue;
+            
+            if (newPosition &gt; board.getSize()) {
+                // Can&#39;t move beyond board (bounce back or stay)
+                System.out.println(current.getName() + &quot; stays at &quot; + current.getPosition());
+                players.offer(current);
+                continue;
+            }
+            
+            if (newPosition == board.getSize()) {
+                // Winner!
+                current.setPosition(newPosition);
+                winner = current;
+                status = GameStatus.FINISHED;
+                System.out.println(current.getName() + &quot; WINS!&quot;);
+                return;
+            }
+            
+            // Check for snakes/ladders
+            newPosition = board.getNewPosition(newPosition);
+            current.setPosition(newPosition);
+            System.out.println(current.getName() + &quot; is now at position &quot; + newPosition);
+            
+            players.offer(current);
+        }
+    }
+    
+    public Player getWinner() { return winner; }
+}
+
+enum GameStatus {
+    NOT_STARTED, IN_PROGRESS, FINISHED
+}</code></pre>
+<h2>Main / Driver</h2>
+<pre><code class="language-java">public class Main {
+    public static void main(String[] args) {
+        // Configure board
+        Map&lt;Integer, Integer&gt; snakes = Map.of(
+            16, 6,
+            47, 26,
+            49, 11,
+            56, 53,
+            62, 19,
+            64, 60,
+            87, 24,
+            93, 73,
+            95, 75,
+            98, 78
+        );
+        
+        Map&lt;Integer, Integer&gt; ladders = Map.of(
+            1, 38,
+            4, 14,
+            9, 31,
+            21, 42,
+            28, 84,
+            36, 44,
+            51, 67,
+            71, 91,
+            80, 100
+        );
+        
+        Board board = new Board(100, snakes, ladders);
+        Dice dice = new Dice(1, 6); // 1 die, 6 faces
+        
+        List&lt;Player&gt; players = List.of(
+            new Player(&quot;Alice&quot;),
+            new Player(&quot;Bob&quot;),
+            new Player(&quot;Charlie&quot;)
+        );
+        
+        Game game = new Game(board, dice, players);
+        game.play();
+    }
+}</code></pre>
+<h2>Design Patterns Used</h2>
+<ul>
+<li><strong>Builder</strong> - Board configuration (complex construction)</li>
+<li><strong>Strategy</strong> - Dice behavior (single die, multiple dice, loaded dice for testing)</li>
+<li><strong>Observer</strong> - Game events (player moved, snake bite, ladder climb, win)</li>
+<li><strong>State</strong> - Game status transitions</li>
+</ul>
+<h2>Key Interview Points</h2>
+<ul>
+<li><strong>Validation:</strong> Snakes can't start at cell 1, ladders can't end at 100, no overlaps</li>
+<li><strong>Queue for turns:</strong> Natural round-robin with offer/poll</li>
+<li><strong>Extensibility:</strong> Can add power-ups, multiple boards, special rules</li>
+<li><strong>Testing:</strong> Inject deterministic dice for unit tests</li>
+<li><strong>Concurrency:</strong> Not needed (turn-based), but could add timer per turn</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

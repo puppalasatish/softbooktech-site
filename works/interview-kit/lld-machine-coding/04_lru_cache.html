@@ -1,0 +1,306 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>lru cache</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: LRU Cache</h1>
+<h2>Problem Statement</h2>
+<p>Design a Least Recently Used (LRU) cache with O(1) get and put operations:</p>
+<ul>
+<li>Get: Return value if key exists, mark as recently used</li>
+<li>Put: Insert/update key-value, evict LRU item if at capacity</li>
+<li>Thread-safe implementation</li>
+</ul>
+<h2>Data Structure: HashMap + Doubly Linked List</h2>
+<pre><code>HashMap provides O(1) lookup by key
+Doubly Linked List provides O(1) insertion/deletion for ordering
+
+┌──────────────────────────────────────────────────────┐
+│ HashMap:  key → Node pointer                         │
+│ { &quot;A&quot; → Node_A, &quot;B&quot; → Node_B, &quot;C&quot; → Node_C }      │
+└──────────────────────────────────────────────────────┘
+
+┌──────┐    ┌──────┐    ┌──────┐    ┌──────┐    ┌──────┐
+│ HEAD │◀──▶│  C   │◀──▶│  B   │◀──▶│  A   │◀──▶│ TAIL │
+│(dummy)│    │(MRU) │    │      │    │(LRU) │    │(dummy)│
+└──────┘    └──────┘    └──────┘    └──────┘    └──────┘
+
+Most Recently Used ← ─ ─ ─ → Least Recently Used
+
+On access: Move node to front (after HEAD)
+On eviction: Remove node before TAIL</code></pre>
+<h2>Implementation</h2>
+<pre><code class="language-java">public class LRUCache&lt;K, V&gt; {
+    
+    private static class Node&lt;K, V&gt; {
+        K key;
+        V value;
+        Node&lt;K, V&gt; prev;
+        Node&lt;K, V&gt; next;
+        
+        Node(K key, V value) {
+            this.key = key;
+            this.value = value;
+        }
+    }
+    
+    private final int capacity;
+    private final Map&lt;K, Node&lt;K, V&gt;&gt; map;
+    private final Node&lt;K, V&gt; head; // dummy head (MRU side)
+    private final Node&lt;K, V&gt; tail; // dummy tail (LRU side)
+    
+    public LRUCache(int capacity) {
+        this.capacity = capacity;
+        this.map = new HashMap&lt;&gt;();
+        this.head = new Node&lt;&gt;(null, null);
+        this.tail = new Node&lt;&gt;(null, null);
+        head.next = tail;
+        tail.prev = head;
+    }
+    
+    public V get(K key) {
+        Node&lt;K, V&gt; node = map.get(key);
+        if (node == null) return null;
+        
+        // Move to front (most recently used)
+        removeNode(node);
+        addToFront(node);
+        return node.value;
+    }
+    
+    public void put(K key, V value) {
+        Node&lt;K, V&gt; existing = map.get(key);
+        
+        if (existing != null) {
+            // Update existing
+            existing.value = value;
+            removeNode(existing);
+            addToFront(existing);
+        } else {
+            // Insert new
+            if (map.size() &gt;= capacity) {
+                // Evict LRU (node before tail)
+                Node&lt;K, V&gt; lru = tail.prev;
+                removeNode(lru);
+                map.remove(lru.key);
+            }
+            
+            Node&lt;K, V&gt; newNode = new Node&lt;&gt;(key, value);
+            addToFront(newNode);
+            map.put(key, newNode);
+        }
+    }
+    
+    private void addToFront(Node&lt;K, V&gt; node) {
+        node.next = head.next;
+        node.prev = head;
+        head.next.prev = node;
+        head.next = node;
+    }
+    
+    private void removeNode(Node&lt;K, V&gt; node) {
+        node.prev.next = node.next;
+        node.next.prev = node.prev;
+    }
+    
+    public int size() {
+        return map.size();
+    }
+}</code></pre>
+<h2>Thread-Safe Version</h2>
+<pre><code class="language-java">public class ConcurrentLRUCache&lt;K, V&gt; {
+    private final int capacity;
+    private final Map&lt;K, Node&lt;K, V&gt;&gt; map;
+    private final Node&lt;K, V&gt; head;
+    private final Node&lt;K, V&gt; tail;
+    private final ReadWriteLock lock = new ReentrantReadWriteLock();
+    
+    public V get(K key) {
+        lock.writeLock().lock(); // Write lock because we modify list order
+        try {
+            Node&lt;K, V&gt; node = map.get(key);
+            if (node == null) return null;
+            moveToFront(node);
+            return node.value;
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+    
+    public void put(K key, V value) {
+        lock.writeLock().lock();
+        try {
+            // Same logic as non-thread-safe version
+            Node&lt;K, V&gt; existing = map.get(key);
+            if (existing != null) {
+                existing.value = value;
+                moveToFront(existing);
+            } else {
+                if (map.size() &gt;= capacity) {
+                    evictLRU();
+                }
+                Node&lt;K, V&gt; newNode = new Node&lt;&gt;(key, value);
+                addToFront(newNode);
+                map.put(key, newNode);
+            }
+        } finally {
+            lock.writeLock().unlock();
+        }
+    }
+}</code></pre>
+<h2>Striped/Segmented LRU (High Concurrency)</h2>
+<pre><code class="language-java">// Reduce lock contention by sharding the cache
+public class StripedLRUCache&lt;K, V&gt; {
+    private final int segments;
+    private final LRUCache&lt;K, V&gt;[] caches;
+    
+    @SuppressWarnings(&quot;unchecked&quot;)
+    public StripedLRUCache(int totalCapacity, int segments) {
+        this.segments = segments;
+        this.caches = new LRUCache[segments];
+        int perSegment = totalCapacity / segments;
+        for (int i = 0; i &lt; segments; i++) {
+            caches[i] = new LRUCache&lt;&gt;(perSegment);
+        }
+    }
+    
+    private int getSegment(K key) {
+        return Math.abs(key.hashCode() % segments);
+    }
+    
+    public V get(K key) {
+        return caches[getSegment(key)].get(key);
+    }
+    
+    public void put(K key, V value) {
+        caches[getSegment(key)].put(key, value);
+    }
+}</code></pre>
+<h2>LFU Cache (Variant)</h2>
+<pre><code class="language-java">// Least Frequently Used: Evict item with lowest access count
+// On tie: Evict least recently used among same-frequency items
+public class LFUCache&lt;K, V&gt; {
+    private int capacity;
+    private int minFreq;
+    private Map&lt;K, V&gt; values;
+    private Map&lt;K, Integer&gt; frequencies;
+    private Map&lt;Integer, LinkedHashSet&lt;K&gt;&gt; freqToKeys; // LinkedHashSet maintains insertion order
+    
+    public V get(K key) {
+        if (!values.containsKey(key)) return null;
+        incrementFrequency(key);
+        return values.get(key);
+    }
+    
+    public void put(K key, V value) {
+        if (values.containsKey(key)) {
+            values.put(key, value);
+            incrementFrequency(key);
+            return;
+        }
+        
+        if (values.size() &gt;= capacity) {
+            // Evict from minimum frequency bucket
+            LinkedHashSet&lt;K&gt; minFreqKeys = freqToKeys.get(minFreq);
+            K evictKey = minFreqKeys.iterator().next(); // First = LRU within same freq
+            minFreqKeys.remove(evictKey);
+            values.remove(evictKey);
+            frequencies.remove(evictKey);
+        }
+        
+        values.put(key, value);
+        frequencies.put(key, 1);
+        freqToKeys.computeIfAbsent(1, k -&gt; new LinkedHashSet&lt;&gt;()).add(key);
+        minFreq = 1;
+    }
+    
+    private void incrementFrequency(K key) {
+        int freq = frequencies.get(key);
+        frequencies.put(key, freq + 1);
+        freqToKeys.get(freq).remove(key);
+        
+        if (freqToKeys.get(freq).isEmpty()) {
+            freqToKeys.remove(freq);
+            if (minFreq == freq) minFreq++;
+        }
+        
+        freqToKeys.computeIfAbsent(freq + 1, k -&gt; new LinkedHashSet&lt;&gt;()).add(key);
+    }
+}</code></pre>
+<h2>Complexity Analysis</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Operation</th>
+<th>LRU</th>
+<th>LFU</th>
+</tr></thead><tbody>
+<tr>
+<td>Get</td>
+<td>O(1)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Put</td>
+<td>O(1)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Space</td>
+<td>O(capacity)</td>
+<td>O(capacity)</td>
+</tr>
+</tbody></table></div>
+<h2>Key Interview Points</h2>
+<ul>
+<li>Why doubly linked list? Need O(1) removal from middle (singly linked = O(n) to find prev)</li>
+<li>Why dummy head/tail? Avoids null checks for edge cases (empty list, single node)</li>
+<li>Get requires write lock in concurrent version (modifies list order)</li>
+<li>Striped approach for high-throughput systems (ConcurrentHashMap uses similar technique)</li>
+<li>LRU vs LFU: LRU is simpler and works well for most cases; LFU better for skewed access patterns</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

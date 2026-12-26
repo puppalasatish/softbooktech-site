@@ -1,0 +1,178 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>typeahead</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Typeahead / Autocomplete System</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Return top-K suggestions as user types (prefix-based)</li>
+<li>Rank by popularity/relevance</li>
+<li>Personalized suggestions</li>
+<li>Support multiple languages</li>
+<li>Recent searches (per user)</li>
+<li>Trending queries</li>
+<li>Filter offensive/inappropriate suggestions</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Latency < 50ms (real-time feel, user types fast)</li>
+<li>Scale: 100K queries/sec</li>
+<li>Fresh: New trending queries appear within minutes</li>
+<li>Availability: 99.99%</li>
+</ul>
+<h2>2. Architecture</h2>
+<pre><code>┌──────────┐      ┌──────────────┐      ┌─────────────────────┐
+│ Client   │─────▶│ API Gateway  │─────▶│ Suggestion Service  │
+│ (debounce│      └──────────────┘      └─────────────────────┘
+│  200ms)  │                                     │
+└──────────┘                          ┌──────────┼──────────┐
+                                      ▼          ▼          ▼
+                               ┌──────────┐ ┌────────┐ ┌──────────┐
+                               │Trie Cache│ │Personal│ │Trending  │
+                               │(Redis)   │ │History │ │(Flink)   │
+                               └──────────┘ └────────┘ └──────────┘
+
+Offline pipeline:
+┌────────────┐     ┌──────────────┐     ┌────────────────┐
+│ Query Logs │────▶│ Aggregation  │────▶│ Trie Builder   │
+│ (Kafka)    │     │ (Spark/Flink)│     │ (hourly batch) │
+└────────────┘     └──────────────┘     └────────────────┘</code></pre>
+<h2>3. Trie Data Structure</h2>
+<pre><code>Root
+├── &#39;h&#39;
+│   ├── &#39;o&#39;
+│   │   ├── &#39;w&#39; → [&quot;how to cook&quot;, &quot;how are you&quot;, &quot;how old is earth&quot;]
+│   │   └── &#39;t&#39; → [&quot;hotel near me&quot;, &quot;hot dog&quot;]
+│   └── &#39;e&#39;
+│       └── &#39;l&#39; → [&quot;hello world&quot;, &quot;help me&quot;]
+└── &#39;w&#39;
+    └── &#39;h&#39;
+        └── &#39;a&#39; → [&quot;what time is it&quot;, &quot;what is AI&quot;, &quot;whatsapp&quot;]
+
+Each node stores:
+- Character
+- Children (hash map or array)
+- Top-K suggestions (pre-computed) ← KEY OPTIMIZATION
+- Frequency/score for ranking</code></pre>
+<h3>Pre-computed Top-K (Critical Optimization)</h3>
+<pre><code>Without pre-computation:
+- Traverse to prefix node
+- DFS all descendants
+- Sort by frequency
+- Return top K
+- Time: O(total descendants) — TOO SLOW
+
+With pre-computation:
+- Each trie node stores its top-K results
+- Lookup: traverse to prefix → return stored top-K
+- Time: O(prefix_length) — CONSTANT after prefix
+
+Update strategy:
+- Batch update (hourly): Rebuild trie with new frequency data
+- Real-time update: Increment counters, bubble up if top-K changes</code></pre>
+<h2>4. Scaling</h2>
+<h3>Sharding Strategy</h3>
+<pre><code>Option A: Prefix-based sharding
+- Shard 1: a-f prefixes
+- Shard 2: g-l prefixes
+- Shard 3: m-r prefixes
+- Shard 4: s-z prefixes
+Problem: Uneven distribution (more words start with &#39;s&#39; than &#39;x&#39;)
+
+Option B: Two-level approach (better)
+- First character → shard mapping (adjusted for balance)
+- Client knows which shard to query based on first character
+- No fan-out needed (single shard per query)</code></pre>
+<h3>Freshness Pipeline (Trending)</h3>
+<pre><code>Real-time trending detection:
+1. Query logs → Kafka
+2. Flink sliding window (5 min)
+3. Count frequency per query
+4. Compare with historical baseline
+5. If current &gt;&gt; baseline → trending
+6. Update trending cache (Redis sorted set)
+7. Merge trending with trie results
+
+Blend formula:
+suggestions = 0.7 &#215; trie_top_k + 0.2 &#215; trending + 0.1 &#215; personal_history</code></pre>
+<h2>5. Client Optimizations</h2>
+<pre><code>1. Debouncing: Only send request after 200ms of no typing
+2. Caching: Client caches prefix→results (LRU, 100 entries)
+3. Prefetching: After &quot;ho&quot;, fetch &quot;how&quot;, &quot;hot&quot;, &quot;hou&quot; speculatively
+4. Cancellation: Cancel in-flight request when new keystroke arrives
+5. Offline: Cache recent results for offline/slow network</code></pre>
+<h2>6. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Trie vs Inverted Index</td>
+<td>Prefix-optimized vs flexible matching</td>
+</tr>
+<tr>
+<td>Pre-computed vs on-the-fly</td>
+<td>Memory vs latency</td>
+</tr>
+<tr>
+<td>Real-time vs batch updates</td>
+<td>Freshness vs compute cost</td>
+</tr>
+<tr>
+<td>Client cache vs server only</td>
+<td>Bandwidth savings vs staleness</td>
+</tr>
+<tr>
+<td>Personalized vs global</td>
+<td>Relevance vs privacy</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

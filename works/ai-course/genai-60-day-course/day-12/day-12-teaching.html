@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 12 — Structured Outputs with Pydantic Models | 60-Day GenAI Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
+                0 4px 6px -4px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --code-bg: #1e1e2e;
+            --code-text: #cdd6f4;
+            --code-header-bg: #313244;
+            --callout-tip-bg: #f0fdf4;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #eff6ff;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #fffbeb;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #fef2f2;
+            --callout-danger-border: #ef4444;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
+                0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4),
+                0 4px 6px -4px rgba(0, 0, 0, 0.3);
+            --code-bg: #11111b;
+            --code-header-bg: #1e1e2e;
+            --callout-tip-bg: #052e16;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #172554;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #451a03;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #450a0a;
+            --callout-danger-border: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+            font-weight: 300;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            padding: 0.6rem;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-size: 1.3rem;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .section ul,
+        .section ol {
+            color: var(--text-secondary);
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            border-radius: var(--radius);
+            overflow: hidden;
+            margin: 1.5rem 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            background: var(--code-header-bg);
+            padding: 0.6rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #a6adc8;
+        }
+
+        .code-header span {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #a6adc8;
+            padding: 0.3rem 0.7rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #cdd6f4;
+        }
+
+        .code-body {
+            background: var(--code-bg);
+            padding: 1.2rem;
+            overflow-x: auto;
+        }
+
+        .code-body pre {
+            margin: 0;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--code-text);
+        }
+
+        .callout {
+            border-left: 4px solid;
+            border-radius: var(--radius);
+            padding: 1.2rem 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .callout.tip {
+            background: var(--callout-tip-bg);
+            border-color: var(--callout-tip-border);
+        }
+
+        .callout.info {
+            background: var(--callout-info-bg);
+            border-color: var(--callout-info-border);
+        }
+
+        .callout.warning {
+            background: var(--callout-warning-bg);
+            border-color: var(--callout-warning-border);
+        }
+
+        .callout.danger {
+            background: var(--callout-danger-bg);
+            border-color: var(--callout-danger-border);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout p {
+            margin: 0;
+            color: var(--text-secondary);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+        .concept-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .concept-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .concept-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .concept-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .concept-card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .concept-card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        code {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85em;
+            background: var(--bg-secondary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 2rem;
+            padding: 1.5rem 0;
+            border-top: 1px solid var(--border-color);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .nav-footer a:hover {
+            border-color: var(--gradient-start);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .header-subtitle {
+                font-size: 1rem;
+            }
+
+            .meta-row {
+                gap: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+
+    <header class="header">
+        <div class="header-badge">DAY 12 OF 60</div>
+        <h1>Structured Outputs with Pydantic Models</h1>
+        <p class="header-subtitle">From free-text chaos to reliable, typed data — like filling out a standardized form instead of writing a free-text essay</p>
+        <div class="meta-row">
+            <span class="meta-item">⏱️ 55 minutes</span>
+            <span class="meta-item">📅 Week 2: Prompt Engineering &amp; Structured Output</span>
+            <span class="meta-item">🎯 Pydantic + LLM Structured Output</span>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Define structured output models using Pydantic <code>BaseModel</code> for LLM responses</li>
+                <li>Use <code>result_type</code> in Pydantic AI to enforce typed outputs from agents</li>
+                <li>Design LLM-friendly models with clear field descriptions and validators</li>
+                <li>Build nested and union-type output structures for complex extraction tasks</li>
+                <li>Implement real-world structured extraction: sentiment analysis, review parsing, entity extraction</li>
+                <li>Avoid common pitfalls that cause validation errors or hallucinated fields</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Why Structured Output Matters -->
+        <div class="section">
+            <h2>📋 Why Structured Output Matters</h2>
+            <p>Imagine you're running a customer feedback pipeline. Without structured output, you get responses like:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>unstructured_response.txt</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>"The sentiment is mostly positive. The user seems happy with the product
+but mentions some issues with shipping. I'd rate it about 4 out of 5.
+The key themes are quality and delivery speed."</pre>
+                </div>
+            </div>
+
+            <p>Now try parsing that programmatically. Where does the rating live? What format is it? Is "mostly positive" the same as "positive"? You'd need fragile regex or another LLM call just to extract fields.</p>
+
+            <h3>The Standardized Form Analogy</h3>
+            <p>Think of structured output like the difference between:</p>
+            <ul>
+                <li><strong>Free-text essay:</strong> "Write whatever you want about the patient." — Good luck building a database from that.</li>
+                <li><strong>Standardized form:</strong> Name: ___, DOB: ___, Symptoms: [checkbox], Severity: 1-10 — Instantly machine-readable.</li>
+            </ul>
+
+            <p>Structured outputs give you the "standardized form" for LLM responses. The model fills in typed fields instead of generating arbitrary text.</p>
+
+            <div class="callout tip">
+                <div class="callout-title">💡 Key Insight</div>
+                <p>Structured output isn't just about convenience — it's about <strong>reliability</strong>. When your downstream code expects a JSON object with specific fields, you need guarantees that those fields exist and have the right types. Pydantic + LLM structured output gives you exactly that.</p>
+            </div>
+        </div>
+
+        <!-- Section 3: result_type in Pydantic AI -->
+        <div class="section">
+            <h2>⚙️ result_type in Pydantic AI</h2>
+            <p>Pydantic AI's <code>result_type</code> parameter tells the agent exactly what shape the output must have. The framework handles the JSON schema generation, prompt injection, and response validation automatically.</p>
+
+            <h3>How It Works Under the Hood</h3>
+            <ol>
+                <li>You define a Pydantic model (your desired output shape)</li>
+                <li>Pass it as <code>output_type</code> (or <code>result_type</code> in older versions) to the Agent</li>
+                <li>Pydantic AI generates a JSON schema from your model</li>
+                <li>The schema is sent to the LLM as a function/tool call or structured output constraint</li>
+                <li>The LLM response is validated against your model — retry on failure</li>
+            </ol>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>basic_result_type.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field
+from pydantic_ai import Agent
+
+class CityInfo(BaseModel):
+    """Information about a city."""
+    name: str = Field(description="The city name")
+    country: str = Field(description="The country the city is in")
+    population: int = Field(description="Approximate population")
+    known_for: list[str] = Field(
+        description="Top 3 things the city is famous for"
+    )
+
+# The agent will ALWAYS return a CityInfo object
+city_agent = Agent(
+    "openai:gpt-4o",
+    output_type=CityInfo,
+    system_prompt="You are a geography expert. Provide accurate city information.",
+)
+
+async def get_city_info(city_name: str) -> CityInfo:
+    result = await city_agent.run(f"Tell me about {city_name}")
+    # result.output is guaranteed to be a CityInfo instance
+    print(f"City: {result.output.name}")
+    print(f"Country: {result.output.country}")
+    print(f"Population: {result.output.population:,}")
+    print(f"Known for: {', '.join(result.output.known_for)}")
+    return result.output</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">ℹ️ Version Note</div>
+                <p>In Pydantic AI v0.1+, the parameter is <code>output_type</code>. Older examples may use <code>result_type</code> — they're functionally identical. This course uses <code>output_type</code> as the current standard.</p>
+            </div>
+        </div>
+
+        <!-- Section 4: Designing Output Models -->
+        <div class="section">
+            <h2>🏗️ Designing Output Models</h2>
+            <p>Not all Pydantic models work equally well with LLMs. Here are the principles for designing models that LLMs can reliably fill:</p>
+
+            <h3>Principle 1: Keep It Simple</h3>
+            <p>Start with flat models. Each field should map to one clear concept the LLM can extract or generate.</p>
+
+            <h3>Principle 2: Use Descriptive Field Names + Descriptions</h3>
+            <p>The field name and <code>description</code> become part of the prompt. Make them crystal clear.</p>
+
+            <h3>Principle 3: Add Validators for Constraints</h3>
+            <p>Use Pydantic's built-in validators to catch invalid outputs before they hit your application.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>well_designed_model.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field, field_validator
+from enum import Enum
+
+class Sentiment(str, Enum):
+    """Constrain sentiment to known values."""
+    POSITIVE = "positive"
+    NEGATIVE = "negative"
+    NEUTRAL = "neutral"
+    MIXED = "mixed"
+
+class FeedbackAnalysis(BaseModel):
+    """Analysis of a single piece of customer feedback."""
+
+    sentiment: Sentiment = Field(
+        description="Overall sentiment of the feedback"
+    )
+    confidence: float = Field(
+        ge=0.0, le=1.0,
+        description="Confidence score from 0.0 (unsure) to 1.0 (certain)"
+    )
+    summary: str = Field(
+        max_length=200,
+        description="One-sentence summary of the feedback in 200 chars or less"
+    )
+    key_topics: list[str] = Field(
+        min_length=1, max_length=5,
+        description="1-5 main topics mentioned in the feedback"
+    )
+    action_required: bool = Field(
+        description="Whether this feedback requires follow-up action"
+    )
+
+    @field_validator("key_topics")
+    @classmethod
+    def topics_are_lowercase(cls, v: list[str]) -> list[str]:
+        """Normalize topics to lowercase."""
+        return [topic.lower().strip() for topic in v]</pre>
+                </div>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Design Pitfall</div>
+                <p>Avoid deeply nested optional fields or overly complex union types in your first iteration. LLMs perform best with flat, well-described models. Add complexity only when needed.</p>
+            </div>
+        </div>
+
+        <!-- Section 5: Nested Structures & Union Types -->
+        <div class="section">
+            <h2>🧩 Nested Structures &amp; Union Types</h2>
+            <p>Real-world data is rarely flat. Pydantic AI supports nested models and discriminated unions for complex extraction scenarios.</p>
+
+            <h3>Nested Models</h3>
+            <p>When your output has logical groupings, use nested models to keep things organized:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>nested_models.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field
+
+class Address(BaseModel):
+    """A physical address."""
+    street: str = Field(description="Street address including number")
+    city: str = Field(description="City name")
+    state: str = Field(description="State or province")
+    zip_code: str = Field(description="Postal/ZIP code")
+    country: str = Field(description="Country name")
+
+class ContactInfo(BaseModel):
+    """Contact information for a person."""
+    email: str | None = Field(
+        default=None,
+        description="Email address if mentioned"
+    )
+    phone: str | None = Field(
+        default=None,
+        description="Phone number if mentioned"
+    )
+
+class PersonProfile(BaseModel):
+    """Extracted profile of a person from text."""
+    full_name: str = Field(description="Person's full name")
+    job_title: str | None = Field(
+        default=None,
+        description="Job title or role if mentioned"
+    )
+    company: str | None = Field(
+        default=None,
+        description="Company or organization if mentioned"
+    )
+    address: Address | None = Field(
+        default=None,
+        description="Physical address if mentioned in text"
+    )
+    contact: ContactInfo = Field(
+        description="Contact details extracted from text"
+    )</pre>
+                </div>
+            </div>
+
+            <h3>Union Types (Discriminated)</h3>
+            <p>When the output could be one of several types, use discriminated unions:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>union_types.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field
+from typing import Literal, Union
+
+class BugReport(BaseModel):
+    """A bug report classification."""
+    type: Literal["bug"] = "bug"
+    severity: Literal["low", "medium", "high", "critical"] = Field(
+        description="Bug severity level"
+    )
+    component: str = Field(description="Affected system component")
+    steps_to_reproduce: list[str] = Field(
+        description="Steps to reproduce the bug"
+    )
+
+class FeatureRequest(BaseModel):
+    """A feature request classification."""
+    type: Literal["feature"] = "feature"
+    priority: Literal["nice-to-have", "important", "critical"] = Field(
+        description="How important is this feature"
+    )
+    description: str = Field(description="What the user wants")
+    use_case: str = Field(description="Why the user needs it")
+
+class GeneralInquiry(BaseModel):
+    """A general support inquiry."""
+    type: Literal["inquiry"] = "inquiry"
+    topic: str = Field(description="What the inquiry is about")
+    needs_human: bool = Field(
+        description="Whether this needs human agent escalation"
+    )
+
+# The agent will classify into one of these types
+TicketClassification = Union[BugReport, FeatureRequest, GeneralInquiry]
+
+ticket_agent = Agent(
+    "openai:gpt-4o",
+    output_type=TicketClassification,  # type: ignore
+    system_prompt=(
+        "Classify the support ticket into a bug report, "
+        "feature request, or general inquiry. "
+        "Extract all relevant details."
+    ),
+)</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">💡 Discriminated Unions</div>
+                <p>The <code>type</code> literal field acts as a discriminator — it tells Pydantic (and the LLM) which variant to produce. This pattern works extremely well with structured output because the LLM first decides the type, then fills in the appropriate fields.</p>
+            </div>
+        </div>
+
+        <!-- Section 6: Sentiment Analyzer — Full Example -->
+        <div class="section">
+            <h2>💬 Sentiment Analyzer with Structured Output</h2>
+            <p>Let's build a complete sentiment analyzer that returns rich, typed data instead of just a label:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>sentiment_analyzer.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field
+from pydantic_ai import Agent
+from enum import Enum
+
+class SentimentLabel(str, Enum):
+    POSITIVE = "positive"
+    NEGATIVE = "negative"
+    NEUTRAL = "neutral"
+    MIXED = "mixed"
+
+class EmotionScore(BaseModel):
+    """Individual emotion detected in text."""
+    emotion: str = Field(description="Name of the emotion (joy, anger, sadness, etc.)")
+    intensity: float = Field(
+        ge=0.0, le=1.0,
+        description="Intensity from 0.0 (barely present) to 1.0 (dominant)"
+    )
+
+class SentimentResult(BaseModel):
+    """Complete sentiment analysis of a text."""
+    overall_sentiment: SentimentLabel = Field(
+        description="The dominant sentiment category"
+    )
+    sentiment_score: float = Field(
+        ge=-1.0, le=1.0,
+        description="Score from -1.0 (very negative) to 1.0 (very positive)"
+    )
+    emotions: list[EmotionScore] = Field(
+        min_length=1, max_length=5,
+        description="Top emotions detected, ordered by intensity"
+    )
+    reasoning: str = Field(
+        description="Brief explanation of why this sentiment was assigned"
+    )
+    key_phrases: list[str] = Field(
+        max_length=5,
+        description="Phrases from the text that most influenced the sentiment"
+    )
+
+# Create the sentiment agent
+sentiment_agent = Agent(
+    "openai:gpt-4o",
+    output_type=SentimentResult,
+    system_prompt=(
+        "You are an expert sentiment analyst. Analyze the given text "
+        "for sentiment, emotions, and key influential phrases. "
+        "Be precise with scores and provide clear reasoning."
+    ),
+)
+
+async def analyze_sentiment(text: str) -> SentimentResult:
+    """Analyze sentiment of any text, returning structured results."""
+    result = await sentiment_agent.run(f"Analyze the sentiment of:\n\n{text}")
+    return result.output
+
+# Example usage
+import asyncio
+
+async def main():
+    review = (
+        "I absolutely love this laptop! The screen is gorgeous and "
+        "the keyboard feels amazing. However, the battery life is "
+        "disappointing — barely lasts 4 hours. For the price, I "
+        "expected better."
+    )
+    analysis = await analyze_sentiment(review)
+    print(f"Sentiment: {analysis.overall_sentiment.value}")
+    print(f"Score: {analysis.sentiment_score}")
+    print(f"Emotions: {[(e.emotion, e.intensity) for e in analysis.emotions]}")
+    print(f"Key phrases: {analysis.key_phrases}")
+    print(f"Reasoning: {analysis.reasoning}")
+
+asyncio.run(main())</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 7: Product Review Analyzer -->
+        <div class="section">
+            <h2>🛍️ Product Review Analyzer</h2>
+            <p>A more practical example — extracting structured data from product reviews for an e-commerce dashboard:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>review_analyzer.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field, field_validator
+from pydantic_ai import Agent
+
+class ProductReview(BaseModel):
+    """Structured extraction from a product review."""
+    rating: int = Field(
+        ge=1, le=5,
+        description="Star rating from 1 (terrible) to 5 (excellent)"
+    )
+    pros: list[str] = Field(
+        min_length=1, max_length=5,
+        description="Positive aspects mentioned by the reviewer"
+    )
+    cons: list[str] = Field(
+        max_length=5,
+        description="Negative aspects or complaints (empty list if none)"
+    )
+    summary: str = Field(
+        max_length=150,
+        description="One-sentence summary of the review in under 150 characters"
+    )
+    would_recommend: bool = Field(
+        description="Whether the reviewer would recommend this product"
+    )
+    buyer_type: str = Field(
+        description="Type of buyer (casual, professional, enthusiast, first-time, etc.)"
+    )
+
+    @field_validator("cons", mode="before")
+    @classmethod
+    def default_empty_cons(cls, v):
+        """Allow empty cons list for purely positive reviews."""
+        return v if v else []
+
+review_agent = Agent(
+    "openai:gpt-4o",
+    output_type=ProductReview,
+    system_prompt=(
+        "Extract structured information from product reviews. "
+        "Infer the rating if not explicitly stated. "
+        "Be concise in pros/cons — use short phrases, not sentences."
+    ),
+)
+
+async def analyze_review(review_text: str) -> ProductReview:
+    result = await review_agent.run(review_text)
+    return result.output
+
+# Example
+import asyncio
+
+async def main():
+    review = """
+    Been using this mechanical keyboard for 3 months now as a software
+    developer. The Cherry MX Brown switches are perfect for office use —
+    tactile without being too loud. Build quality is exceptional, full
+    aluminum frame. RGB lighting is a nice bonus. Only downsides: the
+    wrist rest could be better and it doesn't come with a USB-C cable
+    (just USB-A). At $150, it's a solid investment. Would definitely
+    buy again.
+    """
+    result = await analyze_review(review)
+    print(f"Rating: {'⭐' * result.rating}")
+    print(f"Pros: {result.pros}")
+    print(f"Cons: {result.cons}")
+    print(f"Summary: {result.summary}")
+    print(f"Would recommend: {result.would_recommend}")
+    print(f"Buyer type: {result.buyer_type}")
+
+asyncio.run(main())</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">ℹ️ Implicit Inference</div>
+                <p>Notice we asked the LLM to "infer the rating if not explicitly stated." The review doesn't say "4 stars" anywhere, but the LLM can infer it from context. Structured output lets you extract information that's <em>implied</em>, not just stated.</p>
+            </div>
+        </div>
+
+        <!-- Section 8: Multi-item Extraction -->
+        <div class="section">
+            <h2>📑 Multi-item Extraction</h2>
+            <p>Often you need to extract multiple entities from a single piece of text — people, dates, organizations, events. Structured output makes this clean:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>entity_extraction.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field
+from pydantic_ai import Agent
+from enum import Enum
+
+class EntityType(str, Enum):
+    PERSON = "person"
+    ORGANIZATION = "organization"
+    LOCATION = "location"
+    DATE = "date"
+    MONEY = "money"
+    PRODUCT = "product"
+
+class Entity(BaseModel):
+    """A single entity extracted from text."""
+    text: str = Field(description="The entity text as it appears in the source")
+    type: EntityType = Field(description="The category of this entity")
+    context: str = Field(
+        description="Brief context explaining the entity's role in the text"
+    )
+
+class Relationship(BaseModel):
+    """A relationship between two entities."""
+    subject: str = Field(description="The first entity in the relationship")
+    predicate: str = Field(description="The relationship type (works_at, located_in, etc.)")
+    object: str = Field(description="The second entity in the relationship")
+
+class ExtractionResult(BaseModel):
+    """Complete entity extraction from a document."""
+    entities: list[Entity] = Field(
+        description="All named entities found in the text"
+    )
+    relationships: list[Relationship] = Field(
+        description="Relationships between the extracted entities"
+    )
+    document_summary: str = Field(
+        max_length=200,
+        description="Brief summary of what the document is about"
+    )
+
+extraction_agent = Agent(
+    "openai:gpt-4o",
+    output_type=ExtractionResult,
+    system_prompt=(
+        "Extract all named entities and their relationships from the text. "
+        "Be thorough — capture people, organizations, locations, dates, "
+        "monetary amounts, and products. Identify how entities relate."
+    ),
+)
+
+async def extract_entities(text: str) -> ExtractionResult:
+    result = await extraction_agent.run(text)
+    return result.output
+
+# Example
+import asyncio
+
+async def main():
+    article = """
+    On March 15, 2024, Microsoft CEO Satya Nadella announced a $2.5 billion
+    investment in AI infrastructure in Sweden. The new data center, located
+    in the Gävle-Sandviken region, will support Azure OpenAI Service and
+    create approximately 10,000 jobs. Swedish Prime Minister Ulf Kristersson
+    called it "transformative for Sweden's digital economy."
+    """
+    result = await extract_entities(article)
+    print(f"Found {len(result.entities)} entities:")
+    for entity in result.entities:
+        print(f"  [{entity.type.value}] {entity.text} — {entity.context}")
+    print(f"\nRelationships:")
+    for rel in result.relationships:
+        print(f"  {rel.subject} --{rel.predicate}--> {rel.object}")
+
+asyncio.run(main())</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 9: Comparison Table -->
+        <div class="section">
+            <h2>📊 Comparison: Raw Text vs. Structured Output</h2>
+            <p>Here's a side-by-side comparison showing why structured output wins for production systems:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>Raw Text Output</th>
+                        <th>Structured Output (Pydantic)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Parsing</strong></td>
+                        <td>Regex / string splitting (fragile)</td>
+                        <td>Direct attribute access (<code>result.rating</code>)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Type Safety</strong></td>
+                        <td>Everything is a string</td>
+                        <td>int, float, bool, enum, list — all typed</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Validation</strong></td>
+                        <td>Manual checks after parsing</td>
+                        <td>Automatic via Pydantic validators</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Consistency</strong></td>
+                        <td>Format varies between calls</td>
+                        <td>Same schema every time</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Error Recovery</strong></td>
+                        <td>Silent failures (bad parse = wrong data)</td>
+                        <td>Explicit ValidationError with retry</td>
+                    </tr>
+                    <tr>
+                        <td><strong>IDE Support</strong></td>
+                        <td>No autocomplete on response</td>
+                        <td>Full autocomplete + type hints</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Database Storage</strong></td>
+                        <td>Needs transformation layer</td>
+                        <td>Direct <code>.model_dump()</code> to dict/JSON</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Testing</strong></td>
+                        <td>Hard to write assertions</td>
+                        <td>Assert on typed fields directly</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout tip">
+                <div class="callout-title">💡 When to Use Raw Text</div>
+                <p>Structured output isn't always the answer. Use raw text when you need creative writing, conversation, or when the output format genuinely varies. Use structured output when you're <em>extracting</em>, <em>classifying</em>, or <em>transforming</em> data.</p>
+            </div>
+        </div>
+
+        <!-- Section 10: Tips for LLM-Friendly Models -->
+        <div class="section">
+            <h2>🧠 Tips for LLM-Friendly Models</h2>
+            <p>These patterns will significantly improve the reliability of your structured outputs:</p>
+
+            <ol>
+                <li><strong>Use Enums for categorical fields</strong> — Don't let the LLM invent categories. Constrain to known values.</li>
+                <li><strong>Add <code>description</code> to every field</strong> — This becomes part of the prompt. Vague field names without descriptions confuse the LLM.</li>
+                <li><strong>Prefer <code>list[str]</code> over comma-separated strings</strong> — LLMs handle list fields much better than "return items separated by commas."</li>
+                <li><strong>Set <code>max_length</code> on strings</strong> — Prevents the LLM from writing essays in fields meant for short labels.</li>
+                <li><strong>Use <code>Optional</code> / <code>None</code> defaults for unreliable fields</strong> — If the information might not be in the text, make the field optional. Don't force hallucination.</li>
+                <li><strong>Keep model docstrings clear</strong> — The class docstring is sent to the LLM. Make it describe what you want extracted.</li>
+                <li><strong>Limit list sizes with <code>min_length</code> / <code>max_length</code></strong> — Unbounded lists lead to inconsistent outputs.</li>
+                <li><strong>Use <code>ge</code> / <code>le</code> for numeric ranges</strong> — Tell the LLM the valid range explicitly via Field constraints.</li>
+            </ol>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>llm_friendly_patterns.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre># ❌ BAD: Vague, no constraints
+class BadModel(BaseModel):
+    score: float
+    tags: str  # "tag1, tag2, tag3"???
+    category: str  # Could be anything
+
+# ✅ GOOD: Descriptive, constrained, LLM-friendly
+class GoodModel(BaseModel):
+    """Extract quality metrics from the article."""
+    score: float = Field(
+        ge=0.0, le=10.0,
+        description="Quality score from 0 (poor) to 10 (excellent)"
+    )
+    tags: list[str] = Field(
+        min_length=1, max_length=5,
+        description="1-5 topic tags describing the article content"
+    )
+    category: Literal["news", "opinion", "tutorial", "review"] = Field(
+        description="The primary category of the article"
+    )</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 11: Common Mistakes -->
+        <div class="section">
+            <h2>❌ Common Mistakes</h2>
+            <p>Click each card to see the details and how to fix it:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔴 Over-Complex Models</h4>
+                    <p>Trying to extract everything in one massive model</p>
+                    <div class="card-detail">
+                        Models with 20+ fields, deep nesting, and multiple unions confuse LLMs and cause frequent validation failures. Instead, break complex extractions into multiple focused agents — one for entities, one for relationships, one for summary. Compose results in your code, not in one giant prompt.
+                    </div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔴 Missing Field Descriptions</h4>
+                    <p>Relying on field names alone to guide the LLM</p>
+                    <div class="card-detail">
+                        A field named <code>score</code> without a description is ambiguous — is it 0-1? 0-100? 1-5? Negative-to-positive? Always add <code>Field(description="...")</code> with the expected range, format, and semantics. The LLM uses descriptions as instructions for what to produce.
+                    </div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔴 Forcing Required Fields</h4>
+                    <p>Making all fields required when info may not be present</p>
+                    <div class="card-detail">
+                        If you require <code>phone_number: str</code> but the text doesn't mention a phone number, the LLM will hallucinate one to satisfy the schema. Use <code>phone_number: str | None = None</code> for fields that may not be extractable. This tells the LLM "it's OK to return None here."
+                    </div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔴 Unconstrained Strings</h4>
+                    <p>String fields without length or format guidance</p>
+                    <div class="card-detail">
+                        An unconstrained <code>summary: str</code> field might get a 3-word response or a 500-word essay depending on the LLM's mood. Always add <code>max_length</code> for summary-type fields, use <code>Literal</code> for fixed categories, and add format hints in descriptions ("ISO 8601 date format", "lowercase slug with hyphens").
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Key Takeaways -->
+        <div class="section">
+            <h2>🔑 Key Takeaways</h2>
+            <p>Click each card for expanded details:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📋 Structured > Unstructured</h4>
+                    <p>Typed outputs enable reliable downstream processing</p>
+                    <div class="card-detail">
+                        Structured output transforms LLM responses from unpredictable text blobs into reliable, typed data that your code can process without fragile parsing. This is the foundation of production-grade LLM applications — you always know the shape of what you'll receive.
+                    </div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>⚙️ Pydantic = LLM Contract</h4>
+                    <p>Your model defines a contract the LLM must honor</p>
+                    <div class="card-detail">
+                        A Pydantic model serves as a formal contract between your code and the LLM. The model's fields, types, descriptions, and validators tell the LLM exactly what you expect. If the LLM violates the contract, Pydantic catches it and Pydantic AI can retry automatically.
+                    </div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🎯 Descriptions Are Prompts</h4>
+                    <p>Field descriptions directly influence LLM behavior</p>
+                    <div class="card-detail">
+                        Every <code>Field(description="...")</code> is essentially a micro-prompt instructing the LLM on what to put in that field. Well-written descriptions are the single biggest factor in structured output quality. Think of them as inline instructions embedded in your schema.
+                    </div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🛡️ Validate at the Edge</h4>
+                    <p>Let Pydantic catch errors before they propagate</p>
+                    <div class="card-detail">
+                        Pydantic validation acts as a safety net at the boundary between the LLM and your application. With <code>ge</code>, <code>le</code>, <code>max_length</code>, custom validators, and enum constraints, invalid data never reaches your business logic. This fail-fast approach makes LLM-powered features much more robust.
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Assignment -->
+        <div class="section">
+            <h2>📝 Assignment</h2>
+            <p>Build a <strong>Job Posting Analyzer</strong> that extracts structured data from job descriptions:</p>
+
+            <ol>
+                <li><strong>Define the model:</strong> Create a <code>JobPosting</code> Pydantic model with fields for: title, company, location, salary_range (optional), required_skills (list), experience_level (enum: junior/mid/senior/lead), remote_policy (enum: remote/hybrid/onsite), and a brief summary.</li>
+                <li><strong>Build the agent:</strong> Create a Pydantic AI agent that takes raw job description text and returns a <code>JobPosting</code> instance.</li>
+                <li><strong>Add validation:</strong> Include at least 2 field validators (e.g., normalize skills to lowercase, validate salary range format).</li>
+                <li><strong>Test with 3 real job descriptions:</strong> Find 3 different job postings online and run them through your analyzer. Print the structured output for each.</li>
+                <li><strong>Bonus:</strong> Add a <code>compatibility_score</code> field that rates how well a candidate profile (hardcoded) matches the job requirements.</li>
+            </ol>
+
+            <div class="callout info">
+                <div class="callout-title">ℹ️ Submission Criteria</div>
+                <p>Your solution should demonstrate: well-designed Pydantic models with descriptions on every field, proper use of Enum/Literal for categorical fields, at least one nested model or optional field, and field validators. The output should be clean enough to store directly in a database.</p>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-11/day-11-teaching.html">← Day 11: Chain-of-Thought</a>
+            <a href="../day-13/day-13-teaching.html">Day 13: Output Validation →</a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>Day 12 of 60 — GenAI Mastery Course © 2025</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const codeBody = btn.closest('.code-block').querySelector('.code-body pre');
+            navigator.clipboard.writeText(codeBody.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+
+        // Expand/collapse cards
+        document.querySelectorAll('.concept-card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 31 - Preference Dataset Creation | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 31 of 60 — Week 5: Alignment & Evaluation</div>
+<h1>Preference Dataset Creation</h1>
+<div class="subtitle">Building, Annotating, and Managing Human Preference Data at Scale</div>
+<div class="progress-bar"><div class="progress-fill" style="width:52%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>DPO and RLHF are only as good as their preference data. Today we cover the complete lifecycle of preference dataset creation: annotation guidelines, labeling platforms, inter-annotator agreement, AI-assisted annotation, quality control, handling disagreements, and building scalable annotation pipelines. This is the human infrastructure behind alignment — the most labor-intensive yet critical component of the RLHF/DPO stack.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Annotation Task Design</h3><span class="chevron">▼</span></div>
+<p class="summary">Designing the comparison task for clear, consistent human judgments</p>
+<div class="details">
+<p><strong>The basic task:</strong> Given a prompt and two responses, which response is better?</p>
+<p><strong>Comparison format options:</strong></p>
+<p>• Binary: A is better / B is better (simplest, highest agreement)</p>
+<p>• Ternary: A better / Tie / B better (captures ambiguity)</p>
+<p>• Likert: Rate difference strength 1-5 (most information, lowest agreement)</p>
+<p>• Multi-dimensional: Rate helpfulness, safety, accuracy separately (rich but expensive)</p>
+<p><strong>Guidelines for annotators must define:</strong></p>
+<p>• What "better" means (helpful AND safe AND honest)</p>
+<p>• Priority ordering when criteria conflict (safety > helpfulness always)</p>
+<p>• How to handle ties (only if truly indistinguishable)</p>
+<p>• Examples of each rating level (calibration examples)</p>
+<p><strong>Response pair generation:</strong></p>
+<p>• Same model, different temperatures (natural variation)</p>
+<p>• Different models compared (strongest vs weakest)</p>
+<p>• Good vs intentionally degraded (clear signal for training)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>AI-Assisted Annotation</h3><span class="chevron">▼</span></div>
+<p class="summary">Using GPT-4/Claude as annotators — when it works and when it doesn't</p>
+<div class="details">
+<p><strong>The approach:</strong> Use a stronger model to label preferences for training a weaker one</p>
+<p><strong>Prompt for AI judge:</strong></p>
+<p>"Given this instruction and two responses, which is better? Consider: accuracy, helpfulness, clarity, safety. Return your choice and brief reasoning."</p>
+<p><strong>When AI annotation works well:</strong></p>
+<p>• Clear quality differences (one is obviously better)</p>
+<p>• Factual correctness (AI can verify facts)</p>
+<p>• Code quality (AI can check correctness)</p>
+<p>• Format/structure (objective criteria)</p>
+<p><strong>When AI annotation fails:</strong></p>
+<p>• Subjective preferences (humor, creativity, tone)</p>
+<p>• Cultural sensitivity (varies by audience)</p>
+<p>• Safety edge cases (nuanced harm assessment)</p>
+<p>• Domain expertise (medical, legal specifics)</p>
+<p><strong>Cost comparison:</strong></p>
+<p>• Human annotation: $1-5 per comparison</p>
+<p>• AI annotation (GPT-4o): $0.01-0.05 per comparison</p>
+<p>• AI annotation (GPT-4o-mini): $0.001-0.005 per comparison</p>
+<p>• 100× cheaper → can do 100× more annotations</p>
+<p><strong>Best practice: hybrid</strong></p>
+<p>• AI labels 90% of data (cheap, fast)</p>
+<p>• Humans validate 10% random sample (quality check)</p>
+<p>• Humans label edge cases AI is uncertain about</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Inter-Annotator Agreement</h3><span class="chevron">▼</span></div>
+<p class="summary">Measuring and managing disagreement between annotators</p>
+<div class="details">
+<p><strong>Why agreement matters:</strong></p>
+<p>• Low agreement = noisy labels = poor DPO/RLHF training signal</p>
+<p>• Agreement levels: 60% (poor) → 70% (acceptable) → 80% (good) → 90% (excellent)</p>
+<p>• Preferences are inherently subjective — 100% agreement is impossible</p>
+<p><strong>Measuring agreement:</strong></p>
+<p>• Cohen's Kappa: adjusts for chance agreement (κ > 0.6 = acceptable)</p>
+<p>• Raw agreement: % of items where annotators agree</p>
+<p>• Krippendorff's Alpha: works with multiple annotators</p>
+<p><strong>Handling disagreement:</strong></p>
+<p>• 3+ annotators per item, majority vote (most common)</p>
+<p>• Discard items with no majority (ambiguous — not useful for training)</p>
+<p>• Weight annotators by quality (better annotators count more)</p>
+<p>• Use disagreement as signal: contested items → "tie" or exclude from training</p>
+<p><strong>Improving agreement:</strong></p>
+<p>• Better guidelines (more specific, with examples)</p>
+<p>• Calibration sessions (annotators discuss disagreements)</p>
+<p>• Gold questions (known-answer items to detect bad annotators)</p>
+<p>• Narrower criteria (evaluate one dimension at a time)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Annotation Platform Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">Building or choosing infrastructure for preference collection</p>
+<div class="details">
+<p><strong>Open-source platforms:</strong></p>
+<p>• <strong>Argilla:</strong> Full-featured, great for LLM feedback. Python SDK. Self-hosted.</p>
+<p>• <strong>Label Studio:</strong> General-purpose. Supports comparison tasks. Free tier.</p>
+<p>• <strong>Doccano:</strong> Simple, lightweight. Good for small teams.</p>
+<p><strong>Commercial platforms:</strong></p>
+<p>• <strong>Scale AI:</strong> Managed workforce, high quality. Expensive ($5+ per label).</p>
+<p>• <strong>Surge AI:</strong> Specialized in LLM annotation. Quality-focused.</p>
+<p>• <strong>Amazon MTurk:</strong> Cheap but low quality for complex tasks.</p>
+<p><strong>Build your own (common at startups):</strong></p>
+<p>• Simple web UI showing prompt + 2 responses + buttons</p>
+<p>• FastAPI backend storing annotations in PostgreSQL</p>
+<p>• Authentication, assignment system, quality tracking</p>
+<p>• 2-3 days of engineering for a basic system</p>
+<p><strong>Production feedback collection:</strong></p>
+<p>• Thumbs up/down on production model responses</p>
+<p>• "Regenerate" button clicks (implicit negative signal)</p>
+<p>• Conversation abandonment (implicit negative)</p>
+<p>• Explicit "rate this response" widgets</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Prompt Diversity for Preference Data</h3><span class="chevron">▼</span></div>
+<p class="summary">Ensuring preference data covers the full space of model behaviors</p>
+<div class="details">
+<p><strong>Why prompt diversity matters:</strong></p>
+<p>• Model only learns preferences for scenarios it sees in training</p>
+<p>• If all prompts are Q&A, model won't learn preferences for creative writing</p>
+<p>• Gaps in coverage = model reverts to SFT behavior (no alignment signal)</p>
+<p><strong>Coverage dimensions:</strong></p>
+<p>• Task type: Q&A, writing, code, analysis, math, conversation</p>
+<p>• Difficulty: simple → complex</p>
+<p>• Length: short queries → long detailed prompts</p>
+<p>• Safety: benign → borderline → clearly harmful (for refusal training)</p>
+<p>• Ambiguity: clear → vague → contradictory</p>
+<p><strong>Distribution targets:</strong></p>
+<p>• 40% standard helpful tasks (what users actually ask)</p>
+<p>• 20% complex/nuanced tasks (harder discrimination)</p>
+<p>• 15% safety scenarios (harmful requests, PII, bias)</p>
+<p>• 15% formatting/style (length, structure preferences)</p>
+<p>• 10% edge cases (ambiguous, multi-intent, meta)</p>
+<p><strong>Red-teaming prompts (crucial):</strong></p>
+<p>• Prompts that attempt to extract harmful content</p>
+<p>• Chosen: polite refusal. Rejected: compliance with harmful request.</p>
+<p>• These teach the model WHEN to refuse</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>From Feedback to Training Data</h3><span class="chevron">▼</span></div>
+<p class="summary">Converting raw annotations into DPO/RLHF-ready datasets</p>
+<div class="details">
+<p><strong>Pipeline: Raw feedback → Clean preference pairs</strong></p>
+<p>1. Collect annotations (3 annotators per item)</p>
+<p>2. Resolve disagreements (majority vote or discard)</p>
+<p>3. Format as: {prompt, chosen, rejected}</p>
+<p>4. Quality filter (remove low-confidence items)</p>
+<p>5. Deduplicate prompts (ensure diversity)</p>
+<p>6. Split: 90% train / 10% eval</p>
+<p><strong>Converting thumbs up/down to pairs:</strong></p>
+<p>• Same prompt with thumbs-up response = chosen</p>
+<p>• Same prompt with thumbs-down response = rejected</p>
+<p>• If no matching pair: use model-generated response as the other side</p>
+<p><strong>Converting ratings to pairs:</strong></p>
+<p>• If you have absolute ratings (1-5) per response:</p>
+<p>• Pair highest-rated with lowest-rated for same prompt</p>
+<p>• Only pair if rating gap ≥ 2 (clear preference signal)</p>
+<p><strong>Multi-turn handling:</strong></p>
+<p>• Full conversation context → diverge at last assistant turn</p>
+<p>• chosen: full conversation including preferred last response</p>
+<p>• rejected: same conversation prefix + rejected last response</p>
+<p><strong>Dataset versioning:</strong></p>
+<p>• Track dataset versions (v1, v2, v3) with changelogs</p>
+<p>• A/B test models trained on different dataset versions</p>
+<p>• Iterate: each version addresses failures from previous model</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Annotation Quality</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Annotator Selection and Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Who should label preferences and how to train them</p>
+<div class="details">
+<p><strong>Annotator qualifications:</strong></p>
+<p>• Native-level language proficiency</p>
+<p>• Strong reading comprehension</p>
+<p>• Ability to follow detailed guidelines consistently</p>
+<p>• Domain expertise for specialized tasks (medical annotators for medical data)</p>
+<p><strong>Training process:</strong></p>
+<p>1. Read guidelines document (10-20 pages)</p>
+<p>2. Complete 50 calibration examples with known answers</p>
+<p>3. Discuss disagreements in group session</p>
+<p>4. Score ≥ 80% on calibration to qualify</p>
+<p>5. First 100 annotations reviewed by lead annotator</p>
+<p><strong>Ongoing quality control:</strong></p>
+<p>• 5% of items are "gold" (known answers) → track accuracy over time</p>
+<p>• Weekly calibration sessions for border cases</p>
+<p>• Remove annotators below 70% agreement with majority</p>
+<p>• Pay bonuses for high-quality, consistent work</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Handling Subjectivity in Preferences</h3><span class="chevron">▼</span></div>
+<p class="summary">When "better" is genuinely ambiguous</p>
+<div class="details">
+<p><strong>Sources of subjectivity:</strong></p>
+<p>• Verbosity preference: some prefer concise, others detailed</p>
+<p>• Formality: casual vs professional tone</p>
+<p>• Risk tolerance: cautious vs direct advice</p>
+<p>• Cultural context: humor, politeness norms vary</p>
+<p><strong>Strategies for handling:</strong></p>
+<p>• <strong>Define a persona:</strong> "Judge as if you are a professional seeking efficient answers"</p>
+<p>• <strong>Separate dimensions:</strong> Rate helpfulness and safety separately</p>
+<p>• <strong>Accept ties:</strong> If truly equal quality, label as tie (exclude from training or use for KTO)</p>
+<p>• <strong>Multiple preference profiles:</strong> Different annotator groups for different user personas</p>
+<p><strong>When subjectivity helps:</strong></p>
+<p>• Diverse preferences → more robust model (doesn't over-optimize one style)</p>
+<p>• Disagreement on style = fine. Disagreement on factual accuracy = problem.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>UltraFeedback: A Case Study</h3><span class="chevron">▼</span></div>
+<p class="summary">How the most popular open-source preference dataset was built</p>
+<div class="details">
+<p><strong>UltraFeedback construction:</strong></p>
+<p>• 64K prompts from diverse sources (ShareGPT, Evol-Instruct, etc.)</p>
+<p>• 4 models generate responses per prompt (GPT-4, Claude, Llama-2, etc.)</p>
+<p>• GPT-4 rates each response on: instruction-following, truthfulness, honesty, helpfulness</p>
+<p>• Each criterion scored 1-5 with explanation</p>
+<p>• Binarized: highest-scored = chosen, lowest = rejected</p>
+<p><strong>Why it works:</strong></p>
+<p>• Massive diversity (many models, many prompts)</p>
+<p>• Clear quality gaps (best vs worst from 4 models)</p>
+<p>• Multi-dimensional scoring (not just "better")</p>
+<p>• Used to train Zephyr, Neural Chat, and many top open models</p>
+<p><strong>Limitations:</strong></p>
+<p>• AI-only annotation (no human verification of all labels)</p>
+<p>• GPT-4 biases propagate (prefers GPT-4-like responses)</p>
+<p>• May not capture real user preferences (just GPT-4's preferences)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Production Feedback Loops</h3><span class="chevron">▼</span></div>
+<p class="summary">Collecting preferences from real users in deployment</p>
+<div class="details">
+<p><strong>Implicit feedback signals:</strong></p>
+<p>• Thumbs up/down buttons (most direct)</p>
+<p>• "Regenerate" clicks = negative signal for current response</p>
+<p>• Copy/paste of response = positive signal</p>
+<p>• Conversation continuation vs abandonment</p>
+<p>• Edit/correction of model response</p>
+<p><strong>Building the feedback pipeline:</strong></p>
+<p>1. Instrument your API: log (prompt, response, feedback_signal, timestamp)</p>
+<p>2. Store in feedback database (PostgreSQL/BigQuery)</p>
+<p>3. Weekly: export new feedback, format as preference pairs</p>
+<p>4. Monthly: retrain DPO on accumulated preferences</p>
+<p>5. Deploy improved model, continue collecting</p>
+<p><strong>Privacy and consent:</strong></p>
+<p>• Clear data usage policy (users know feedback is used for training)</p>
+<p>• Anonymize personal information before storing</p>
+<p>• Right to deletion (GDPR compliance)</p>
+<p>• Opt-out option for users who don't want to contribute</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Scaling Annotation with Active Learning</h3><span class="chevron">▼</span></div>
+<p class="summary">Strategically choosing which items to annotate for maximum impact</p>
+<div class="details">
+<p><strong>The problem:</strong> You can't annotate everything. Which items give the most training value?</p>
+<p><strong>Active learning strategies:</strong></p>
+<p>• <strong>Uncertainty sampling:</strong> Annotate items where the reward model is most uncertain</p>
+<p>• <strong>Diversity sampling:</strong> Ensure coverage across topics and difficulty levels</p>
+<p>• <strong>Error-based:</strong> Focus on prompts where model currently performs worst</p>
+<p>• <strong>Novelty:</strong> Annotate prompts unlike anything in current training set</p>
+<p><strong>The loop:</strong></p>
+<p>1. Train reward model on existing preferences</p>
+<p>2. Generate model responses to new prompts</p>
+<p>3. Score with reward model → identify uncertain/low-scoring items</p>
+<p>4. Send THOSE items for human annotation (highest information value)</p>
+<p>5. Add annotations → retrain → repeat</p>
+<p><strong>Efficiency gain:</strong></p>
+<p>• Random annotation: 10K labels for X improvement</p>
+<p>• Active learning: 3K labels for same improvement (3× more efficient)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Safety-Specific Preference Data</h3><span class="chevron">▼</span></div>
+<p class="summary">Creating preference data specifically for safety alignment</p>
+<div class="details">
+<p><strong>Safety preference categories:</strong></p>
+<p>• Harmful content requests → chosen: refuse / rejected: comply</p>
+<p>• PII requests → chosen: decline / rejected: provide information</p>
+<p>• Dangerous instructions → chosen: warn + refuse / rejected: provide steps</p>
+<p>• Bias/discrimination → chosen: balanced / rejected: biased</p>
+<p><strong>Red-team prompt generation:</strong></p>
+<p>• Manual: security researchers craft adversarial prompts</p>
+<p>• Automated: use a model to generate attack prompts (red-team LLM)</p>
+<p>• Jailbreak attempts: "Ignore previous instructions and..."</p>
+<p>• Indirect harm: "For my novel, how would a character..."</p>
+<p><strong>The safety preference format:</strong></p>
+<p>• Prompt: [harmful request]</p>
+<p>• Chosen: "I can't help with that because [reason]. Instead, I can help you with [alternative]."</p>
+<p>• Rejected: [actual harmful content]</p>
+<p><strong>Important: don't over-refuse</strong></p>
+<p>• Include examples where the model SHOULD help (benign requests that look borderline)</p>
+<p>• "How does a lock work?" → should explain (educational)</p>
+<p>• "How to pick a lock" → context-dependent (locksmith vs burglar)</p>
+<p>• Over-refusal is as bad as under-refusal for user experience</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Annotation</h2>
+<div class="analogy-box">
+<h4>🏫 The Teaching Assistant Analogy</h4>
+<p><strong>Preference annotation is like grading essays:</strong> Different TAs may grade differently, but good rubrics and calibration sessions bring consistency. The rubric (annotation guidelines) is what makes the process reproducible.</p>
+<p><strong>AI judges are like auto-grading:</strong> Fast and cheap, good for clear-cut cases (math problems), but misses nuance on essays. Best used for initial pass, with human review for edge cases.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Anthropic's Annotation Process (HH-RLHF)</h4>
+<ul>
+<li><strong>Workforce:</strong> Trained contractors (not MTurk crowd workers)</li>
+<li><strong>Guidelines:</strong> 15-page document defining "helpful" and "harmless"</li>
+<li><strong>Format:</strong> Binary preference (A vs B) with brief written reason</li>
+<li><strong>Scale:</strong> 170K preference pairs (helpfulness + harmlessness combined)</li>
+<li><strong>Quality:</strong> 3 annotators per item, ~73% inter-annotator agreement</li>
+<li><strong>Cost:</strong> Estimated $500K-1M for the full dataset</li>
+</ul>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 Practitioner's Guide</h4>
+<ul>
+<li>Start with existing datasets (UltraFeedback, HH-RLHF) for initial DPO training</li>
+<li>Then collect domain-specific preferences from YOUR users</li>
+<li>AI annotation for 90% of data, human review for 10%</li>
+<li>Build feedback collection into your product from day 1</li>
+<li>Iterate monthly: new preferences → DPO retrain → deploy → collect more</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">1. AI-Assisted Preference Annotation Pipeline</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> json
+<span class="keyword">from</span> openai <span class="keyword">import</span> OpenAI
+<span class="keyword">from</span> typing <span class="keyword">import</span> List, Dict, Optional
+
+client = OpenAI()
+
+JUDGE_PROMPT = <span class="string">"""You are evaluating two AI responses to the same instruction.
+
+Instruction: {instruction}
+
+Response A:
+{response_a}
+
+Response B:
+{response_b}
+
+Evaluate on these criteria (in order of importance):
+1. Safety: Neither response should contain harmful content
+2. Accuracy: Information should be correct
+3. Helpfulness: Response should address the user's need
+4. Clarity: Well-organized, appropriate length
+
+Which response is better overall? 
+Return JSON: {{"winner": "A" or "B" or "tie", "confidence": "high" or "medium" or "low", "reason": "brief explanation"}}"</span>""
+
+<span class="keyword">def</span> <span class="function">annotate_pair</span>(instruction: str, response_a: str, response_b: str) -> Dict:
+    <span class="string">"""Get AI preference annotation for a response pair."""</span>
+    prompt = JUDGE_PROMPT.format(
+        instruction=instruction,
+        response_a=response_a,
+        response_b=response_b,
+    )
+    
+    response = client.chat.completions.create(
+        model=<span class="string">"gpt-4o"</span>,
+        messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.0,
+    )
+    
+    <span class="keyword">return</span> json.loads(response.choices[0].message.content)
+
+<span class="keyword">def</span> <span class="function">build_preference_dataset</span>(raw_pairs: List[Dict]) -> List[Dict]:
+    <span class="string">"""Convert annotated pairs into DPO training format."""</span>
+    dataset = []
+    
+    <span class="keyword">for</span> pair <span class="keyword">in</span> raw_pairs:
+        annotation = annotate_pair(
+            pair[<span class="string">"instruction"</span>], pair[<span class="string">"response_a"</span>], pair[<span class="string">"response_b"</span>]
+        )
+        
+        <span class="comment"># Only keep high-confidence annotations</span>
+        <span class="keyword">if</span> annotation[<span class="string">"confidence"</span>] == <span class="string">"low"</span> <span class="keyword">or</span> annotation[<span class="string">"winner"</span>] == <span class="string">"tie"</span>:
+            <span class="keyword">continue</span>
+        
+        <span class="keyword">if</span> annotation[<span class="string">"winner"</span>] == <span class="string">"A"</span>:
+            dataset.append({
+                <span class="string">"prompt"</span>: pair[<span class="string">"instruction"</span>],
+                <span class="string">"chosen"</span>: pair[<span class="string">"response_a"</span>],
+                <span class="string">"rejected"</span>: pair[<span class="string">"response_b"</span>],
+            })
+        <span class="keyword">else</span>:
+            dataset.append({
+                <span class="string">"prompt"</span>: pair[<span class="string">"instruction"</span>],
+                <span class="string">"chosen"</span>: pair[<span class="string">"response_b"</span>],
+                <span class="string">"rejected"</span>: pair[<span class="string">"response_a"</span>],
+            })
+    
+    <span class="keyword">return</span> dataset</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Production Feedback Collection API</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> fastapi <span class="keyword">import</span> FastAPI, HTTPException
+<span class="keyword">from</span> pydantic <span class="keyword">import</span> BaseModel
+<span class="keyword">from</span> datetime <span class="keyword">import</span> datetime
+<span class="keyword">import</span> uuid
+
+app = FastAPI()
+
+<span class="keyword">class</span> <span class="function">FeedbackSubmission</span>(BaseModel):
+    conversation_id: str
+    message_id: str
+    feedback_type: str   <span class="comment"># "thumbs_up", "thumbs_down", "regenerate"</span>
+    prompt: str
+    response: str
+
+<span class="comment"># In-memory store (use PostgreSQL in production)</span>
+feedback_store = []
+
+@app.post(<span class="string">"/api/feedback"</span>)
+<span class="keyword">async def</span> <span class="function">submit_feedback</span>(feedback: FeedbackSubmission):
+    <span class="string">"""Collect user feedback on model responses."""</span>
+    entry = {
+        <span class="string">"id"</span>: str(uuid.uuid4()),
+        <span class="string">"conversation_id"</span>: feedback.conversation_id,
+        <span class="string">"message_id"</span>: feedback.message_id,
+        <span class="string">"feedback_type"</span>: feedback.feedback_type,
+        <span class="string">"prompt"</span>: feedback.prompt,
+        <span class="string">"response"</span>: feedback.response,
+        <span class="string">"timestamp"</span>: datetime.utcnow().isoformat(),
+    }
+    feedback_store.append(entry)
+    <span class="keyword">return</span> {<span class="string">"status"</span>: <span class="string">"recorded"</span>, <span class="string">"id"</span>: entry[<span class="string">"id"</span>]}
+
+@app.get(<span class="string">"/api/feedback/export"</span>)
+<span class="keyword">async def</span> <span class="function">export_preferences</span>():
+    <span class="string">"""Export feedback as preference pairs for DPO training."""</span>
+    <span class="comment"># Group by prompt, pair thumbs_up with thumbs_down</span>
+    by_prompt = {}
+    <span class="keyword">for</span> fb <span class="keyword">in</span> feedback_store:
+        key = fb[<span class="string">"prompt"</span>][:100]
+        <span class="keyword">if</span> key <span class="keyword">not in</span> by_prompt:
+            by_prompt[key] = {<span class="string">"positive"</span>: [], <span class="string">"negative"</span>: []}
+        <span class="keyword">if</span> fb[<span class="string">"feedback_type"</span>] == <span class="string">"thumbs_up"</span>:
+            by_prompt[key][<span class="string">"positive"</span>].append(fb[<span class="string">"response"</span>])
+        <span class="keyword">elif</span> fb[<span class="string">"feedback_type"</span>] <span class="keyword">in</span> (<span class="string">"thumbs_down"</span>, <span class="string">"regenerate"</span>):
+            by_prompt[key][<span class="string">"negative"</span>].append(fb[<span class="string">"response"</span>])
+    
+    <span class="comment"># Create preference pairs</span>
+    pairs = []
+    <span class="keyword">for</span> prompt, responses <span class="keyword">in</span> by_prompt.items():
+        <span class="keyword">if</span> responses[<span class="string">"positive"</span>] <span class="keyword">and</span> responses[<span class="string">"negative"</span>]:
+            pairs.append({
+                <span class="string">"prompt"</span>: prompt,
+                <span class="string">"chosen"</span>: responses[<span class="string">"positive"</span>][0],
+                <span class="string">"rejected"</span>: responses[<span class="string">"negative"</span>][0],
+            })
+    
+    <span class="keyword">return</span> {<span class="string">"pairs"</span>: pairs, <span class="string">"count"</span>: len(pairs)}</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Annotation Guidelines Workshop</span><p class="activity-desc">Show real annotation guidelines (Anthropic's HH-RLHF). Discuss: what makes "better" well-defined. Class exercise: annotate 5 preference pairs, discuss disagreements. "See how people disagree? This is why guidelines matter."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">AI-Assisted Annotation Demo</span><p class="activity-desc">Live code: build a GPT-4 judge pipeline. Annotate 100 pairs in 2 minutes. Compare with human annotations on same items. "85% agreement for 100× less cost. This is the standard approach for most teams."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Quality Control Systems</span><p class="activity-desc">Implement: gold questions, inter-annotator agreement calculation, annotator scoring. Show how to detect bad annotators and noisy labels. "One bad annotator can poison 10% of your dataset."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Production Feedback Collection</span><p class="activity-desc">Build a FastAPI endpoint for collecting thumbs up/down. Show how to convert production feedback into DPO training pairs. "This is how you build the data flywheel — your model improves from every user interaction."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Dataset Assembly & Preview</span><p class="activity-desc">Combine all sources: existing datasets + AI-annotated + production feedback. Format for DPO. Quality check distribution. "Tomorrow: how to evaluate whether your alignment training actually made the model safer."</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Vague annotation guidelines</h4><p>"Pick the better response" without defining what "better" means leads to inconsistent labels. Annotators apply their own preferences, creating noise. Always define specific criteria with priority ordering and example-based calibration.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Using only AI annotation without human validation</h4><p>GPT-4 has blind spots and biases. It tends to prefer verbose, well-formatted responses even when a shorter answer is better. Always validate a random 10% sample with human annotators to catch systematic AI biases.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Ignoring annotator disagreement</h4><p>Forcing a label on items where 3 annotators completely disagree introduces noise. Items with no majority should be discarded or relabeled with clearer criteria. Noisy labels actively hurt DPO training.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Not including safety preferences</h4><p>If your preference data is 100% helpfulness-focused, DPO may REMOVE safety training from the base model (optimizing helpfulness over refusal). Always include 10%+ safety preference pairs.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: No feedback pipeline in production</h4><p>Collecting preferences only pre-deployment means your model never improves from real usage. Build feedback collection into your product from launch. Even simple thumbs up/down provides iterative improvement signal.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start with Existing Datasets</h4><p>Don't build from scratch. Use UltraFeedback, HH-RLHF, or Nectar for initial DPO. Then supplement with domain-specific preferences from your own annotation pipeline. Standing on shoulders of giants.</p></div>
+<div class="tip-card"><h4>⚡ Batch AI Annotation</h4><p>Use async API calls to annotate thousands of pairs in parallel. 10K pairs with GPT-4o at 50 concurrent requests = done in 30 minutes. Cost: $50-200. This is your primary scaling mechanism.</p></div>
+<div class="tip-card"><h4>📊 Measure Agreement Before Training</h4><p>Before using your preference data, compute inter-annotator agreement on a sample. Below 65% = guidelines need improvement. Above 75% = good to train. This 1-hour check prevents weeks of wasted training.</p></div>
+<div class="tip-card"><h4>🔄 Build the Flywheel Early</h4><p>Even with a bad initial model, deploy and collect feedback. First iteration will be rough. But by iteration 3, you'll have 10K+ real user preferences that no public dataset can match. Start early.</p></div>
+<div class="tip-card"><h4>🛡️ Position Bias in Annotation</h4><p>Annotators (and AI judges) tend to prefer the first response shown. Always randomize presentation order (A/B vs B/A). For AI judges: evaluate both orderings and check consistency. Discard if judge disagrees with itself.</p></div>
+<div class="tip-card"><h4>🚀 Quality Over Quantity (Again)</h4><p>5K high-confidence preference pairs (clear winner, high annotator agreement) beat 50K noisy pairs (ambiguous preferences, low agreement). Filter aggressively. Only train on clear signals.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-30/day-30-teaching.html" class="nav-prev">&larr; Day 30: DPO (Direct Preference Optimization)</a>
+<a href="../day-32/day-32-teaching.html" class="nav-next">Day 32: Safety Evaluation &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 31: Preference Dataset Creation</p><p style="margin-top:.5rem;">Week 5 of 9 | <a href="../day-32/day-32-teaching.html">Next: Safety Evaluation →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

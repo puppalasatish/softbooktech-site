@@ -1,0 +1,1329 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 31 — Vector Databases | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .pipeline-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1rem;
+            margin: 0.75rem 0;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .pipeline-step .step-number {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            color: #ffffff;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+        }
+
+        .pipeline-step .step-content h4 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .pipeline-step .step-content p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 31 OF 60</span>
+        <h1>Vector Databases</h1>
+        <p>Week 5: RAG & Knowledge Systems — A library organized by meaning, not alphabetically</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of today's lesson, you will be able to:</p>
+            <ul>
+                <li>Explain what vector databases are and why they exist</li>
+                <li>Compare popular vector database options and their trade-offs</li>
+                <li>Set up ChromaDB and perform basic CRUD operations</li>
+                <li>Store documents with embeddings and metadata</li>
+                <li>Perform similarity search with metadata filtering</li>
+                <li>Understand indexing strategies (HNSW, IVF) and when to use each</li>
+                <li>Combine semantic search with exact-match filters</li>
+                <li>Build a complete document store with ChromaDB</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: What Are Vector Databases -->
+        <section>
+            <h2>🗄️ What Are Vector Databases?</h2>
+            <p>A <strong>vector database</strong> is a specialized database designed to store, index, and query high-dimensional vectors (embeddings). Think of it as <strong>a library organized by meaning, not alphabetically</strong>.</p>
+
+            <h3>The Library Analogy</h3>
+            <p>Imagine two libraries:</p>
+            <ul>
+                <li><strong>Traditional library (SQL database):</strong> Books organized alphabetically by title. To find books about "machine learning," you search for that exact phrase in the catalog. A book titled "Statistical Pattern Recognition" won't show up.</li>
+                <li><strong>Semantic library (Vector database):</strong> Books organized by meaning. Ask for "machine learning" and it finds "Statistical Pattern Recognition," "Neural Network Fundamentals," and "Deep Learning Architectures" — all semantically related, even without the exact keywords.</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">💡 Key Insight</div>
+                Vector databases don't store text directly for search — they store the <em>mathematical meaning</em> of text as vectors (arrays of numbers). When you query, your question is also converted to a vector, and the database finds the closest vectors using distance metrics like cosine similarity.
+            </div>
+
+            <h3>How It Works</h3>
+            <div class="ascii-art">
+Document → Embedding Model → [0.12, -0.45, 0.78, ...] → Vector DB
+                                                              │
+Query → Embedding Model → [0.11, -0.43, 0.80, ...]          │
+                                                              ▼
+                                                    Find Nearest Neighbors
+                                                              │
+                                                              ▼
+                                                    Return Top-K Results</div>
+        </section>
+
+        <!-- Section 3: Why Regular Databases Can't Do Semantic Search -->
+        <section>
+            <h2>🚫 Why Regular Databases Can't Do Semantic Search</h2>
+            <p>Traditional databases (PostgreSQL, MySQL, MongoDB) are optimized for <strong>exact matching</strong> and <strong>structured queries</strong>. Here's why they fall short for semantic search:</p>
+
+            <table>
+                <tr>
+                    <th>Challenge</th>
+                    <th>SQL/NoSQL</th>
+                    <th>Vector DB</th>
+                </tr>
+                <tr>
+                    <td>Finding similar meanings</td>
+                    <td>❌ Keyword match only</td>
+                    <td>✅ Semantic similarity</td>
+                </tr>
+                <tr>
+                    <td>High-dimensional data</td>
+                    <td>❌ No native support</td>
+                    <td>✅ Built for 768-1536 dims</td>
+                </tr>
+                <tr>
+                    <td>Nearest neighbor search</td>
+                    <td>❌ Full table scan (slow)</td>
+                    <td>✅ ANN indexes (fast)</td>
+                </tr>
+                <tr>
+                    <td>Distance calculations</td>
+                    <td>❌ Not optimized</td>
+                    <td>✅ Hardware-accelerated</td>
+                </tr>
+                <tr>
+                    <td>Scaling to millions of vectors</td>
+                    <td>❌ Degrades rapidly</td>
+                    <td>✅ Designed for scale</td>
+                </tr>
+            </table>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Important Distinction</div>
+                Extensions like <code>pgvector</code> add vector capabilities to PostgreSQL, blurring this line. For small-to-medium datasets (&lt;1M vectors), pgvector can be sufficient. For larger scale or performance-critical applications, dedicated vector databases shine.
+            </div>
+        </section>
+
+        <!-- Section 4: Vector DB Options Comparison -->
+        <section>
+            <h2>📊 Vector Database Options Comparison</h2>
+            <p>The vector database landscape has many options. Here's a comparison of the most popular choices:</p>
+
+            <table>
+                <tr>
+                    <th>Database</th>
+                    <th>Type</th>
+                    <th>Best For</th>
+                    <th>Pricing</th>
+                    <th>Key Feature</th>
+                </tr>
+                <tr>
+                    <td><strong>ChromaDB</strong></td>
+                    <td>Embedded / Client-Server</td>
+                    <td>Prototyping, small-medium apps</td>
+                    <td>Free (open source)</td>
+                    <td>Simple Python API, runs in-process</td>
+                </tr>
+                <tr>
+                    <td><strong>Pinecone</strong></td>
+                    <td>Managed Cloud</td>
+                    <td>Production, zero-ops</td>
+                    <td>Free tier + pay-as-you-go</td>
+                    <td>Fully managed, auto-scaling</td>
+                </tr>
+                <tr>
+                    <td><strong>Weaviate</strong></td>
+                    <td>Self-hosted / Cloud</td>
+                    <td>Hybrid search, multimodal</td>
+                    <td>Free (self-hosted) / Cloud pricing</td>
+                    <td>Built-in vectorization modules</td>
+                </tr>
+                <tr>
+                    <td><strong>Qdrant</strong></td>
+                    <td>Self-hosted / Cloud</td>
+                    <td>High performance, filtering</td>
+                    <td>Free (self-hosted) / Cloud pricing</td>
+                    <td>Rust-based, advanced filtering</td>
+                </tr>
+                <tr>
+                    <td><strong>pgvector</strong></td>
+                    <td>PostgreSQL Extension</td>
+                    <td>Existing Postgres users</td>
+                    <td>Free (extension)</td>
+                    <td>SQL interface, joins with tables</td>
+                </tr>
+            </table>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Our Choice: ChromaDB</div>
+                We'll use ChromaDB for this course because it's free, runs locally with zero setup, has an intuitive Python API, and is perfect for learning vector database concepts. The patterns you learn transfer to any vector database.
+            </div>
+        </section>
+
+        <!-- Section 5: ChromaDB Setup & Basic Usage -->
+        <section>
+            <h2>🔧 ChromaDB Setup & Basic Usage</h2>
+            <p>ChromaDB can run entirely in-memory or persist to disk. Let's set it up:</p>
+
+            <h3>Installation</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Install ChromaDB
+pip install chromadb
+
+# Optional: for OpenAI embeddings
+pip install openai
+
+# Optional: for sentence-transformers (local embeddings)
+pip install sentence-transformers</code></pre>
+            </div>
+
+            <h3>Creating a Client</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import chromadb
+
+# In-memory client (data lost on restart)
+client = chromadb.Client()
+
+# Persistent client (data saved to disk)
+client = chromadb.PersistentClient(path="./chroma_db")
+
+# Create or get a collection (like a table)
+collection = client.get_or_create_collection(
+    name="my_documents",
+    metadata={"hnsw:space": "cosine"}  # distance metric
+)
+
+print(f"Collection: {collection.name}")
+print(f"Count: {collection.count()}")</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Collections</div>
+                A collection in ChromaDB is like a table in SQL — it groups related vectors together. Each collection has its own index and can use a different distance metric (cosine, L2, or inner product).
+            </div>
+        </section>
+
+        <!-- Section 6: Adding Documents -->
+        <section>
+            <h2>📝 Adding Documents (with Metadata)</h2>
+            <p>ChromaDB can automatically generate embeddings for your documents, or you can provide pre-computed embeddings:</p>
+
+            <h3>Auto-Embedding (ChromaDB handles it)</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># ChromaDB uses sentence-transformers by default
+collection.add(
+    documents=[
+        "Python is a high-level programming language",
+        "JavaScript runs in web browsers",
+        "Rust provides memory safety without garbage collection",
+        "Machine learning uses statistical models for predictions",
+        "Neural networks are inspired by biological brains"
+    ],
+    metadatas=[
+        {"category": "programming", "difficulty": "beginner"},
+        {"category": "programming", "difficulty": "beginner"},
+        {"category": "programming", "difficulty": "intermediate"},
+        {"category": "ai", "difficulty": "intermediate"},
+        {"category": "ai", "difficulty": "advanced"}
+    ],
+    ids=["doc1", "doc2", "doc3", "doc4", "doc5"]
+)
+
+print(f"Added {collection.count()} documents")</code></pre>
+            </div>
+
+            <h3>With Pre-Computed Embeddings</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from sentence_transformers import SentenceTransformer
+
+# Load a local embedding model
+model = SentenceTransformer("all-MiniLM-L6-v2")
+
+documents = [
+    "Vector databases store high-dimensional embeddings",
+    "ChromaDB is an open-source embedding database",
+    "Pinecone is a managed vector database service"
+]
+
+# Generate embeddings ourselves
+embeddings = model.encode(documents).tolist()
+
+collection.add(
+    documents=documents,
+    embeddings=embeddings,
+    metadatas=[
+        {"source": "textbook", "chapter": 5},
+        {"source": "documentation", "chapter": 1},
+        {"source": "blog", "chapter": 3}
+    ],
+    ids=["vec1", "vec2", "vec3"]
+)</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ ID Uniqueness</div>
+                Every document must have a unique ID. If you add a document with an existing ID, ChromaDB will throw an error. Use <code>upsert()</code> instead if you want to update existing documents.
+            </div>
+        </section>
+
+        <!-- Section 7: Querying -->
+        <section>
+            <h2>🔍 Querying (Similarity Search with Filters)</h2>
+            <p>The core operation: find documents most similar to your query, optionally filtered by metadata.</p>
+
+            <h3>Basic Similarity Search</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Simple query — returns most similar documents
+results = collection.query(
+    query_texts=["What programming language is best for beginners?"],
+    n_results=3  # return top 3 matches
+)
+
+# Results structure
+print("Documents:", results["documents"][0])
+print("Distances:", results["distances"][0])
+print("Metadatas:", results["metadatas"][0])
+print("IDs:", results["ids"][0])</code></pre>
+            </div>
+
+            <h3>Query with Metadata Filtering</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Only search within documents matching metadata criteria
+results = collection.query(
+    query_texts=["artificial intelligence concepts"],
+    n_results=3,
+    where={"category": "ai"}  # only search AI documents
+)
+
+# Combine multiple filters with $and / $or
+results = collection.query(
+    query_texts=["programming basics"],
+    n_results=5,
+    where={
+        "$and": [
+            {"category": "programming"},
+            {"difficulty": "beginner"}
+        ]
+    }
+)
+
+# Filter by document content
+results = collection.query(
+    query_texts=["database systems"],
+    n_results=3,
+    where_document={"$contains": "vector"}  # document must contain "vector"
+)</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Understanding Distances</div>
+                With cosine distance, lower values = more similar. A distance of 0 means identical vectors, while higher values mean less related. Typically, distances below 0.3 indicate strong semantic similarity.
+            </div>
+        </section>
+
+        <!-- Section 8: CRUD Operations -->
+        <section>
+            <h2>🔄 CRUD Operations on Vector Store</h2>
+            <p>Full Create, Read, Update, Delete operations on your vector collections:</p>
+
+            <h3>Create (Add)</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Add new documents
+collection.add(
+    documents=["New document about transformers"],
+    metadatas=[{"category": "ai", "date": "2024-01-15"}],
+    ids=["doc_new_1"]
+)</code></pre>
+            </div>
+
+            <h3>Read (Get)</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Get by IDs
+results = collection.get(
+    ids=["doc1", "doc2"],
+    include=["documents", "metadatas", "embeddings"]
+)
+
+# Get all documents (with pagination)
+all_docs = collection.get(
+    limit=10,
+    offset=0,
+    include=["documents", "metadatas"]
+)
+
+# Get with metadata filter
+filtered = collection.get(
+    where={"category": "programming"},
+    include=["documents", "metadatas"]
+)</code></pre>
+            </div>
+
+            <h3>Update</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Update existing documents
+collection.update(
+    ids=["doc1"],
+    documents=["Python is a versatile high-level language used in AI"],
+    metadatas=[{"category": "programming", "difficulty": "beginner", "updated": True}]
+)
+
+# Upsert: update if exists, insert if not
+collection.upsert(
+    ids=["doc1", "doc_maybe_new"],
+    documents=[
+        "Updated Python description",
+        "This might be new or might exist already"
+    ],
+    metadatas=[
+        {"category": "programming", "version": 2},
+        {"category": "general", "version": 1}
+    ]
+)</code></pre>
+            </div>
+
+            <h3>Delete</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Delete by IDs
+collection.delete(ids=["doc1", "doc2"])
+
+# Delete by metadata filter
+collection.delete(
+    where={"category": "outdated"}
+)
+
+# Delete entire collection
+client.delete_collection("my_documents")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 9: Indexing Strategies -->
+        <section>
+            <h2>⚡ Indexing Strategies (HNSW, IVF)</h2>
+            <p>Vector databases use <strong>Approximate Nearest Neighbor (ANN)</strong> algorithms to search millions of vectors efficiently. Here are the two most common:</p>
+
+            <h3>HNSW (Hierarchical Navigable Small World)</h3>
+            <p>The default in ChromaDB. Think of it like a multi-level highway system:</p>
+            <ul>
+                <li><strong>Top level:</strong> Express highways connecting distant regions (few nodes, long jumps)</li>
+                <li><strong>Middle levels:</strong> Regional roads with moderate connections</li>
+                <li><strong>Bottom level:</strong> Local streets connecting nearby neighbors</li>
+            </ul>
+            <p>Search starts at the top and navigates down, getting progressively closer to the target.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># HNSW configuration in ChromaDB
+collection = client.create_collection(
+    name="hnsw_collection",
+    metadata={
+        "hnsw:space": "cosine",    # distance metric
+        "hnsw:M": 16,              # max connections per node (higher = more accurate, more memory)
+        "hnsw:ef_construction": 200 # build-time search width (higher = better index, slower build)
+    }
+)</code></pre>
+            </div>
+
+            <h3>IVF (Inverted File Index)</h3>
+            <p>Used by FAISS and some cloud vector databases. Think of it like dividing a city into neighborhoods:</p>
+            <ul>
+                <li><strong>Training phase:</strong> Cluster all vectors into groups (neighborhoods)</li>
+                <li><strong>Search phase:</strong> First find the closest cluster centers, then search only within those clusters</li>
+            </ul>
+
+            <table>
+                <tr>
+                    <th>Feature</th>
+                    <th>HNSW</th>
+                    <th>IVF</th>
+                </tr>
+                <tr>
+                    <td>Speed</td>
+                    <td>Very fast queries</td>
+                    <td>Fast (depends on nprobe)</td>
+                </tr>
+                <tr>
+                    <td>Memory</td>
+                    <td>High (stores graph)</td>
+                    <td>Lower (stores centroids)</td>
+                </tr>
+                <tr>
+                    <td>Build time</td>
+                    <td>Moderate</td>
+                    <td>Requires training step</td>
+                </tr>
+                <tr>
+                    <td>Dynamic updates</td>
+                    <td>✅ Easy to add/remove</td>
+                    <td>⚠️ May need re-training</td>
+                </tr>
+                <tr>
+                    <td>Best for</td>
+                    <td>&lt;10M vectors, dynamic data</td>
+                    <td>&gt;10M vectors, static data</td>
+                </tr>
+            </table>
+        </section>
+
+        <!-- Section 10: Metadata Filtering -->
+        <section>
+            <h2>🏷️ Metadata Filtering (Semantic + Exact Match)</h2>
+            <p>The real power of vector databases comes from <strong>combining semantic search with metadata filters</strong> — narrowing your search space before finding similar vectors.</p>
+
+            <h3>Filter Operators</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Comparison operators
+results = collection.query(
+    query_texts=["deep learning"],
+    where={"difficulty": {"$eq": "advanced"}},  # equals
+    n_results=5
+)
+
+# Numeric comparisons
+results = collection.query(
+    query_texts=["recent AI papers"],
+    where={"year": {"$gte": 2023}},  # greater than or equal
+    n_results=5
+)
+
+# In operator (match any in list)
+results = collection.query(
+    query_texts=["programming tutorial"],
+    where={"language": {"$in": ["python", "javascript"]}},
+    n_results=5
+)
+
+# Not equal
+results = collection.query(
+    query_texts=["system design"],
+    where={"status": {"$ne": "archived"}},
+    n_results=5
+)</code></pre>
+            </div>
+
+            <h3>Combining Filters</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Complex filter: AND + OR logic
+results = collection.query(
+    query_texts=["How do neural networks learn?"],
+    where={
+        "$and": [
+            {"category": {"$in": ["ai", "deep-learning"]}},
+            {"year": {"$gte": 2022}},
+            {"$or": [
+                {"source": "textbook"},
+                {"peer_reviewed": True}
+            ]}
+        ]
+    },
+    n_results=10
+)
+
+# This finds: documents semantically similar to the query
+# AND in category "ai" or "deep-learning"
+# AND published 2022 or later
+# AND either from a textbook or peer-reviewed</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Pre-filtering vs Post-filtering</div>
+                ChromaDB applies metadata filters <em>before</em> the similarity search (pre-filtering). This is more efficient than searching all vectors and filtering after. However, if your filter is too restrictive, you may get fewer results than requested.
+            </div>
+        </section>
+
+        <!-- Section 11: Full Example -->
+        <section>
+            <h2>🏗️ Full Example: Document Store with ChromaDB</h2>
+            <p>Let's build a complete document store that could serve as the knowledge base for a RAG system:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import chromadb
+from datetime import datetime
+
+
+class DocumentStore:
+    """A vector-based document store using ChromaDB."""
+
+    def __init__(self, persist_dir="./vector_store"):
+        self.client = chromadb.PersistentClient(path=persist_dir)
+        self.collection = self.client.get_or_create_collection(
+            name="knowledge_base",
+            metadata={"hnsw:space": "cosine"}
+        )
+
+    def add_document(self, doc_id, text, metadata=None):
+        """Add a single document to the store."""
+        if metadata is None:
+            metadata = {}
+        metadata["added_at"] = datetime.now().isoformat()
+        metadata["char_count"] = len(text)
+
+        self.collection.upsert(
+            ids=[doc_id],
+            documents=[text],
+            metadatas=[metadata]
+        )
+
+    def add_batch(self, doc_ids, texts, metadatas=None):
+        """Add multiple documents at once."""
+        if metadatas is None:
+            metadatas = [{}] * len(texts)
+
+        # Add timestamp and char_count to each
+        for i, meta in enumerate(metadatas):
+            meta["added_at"] = datetime.now().isoformat()
+            meta["char_count"] = len(texts[i])
+
+        self.collection.upsert(
+            ids=doc_ids,
+            documents=texts,
+            metadatas=metadatas
+        )
+
+    def search(self, query, n_results=5, filters=None):
+        """Semantic search with optional metadata filters."""
+        kwargs = {
+            "query_texts": [query],
+            "n_results": n_results
+        }
+        if filters:
+            kwargs["where"] = filters
+
+        results = self.collection.query(**kwargs)
+
+        # Format results nicely
+        formatted = []
+        for i in range(len(results["ids"][0])):
+            formatted.append({
+                "id": results["ids"][0][i],
+                "text": results["documents"][0][i],
+                "metadata": results["metadatas"][0][i],
+                "distance": results["distances"][0][i]
+            })
+        return formatted
+
+    def delete_document(self, doc_id):
+        """Remove a document by ID."""
+        self.collection.delete(ids=[doc_id])
+
+    def get_stats(self):
+        """Get collection statistics."""
+        return {
+            "total_documents": self.collection.count(),
+            "collection_name": self.collection.name
+        }
+
+
+# --- Usage Example ---
+if __name__ == "__main__":
+    store = DocumentStore()
+
+    # Add documents about AI topics
+    store.add_batch(
+        doc_ids=["rag_intro", "rag_chunking", "rag_retrieval", "embeddings_101", "llm_basics"],
+        texts=[
+            "RAG combines retrieval with generation to ground LLM responses in factual data.",
+            "Document chunking splits large texts into smaller pieces for better retrieval.",
+            "The retrieval step finds relevant context using similarity search in vector space.",
+            "Embeddings convert text into dense numerical vectors that capture semantic meaning.",
+            "Large Language Models predict the next token based on patterns learned in training."
+        ],
+        metadatas=[
+            {"topic": "rag", "subtopic": "overview", "difficulty": "beginner"},
+            {"topic": "rag", "subtopic": "chunking", "difficulty": "intermediate"},
+            {"topic": "rag", "subtopic": "retrieval", "difficulty": "intermediate"},
+            {"topic": "embeddings", "subtopic": "basics", "difficulty": "beginner"},
+            {"topic": "llm", "subtopic": "fundamentals", "difficulty": "beginner"}
+        ]
+    )
+
+    # Search
+    print("=== Semantic Search ===")
+    results = store.search("How does RAG find relevant information?", n_results=3)
+    for r in results:
+        print(f"  [{r['distance']:.4f}] {r['text'][:60]}...")
+
+    # Search with filters
+    print("\n=== Filtered Search (only RAG docs) ===")
+    results = store.search(
+        "finding relevant context",
+        n_results=3,
+        filters={"topic": "rag"}
+    )
+    for r in results:
+        print(f"  [{r['distance']:.4f}] {r['text'][:60]}...")
+
+    # Stats
+    print(f"\n=== Stats: {store.get_stats()} ===")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Production Pattern</div>
+                This <code>DocumentStore</code> class is a simplified version of what you'd use in a real RAG pipeline. In production, you'd add error handling, batch size limits, embedding model configuration, and connection pooling.
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔢</div>
+                    <h4>Mismatched Embedding Dimensions</h4>
+                    <p>Using different models for indexing vs querying</p>
+                    <div class="card-detail">
+                        If you embed documents with model A (768 dimensions) but query with model B (1536 dimensions), you'll get errors or meaningless results. Always use the same embedding model for both indexing and querying. Store the model name in your collection metadata as a safeguard.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📦</div>
+                    <h4>Not Persisting Data</h4>
+                    <p>Using in-memory client and losing everything on restart</p>
+                    <div class="card-detail">
+                        The default <code>chromadb.Client()</code> is ephemeral — all data vanishes when your script exits. Always use <code>PersistentClient(path="./db")</code> for anything beyond quick experiments. Also ensure the persist directory is backed up and not in a temp folder.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🗂️</div>
+                    <h4>Storing Too-Large Documents</h4>
+                    <p>Adding entire files as single documents</p>
+                    <div class="card-detail">
+                        Embedding models have token limits (typically 256-512 tokens). If you pass a 5000-word document, it gets truncated silently, losing information. Always chunk documents first (covered in Day 32). A good rule of thumb is 200-500 words per chunk.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏷️</div>
+                    <h4>Ignoring Metadata</h4>
+                    <p>Not attaching metadata for filtering later</p>
+                    <div class="card-detail">
+                        Without metadata, you can only do pure semantic search. Adding metadata (source, date, category, author) enables powerful hybrid queries. Think ahead: what filters might users need? Add that metadata at indexing time — you can't easily add it later without re-indexing.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>📌 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🗄️</div>
+                    <h4>Vector DBs Store Meaning</h4>
+                    <p>They organize data by semantic similarity, not structure</p>
+                    <div class="card-detail">
+                        Unlike traditional databases that match exact keywords, vector databases find documents with similar meanings. This is what makes RAG systems possible — retrieving relevant context even when the exact words differ between query and document.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🎯</div>
+                    <h4>ChromaDB for Learning</h4>
+                    <p>Simple, free, and patterns transfer to production DBs</p>
+                    <div class="card-detail">
+                        ChromaDB's API is clean and Pythonic. The concepts — collections, embeddings, metadata filters, similarity search — are universal. When you graduate to Pinecone, Qdrant, or Weaviate, you'll find the same patterns with different syntax.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏷️</div>
+                    <h4>Metadata is Essential</h4>
+                    <p>Combine semantic search with exact-match filters</p>
+                    <div class="card-detail">
+                        The most effective retrieval combines vector similarity (finding semantically related content) with metadata filtering (narrowing by source, date, category). This hybrid approach gives you both relevance and precision in your search results.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">⚡</div>
+                    <h4>ANN Indexes Enable Scale</h4>
+                    <p>HNSW and IVF make million-vector search practical</p>
+                    <div class="card-detail">
+                        Without ANN indexes, finding the nearest neighbor in 1 million 768-dimensional vectors would require comparing against every single one. HNSW and IVF reduce this to examining only a tiny fraction while still finding excellent matches — trading a small accuracy loss for massive speed gains.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📋 Assignment</h2>
+            <p>Build a <strong>FAQ Knowledge Base</strong> using ChromaDB that supports semantic search with metadata filtering:</p>
+
+            <ol>
+                <li><strong>Set up ChromaDB</strong> with a persistent client and create a collection called <code>"faq_store"</code></li>
+                <li><strong>Add at least 15 FAQ entries</strong> from a topic of your choice (e.g., Python, cooking, fitness), each with metadata: <code>category</code>, <code>difficulty</code>, and <code>source</code></li>
+                <li><strong>Implement a search function</strong> that accepts a natural language question and returns the top 3 most relevant FAQ answers</li>
+                <li><strong>Add metadata filtering</strong>: allow searching within a specific category or difficulty level</li>
+                <li><strong>Implement CRUD</strong>: write functions to add new FAQs, update existing ones, and delete outdated entries</li>
+                <li><strong>Test with 5 queries</strong> that use different words than the stored FAQ text (to verify semantic search works)</li>
+            </ol>
+
+            <div class="callout">
+                <div class="callout-title">💡 Bonus Challenge</div>
+                Add a "confidence score" to your results: if the distance is above 0.5, return a message saying "I'm not confident about this answer" alongside the result. This mimics how production RAG systems handle low-confidence retrievals.
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-30/day-30-teaching.html">← Day 30: Understanding Embeddings</a>
+            <a href="../day-32/day-32-teaching.html">Day 32: Document Chunking →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Week 5: RAG & Knowledge Systems</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.nextElementSibling.textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

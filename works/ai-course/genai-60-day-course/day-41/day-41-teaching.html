@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 41 — Complex Workflow Orchestration | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark/light mode">🌙</button>
+        <span class="badge">DAY 41 OF 60</span>
+        <h1>Complex Workflow Orchestration</h1>
+        <p>Week 6: Multi-Agent Systems — Coordinating agents through parallel execution, error recovery, and human-in-the-loop patterns</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Distinguish orchestration from choreography and choose the right pattern</li>
+                <li>Run multiple agents in parallel using <code>asyncio.gather</code></li>
+                <li>Build sequential pipelines with automatic error recovery</li>
+                <li>Implement retry logic with circuit breaker patterns</li>
+                <li>Add human-in-the-loop approval gates to workflows</li>
+                <li>Manage timeouts and progress tracking across complex workflows</li>
+                <li>Compose a full orchestration engine for multi-step agent pipelines</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: Orchestration vs Choreography -->
+        <section>
+            <h2>🎭 Orchestration vs Choreography</h2>
+            <p>There are two fundamental approaches to coordinating multiple agents in a workflow. Understanding when to use each is critical for building reliable systems.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>Orchestration</th>
+                        <th>Choreography</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Control</td>
+                        <td>Central coordinator directs flow</td>
+                        <td>Each agent decides next step</td>
+                    </tr>
+                    <tr>
+                        <td>Coupling</td>
+                        <td>Agents unaware of each other</td>
+                        <td>Agents aware of events/messages</td>
+                    </tr>
+                    <tr>
+                        <td>Visibility</td>
+                        <td>Single point of monitoring</td>
+                        <td>Distributed observability needed</td>
+                    </tr>
+                    <tr>
+                        <td>Failure Handling</td>
+                        <td>Centralized retry/recovery</td>
+                        <td>Each agent handles own failures</td>
+                    </tr>
+                    <tr>
+                        <td>Best For</td>
+                        <td>Complex business workflows</td>
+                        <td>Event-driven, loosely coupled systems</td>
+                    </tr>
+                    <tr>
+                        <td>Scalability</td>
+                        <td>Bottleneck at orchestrator</td>
+                        <td>Scales independently</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout">
+                <div class="callout-title">💡 Key Insight</div>
+                <p>For multi-agent AI systems, <strong>orchestration</strong> is usually preferred because you need centralized error handling, state management, and the ability to pause/resume workflows. Choreography works better for microservice-style event systems where agents are truly independent.</p>
+            </div>
+
+            <div class="ascii-art">
+  ORCHESTRATION                    CHOREOGRAPHY
+
+  ┌─────────────┐                 ┌───────┐
+  │ Orchestrator│                 │Agent A│──event──┐
+  └──────┬──────┘                 └───────┘         │
+         │                                          ▼
+    ┌────┼────┐                   ┌───────┐    ┌───────┐
+    ▼    ▼    ▼                   │Agent B│◄───│Agent C│
+┌─────┐┌─────┐┌─────┐            └───┬───┘    └───────┘
+│ A   ││ B   ││ C   │                │
+└─────┘└─────┘└─────┘                ▼
+                                  ┌───────┐
+                                  │Agent D│
+                                  └───────┘</div>
+        </section>
+
+        <!-- Section 3: Parallel Execution -->
+        <section>
+            <h2>⚡ Parallel Execution</h2>
+            <p>When multiple agents can work independently on different parts of a task, running them in parallel dramatically reduces total execution time. The key is using <code>asyncio.gather</code> to launch concurrent tasks.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+from dataclasses import dataclass, field
+from typing import Any
+from pydantic_ai import Agent
+
+
+@dataclass
+class AgentTask:
+    """A single unit of work for an agent."""
+    name: str
+    agent: Agent
+    prompt: str
+    dependencies: list[str] = field(default_factory=list)
+
+
+@dataclass
+class TaskResult:
+    """Result from a completed agent task."""
+    task_name: str
+    output: Any
+    success: bool
+    error: str | None = None
+    duration_ms: float = 0.0
+
+
+async def run_parallel_agents(
+    tasks: list[AgentTask],
+    timeout: float = 30.0,
+) -> list[TaskResult]:
+    """Run multiple agents in parallel with timeout."""
+
+    async def _execute_task(task: AgentTask) -> TaskResult:
+        import time
+        start = time.perf_counter()
+        try:
+            result = await task.agent.run(task.prompt)
+            elapsed = (time.perf_counter() - start) * 1000
+            return TaskResult(
+                task_name=task.name,
+                output=result.data,
+                success=True,
+                duration_ms=elapsed,
+            )
+        except Exception as e:
+            elapsed = (time.perf_counter() - start) * 1000
+            return TaskResult(
+                task_name=task.name,
+                output=None,
+                success=False,
+                error=str(e),
+                duration_ms=elapsed,
+            )
+
+    # Run all tasks concurrently with a global timeout
+    results = await asyncio.wait_for(
+        asyncio.gather(*[_execute_task(t) for t in tasks]),
+        timeout=timeout,
+    )
+    return results
+
+
+# Usage example
+async def main():
+    researcher = Agent('openai:gpt-4o-mini', system_prompt="You are a researcher.")
+    summarizer = Agent('openai:gpt-4o-mini', system_prompt="You are a summarizer.")
+    critic = Agent('openai:gpt-4o-mini', system_prompt="You are a critic.")
+
+    tasks = [
+        AgentTask(name="research", agent=researcher, prompt="Research quantum computing trends"),
+        AgentTask(name="summarize", agent=summarizer, prompt="Summarize key AI breakthroughs 2024"),
+        AgentTask(name="critique", agent=critic, prompt="Critique current LLM limitations"),
+    ]
+
+    results = await run_parallel_agents(tasks, timeout=60.0)
+    for r in results:
+        status = "✓" if r.success else "✗"
+        print(f"  {status} {r.task_name}: {r.duration_ms:.0f}ms")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Performance Tip</div>
+                <p>Parallel execution can cut total workflow time from the sum of all task durations to just the duration of the slowest task. For 5 agents each taking ~3s, that's 15s → 3s.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Sequential Pipelines with Error Recovery -->
+        <section>
+            <h2>🔗 Sequential Pipelines with Error Recovery</h2>
+            <p>Sequential pipelines pass the output of one agent as input to the next. The key challenge is handling failures gracefully — should the pipeline stop, skip the step, or retry?</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any, Callable
+
+
+class ErrorStrategy(Enum):
+    STOP = "stop"           # Halt entire pipeline
+    SKIP = "skip"           # Skip failed step, pass previous output
+    RETRY = "retry"         # Retry with exponential backoff
+    FALLBACK = "fallback"   # Use fallback function
+
+
+@dataclass
+class PipelineStep:
+    """A single step in a sequential pipeline."""
+    name: str
+    execute: Callable[[Any], Any]  # async function
+    error_strategy: ErrorStrategy = ErrorStrategy.STOP
+    fallback: Callable[[Any], Any] | None = None
+    max_retries: int = 3
+
+
+@dataclass
+class PipelineResult:
+    """Result of full pipeline execution."""
+    success: bool
+    outputs: dict[str, Any]
+    failed_step: str | None = None
+    error: str | None = None
+
+
+async def run_sequential_pipeline(
+    steps: list[PipelineStep],
+    initial_input: Any,
+) -> PipelineResult:
+    """Execute steps sequentially, applying error strategies."""
+    current_input = initial_input
+    outputs: dict[str, Any] = {}
+
+    for step in steps:
+        try:
+            result = await _execute_with_strategy(step, current_input)
+            outputs[step.name] = result
+            current_input = result  # Pass to next step
+
+        except PipelineHaltError as e:
+            return PipelineResult(
+                success=False,
+                outputs=outputs,
+                failed_step=step.name,
+                error=str(e),
+            )
+
+    return PipelineResult(success=True, outputs=outputs)
+
+
+class PipelineHaltError(Exception):
+    pass
+
+
+async def _execute_with_strategy(
+    step: PipelineStep,
+    input_data: Any,
+) -> Any:
+    """Execute a step applying its error strategy."""
+    match step.error_strategy:
+        case ErrorStrategy.STOP:
+            return await step.execute(input_data)
+
+        case ErrorStrategy.SKIP:
+            try:
+                return await step.execute(input_data)
+            except Exception:
+                return input_data  # Pass through unchanged
+
+        case ErrorStrategy.RETRY:
+            return await _retry_with_backoff(
+                step.execute, input_data, step.max_retries
+            )
+
+        case ErrorStrategy.FALLBACK:
+            try:
+                return await step.execute(input_data)
+            except Exception:
+                if step.fallback:
+                    return await step.fallback(input_data)
+                raise PipelineHaltError(f"No fallback for {step.name}")
+
+
+async def _retry_with_backoff(
+    func: Callable, input_data: Any, max_retries: int
+) -> Any:
+    """Retry with exponential backoff."""
+    for attempt in range(max_retries):
+        try:
+            return await func(input_data)
+        except Exception as e:
+            if attempt == max_retries - 1:
+                raise PipelineHaltError(
+                    f"Failed after {max_retries} retries: {e}"
+                )
+            await asyncio.sleep(2 ** attempt)  # 1s, 2s, 4s...</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Design Decision</div>
+                <p>Choose your error strategy carefully. <code>SKIP</code> can produce unexpected results if downstream steps depend on the skipped output. <code>RETRY</code> adds latency. <code>FALLBACK</code> requires maintaining alternative implementations.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: Retry & Circuit Breaker Patterns -->
+        <section>
+            <h2>🔄 Retry &amp; Circuit Breaker Patterns</h2>
+            <p>A circuit breaker prevents cascading failures by "tripping" after repeated failures, temporarily blocking requests to a failing service. Combined with retry logic, it creates resilient workflows.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+import time
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any, Callable
+
+
+class CircuitState(Enum):
+    CLOSED = "closed"       # Normal operation
+    OPEN = "open"           # Blocking all calls
+    HALF_OPEN = "half_open" # Testing if service recovered
+
+
+@dataclass
+class CircuitBreaker:
+    """Circuit breaker for protecting agent calls."""
+    name: str
+    failure_threshold: int = 5
+    recovery_timeout: float = 30.0  # seconds
+    half_open_max_calls: int = 1
+
+    # Internal state
+    _state: CircuitState = field(default=CircuitState.CLOSED, init=False)
+    _failure_count: int = field(default=0, init=False)
+    _last_failure_time: float = field(default=0.0, init=False)
+    _half_open_calls: int = field(default=0, init=False)
+
+    @property
+    def state(self) -> CircuitState:
+        if self._state == CircuitState.OPEN:
+            # Check if recovery timeout elapsed
+            if time.time() - self._last_failure_time >= self.recovery_timeout:
+                self._state = CircuitState.HALF_OPEN
+                self._half_open_calls = 0
+        return self._state
+
+    async def call(self, func: Callable, *args, **kwargs) -> Any:
+        """Execute function through circuit breaker."""
+        current_state = self.state
+
+        if current_state == CircuitState.OPEN:
+            raise CircuitOpenError(
+                f"Circuit '{self.name}' is OPEN. "
+                f"Retry after {self.recovery_timeout}s"
+            )
+
+        if current_state == CircuitState.HALF_OPEN:
+            if self._half_open_calls >= self.half_open_max_calls:
+                raise CircuitOpenError(
+                    f"Circuit '{self.name}' half-open limit reached"
+                )
+            self._half_open_calls += 1
+
+        try:
+            result = await func(*args, **kwargs)
+            self._on_success()
+            return result
+        except Exception as e:
+            self._on_failure()
+            raise
+
+    def _on_success(self):
+        """Reset on successful call."""
+        self._failure_count = 0
+        self._state = CircuitState.CLOSED
+
+    def _on_failure(self):
+        """Track failure and potentially trip breaker."""
+        self._failure_count += 1
+        self._last_failure_time = time.time()
+        if self._failure_count >= self.failure_threshold:
+            self._state = CircuitState.OPEN
+
+
+class CircuitOpenError(Exception):
+    pass
+
+
+# Usage with retry + circuit breaker
+async def resilient_agent_call(
+    agent: Any,
+    prompt: str,
+    circuit: CircuitBreaker,
+    max_retries: int = 3,
+) -> str:
+    """Call an agent with retry logic protected by circuit breaker."""
+    for attempt in range(max_retries):
+        try:
+            result = await circuit.call(agent.run, prompt)
+            return result.data
+        except CircuitOpenError:
+            raise  # Don't retry if circuit is open
+        except Exception as e:
+            if attempt == max_retries - 1:
+                raise
+            wait = min(2 ** attempt, 10)
+            print(f"  Retry {attempt + 1}/{max_retries} after {wait}s: {e}")
+            await asyncio.sleep(wait)</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Circuit Breaker States</div>
+                <p><strong>CLOSED</strong> → normal, all calls pass through. <strong>OPEN</strong> → all calls immediately fail (fast-fail). <strong>HALF-OPEN</strong> → allow limited calls to test recovery. If they succeed → CLOSED. If they fail → OPEN again.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Human-in-the-Loop -->
+        <section>
+            <h2>👤 Human-in-the-Loop</h2>
+            <p>Some workflow steps require human approval before proceeding — especially for actions with real-world consequences like sending emails, making purchases, or publishing content.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+from dataclasses import dataclass
+from enum import Enum
+from typing import Any, Callable
+
+
+class ApprovalStatus(Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    TIMED_OUT = "timed_out"
+
+
+@dataclass
+class ApprovalRequest:
+    """A request for human approval."""
+    step_name: str
+    description: str
+    data_to_review: Any
+    timeout: float = 300.0  # 5 minutes default
+
+
+@dataclass
+class ApprovalGate:
+    """Human-in-the-loop approval mechanism."""
+    notify_func: Callable[[ApprovalRequest], Any] | None = None
+
+    async def request_approval(
+        self, request: ApprovalRequest
+    ) -> ApprovalStatus:
+        """Pause workflow and wait for human decision."""
+        print(f"\n{'='*50}")
+        print(f"⏸️  APPROVAL REQUIRED: {request.step_name}")
+        print(f"   {request.description}")
+        print(f"   Timeout: {request.timeout}s")
+        print(f"{'='*50}\n")
+
+        # Notify external system (Slack, email, UI, etc.)
+        if self.notify_func:
+            await self.notify_func(request)
+
+        # Wait for response (simulate with asyncio.Event in production)
+        approval_event = asyncio.Event()
+        status: ApprovalStatus = ApprovalStatus.PENDING
+
+        async def _wait_for_input():
+            nonlocal status
+            # In production: poll database, webhook, or message queue
+            # For demo: simulate with input
+            response = await asyncio.to_thread(
+                input, "Approve? (y/n): "
+            )
+            status = (
+                ApprovalStatus.APPROVED if response.lower() == 'y'
+                else ApprovalStatus.REJECTED
+            )
+            approval_event.set()
+
+        try:
+            task = asyncio.create_task(_wait_for_input())
+            await asyncio.wait_for(
+                approval_event.wait(), timeout=request.timeout
+            )
+            return status
+        except asyncio.TimeoutError:
+            task.cancel()
+            return ApprovalStatus.TIMED_OUT
+
+
+class HumanInTheLoopPipeline:
+    """Pipeline with approval gates at specified steps."""
+
+    def __init__(self):
+        self.gate = ApprovalGate()
+        self.approval_steps: set[str] = set()
+
+    def require_approval(self, step_name: str):
+        """Mark a step as requiring human approval."""
+        self.approval_steps.add(step_name)
+
+    async def execute_step(
+        self, step_name: str, func: Callable, input_data: Any
+    ) -> Any:
+        """Execute step, pausing for approval if required."""
+        result = await func(input_data)
+
+        if step_name in self.approval_steps:
+            request = ApprovalRequest(
+                step_name=step_name,
+                description=f"Review output of '{step_name}'",
+                data_to_review=result,
+            )
+            status = await self.gate.request_approval(request)
+
+            if status == ApprovalStatus.REJECTED:
+                raise ValueError(f"Step '{step_name}' rejected by human")
+            elif status == ApprovalStatus.TIMED_OUT:
+                raise TimeoutError(f"Approval timed out for '{step_name}'")
+
+        return result</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Best Practice</div>
+                <p>Always set timeouts on approval gates. A workflow stuck waiting indefinitely is worse than one that fails. Implement escalation: if primary approver doesn't respond in X minutes, notify a backup approver.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: Timeout Management -->
+        <section>
+            <h2>⏱️ Timeout Management</h2>
+            <p>Timeouts prevent workflows from hanging indefinitely. A well-designed system has timeouts at multiple levels: per-agent, per-step, and for the overall workflow.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+from dataclasses import dataclass
+from typing import Any, Callable
+
+
+@dataclass
+class TimeoutConfig:
+    """Hierarchical timeout configuration."""
+    agent_timeout: float = 30.0      # Single LLM call
+    step_timeout: float = 120.0      # One pipeline step (may include retries)
+    workflow_timeout: float = 600.0   # Entire workflow
+
+
+class TimeoutManager:
+    """Manages nested timeouts for workflow execution."""
+
+    def __init__(self, config: TimeoutConfig):
+        self.config = config
+        self._workflow_start: float = 0
+        self._remaining_budget: float = 0
+
+    async def run_workflow(
+        self, steps: list[Callable], initial: Any
+    ) -> Any:
+        """Execute workflow within global timeout budget."""
+        import time
+        self._workflow_start = time.perf_counter()
+        self._remaining_budget = self.config.workflow_timeout
+        current = initial
+
+        try:
+            async with asyncio.timeout(self.config.workflow_timeout):
+                for step in steps:
+                    current = await self._run_step(step, current)
+                return current
+        except asyncio.TimeoutError:
+            elapsed = time.perf_counter() - self._workflow_start
+            raise WorkflowTimeoutError(
+                f"Workflow exceeded {self.config.workflow_timeout}s "
+                f"(ran for {elapsed:.1f}s)"
+            )
+
+    async def _run_step(self, step: Callable, input_data: Any) -> Any:
+        """Run single step within step timeout."""
+        import time
+        elapsed = time.perf_counter() - self._workflow_start
+        remaining = self.config.workflow_timeout - elapsed
+
+        # Use the smaller of step timeout or remaining workflow budget
+        effective_timeout = min(self.config.step_timeout, remaining)
+
+        if effective_timeout <= 0:
+            raise WorkflowTimeoutError("No time budget remaining")
+
+        try:
+            return await asyncio.wait_for(
+                step(input_data), timeout=effective_timeout
+            )
+        except asyncio.TimeoutError:
+            raise StepTimeoutError(
+                f"Step timed out after {effective_timeout:.1f}s"
+            )
+
+
+class WorkflowTimeoutError(Exception):
+    pass
+
+
+class StepTimeoutError(Exception):
+    pass
+
+
+# Usage
+async def example():
+    config = TimeoutConfig(
+        agent_timeout=30,
+        step_timeout=90,
+        workflow_timeout=300,
+    )
+    manager = TimeoutManager(config)
+
+    async def research(data):
+        # Simulate slow research
+        await asyncio.sleep(2)
+        return f"Research results for: {data}"
+
+    async def summarize(data):
+        await asyncio.sleep(1)
+        return f"Summary: {data[:100]}"
+
+    result = await manager.run_workflow(
+        steps=[research, summarize],
+        initial="quantum computing",
+    )
+    print(result)</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 8: Progress Tracking & Logging -->
+        <section>
+            <h2>📊 Progress Tracking &amp; Logging</h2>
+            <p>For long-running workflows, visibility into progress is essential. A good tracking system reports step completion, timing, and enables debugging of failures.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+import time
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any, Callable
+
+
+class StepStatus(Enum):
+    PENDING = "pending"
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    SKIPPED = "skipped"
+
+
+@dataclass
+class StepProgress:
+    """Progress info for a single step."""
+    name: str
+    status: StepStatus = StepStatus.PENDING
+    start_time: float | None = None
+    end_time: float | None = None
+    error: str | None = None
+    metadata: dict[str, Any] = field(default_factory=dict)
+
+    @property
+    def duration_ms(self) -> float | None:
+        if self.start_time and self.end_time:
+            return (self.end_time - self.start_time) * 1000
+        return None
+
+
+class WorkflowTracker:
+    """Tracks progress of a multi-step workflow."""
+
+    def __init__(self, workflow_name: str):
+        self.workflow_name = workflow_name
+        self.steps: dict[str, StepProgress] = {}
+        self.start_time: float = 0
+        self._callbacks: list[Callable] = []
+
+    def register_steps(self, step_names: list[str]):
+        """Register all steps upfront for progress calculation."""
+        for name in step_names:
+            self.steps[name] = StepProgress(name=name)
+
+    def on_progress(self, callback: Callable):
+        """Register a callback for progress updates."""
+        self._callbacks.append(callback)
+
+    @property
+    def percent_complete(self) -> float:
+        if not self.steps:
+            return 0.0
+        done = sum(
+            1 for s in self.steps.values()
+            if s.status in (StepStatus.COMPLETED, StepStatus.SKIPPED)
+        )
+        return (done / len(self.steps)) * 100
+
+    async def start_step(self, name: str):
+        """Mark a step as started."""
+        step = self.steps[name]
+        step.status = StepStatus.RUNNING
+        step.start_time = time.perf_counter()
+        await self._notify(name, "started")
+
+    async def complete_step(self, name: str, metadata: dict | None = None):
+        """Mark a step as completed."""
+        step = self.steps[name]
+        step.status = StepStatus.COMPLETED
+        step.end_time = time.perf_counter()
+        if metadata:
+            step.metadata = metadata
+        await self._notify(name, "completed")
+
+    async def fail_step(self, name: str, error: str):
+        """Mark a step as failed."""
+        step = self.steps[name]
+        step.status = StepStatus.FAILED
+        step.end_time = time.perf_counter()
+        step.error = error
+        await self._notify(name, "failed")
+
+    async def _notify(self, step_name: str, event: str):
+        """Notify all registered callbacks."""
+        for cb in self._callbacks:
+            try:
+                await cb(self, step_name, event)
+            except Exception:
+                pass  # Don't let callback errors break the workflow
+
+    def summary(self) -> str:
+        """Generate human-readable progress summary."""
+        lines = [f"\n📋 Workflow: {self.workflow_name}"]
+        lines.append(f"   Progress: {self.percent_complete:.0f}%\n")
+        for step in self.steps.values():
+            icon = {
+                StepStatus.PENDING: "⬜",
+                StepStatus.RUNNING: "🔄",
+                StepStatus.COMPLETED: "✅",
+                StepStatus.FAILED: "❌",
+                StepStatus.SKIPPED: "⏭️",
+            }[step.status]
+            duration = f" ({step.duration_ms:.0f}ms)" if step.duration_ms else ""
+            lines.append(f"   {icon} {step.name}{duration}")
+        return "\n".join(lines)</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Production Logging</div>
+                <p>In production, emit structured logs (JSON) and send progress events to a message queue or WebSocket for real-time dashboards. Include correlation IDs to trace requests across agents.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: Full Orchestration Engine -->
+        <section>
+            <h2>🏗️ Full Orchestration Engine</h2>
+            <p>Combining all the patterns above into a cohesive orchestration engine that manages parallel/sequential execution, retries, circuit breakers, timeouts, human approval, and progress tracking.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+import time
+from dataclasses import dataclass, field
+from enum import Enum
+from typing import Any, Callable
+
+
+class ExecutionMode(Enum):
+    SEQUENTIAL = "sequential"
+    PARALLEL = "parallel"
+
+
+@dataclass
+class WorkflowStep:
+    """Configuration for a single workflow step."""
+    name: str
+    execute: Callable[[Any], Any]
+    mode: ExecutionMode = ExecutionMode.SEQUENTIAL
+    requires_approval: bool = False
+    max_retries: int = 3
+    timeout: float = 60.0
+    depends_on: list[str] = field(default_factory=list)
+
+
+class OrchestrationEngine:
+    """
+    Full-featured workflow orchestration engine.
+
+    Supports:
+    - Sequential and parallel step execution
+    - Dependency resolution between steps
+    - Retry with exponential backoff
+    - Circuit breaker per step
+    - Human-in-the-loop approval
+    - Hierarchical timeouts
+    - Progress tracking and callbacks
+    """
+
+    def __init__(self, workflow_name: str, timeout: float = 600.0):
+        self.workflow_name = workflow_name
+        self.timeout = timeout
+        self.steps: list[WorkflowStep] = []
+        self.results: dict[str, Any] = {}
+        self.tracker = WorkflowTracker(workflow_name)
+        self._circuits: dict[str, CircuitBreaker] = {}
+
+    def add_step(self, step: WorkflowStep) -> "OrchestrationEngine":
+        """Add a step to the workflow (builder pattern)."""
+        self.steps.append(step)
+        self._circuits[step.name] = CircuitBreaker(
+            name=step.name, failure_threshold=step.max_retries
+        )
+        return self
+
+    async def run(self, initial_input: Any = None) -> dict[str, Any]:
+        """Execute the entire workflow."""
+        self.tracker.register_steps([s.name for s in self.steps])
+        self.results = {"__input__": initial_input}
+
+        try:
+            async with asyncio.timeout(self.timeout):
+                # Group steps by dependency layers
+                layers = self._resolve_dependencies()
+
+                for layer in layers:
+                    if len(layer) == 1:
+                        await self._execute_step(layer[0])
+                    else:
+                        # Steps in same layer can run in parallel
+                        await asyncio.gather(
+                            *[self._execute_step(s) for s in layer]
+                        )
+
+        except asyncio.TimeoutError:
+            raise WorkflowTimeoutError(
+                f"Workflow '{self.workflow_name}' exceeded {self.timeout}s"
+            )
+
+        print(self.tracker.summary())
+        return self.results
+
+    async def _execute_step(self, step: WorkflowStep):
+        """Execute a single step with full error handling."""
+        await self.tracker.start_step(step.name)
+
+        # Gather input from dependencies
+        if step.depends_on:
+            input_data = {dep: self.results[dep] for dep in step.depends_on}
+        else:
+            input_data = self.results.get("__input__")
+
+        # Retry loop
+        circuit = self._circuits[step.name]
+        last_error = None
+
+        for attempt in range(step.max_retries):
+            try:
+                result = await asyncio.wait_for(
+                    circuit.call(step.execute, input_data),
+                    timeout=step.timeout,
+                )
+
+                # Human approval gate
+                if step.requires_approval:
+                    approved = await self._request_approval(step.name, result)
+                    if not approved:
+                        await self.tracker.fail_step(step.name, "Rejected")
+                        raise ValueError(f"Step '{step.name}' rejected")
+
+                self.results[step.name] = result
+                await self.tracker.complete_step(step.name)
+                return
+
+            except (CircuitOpenError, asyncio.TimeoutError) as e:
+                last_error = e
+                break  # Don't retry these
+            except Exception as e:
+                last_error = e
+                if attempt < step.max_retries - 1:
+                    await asyncio.sleep(2 ** attempt)
+
+        await self.tracker.fail_step(step.name, str(last_error))
+        raise WorkflowStepError(
+            f"Step '{step.name}' failed: {last_error}"
+        )
+
+    def _resolve_dependencies(self) -> list[list[WorkflowStep]]:
+        """Topological sort to determine execution layers."""
+        layers: list[list[WorkflowStep]] = []
+        resolved: set[str] = {"__input__"}
+        remaining = list(self.steps)
+
+        while remaining:
+            layer = [
+                s for s in remaining
+                if all(dep in resolved for dep in s.depends_on)
+            ]
+            if not layer:
+                raise ValueError("Circular dependency detected!")
+            layers.append(layer)
+            resolved.update(s.name for s in layer)
+            remaining = [s for s in remaining if s not in layer]
+
+        return layers
+
+    async def _request_approval(self, step_name: str, data: Any) -> bool:
+        """Request human approval (override for custom UI)."""
+        print(f"\n⏸️  Approval needed for '{step_name}'")
+        response = await asyncio.to_thread(input, "Approve? (y/n): ")
+        return response.strip().lower() == 'y'
+
+
+class WorkflowStepError(Exception):
+    pass</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 10: Complex Workflow Example -->
+        <section>
+            <h2>📝 Complex Workflow Example</h2>
+            <p>A complete end-to-end workflow: <strong>research → draft → review → revise → publish</strong>. This demonstrates the orchestration engine handling a realistic content creation pipeline.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+from pydantic_ai import Agent
+
+
+# Define specialized agents
+researcher = Agent(
+    'openai:gpt-4o-mini',
+    system_prompt="You research topics thoroughly and return structured findings.",
+)
+drafter = Agent(
+    'openai:gpt-4o-mini',
+    system_prompt="You write clear, engaging first drafts from research notes.",
+)
+reviewer = Agent(
+    'openai:gpt-4o-mini',
+    system_prompt="You critically review drafts and provide specific feedback.",
+)
+reviser = Agent(
+    'openai:gpt-4o-mini',
+    system_prompt="You revise drafts incorporating feedback to produce polished text.",
+)
+publisher = Agent(
+    'openai:gpt-4o-mini',
+    system_prompt="You format content for publication with metadata and SEO tags.",
+)
+
+
+# Define step functions
+async def research_step(input_data):
+    """Gather research from multiple angles in parallel."""
+    topic = input_data if isinstance(input_data, str) else input_data.get("topic")
+    angles = [
+        f"Research key facts about: {topic}",
+        f"Find recent developments in: {topic}",
+        f"Identify expert opinions on: {topic}",
+    ]
+    results = await asyncio.gather(
+        *[researcher.run(angle) for angle in angles]
+    )
+    return {
+        "topic": topic,
+        "research": [r.data for r in results],
+    }
+
+
+async def draft_step(input_data):
+    """Create first draft from research."""
+    research = input_data["research"]
+    prompt = (
+        f"Write a comprehensive article draft based on this research:\n\n"
+        + "\n---\n".join(research["research"])
+    )
+    result = await drafter.run(prompt)
+    return {**input_data, "draft": result.data}
+
+
+async def review_step(input_data):
+    """Critical review of the draft."""
+    prompt = (
+        f"Review this draft critically. Provide specific feedback "
+        f"on accuracy, clarity, and engagement:\n\n{input_data['draft']}"
+    )
+    result = await reviewer.run(prompt)
+    return {**input_data, "feedback": result.data}
+
+
+async def revise_step(input_data):
+    """Revise draft based on feedback."""
+    prompt = (
+        f"Revise this draft incorporating the feedback:\n\n"
+        f"DRAFT:\n{input_data['draft']}\n\n"
+        f"FEEDBACK:\n{input_data['feedback']}"
+    )
+    result = await reviser.run(prompt)
+    return {**input_data, "final_draft": result.data}
+
+
+async def publish_step(input_data):
+    """Format for publication."""
+    prompt = (
+        f"Format this article for publication. Add title, meta description, "
+        f"and section headings:\n\n{input_data['final_draft']}"
+    )
+    result = await publisher.run(prompt)
+    return {**input_data, "published": result.data}
+
+
+# Build and run the workflow
+async def run_content_pipeline(topic: str):
+    engine = OrchestrationEngine(
+        workflow_name="Content Creation Pipeline",
+        timeout=300.0,
+    )
+
+    engine.add_step(WorkflowStep(
+        name="research",
+        execute=research_step,
+        timeout=60.0,
+        max_retries=3,
+    )).add_step(WorkflowStep(
+        name="draft",
+        execute=draft_step,
+        depends_on=["research"],
+        timeout=45.0,
+    )).add_step(WorkflowStep(
+        name="review",
+        execute=review_step,
+        depends_on=["draft"],
+        timeout=45.0,
+    )).add_step(WorkflowStep(
+        name="revise",
+        execute=revise_step,
+        depends_on=["review"],
+        timeout=45.0,
+    )).add_step(WorkflowStep(
+        name="publish",
+        execute=publish_step,
+        depends_on=["revise"],
+        requires_approval=True,  # Human reviews before publishing
+        timeout=30.0,
+    ))
+
+    results = await engine.run(initial_input=topic)
+    return results["published"]
+
+
+# Execute
+if __name__ == "__main__":
+    article = asyncio.run(run_content_pipeline("AI Agents in 2025"))</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ What This Demonstrates</div>
+                <p>This pipeline shows: parallel research gathering, sequential processing, dependency resolution, timeout per step, retry on failure, and human-in-the-loop before the final publish step — all managed by one orchestration engine.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔥</div>
+                    <h4>No Timeout on Agent Calls</h4>
+                    <p>Workflows hang indefinitely when an LLM call stalls</p>
+                    <div class="card-detail">Always wrap agent calls in <code>asyncio.wait_for()</code>. Set timeouts at every level: individual call, step, and workflow. Without timeouts, a single unresponsive API can freeze your entire system. Use the TimeoutConfig pattern with hierarchical budgets to ensure the workflow always completes within a bounded time.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>Unbounded Retries</h4>
+                    <p>Retrying forever amplifies costs and latency</p>
+                    <div class="card-detail">Always cap retries with <code>max_retries</code> and use exponential backoff. Without a circuit breaker, you'll keep hammering a failing service, burning tokens, and never recovering. The circuit breaker pattern stops retries once a threshold is hit, giving the failing service time to recover before trying again.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🧩</div>
+                    <h4>Tight Coupling Between Steps</h4>
+                    <p>Steps that assume specific output formats break easily</p>
+                    <div class="card-detail">Use structured data contracts (Pydantic models) between pipeline steps. When step A's output goes to step B, define a clear schema. If the LLM returns unexpected output, validate it before passing downstream. This prevents cascading failures where one bad response corrupts the entire pipeline.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📊</div>
+                    <h4>No Observability</h4>
+                    <p>Can't debug failures without logs and progress tracking</p>
+                    <div class="card-detail">Always implement progress tracking and structured logging from the start. When a workflow fails at step 4 of 6, you need to know: what was the input, what did each previous step produce, how long did each take, and what exactly failed. Emit events to a tracking system so you can replay and debug failures without re-running the entire workflow.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>🎯 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🎭</div>
+                    <h4>Orchestration for AI Workflows</h4>
+                    <p>Central control beats choreography for complex agent coordination</p>
+                    <div class="card-detail">Orchestration provides centralized error handling, state management, and the ability to pause/resume workflows. For multi-agent AI systems where you need visibility and control, a central orchestrator is almost always the right choice. Reserve choreography for truly independent, event-driven microservices.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🛡️</div>
+                    <h4>Defense in Depth</h4>
+                    <p>Layer retries, circuit breakers, timeouts, and fallbacks</p>
+                    <div class="card-detail">No single resilience pattern is sufficient. Combine retries (for transient errors), circuit breakers (to prevent cascading failures), timeouts (to bound execution time), and fallbacks (to degrade gracefully). Each layer catches failures that slip through the others, creating a robust system.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">⚡</div>
+                    <h4>Parallelize When Possible</h4>
+                    <p>Independent tasks should always run concurrently</p>
+                    <div class="card-detail">Analyze your workflow for steps that don't depend on each other — they can run in parallel via <code>asyncio.gather</code>. Use dependency resolution (topological sort) to automatically identify which steps can run concurrently. This is the single biggest optimization for multi-agent workflow speed.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">👤</div>
+                    <h4>Humans in Critical Paths</h4>
+                    <p>Gate irreversible actions behind human approval</p>
+                    <div class="card-detail">Any step that has real-world consequences — sending emails, publishing content, making purchases, modifying databases — should have an approval gate. Implement timeouts and escalation on approval requests. The cost of a brief delay is far less than the cost of an unchecked AI action going wrong.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a <strong>Multi-Agent Research Assistant</strong> that orchestrates a complex workflow:</p>
+            <ol>
+                <li><strong>Topic Input:</strong> Accept a research topic from the user</li>
+                <li><strong>Parallel Research:</strong> Run 3 agents in parallel — one for facts, one for recent news, one for expert opinions</li>
+                <li><strong>Synthesis:</strong> A synthesizer agent combines all research into a coherent summary</li>
+                <li><strong>Quality Review:</strong> A reviewer agent scores the synthesis (1-10) and provides feedback</li>
+                <li><strong>Conditional Retry:</strong> If score &lt; 7, loop back to synthesis with feedback (max 2 retries)</li>
+                <li><strong>Human Approval:</strong> Present final output for approval before "publishing"</li>
+            </ol>
+
+            <h3>Requirements:</h3>
+            <ul>
+                <li>Use the <code>OrchestrationEngine</code> pattern from this lesson</li>
+                <li>Implement circuit breakers on all agent calls</li>
+                <li>Add progress tracking with a summary printout at the end</li>
+                <li>Set appropriate timeouts (30s per agent, 180s total)</li>
+                <li>Handle all error cases: timeout, rejection, circuit open</li>
+                <li>Log every step start/complete/fail with timestamps</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">💡 Stretch Goals</div>
+                <p>Add a WebSocket-based progress dashboard that updates in real-time. Implement a "cancel" button that gracefully stops the workflow mid-execution. Store intermediate results so a cancelled workflow can be resumed.</p>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-40/day-40-teaching.html">← Day 40: Pydantic AI Graph</a>
+            <a href="../day-42/day-42-teaching.html">Day 42: Week 6 Mini-Project →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 41 of 60 | Complex Workflow Orchestration</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            updateToggleIcon(next);
+        }
+
+        function updateToggleIcon(theme) {
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        const savedTheme = localStorage.getItem('genai-theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
+        updateToggleIcon(savedTheme);
+
+        // Copy code functionality
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const code = pre.querySelector('code') || pre;
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        // Card expand/collapse
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

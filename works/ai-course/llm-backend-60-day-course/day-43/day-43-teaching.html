@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 43 - API Design for LLM Services | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 43 of 60 — Week 7: Backend Development</div>
+<h1>API Design for LLM Services</h1>
+<div class="subtitle">REST Endpoints, OpenAI-Compatible APIs, Schema Design & Versioning</div>
+<div class="progress-bar"><div class="progress-fill" style="width:72%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Your LLM inference server is running — now you need an API that developers love. Today: designing REST APIs for LLM services, the OpenAI API standard (why it became the industry default), request/response schemas, error handling for long-running generation, idempotency, and versioning strategies that don't break clients.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The OpenAI API Standard</h3><span class="chevron">▼</span></div>
+<p class="summary">Why everyone implements OpenAI-compatible APIs</p>
+<div class="details">
+<p><strong>Why it became the standard:</strong></p>
+<p>• First-mover advantage: OpenAI defined the schema millions of developers use</p>
+<p>• Ecosystem: LangChain, LlamaIndex, every framework supports it</p>
+<p>• Switching cost: if your API is OpenAI-compatible, migration is 1 line change</p>
+<p>• Well-designed: covers most use cases elegantly</p>
+<p><strong>Core endpoints:</strong></p>
+<p>• POST /v1/chat/completions — chat-style generation</p>
+<p>• POST /v1/completions — raw text completion</p>
+<p>• POST /v1/embeddings — text embeddings</p>
+<p>• GET /v1/models — list available models</p>
+<p><strong>Key design decisions in the schema:</strong></p>
+<p>• Messages array (role-based): system, user, assistant</p>
+<p>• Streaming via SSE (Server-Sent Events)</p>
+<p>• Usage object (prompt_tokens, completion_tokens, total_tokens)</p>
+<p>• Choices array (allows n > 1 for multiple completions)</p>
+<p>• Tool/function calling built into the schema</p>
+<p><strong>Recommendation:</strong></p>
+<p>• Always implement OpenAI-compatible API as your primary interface</p>
+<p>• Add custom endpoints for features OpenAI doesn't support</p>
+<p>• Never invent a completely custom API without very good reason</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Request Schema Design</h3><span class="chevron">▼</span></div>
+<p class="summary">Designing request payloads that are flexible and safe</p>
+<div class="details">
+<p><strong>Required fields:</strong></p>
+<p>• model: which model to use (string)</p>
+<p>• messages: conversation history (array of {role, content})</p>
+<p><strong>Optional generation parameters:</strong></p>
+<p>• max_tokens: cap output length (prevent runaway generation)</p>
+<p>• temperature: randomness (0.0-2.0, default 1.0)</p>
+<p>• top_p: nucleus sampling threshold (0.0-1.0)</p>
+<p>• stop: stop sequences (array of strings)</p>
+<p>• stream: boolean for streaming mode</p>
+<p>• n: number of completions to generate</p>
+<p><strong>Safety parameters:</strong></p>
+<p>• max_tokens: ALWAYS have a default cap (prevent infinite generation)</p>
+<p>• Validate temperature/top_p ranges server-side</p>
+<p>• Limit messages array length (prevent 100MB payloads)</p>
+<p>• Limit stop sequences count</p>
+<p><strong>Custom extensions (non-OpenAI):</strong></p>
+<p>• guided_json: JSON schema for constrained output</p>
+<p>• priority: request priority level</p>
+<p>• metadata: pass-through data for logging</p>
+<p>• Use extra_body or custom headers for extensions</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Response Schema Design</h3><span class="chevron">▼</span></div>
+<p class="summary">Structured responses with usage tracking and metadata</p>
+<div class="details">
+<p><strong>Non-streaming response:</strong></p>
+<p>• id: unique request identifier (for debugging/tracking)</p>
+<p>• object: "chat.completion"</p>
+<p>• created: Unix timestamp</p>
+<p>• model: which model served this request</p>
+<p>• choices: array of {index, message: {role, content}, finish_reason}</p>
+<p>• usage: {prompt_tokens, completion_tokens, total_tokens}</p>
+<p><strong>finish_reason values:</strong></p>
+<p>• "stop" — natural end or hit stop sequence</p>
+<p>• "length" — hit max_tokens limit</p>
+<p>• "tool_calls" — model wants to call a function</p>
+<p>• "content_filter" — blocked by safety filter</p>
+<p><strong>Streaming response (SSE chunks):</strong></p>
+<p>• Each chunk: data: {"choices": [{"delta": {"content": "token"}}]}</p>
+<p>• First chunk: delta has role field</p>
+<p>• Middle chunks: delta has content (one or few tokens)</p>
+<p>• Last chunk: finish_reason set, delta empty</p>
+<p>• Final: data: [DONE]</p>
+<p><strong>Usage in streaming:</strong></p>
+<p>• OpenAI includes usage in final chunk (stream_options: {include_usage: true})</p>
+<p>• Always include this — clients need token counts for billing</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Error Handling</h3><span class="chevron">▼</span></div>
+<p class="summary">Graceful errors that help developers debug</p>
+<div class="details">
+<p><strong>Error response format:</strong></p>
+<p>• {"error": {"message": "...", "type": "...", "code": "..."}}</p>
+<p>• HTTP status code + structured error body</p>
+<p><strong>Common error codes:</strong></p>
+<p>• 400: Invalid request (bad schema, invalid parameters)</p>
+<p>• 401: Authentication failed (invalid API key)</p>
+<p>• 403: Forbidden (model access not allowed for this key)</p>
+<p>• 404: Model not found</p>
+<p>• 413: Request too large (prompt exceeds max_input_length)</p>
+<p>• 422: Unprocessable (valid JSON but invalid semantics)</p>
+<p>• 429: Rate limited (too many requests)</p>
+<p>• 500: Internal server error (GPU crash, OOM)</p>
+<p>• 503: Service unavailable (overloaded, try later)</p>
+<p><strong>LLM-specific errors:</strong></p>
+<p>• Context length exceeded: 400 with clear message showing token count vs limit</p>
+<p>• Generation timeout: 504 if generation takes too long</p>
+<p>• Content filtered: 400 with "content_filter" type</p>
+<p><strong>Best practices:</strong></p>
+<p>• Include request_id in error for debugging</p>
+<p>• Include Retry-After header with 429</p>
+<p>• Never expose internal stack traces to client</p>
+<p>• Log full error server-side with request context</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>API Versioning</h3><span class="chevron">▼</span></div>
+<p class="summary">Evolving your API without breaking existing clients</p>
+<div class="details">
+<p><strong>Versioning strategies:</strong></p>
+<p>• URL path: /v1/chat/completions, /v2/chat/completions</p>
+<p>• Header: OpenAI-Version: 2024-01-01</p>
+<p>• Query param: ?version=2 (less common for APIs)</p>
+<p><strong>OpenAI's approach:</strong></p>
+<p>• URL prefix: /v1/ (rarely changes)</p>
+<p>• Date-based versions for behavior: response_format introduced in specific version</p>
+<p>• Additive changes (new fields) don't require version bump</p>
+<p><strong>Breaking vs non-breaking changes:</strong></p>
+<p>• Non-breaking: adding optional fields, new enum values, new endpoints</p>
+<p>• Breaking: removing fields, changing types, changing default behavior</p>
+<p>• Rule: new features are non-breaking; behavior changes are breaking</p>
+<p><strong>Deprecation process:</strong></p>
+<p>• Announce deprecation 3-6 months in advance</p>
+<p>• Add Deprecation header to responses</p>
+<p>• Maintain old version for grace period</p>
+<p>• Monitor usage of deprecated endpoints before removal</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Rate Limiting & Quotas</h3><span class="chevron">▼</span></div>
+<p class="summary">Protecting your service while providing fair access</p>
+<div class="details">
+<p><strong>Rate limiting dimensions for LLMs:</strong></p>
+<p>• Requests per minute (RPM): cap total request count</p>
+<p>• Tokens per minute (TPM): cap total token throughput</p>
+<p>• Concurrent requests: cap simultaneous in-flight</p>
+<p>• Why both RPM and TPM: 1 request with 100K tokens ≠ 1 request with 10 tokens</p>
+<p><strong>Response headers:</strong></p>
+<p>• X-RateLimit-Limit-Requests: your RPM limit</p>
+<p>• X-RateLimit-Remaining-Requests: remaining this window</p>
+<p>• X-RateLimit-Reset-Requests: when window resets</p>
+<p>• X-RateLimit-Limit-Tokens: your TPM limit</p>
+<p>• X-RateLimit-Remaining-Tokens: remaining tokens this window</p>
+<p><strong>Implementation approaches:</strong></p>
+<p>• Token bucket: smooth rate limiting (recommended)</p>
+<p>• Sliding window: accurate but more complex</p>
+<p>• Fixed window: simple but allows bursts at boundaries</p>
+<p><strong>Per-tier limits:</strong></p>
+<p>• Free tier: 10 RPM, 10K TPM</p>
+<p>• Standard: 100 RPM, 100K TPM</p>
+<p>• Enterprise: 1000 RPM, 1M TPM, priority scheduling</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Advanced API Patterns</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Idempotency for LLM APIs</h3><span class="chevron">▼</span></div>
+<p class="summary">Handling retries safely in non-deterministic systems</p>
+<div class="details">
+<p><strong>The challenge:</strong></p>
+<p>• LLM generation is expensive (GPU time, tokens cost money)</p>
+<p>• Network failures happen: client retries the same request</p>
+<p>• Without idempotency: double-generation, double-billing</p>
+<p><strong>Idempotency-Key header:</strong></p>
+<p>• Client sends: Idempotency-Key: uuid-abc-123</p>
+<p>• Server: check if this key was seen before</p>
+<p>• If yes: return cached response (no re-generation)</p>
+<p>• If no: process normally, cache result with key</p>
+<p><strong>Cache duration:</strong></p>
+<p>• Keep idempotency records for 24 hours</p>
+<p>• After that, same key generates fresh response</p>
+<p>• Storage: Redis with TTL</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Async/Batch API</h3><span class="chevron">▼</span></div>
+<p class="summary">For bulk processing without real-time requirements</p>
+<div class="details">
+<p><strong>OpenAI Batch API pattern:</strong></p>
+<p>• POST /v1/batches — submit batch of requests</p>
+<p>• GET /v1/batches/{id} — check status</p>
+<p>• GET /v1/batches/{id}/results — download results</p>
+<p><strong>Benefits:</strong></p>
+<p>• 50% cheaper (no latency SLA, can batch optimally)</p>
+<p>• Handle 10K+ requests without timeouts</p>
+<p>• Results available when done (webhook or poll)</p>
+<p><strong>Implementation:</strong></p>
+<p>• Accept JSONL file of requests</p>
+<p>• Queue for processing (can run during off-peak)</p>
+<p>• Return job ID immediately</p>
+<p>• Process at optimal batch size (max throughput)</p>
+<p>• Notify when complete (webhook or status change)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Tool/Function Calling API</h3><span class="chevron">▼</span></div>
+<p class="summary">Enabling models to call external tools</p>
+<div class="details">
+<p><strong>Request with tools defined:</strong></p>
+<p>• tools: [{type: "function", function: {name, description, parameters}}]</p>
+<p>• tool_choice: "auto" | "required" | {type: "function", function: {name}}</p>
+<p><strong>Response with tool call:</strong></p>
+<p>• finish_reason: "tool_calls"</p>
+<p>• message.tool_calls: [{id, type: "function", function: {name, arguments}}]</p>
+<p><strong>Client workflow:</strong></p>
+<p>1. Send message + tool definitions</p>
+<p>2. Get response with tool_calls</p>
+<p>3. Execute the tool locally</p>
+<p>4. Send tool result back as tool message</p>
+<p>5. Get final response</p>
+<p><strong>Design considerations:</strong></p>
+<p>• Tool definitions count toward context tokens</p>
+<p>• Arguments are JSON strings (need parsing)</p>
+<p>• Multiple tools can be called in one response</p>
+<p>• Parallel tool calling: model requests multiple tools at once</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Structured Output API</h3><span class="chevron">▼</span></div>
+<p class="summary">Guaranteeing JSON schema compliance in responses</p>
+<div class="details">
+<p><strong>response_format parameter:</strong></p>
+<p>• {type: "text"} — default, any text output</p>
+<p>• {type: "json_object"} — guaranteed valid JSON</p>
+<p>• {type: "json_schema", json_schema: {...}} — matches specific schema</p>
+<p><strong>Why this matters:</strong></p>
+<p>• Eliminates retry loops for JSON parsing failures</p>
+<p>• Enables direct integration with typed APIs</p>
+<p>• Model output can be directly deserialized into structs</p>
+<p><strong>Implementation (server-side):</strong></p>
+<p>• Use guided decoding/constrained generation</p>
+<p>• Mask logits at each step to enforce valid JSON</p>
+<p>• vLLM: guided_json parameter</p>
+<p>• TGI: grammar parameter</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Multi-Model Routing</h3><span class="chevron">▼</span></div>
+<p class="summary">Serving multiple models through a single API</p>
+<div class="details">
+<p><strong>Pattern: model parameter as router</strong></p>
+<p>• model: "gpt-4" → routes to large model</p>
+<p>• model: "gpt-3.5-turbo" → routes to smaller model</p>
+<p>• Single endpoint, multiple backends</p>
+<p><strong>Routing strategies:</strong></p>
+<p>• By model name: direct mapping to specific backend</p>
+<p>• By capability: "fast" vs "smart" routing</p>
+<p>• By cost tier: free tier → small model, paid → large model</p>
+<p>• Automatic: route based on request complexity</p>
+<p><strong>Implementation:</strong></p>
+<p>• API gateway (nginx, Kong, custom FastAPI)</p>
+<p>• Model registry: maps model name → backend URL</p>
+<p>• Health-aware routing: skip unhealthy backends</p>
+<p>• Fallback: if primary model unavailable, try secondary</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>API Documentation</h3><span class="chevron">▼</span></div>
+<p class="summary">Making your API easy to adopt</p>
+<div class="details">
+<p><strong>OpenAPI/Swagger spec:</strong></p>
+<p>• Auto-generate from FastAPI (built-in)</p>
+<p>• Interactive docs at /docs</p>
+<p>• Client SDK generation from spec</p>
+<p><strong>Essential documentation:</strong></p>
+<p>• Authentication: how to get and use API keys</p>
+<p>• Rate limits: what they are, how to handle 429</p>
+<p>• Models: available models, their capabilities, pricing</p>
+<p>• Examples: curl, Python, JavaScript for each endpoint</p>
+<p>• Errors: every error code with resolution steps</p>
+<p>• Streaming: how to handle SSE properly</p>
+<p><strong>Developer experience:</strong></p>
+<p>• SDKs in major languages (Python, JS, Go)</p>
+<p>• Playground/sandbox for testing</p>
+<p>• Changelog for API updates</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World API Design</h2>
+<div class="analogy-box">
+<h4>🏪 The Restaurant Menu Analogy</h4>
+<p><strong>Your API is like a restaurant menu:</strong> The menu (docs) should be clear about what's available, prices (rate limits), and dietary options (model capabilities). The kitchen (inference server) shouldn't care about presentation — that's the waiter's job (API layer). When the kitchen is backed up, the waiter tells customers the wait time (429 with Retry-After), not "kitchen on fire" (500).</p>
+</div>
+
+<div class="analogy-box">
+<h4>🔌 The Power Adapter Analogy</h4>
+<p><strong>OpenAI-compatible API is like a universal power adapter:</strong> Every device (client library) has the same plug. Whether the power comes from solar (your model), nuclear (GPT-4), or wind (Anthropic), the plug is the same. Switching power sources requires zero changes to the device.</p>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 API Design Principles for LLMs</h4>
+<ul>
+<li>Be OpenAI-compatible first, custom second</li>
+<li>Always include token usage in responses (billing transparency)</li>
+<li>Always support streaming (non-negotiable for chat UX)</li>
+<li>Rate limit by TOKENS not just requests (LLM-specific)</li>
+<li>Return clear, actionable error messages</li>
+<li>Version from day 1 (even if v1 never changes)</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">FastAPI LLM API Gateway</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> fastapi <span class="keyword">import</span> FastAPI, HTTPException, Request
+<span class="keyword">from</span> fastapi.responses <span class="keyword">import</span> StreamingResponse
+<span class="keyword">from</span> pydantic <span class="keyword">import</span> BaseModel, Field
+<span class="keyword">from</span> typing <span class="keyword">import</span> Optional
+<span class="keyword">import</span> httpx
+<span class="keyword">import</span> json
+<span class="keyword">import</span> time
+<span class="keyword">import</span> uuid
+
+app = FastAPI(title=<span class="string">"LLM API Gateway"</span>, version=<span class="string">"1.0.0"</span>)
+
+<span class="comment"># --- Request/Response Models ---</span>
+<span class="keyword">class</span> <span class="function">Message</span>(BaseModel):
+    role: str = Field(..., pattern=<span class="string">"^(system|user|assistant|tool)$"</span>)
+    content: str
+
+<span class="keyword">class</span> <span class="function">ChatRequest</span>(BaseModel):
+    model: str
+    messages: list[Message]
+    max_tokens: Optional[int] = Field(default=1024, le=4096)
+    temperature: Optional[float] = Field(default=0.7, ge=0.0, le=2.0)
+    top_p: Optional[float] = Field(default=1.0, ge=0.0, le=1.0)
+    stream: Optional[bool] = False
+    stop: Optional[list[str]] = Field(default=None, max_length=4)
+
+<span class="keyword">class</span> <span class="function">Usage</span>(BaseModel):
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int
+
+<span class="keyword">class</span> <span class="function">ChatResponse</span>(BaseModel):
+    id: str
+    object: str = <span class="string">"chat.completion"</span>
+    created: int
+    model: str
+    choices: list[dict]
+    usage: Usage
+
+<span class="comment"># --- Model Router ---</span>
+MODEL_BACKENDS = {
+    <span class="string">"llama-3-8b"</span>: <span class="string">"http://vllm-8b:8000"</span>,
+    <span class="string">"llama-3-70b"</span>: <span class="string">"http://vllm-70b:8000"</span>,
+}
+
+@app.post(<span class="string">"/v1/chat/completions"</span>)
+<span class="keyword">async def</span> <span class="function">chat_completions</span>(request: ChatRequest):
+    <span class="comment"># Route to correct backend</span>
+    backend_url = MODEL_BACKENDS.get(request.model)
+    <span class="keyword">if not</span> backend_url:
+        <span class="keyword">raise</span> HTTPException(
+            status_code=404,
+            detail={<span class="string">"error"</span>: {
+                <span class="string">"message"</span>: f<span class="string">"Model '{request.model}' not found"</span>,
+                <span class="string">"type"</span>: <span class="string">"model_not_found"</span>,
+                <span class="string">"code"</span>: <span class="string">"model_not_found"</span>
+            }}
+        )
+    
+    <span class="comment"># Forward to vLLM backend</span>
+    <span class="keyword">async with</span> httpx.AsyncClient() <span class="keyword">as</span> client:
+        <span class="keyword">if</span> request.stream:
+            <span class="keyword">return</span> StreamingResponse(
+                <span class="function">stream_response</span>(client, backend_url, request),
+                media_type=<span class="string">"text/event-stream"</span>
+            )
+        
+        resp = <span class="keyword">await</span> client.post(
+            f<span class="string">"{backend_url}/v1/chat/completions"</span>,
+            json=request.model_dump(exclude_none=<span class="keyword">True</span>),
+            timeout=60.0,
+        )
+        <span class="keyword">return</span> resp.json()
+
+@app.get(<span class="string">"/v1/models"</span>)
+<span class="keyword">async def</span> <span class="function">list_models</span>():
+    <span class="keyword">return</span> {
+        <span class="string">"data"</span>: [
+            {<span class="string">"id"</span>: name, <span class="string">"object"</span>: <span class="string">"model"</span>, <span class="string">"owned_by"</span>: <span class="string">"self-hosted"</span>}
+            <span class="keyword">for</span> name <span class="keyword">in</span> MODEL_BACKENDS
+        ]
+    }</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">OpenAI API Standard</span><p class="activity-desc">Walk through the OpenAI API spec: request, response, streaming format. "This is the lingua franca of LLM APIs. Every tool, every framework, every SDK speaks this language."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Design Our API Gateway</span><p class="activity-desc">Build FastAPI gateway: model routing, request validation, error handling. Show: Pydantic models enforce schema validation automatically. "10 lines of Pydantic saves 100 lines of validation code."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Error Handling & Rate Limiting</span><p class="activity-desc">Implement proper error responses. Add rate limiting middleware. Show: 429 with Retry-After header. "Your error messages should be documentation, not mysteries."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Streaming Implementation</span><p class="activity-desc">SSE streaming from gateway to client. Handle: connection drops, timeouts, error during stream. "Streaming is not optional for chat — users expect token-by-token delivery."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Documentation & Testing</span><p class="activity-desc">Auto-generated OpenAPI docs. Test with curl, Python SDK, and Postman. Versioning strategy. "Tomorrow: deep dive into streaming implementation."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Inventing a custom API format</h4><p>Every custom API means every client needs custom integration. The OpenAI format is the standard — use it. Custom features go in extra_body or custom headers, not a completely different schema.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Not including usage in responses</h4><p>Clients need token counts for: billing, context window management, cost tracking. Always return prompt_tokens, completion_tokens, total_tokens. Even in streaming mode (final chunk).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: No max_tokens default</h4><p>If a client doesn't set max_tokens and the model generates endlessly, one request can monopolize GPU for minutes. Always have a server-side default cap (e.g., 1024) even if client doesn't specify.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Exposing internal errors to clients</h4><p>Returning "CUDA out of memory" or Python tracebacks to API clients is unprofessional and a security risk. Map all internal errors to appropriate HTTP codes with generic messages. Log details server-side.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Rate limiting only by requests, not tokens</h4><p>One request can consume 100K tokens (expensive!). Rate limiting only by RPM means one user can monopolize GPU with few but huge requests. Always include TPM (tokens per minute) limits alongside RPM.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 OpenAI-Compatible First</h4><p>Implement the OpenAI API spec exactly. Then add custom endpoints for unique features. This ensures every existing tool and SDK works with your service on day 1, zero integration work for clients.</p></div>
+<div class="tip-card"><h4>⚡ Request ID in Everything</h4><p>Generate a unique request_id for every request. Include it in: response, logs, error messages, headers (X-Request-ID). When a client reports an issue, this ID connects their experience to your logs instantly.</p></div>
+<div class="tip-card"><h4>📊 Validate at the Gateway</h4><p>Reject invalid requests BEFORE they reach the inference server. Token counting, schema validation, rate limiting — all at the gateway layer. The GPU should never waste cycles on requests that will fail.</p></div>
+<div class="tip-card"><h4>🔄 Support Both Sync and Stream</h4><p>Some clients need simple request-response. Others need streaming. Support both with the same endpoint (stream: true/false). Never force streaming on clients who don't want it.</p></div>
+<div class="tip-card"><h4>🛡️ Defense in Depth</h4><p>Validate at every layer: client SDK validates locally, gateway validates schema, inference server validates feasibility. Don't trust any single layer to catch all bad input.</p></div>
+<div class="tip-card"><h4>🚀 Cache Common Responses</h4><p>If the same exact prompt comes frequently (common for automated pipelines), cache the response. Use prompt hash as cache key. Saves GPU time and reduces latency to near-zero for cache hits.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-42/day-42-teaching.html" class="nav-prev">&larr; Day 42: Week 6 Project: Inference Server</a>
+<a href="../day-44/day-44-teaching.html" class="nav-next">Day 44: Streaming Responses &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 43: API Design for LLM Services</p><p style="margin-top:.5rem;">Week 7 of 9 | <a href="../day-44/day-44-teaching.html">Next: Streaming Responses →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

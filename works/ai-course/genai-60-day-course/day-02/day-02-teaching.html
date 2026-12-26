@@ -1,0 +1,998 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 2 — Understanding LLMs | 60-Day GenAI Course</title>
+<meta name="description" content="Day 2: Deep dive into Large Language Models — how they work, why they're powerful, training process, capabilities, limitations, and the technology behind ChatGPT">
+<style>
+    :root, [data-theme="light"] {
+        --bg: #f8fafc;
+        --bg-card: #ffffff;
+        --text: #1e293b;
+        --text-light: #64748b;
+        --border: #e2e8f0;
+        --code-bg: #1e293b;
+        --code-text: #e2e8f0;
+        --primary: #7c3aed;
+        --primary-dark: #6d28d9;
+        --secondary: #ec4899;
+        --accent: #06b6d4;
+        --success: #10b981;
+        --warning: #f59e0b;
+        --danger: #ef4444;
+        --info: #3b82f6;
+        --shadow: rgba(0, 0, 0, 0.05);
+        --radius: 12px;
+        --gradient-start: #7c3aed;
+        --gradient-end: #ec4899;
+    }
+
+    [data-theme="dark"] {
+        --bg: #0f172a;
+        --bg-card: #1e293b;
+        --text: #e2e8f0;
+        --text-light: #94a3b8;
+        --border: #334155;
+        --code-bg: #0f172a;
+        --code-text: #e2e8f0;
+        --primary: #a78bfa;
+        --primary-dark: #8b5cf6;
+        --secondary: #f472b6;
+        --accent: #22d3ee;
+        --success: #34d399;
+        --warning: #fbbf24;
+        --danger: #f87171;
+        --info: #60a5fa;
+        --shadow: rgba(0, 0, 0, 0.3);
+        --gradient-start: #8b5cf6;
+        --gradient-end: #f472b6;
+    }
+
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+    }
+
+    body {
+        font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.8;
+        transition: background 0.3s, color 0.3s;
+    }
+
+    /* Header Styles */
+    .header {
+        background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+        color: white;
+        padding: 2.5rem 2rem 3.5rem;
+        position: relative;
+        overflow: hidden;
+    }
+
+    .header::before {
+        content: '';
+        position: absolute;
+        top: -50%;
+        left: -50%;
+        width: 200%;
+        height: 200%;
+        background: radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, transparent 70%);
+        animation: pulse 5s ease-in-out infinite;
+    }
+
+    .header::after {
+        content: '';
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        height: 35px;
+        background: var(--bg);
+        border-radius: 35px 35px 0 0;
+    }
+
+    @keyframes pulse {
+        0%, 100% { transform: scale(1); }
+        50% { transform: scale(1.03); }
+    }
+
+    .header-content {
+        max-width: 1100px;
+        margin: 0 auto;
+        position: relative;
+        z-index: 1;
+    }
+
+    .badge {
+        display: inline-block;
+        background: rgba(255, 255, 255, 0.2);
+        backdrop-filter: blur(10px);
+        padding: 0.3rem 0.9rem;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        margin-bottom: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+        border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+
+    .header h1 {
+        font-size: 2.4rem;
+        font-weight: 800;
+        letter-spacing: -0.5px;
+        margin-bottom: 0.3rem;
+    }
+
+    .header p {
+        opacity: 0.9;
+        margin-top: 0.5rem;
+        font-size: 1.05rem;
+    }
+
+    .meta-row {
+        display: flex;
+        gap: 1.5rem;
+        margin-top: 1.2rem;
+        flex-wrap: wrap;
+        font-size: 0.88rem;
+        opacity: 0.85;
+    }
+
+    /* Theme Toggle */
+    .theme-toggle {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        z-index: 1000;
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: 50px;
+        padding: 0.5rem 1rem;
+        cursor: pointer;
+        font-size: 1.2rem;
+        box-shadow: 0 2px 8px var(--shadow);
+        transition: all 0.2s;
+    }
+
+    .theme-toggle:hover {
+        transform: scale(1.1);
+    }
+
+    /* Container */
+    .container {
+        max-width: 1100px;
+        margin: 0 auto;
+        padding: 2.5rem 2rem;
+    }
+
+    /* Sections */
+    .section {
+        background: var(--bg-card);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 2rem;
+        margin-bottom: 2rem;
+        box-shadow: 0 1px 4px var(--shadow);
+        transition: all 0.3s;
+    }
+
+    .section:hover {
+        box-shadow: 0 4px 12px var(--shadow);
+        transform: translateY(-1px);
+    }
+
+    .section h2 {
+        font-size: 1.5rem;
+        margin-bottom: 1.2rem;
+        color: var(--primary);
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+
+    .section h3 {
+        font-size: 1.15rem;
+        margin: 1.5rem 0 0.6rem;
+        font-weight: 600;
+        color: var(--text);
+    }
+
+    .section h4 {
+        font-size: 1rem;
+        margin: 1rem 0 0.4rem;
+        font-weight: 600;
+        color: var(--text-light);
+    }
+
+    .section p {
+        margin-bottom: 0.8rem;
+        color: var(--text-light);
+        line-height: 1.8;
+    }
+
+    .section ul, .section ol {
+        padding-left: 1.5rem;
+        margin: 0.8rem 0;
+        color: var(--text-light);
+    }
+
+    .section li {
+        margin-bottom: 0.5rem;
+        line-height: 1.7;
+    }
+
+    /* Code Blocks */
+    .code-block {
+        background: var(--code-bg);
+        border-radius: 10px;
+        margin: 1.5rem 0;
+        overflow: hidden;
+        border: 1px solid var(--border);
+    }
+
+    .code-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.7rem 1.2rem;
+        background: rgba(255, 255, 255, 0.05);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .code-filename {
+        color: var(--accent);
+        font-size: 0.85rem;
+        font-weight: 600;
+    }
+
+    .copy-btn {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        color: white;
+        padding: 0.3rem 0.75rem;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.75rem;
+        transition: all 0.2s;
+    }
+
+    .copy-btn:hover {
+        background: rgba(255, 255, 255, 0.25);
+    }
+
+    .code-body {
+        padding: 1.25rem;
+        overflow-x: auto;
+    }
+
+    .code-body pre {
+        color: var(--code-text);
+        font-family: 'Cascadia Code', 'Fira Code', monospace;
+        font-size: 0.85rem;
+        line-height: 1.8;
+        white-space: pre;
+    }
+
+    /* Callouts */
+    .callout {
+        padding: 1.2rem 1.5rem;
+        border-radius: 10px;
+        margin: 1.5rem 0;
+        border-left: 4px solid;
+    }
+
+    .callout.tip {
+        background: color-mix(in srgb, var(--success) 8%, var(--bg-card));
+        border-color: var(--success);
+    }
+
+    .callout.info {
+        background: color-mix(in srgb, var(--info) 8%, var(--bg-card));
+        border-color: var(--info);
+    }
+
+    .callout.warning {
+        background: color-mix(in srgb, var(--warning) 8%, var(--bg-card));
+        border-color: var(--warning);
+    }
+
+    .callout.danger {
+        background: color-mix(in srgb, var(--danger) 8%, var(--bg-card));
+        border-color: var(--danger);
+    }
+
+    .callout-title {
+        font-weight: 700;
+        font-size: 0.9rem;
+        margin-bottom: 0.3rem;
+    }
+
+    /* Card Grid */
+    .card-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 1.5rem;
+        margin: 1.5rem 0;
+    }
+
+    .concept-card {
+        border: 2px solid var(--border);
+        border-radius: var(--radius);
+        padding: 1.5rem;
+        transition: all 0.3s;
+    }
+
+    .concept-card:hover {
+        border-color: var(--primary);
+        transform: translateY(-3px);
+        box-shadow: 0 8px 20px var(--shadow);
+    }
+
+    .concept-card h3 {
+        font-size: 1rem;
+        margin-bottom: 0.5rem;
+        color: var(--primary-dark);
+    }
+
+    .concept-card p {
+        font-size: 0.9rem;
+        color: var(--text-light);
+        line-height: 1.6;
+    }
+
+    /* Tables */
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 1rem 0;
+        font-size: 0.9rem;
+    }
+
+    th, td {
+        padding: 0.75rem 1rem;
+        border: 1px solid var(--border);
+        text-align: left;
+    }
+
+    th {
+        background: var(--bg);
+        font-weight: 600;
+        color: var(--primary);
+    }
+
+    /* Comparison Grid */
+    .comparison {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.2rem;
+        margin: 1.2rem 0;
+    }
+
+    .comparison > div {
+        padding: 1.25rem;
+        border-radius: 10px;
+        border: 1px solid var(--border);
+        background: var(--bg);
+    }
+
+    .comparison h4 {
+        margin-bottom: 0.5rem;
+        color: var(--primary);
+    }
+
+    /* Navigation Footer */
+    .nav-footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-top: 2.5rem;
+        padding: 1.5rem 0;
+        border-top: 2px solid var(--border);
+    }
+
+    .nav-footer a {
+        color: var(--primary);
+        text-decoration: none;
+        font-weight: 600;
+        padding: 0.5rem 1rem;
+        border-radius: 8px;
+        transition: all 0.2s;
+    }
+
+    .nav-footer a:hover {
+        background: color-mix(in srgb, var(--primary) 10%, var(--bg));
+    }
+
+    /* Footer */
+    .footer {
+        text-align: center;
+        padding: 2rem;
+        color: var(--text-light);
+        font-size: 0.85rem;
+        border-top: 1px solid var(--border);
+        margin-top: 2rem;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .header h1 { font-size: 1.8rem; }
+        .container { padding: 1.5rem 1rem; }
+        .card-grid { grid-template-columns: 1fr; }
+        .comparison { grid-template-columns: 1fr; }
+        .meta-row { gap: 0.8rem; }
+    }
+</style>
+</head>
+<body>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌓</button>
+
+<header class="header">
+    <div class="header-content">
+        <span class="badge">📅 DAY 2 OF 60</span>
+        <h1>Understanding Large Language Models</h1>
+        <p>How LLMs work under the hood — training, architecture, capabilities, limitations, and why they matter for building GenAI applications</p>
+        <div class="meta-row">
+            <span>⏱️ 90 minutes</span>
+            <span>📚 Week 1: Foundations</span>
+            <span>🎯 Conceptual + Hands-On</span>
+            <span>🧠 Core Knowledge</span>
+        </div>
+    </div>
+</header>
+
+<div class="container">
+
+<!-- Learning Objectives -->
+<div class="section">
+    <h2>🎯 Learning Objectives</h2>
+    <p>After completing this lesson, you will understand the technology behind ChatGPT, Claude, Gemini, and every other LLM. This knowledge is essential — you can't build great AI apps without understanding what's happening inside the model.</p>
+    <ul>
+        <li><strong>What an LLM actually is</strong> — not magic, not sentient, just a very sophisticated pattern predictor</li>
+        <li><strong>How LLMs are trained</strong> — the three-phase training process that creates intelligence from text</li>
+        <li><strong>The Transformer architecture</strong> — the breakthrough that made modern AI possible</li>
+        <li><strong>Capabilities and limitations</strong> — what LLMs can and cannot do (and why they fail)</li>
+        <li><strong>Model sizes and trade-offs</strong> — when to use GPT-4 vs. a smaller model</li>
+        <li><strong>The "next token prediction" paradigm</strong> — the simple idea behind complex behavior</li>
+    </ul>
+</div>
+
+<!-- What is an LLM -->
+<div class="section">
+    <h2>🧠 What is a Large Language Model?</h2>
+
+    <h3>The Simple Definition</h3>
+    <p>A Large Language Model (LLM) is a computer program that has read so much text that it can predict what word should come next in any sentence. That's it. Everything else — conversations, coding, writing essays, answering questions — emerges from this one ability: <strong>next-word prediction</strong>.</p>
+
+    <h3>🎰 The Autocomplete Analogy</h3>
+    <p>You use autocomplete every day on your phone. When you type "See you", your phone suggests "tomorrow" or "later" or "soon." Your phone's autocomplete is a tiny language model — trained on YOUR text messages.</p>
+    <p>Now imagine autocomplete trained on <strong>the entire internet</strong>. Every book, every Wikipedia article, every Reddit post, every code repository, every scientific paper. Billions and billions of words. That's an LLM. The same idea as phone autocomplete, but trained on so much data that it can:</p>
+    <ul>
+        <li>Write essays in any style (because it's seen millions of essays)</li>
+        <li>Code in any language (because it's seen billions of lines of code)</li>
+        <li>Answer questions (because it's seen millions of Q&A pairs)</li>
+        <li>Translate languages (because it's seen parallel texts in many languages)</li>
+        <li>Reason about problems (because it's seen millions of step-by-step solutions)</li>
+    </ul>
+
+    <div class="callout info">
+        <div class="callout-title">📖 Key Insight: Emergence from Scale</div>
+        <p>No one programmed ChatGPT to "know" how to write poetry or solve math problems. These abilities <strong>emerged</strong> from training on enough data. When you read millions of poems, you can write one. When you read millions of math solutions, you can solve problems. LLMs work the same way.</p>
+    </div>
+
+    <h3>What "Large" Really Means</h3>
+    <p>The "Large" in LLM refers to two things:</p>
+    <ol>
+        <li><strong>Parameters</strong> — The model's "memory." GPT-4 has ~1.8 trillion parameters (numbers that store learned patterns). Your brain has ~100 trillion synapses for comparison.</li>
+        <li><strong>Training data</strong> — The amount of text the model read. Modern LLMs train on 1-15 TRILLION tokens (roughly 1-15 trillion words) of text.</li>
+    </ol>
+
+    <table>
+        <tr><th>Model</th><th>Parameters</th><th>Training Data</th><th>Relative Size</th></tr>
+        <tr><td>GPT-2 (2019)</td><td>1.5 billion</td><td>40 GB text</td><td>Small car</td></tr>
+        <tr><td>GPT-3 (2020)</td><td>175 billion</td><td>570 GB text</td><td>Jumbo jet</td></tr>
+        <tr><td>GPT-4 (2023)</td><td>~1.8 trillion</td><td>~13 trillion tokens</td><td>Aircraft carrier</td></tr>
+        <tr><td>Llama 3 (2024)</td><td>70 billion</td><td>15 trillion tokens</td><td>Cargo ship</td></tr>
+        <tr><td>Claude 3.5 (2024)</td><td>Undisclosed</td><td>Undisclosed</td><td>Very large</td></tr>
+    </table>
+</div>
+
+<!-- How LLMs Work -->
+<div class="section">
+    <h2>⚙️ How LLMs Work: Next Token Prediction</h2>
+
+    <h3>The Core Mechanism</h3>
+    <p>Despite all the hype, LLMs do one thing: given a sequence of words (tokens), predict the most likely next word. Here's how a conversation actually works inside the model:</p>
+
+    <div class="code-block">
+        <div class="code-header"><span class="code-filename">how_generation_works.txt</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+        <div class="code-body"><pre>
+You type: "What is the capital of France?"
+
+Inside the LLM:
+Step 1: Input: "What is the capital of France?"
+        → Model predicts next token: "The"
+        
+Step 2: Input: "What is the capital of France? The"
+        → Model predicts next token: "capital"
+        
+Step 3: Input: "What is the capital of France? The capital"
+        → Model predicts next token: "of"
+        
+Step 4: Input: "What is the capital of France? The capital of"
+        → Model predicts next token: "France"
+        
+Step 5: Input: "What is the capital of France? The capital of France"
+        → Model predicts next token: "is"
+        
+Step 6: Input: "...The capital of France is"
+        → Model predicts next token: "Paris"
+        
+Step 7: Input: "...The capital of France is Paris"
+        → Model predicts next token: "." (end)
+
+Final output: "The capital of France is Paris."
+        </pre></div>
+    </div>
+
+    <p>Each step, the model considers ALL the text so far and predicts ONE token. It does this hundreds of times to generate a full response. This is why longer responses take longer — each word requires a separate prediction step.</p>
+
+    <h3>🎲 It's Probabilistic, Not Deterministic</h3>
+    <p>The model doesn't just pick ONE next word. It assigns a probability to EVERY possible word:</p>
+
+    <div class="code-block">
+        <div class="code-header"><span class="code-filename">probability_distribution.txt</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+        <div class="code-body"><pre>
+Input: "The cat sat on the ___"
+
+Model's probability distribution:
+  "mat"     → 23% probability
+  "floor"   → 18% probability  
+  "couch"   → 12% probability
+  "roof"    → 8% probability
+  "table"   → 7% probability
+  "bed"     → 6% probability
+  ... (thousands more options with tiny probabilities)
+
+The model SAMPLES from this distribution.
+Different random seeds = different outputs!
+This is why the same prompt gives different answers each time.
+        </pre></div>
+    </div>
+
+    <div class="callout warning">
+        <div class="callout-title">⚠️ Temperature Controls Randomness</div>
+        <p><strong>Temperature = 0:</strong> Always picks the highest-probability word. Deterministic, repetitive, but reliable.<br>
+        <strong>Temperature = 0.7:</strong> Balanced. Usually picks likely words but sometimes surprises you. Good for most tasks.<br>
+        <strong>Temperature = 1.5:</strong> Very random. Creative but often incoherent. Good for brainstorming.<br>
+        This is why the same question can get different answers — the randomness is a feature, not a bug!</p>
+    </div>
+</div>
+
+<!-- Training Process -->
+<div class="section">
+    <h2>🏋️ How LLMs Are Trained (The Three Phases)</h2>
+    
+    <p>Training an LLM is like raising a child through three stages: reading everything (pre-training), learning to be helpful (instruction tuning), and learning human preferences (RLHF).</p>
+
+    <h3>Phase 1: Pre-training (Reading the Internet)</h3>
+    <p>The model reads trillions of words from the internet, books, code, and articles. At each point, it tries to predict the next word. When it's wrong, it adjusts its parameters slightly. After seeing trillions of examples, it gets very good at prediction.</p>
+    <ul>
+        <li><strong>Duration:</strong> Weeks to months on thousands of GPUs</li>
+        <li><strong>Cost:</strong> $10M-$100M+ for frontier models</li>
+        <li><strong>Data:</strong> Web crawls, books, code repositories, academic papers</li>
+        <li><strong>Result:</strong> A model that can complete text but isn't helpful yet (just continues whatever you give it)</li>
+    </ul>
+
+    <h3>Phase 2: Instruction Tuning (Learning to Follow Orders)</h3>
+    <p>Pre-trained models just complete text — they don't answer questions helpfully. Phase 2 teaches them to follow instructions using curated examples of good question-answer pairs.</p>
+    <ul>
+        <li><strong>Duration:</strong> Hours to days</li>
+        <li><strong>Data:</strong> ~100K high-quality instruction-response pairs, often human-written</li>
+        <li><strong>Result:</strong> A model that answers questions helpfully (like ChatGPT)</li>
+    </ul>
+
+    <h3>Phase 3: RLHF / Preference Tuning (Learning What Humans Like)</h3>
+    <p>The model generates multiple responses. Humans rank which response is better. The model learns to produce responses humans prefer — more helpful, less harmful, more accurate.</p>
+    <ul>
+        <li><strong>Duration:</strong> Days to weeks</li>
+        <li><strong>Data:</strong> Human preference comparisons (which answer is better?)</li>
+        <li><strong>Result:</strong> A model that's not just helpful but also safe and aligned with human values</li>
+    </ul>
+
+    <div class="code-block">
+        <div class="code-header"><span class="code-filename">training_phases_summary.txt</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+        <div class="code-body"><pre>
+PHASE 1: PRE-TRAINING
+├── Input:  Trillions of tokens from the internet
+├── Task:   Predict the next token
+├── Cost:   $10M-$100M (thousands of GPUs for months)
+└── Result: Base model (completes text, not helpful)
+
+PHASE 2: INSTRUCTION TUNING (SFT)
+├── Input:  ~100K instruction-response pairs
+├── Task:   Learn to follow instructions
+├── Cost:   $10K-$100K (much cheaper)
+└── Result: Assistant model (answers questions)
+
+PHASE 3: RLHF / DPO
+├── Input:  Human preference rankings
+├── Task:   Learn which responses humans prefer
+├── Cost:   $100K-$1M
+└── Result: Aligned model (helpful + safe)
+
+ChatGPT = Phase 1 + Phase 2 + Phase 3
+        </pre></div>
+    </div>
+</div>
+
+<!-- The Transformer Architecture -->
+<div class="section">
+    <h2>🏗️ The Transformer Architecture (Simplified)</h2>
+    
+    <p>The Transformer is the architecture (design) that ALL modern LLMs use. It was invented in 2017 in Google's paper "Attention Is All You Need." Before Transformers, AI models processed text word-by-word (slow). Transformers process ALL words simultaneously (fast).</p>
+
+    <h3>🍳 The Restaurant Kitchen Analogy</h3>
+    <p>Think of a Transformer like a restaurant kitchen:</p>
+    <ul>
+        <li><strong>Attention mechanism</strong> = The head chef looking at ALL ingredients at once and deciding which ones go together. "This garlic goes with this butter, not with that chocolate."</li>
+        <li><strong>Multi-head attention</strong> = Multiple chefs, each focusing on different aspects. One chef focuses on flavors, another on textures, another on presentation.</li>
+        <li><strong>Feed-forward layers</strong> = The actual cooking — transforming raw ingredients into a dish.</li>
+        <li><strong>Layers (stacking)</strong> = Multiple rounds of improvement. First pass: rough prep. Second pass: seasoning. Third pass: plating.</li>
+    </ul>
+
+    <h3>Key Components</h3>
+    <div class="card-grid">
+        <div class="concept-card">
+            <h3>🔍 Self-Attention</h3>
+            <p>Each word looks at EVERY other word in the sentence to understand context. "Bank" looks at surrounding words to know if it means "river bank" or "money bank." This is what makes LLMs understand meaning.</p>
+        </div>
+        <div class="concept-card">
+            <h3>📊 Multi-Head Attention</h3>
+            <p>Instead of one attention mechanism, use 8-128 parallel attention "heads." Each head learns to focus on different relationships: one learns grammar, another learns meaning, another learns position.</p>
+        </div>
+        <div class="concept-card">
+            <h3>📐 Positional Encoding</h3>
+            <p>Since Transformers see all words at once (not sequentially), they need to know word ORDER. Positional encoding adds position info: "this word is 3rd in the sentence."</p>
+        </div>
+        <div class="concept-card">
+            <h3>🧱 Stacked Layers</h3>
+            <p>GPT-4 has ~120 Transformer layers stacked on top of each other. Each layer refines understanding. Early layers: grammar. Middle layers: meaning. Late layers: reasoning.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Capabilities & Limitations -->
+<div class="section">
+    <h2>✅ What LLMs Can and Cannot Do</h2>
+
+    <h3>Capabilities (What They're Great At)</h3>
+    <div class="card-grid">
+        <div class="concept-card">
+            <h3>📝 Text Generation</h3>
+            <p>Write emails, articles, stories, marketing copy, documentation. Quality ranges from "good first draft" to "publication-ready" depending on the task and prompt.</p>
+        </div>
+        <div class="concept-card">
+            <h3>💻 Code Generation</h3>
+            <p>Write code in any popular language, debug errors, explain code, refactor, write tests. Particularly strong in Python, JavaScript, TypeScript, and SQL.</p>
+        </div>
+        <div class="concept-card">
+            <h3>🔄 Translation & Transformation</h3>
+            <p>Translate between languages, convert formats (JSON→CSV), summarize long text, expand outlines, change tone/style, extract structured data from unstructured text.</p>
+        </div>
+        <div class="concept-card">
+            <h3>🤔 Reasoning & Analysis</h3>
+            <p>Break down complex problems, analyze arguments, compare options, explain concepts at different levels, make logical deductions (with some limitations).</p>
+        </div>
+    </div>
+
+    <h3>Limitations (Where They Fail)</h3>
+    <table>
+        <tr><th>Limitation</th><th>Example</th><th>Why It Happens</th></tr>
+        <tr><td>Hallucination</td><td>"Abraham Lincoln invented the telephone"</td><td>Generates plausible-sounding but false text</td></tr>
+        <tr><td>No real-time info</td><td>Can't tell you today's weather</td><td>Training data has a cutoff date</td></tr>
+        <tr><td>Math errors</td><td>Gets multi-step arithmetic wrong</td><td>Pattern matching ≠ computation</td></tr>
+        <tr><td>No memory</td><td>Forgets what you said 50 messages ago</td><td>Limited context window</td></tr>
+        <tr><td>Confident when wrong</td><td>States incorrect facts authoritatively</td><td>Trained to sound confident always</td></tr>
+        <tr><td>Can't learn in real-time</td><td>Correcting it doesn't update the model</td><td>Parameters are frozen after training</td></tr>
+    </table>
+
+    <div class="callout danger">
+        <div class="callout-title">🚨 The Hallucination Problem</div>
+        <p>LLMs don't "know" facts — they predict what text LOOKS like it should come next. If the most natural-sounding continuation is a false fact, the model will confidently state it. This is why you should NEVER use raw LLM output for medical, legal, or financial decisions without verification. In production apps, we solve this with RAG (giving the LLM verified documents to reference).</p>
+    </div>
+</div>
+
+<!-- Model Landscape -->
+<div class="section">
+    <h2>🗺️ The LLM Landscape (2024-2025)</h2>
+
+    <table>
+        <tr><th>Provider</th><th>Models</th><th>Best For</th><th>Pricing</th></tr>
+        <tr><td>OpenAI</td><td>GPT-4o, GPT-4o-mini, o1</td><td>General purpose, reasoning</td><td>$2.50-$15 / 1M tokens</td></tr>
+        <tr><td>Anthropic</td><td>Claude 3.5 Sonnet, Claude 3 Opus</td><td>Long context, safety, coding</td><td>$3-$15 / 1M tokens</td></tr>
+        <tr><td>Google</td><td>Gemini 1.5 Pro, Gemini Flash</td><td>Multimodal, 1M token context</td><td>$1.25-$5 / 1M tokens</td></tr>
+        <tr><td>Meta</td><td>Llama 3 (8B, 70B, 405B)</td><td>Open-source, self-hosting</td><td>Free (compute costs)</td></tr>
+        <tr><td>Mistral</td><td>Mistral Large, Mixtral</td><td>European, fast, open-weight</td><td>$2-$6 / 1M tokens</td></tr>
+        <tr><td>Groq</td><td>Hosts Llama, Mixtral</td><td>Speed (fastest inference)</td><td>$0.05-$0.80 / 1M tokens</td></tr>
+    </table>
+
+    <h3>How to Choose a Model</h3>
+    <div class="comparison">
+        <div>
+            <h4>🏋️ Use Large Models (GPT-4, Claude 3.5) When:</h4>
+            <ul>
+                <li>Complex reasoning is required</li>
+                <li>Output quality is critical</li>
+                <li>Tasks involve nuance or creativity</li>
+                <li>You need long, coherent outputs</li>
+            </ul>
+        </div>
+        <div>
+            <h4>🏃 Use Small Models (GPT-4o-mini, Llama 8B) When:</h4>
+            <ul>
+                <li>Speed matters more than quality</li>
+                <li>Tasks are straightforward (classification, extraction)</li>
+                <li>Budget is limited (100x cheaper)</li>
+                <li>You need high throughput</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- Practical Demo -->
+<div class="section">
+    <h2>💻 Hands-On: Your First LLM API Call</h2>
+
+    <p>Let's make a real API call to an LLM. This is the foundation of everything we'll build in this course.</p>
+
+    <div class="code-block">
+        <div class="code-header"><span class="code-filename">first_llm_call.py</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+        <div class="code-body"><pre>
+"""
+Your first LLM API call — understanding the request/response cycle.
+"""
+from openai import OpenAI
+
+client = OpenAI()  # Uses OPENAI_API_KEY from environment
+
+# ═══════════════════════════════════════════════════════════════
+# Basic completion — the simplest possible LLM call
+# ═══════════════════════════════════════════════════════════════
+
+response = client.chat.completions.create(
+    model="gpt-4o-mini",          # Which model to use
+    messages=[
+        {
+            "role": "system",      # Instructions for the model
+            "content": "You are a helpful AI teacher."
+        },
+        {
+            "role": "user",        # The user's question
+            "content": "Explain what an LLM is in one sentence."
+        }
+    ],
+    temperature=0.7,               # Randomness (0 = deterministic, 2 = wild)
+    max_tokens=100,                # Maximum response length
+)
+
+# The response object contains everything
+answer = response.choices[0].message.content
+tokens_used = response.usage.total_tokens
+model_used = response.model
+
+print(f"Answer: {answer}")
+print(f"Tokens used: {tokens_used}")
+print(f"Model: {model_used}")
+        </pre></div>
+    </div>
+
+    <div class="code-block">
+        <div class="code-header"><span class="code-filename">exploring_temperature.py</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+        <div class="code-body"><pre>
+"""
+Experiment: See how temperature affects output.
+Run this multiple times to see the difference!
+"""
+from openai import OpenAI
+
+client = OpenAI()
+
+prompt = "Write a one-sentence description of a cat."
+
+for temp in [0.0, 0.5, 1.0, 1.5]:
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=temp,
+        max_tokens=50,
+    )
+    answer = response.choices[0].message.content
+    print(f"Temperature {temp}: {answer}")
+
+# Temperature 0.0: "A cat is a small, furry domesticated animal..."
+#   (Same every time — deterministic)
+#
+# Temperature 0.5: "Cats are graceful, independent creatures..."
+#   (Slight variation each run)
+#
+# Temperature 1.0: "Whiskers twitching, a cat surveys its kingdom..."
+#   (More creative, different each time)
+#
+# Temperature 1.5: "Fuzzy chaos-nuggets of purring unpredictability..."
+#   (Wild, sometimes incoherent)
+        </pre></div>
+    </div>
+
+    <div class="code-block">
+        <div class="code-header"><span class="code-filename">understanding_tokens.py</span><button class="copy-btn" onclick="copyCode(this)">Copy</button></div>
+        <div class="code-body"><pre>
+"""
+Understanding tokens — the "currency" of LLMs.
+pip install tiktoken
+"""
+import tiktoken
+
+# Get the tokenizer for GPT-4
+enc = tiktoken.encoding_for_model("gpt-4o")
+
+# See how text gets tokenized
+text = "Hello, how are you doing today?"
+tokens = enc.encode(text)
+
+print(f"Text: '{text}'")
+print(f"Tokens: {tokens}")
+print(f"Number of tokens: {len(tokens)}")
+print(f"Individual tokens:")
+for t in tokens:
+    print(f"  {t} → '{enc.decode([t])}'")
+
+# Output:
+# Text: 'Hello, how are you doing today?'
+# Tokens: [9906, 11, 1268, 527, 499, 3815, 3432, 30]
+# Number of tokens: 8
+# Individual tokens:
+#   9906 → 'Hello'
+#   11 → ','
+#   1268 → ' how'
+#   527 → ' are'
+#   499 → ' you'
+#   3815 → ' doing'
+#   3432 → ' today'
+#   30 → '?'
+        </pre></div>
+    </div>
+</div>
+
+<!-- Why This Matters -->
+<div class="section">
+    <h2>🎯 Why This Matters for Building GenAI Apps</h2>
+
+    <p>Understanding HOW LLMs work directly impacts how you BUILD with them:</p>
+
+    <div class="card-grid">
+        <div class="concept-card">
+            <h3>🎯 Better Prompts</h3>
+            <p>Knowing the model predicts "what text should come next" helps you write prompts that lead to the answer you want. You're setting up a pattern for the model to continue.</p>
+        </div>
+        <div class="concept-card">
+            <h3>🐛 Debugging Failures</h3>
+            <p>When the model gives wrong answers, understanding hallucination helps you fix it (add context, lower temperature, verify with tools).</p>
+        </div>
+        <div class="concept-card">
+            <h3>💰 Cost Optimization</h3>
+            <p>Knowing about tokens helps you minimize costs. A GPT-4 call with 10K tokens costs ~$0.30. Multiply by 1M users = $300K. Token awareness saves money.</p>
+        </div>
+        <div class="concept-card">
+            <h3>🏗️ Architecture Decisions</h3>
+            <p>Understanding limitations (no memory, hallucination, cutoff date) drives architecture: add RAG for knowledge, add tools for actions, add memory for context.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Common Misconceptions -->
+<div class="section">
+    <h2>❌ Common Misconceptions</h2>
+    
+    <div class="card-grid">
+        <div class="concept-card">
+            <h3>🚫 "LLMs understand meaning"</h3>
+            <p>LLMs don't "understand" anything. They predict statistically likely text patterns. They appear to understand because predicting well requires capturing patterns that look like understanding. Whether this IS understanding is a philosophical debate.</p>
+        </div>
+        <div class="concept-card">
+            <h3>🚫 "LLMs have a database of facts"</h3>
+            <p>There's no "fact database" inside. Knowledge is encoded as patterns in billions of parameters. This is why models hallucinate — they generate patterns that LOOK like facts but might not be true.</p>
+        </div>
+        <div class="concept-card">
+            <h3>🚫 "Bigger is always better"</h3>
+            <p>GPT-4o-mini outperforms GPT-3.5 despite being smaller. Architecture, training data quality, and training techniques matter more than raw size after a certain point.</p>
+        </div>
+        <div class="concept-card">
+            <h3>🚫 "LLMs learn from conversations"</h3>
+            <p>When you chat with ChatGPT, it does NOT update its model. Your corrections don't change it. The model is frozen after training. "Learning" in a conversation is just using context within that chat.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Key Takeaways -->
+<div class="section">
+    <h2>🧠 Key Takeaways</h2>
+    <div class="card-grid">
+        <div class="concept-card">
+            <h3>1. Next Token Prediction</h3>
+            <p>LLMs predict the next word given all previous words. Everything else (conversations, coding, reasoning) emerges from this simple mechanism applied at massive scale.</p>
+        </div>
+        <div class="concept-card">
+            <h3>2. Three-Phase Training</h3>
+            <p>Pre-training (read everything) → Instruction tuning (learn to be helpful) → RLHF (learn human preferences). Each phase adds a layer of capability.</p>
+        </div>
+        <div class="concept-card">
+            <h3>3. Transformers Enable Scale</h3>
+            <p>The self-attention mechanism lets models process all words simultaneously, enabling parallel training on thousands of GPUs. This is what made modern AI possible.</p>
+        </div>
+        <div class="concept-card">
+            <h3>4. Know the Limitations</h3>
+            <p>Hallucination, no real-time knowledge, no persistent memory, confident when wrong. Your job as a GenAI developer is to build systems that compensate for these limitations.</p>
+        </div>
+    </div>
+</div>
+
+<!-- Assignment -->
+<div class="section">
+    <h2>📝 Today's Assignment</h2>
+    <ol>
+        <li><strong>Experiment with Temperature:</strong> Ask the same question 5 times at temperature 0, then 5 times at temperature 1.5. Document the differences you observe. What tasks benefit from high vs. low temperature?</li>
+        <li><strong>Token Counting:</strong> Using tiktoken, count the tokens in: (a) a short email, (b) a full page of text, (c) a Python function. Get a feel for the relationship between words and tokens.</li>
+        <li><strong>Test Limitations:</strong> Try to make an LLM hallucinate by asking about: (a) a fictional person, (b) very recent events, (c) multi-step math. Document when it fails and how it fails.</li>
+        <li><strong>Model Comparison:</strong> Ask the same complex question to GPT-4o-mini and GPT-4o. Compare: response quality, response time, and token cost. When is the cheaper model "good enough"?</li>
+        <li><strong>Reflection Essay:</strong> In your own words, explain to a non-technical friend how ChatGPT works. Use an analogy. Keep it under 200 words. (This tests YOUR understanding!)</li>
+    </ol>
+</div>
+
+<!-- Navigation -->
+<div class="nav-footer">
+    <a href="../day-01/day-01-teaching.html">← Day 1: What is AI, ML, DL, GenAI</a>
+    <a href="../day-03/day-03-teaching.html">Day 3: Tokens & Context Windows →</a>
+</div>
+</div>
+
+<footer class="footer">
+    <p>Day 2 of 60 — Understanding Large Language Models</p>
+    <p style="margin-top:0.3rem;opacity:0.7">Week 1: Foundations • 60-Day Generative AI Mastery Course</p>
+</footer>
+
+<script>
+function toggleTheme() {
+    const html = document.documentElement;
+    const current = html.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    localStorage.setItem('genai-theme', next);
+    document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌓';
+}
+
+(function() {
+    const saved = localStorage.getItem('genai-theme');
+    if (saved) {
+        document.documentElement.setAttribute('data-theme', saved);
+        if (saved === 'dark') document.querySelector('.theme-toggle').textContent = '☀️';
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+        document.querySelector('.theme-toggle').textContent = '☀️';
+    }
+})();
+
+function copyCode(btn) {
+    const code = btn.closest('.code-block').querySelector('pre').textContent;
+    navigator.clipboard.writeText(code).then(() => {
+        btn.textContent = '✓ Copied!';
+        setTimeout(() => btn.textContent = 'Copy', 2000);
+    });
+}
+</script>
+</body>
+</html>

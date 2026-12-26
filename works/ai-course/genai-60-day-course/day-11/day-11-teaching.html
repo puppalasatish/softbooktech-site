@@ -1,0 +1,1048 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 11 — Chain-of-Thought & Reasoning | 60-Day GenAI Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
+                0 4px 6px -4px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --code-bg: #1e1e2e;
+            --code-text: #cdd6f4;
+            --code-header-bg: #313244;
+            --callout-tip-bg: #f0fdf4;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #eff6ff;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #fffbeb;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #fef2f2;
+            --callout-danger-border: #ef4444;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
+                0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4),
+                0 4px 6px -4px rgba(0, 0, 0, 0.3);
+            --code-bg: #11111b;
+            --code-header-bg: #1e1e2e;
+            --callout-tip-bg: #052e16;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #172554;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #451a03;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #450a0a;
+            --callout-danger-border: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+            font-weight: 300;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            padding: 0.6rem;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-size: 1.3rem;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .section ul,
+        .section ol {
+            color: var(--text-secondary);
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            border-radius: var(--radius);
+            overflow: hidden;
+            margin: 1.5rem 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            background: var(--code-header-bg);
+            padding: 0.6rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #a6adc8;
+        }
+
+        .code-header span {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #a6adc8;
+            padding: 0.3rem 0.7rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #cdd6f4;
+        }
+
+        .code-body {
+            background: var(--code-bg);
+            padding: 1.2rem;
+            overflow-x: auto;
+        }
+
+        .code-body pre {
+            margin: 0;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--code-text);
+        }
+
+        .callout {
+            border-left: 4px solid;
+            border-radius: var(--radius);
+            padding: 1.2rem 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .callout.tip {
+            background: var(--callout-tip-bg);
+            border-color: var(--callout-tip-border);
+        }
+
+        .callout.info {
+            background: var(--callout-info-bg);
+            border-color: var(--callout-info-border);
+        }
+
+        .callout.warning {
+            background: var(--callout-warning-bg);
+            border-color: var(--callout-warning-border);
+        }
+
+        .callout.danger {
+            background: var(--callout-danger-bg);
+            border-color: var(--callout-danger-border);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout p {
+            margin: 0;
+            color: var(--text-secondary);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+        .concept-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .concept-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .concept-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .concept-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .concept-card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .concept-card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        code {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85em;
+            background: var(--bg-secondary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 2rem;
+            padding: 1.5rem 0;
+            border-top: 1px solid var(--border-color);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .nav-footer a:hover {
+            border-color: var(--gradient-start);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .header-subtitle {
+                font-size: 1rem;
+            }
+
+            .meta-row {
+                gap: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+
+    <header class="header">
+        <div class="header-badge">DAY 11 OF 60</div>
+        <h1>Chain-of-Thought &amp; Reasoning</h1>
+        <p class="header-subtitle">Unlocking complex problem-solving by making the model show its work — like a math teacher requiring every step</p>
+        <div class="meta-row">
+            <span class="meta-item">⏱️ 55 minutes</span>
+            <span class="meta-item">📅 Week 2: Prompt Engineering &amp; Structured Output</span>
+            <span class="meta-item">🎯 Chain-of-Thought Prompting</span>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Explain Chain-of-Thought (CoT) prompting and why it improves reasoning accuracy</li>
+                <li>Apply zero-shot CoT using the "Let's think step by step" trigger phrase</li>
+                <li>Design few-shot CoT prompts with explicit reasoning chains as examples</li>
+                <li>Implement Self-Consistency to improve reliability through majority voting</li>
+                <li>Identify when CoT helps vs. when it hurts performance</li>
+                <li>Build a Pydantic AI agent that separates reasoning traces from final answers</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: What is Chain-of-Thought -->
+        <div class="section">
+            <h2>🧠 What is Chain-of-Thought Prompting?</h2>
+            <p>Chain-of-Thought (CoT) prompting is a technique where you instruct the model to break down its reasoning into explicit intermediate steps before arriving at a final answer. Instead of jumping directly to a conclusion, the model "shows its work."</p>
+
+            <h3>The Math Teacher Analogy</h3>
+            <p>Think of CoT like a math teacher who <strong>refuses to accept just the answer</strong>. When a student writes "42" on a test, the teacher asks: "Show me how you got there." This forces the student to think more carefully, catch errors in their logic, and produce a more reliable result.</p>
+            <p>LLMs work the same way. When you ask a model to jump straight to an answer, it's essentially "guessing" based on pattern matching. When you ask it to reason step-by-step, each generated token builds on the previous reasoning, creating a logical chain that leads to better answers.</p>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Why It Works</div>
+                <p>LLMs generate tokens left-to-right. Each intermediate reasoning step becomes context for the next step. By producing explicit reasoning tokens, the model essentially "computes" the answer rather than "recalling" one from compressed training data.</p>
+            </div>
+
+            <h3>Without CoT vs. With CoT</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Approach</th>
+                        <th>Prompt</th>
+                        <th>Model Output</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Direct</strong></td>
+                        <td>"Roger has 5 tennis balls. He buys 2 cans of 3. How many total?"</td>
+                        <td>"11" ✅ (simple) or errors on harder problems</td>
+                    </tr>
+                    <tr>
+                        <td><strong>With CoT</strong></td>
+                        <td>Same question + "Think step by step"</td>
+                        <td>"Roger starts with 5. He buys 2 cans × 3 = 6. Total: 5 + 6 = 11" ✅</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Section 3: Zero-Shot CoT -->
+        <div class="section">
+            <h2>⚡ Zero-Shot Chain-of-Thought</h2>
+            <p>Zero-shot CoT is the simplest form — you simply append a trigger phrase like <strong>"Let's think step by step"</strong> to your prompt. No examples needed. The seminal paper by Kojima et al. (2022) showed this single phrase can dramatically improve reasoning performance.</p>
+
+            <h3>Common Trigger Phrases</h3>
+            <ul>
+                <li><code>"Let's think step by step."</code> — the original and most tested</li>
+                <li><code>"Let's work through this carefully."</code> — slightly more cautious tone</li>
+                <li><code>"Break this problem into parts and solve each one."</code> — more directive</li>
+                <li><code>"Think about this logically before answering."</code> — emphasizes logic</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>zero_shot_cot.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from openai import OpenAI
+
+client = OpenAI()
+
+def solve_with_cot(problem: str) -> str:
+    """Solve a problem using zero-shot Chain-of-Thought."""
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "system",
+                "content": "You are a helpful assistant that solves problems step by step."
+            },
+            {
+                "role": "user",
+                "content": f"{problem}\n\nLet's think step by step."
+            }
+        ],
+        temperature=0.2
+    )
+    return response.choices[0].message.content
+
+# Example: multi-step word problem
+problem = """A store sells notebooks for $4 each.
+If you buy 3 or more, you get a 20% discount on the total.
+Tax is 8%. How much do you pay for 5 notebooks?"""
+
+answer = solve_with_cot(problem)
+print(answer)
+# Step 1: 5 notebooks × $4 = $20
+# Step 2: Discount (buying 3+): 20% off → $20 × 0.80 = $16
+# Step 3: Tax: $16 × 1.08 = $17.28
+# Final answer: $17.28</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Pro Tip</div>
+                <p>Zero-shot CoT works best with capable models (GPT-4, Claude 3.5). Smaller models may produce incoherent reasoning steps. Always verify the logic chain, not just the final answer.</p>
+            </div>
+        </div>
+
+        <!-- Section 4: Few-Shot CoT -->
+        <div class="section">
+            <h2>📝 Few-Shot Chain-of-Thought</h2>
+            <p>Few-shot CoT provides the model with <strong>examples that include explicit reasoning steps</strong>. This is more reliable than zero-shot because the model sees exactly what good reasoning looks like for your specific task type.</p>
+
+            <h3>Structure of a Few-Shot CoT Example</h3>
+            <ol>
+                <li><strong>Question</strong> — the problem to solve</li>
+                <li><strong>Reasoning</strong> — explicit step-by-step thought process</li>
+                <li><strong>Answer</strong> — the final conclusion</li>
+            </ol>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>few_shot_cot.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from openai import OpenAI
+
+client = OpenAI()
+
+FEW_SHOT_COT_PROMPT = """Solve each problem by thinking step by step.
+
+Q: There are 15 trees in a grove. Workers plant trees today doubling the number.
+   How many trees are there now?
+A: Let's think step by step.
+   1. Start with 15 trees.
+   2. Workers double the number: 15 × 2 = 30.
+   3. Total trees now: 30.
+   The answer is 30.
+
+Q: If there are 3 cars in the parking lot and 2 more arrive, then 1 leaves,
+   how many cars are in the lot?
+A: Let's think step by step.
+   1. Start with 3 cars.
+   2. 2 more arrive: 3 + 2 = 5.
+   3. 1 leaves: 5 - 1 = 4.
+   The answer is 4.
+
+Q: {question}
+A: Let's think step by step."""
+
+def solve_few_shot_cot(question: str) -> str:
+    """Solve using few-shot Chain-of-Thought examples."""
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {
+                "role": "user",
+                "content": FEW_SHOT_COT_PROMPT.format(question=question)
+            }
+        ],
+        temperature=0.2
+    )
+    return response.choices[0].message.content
+
+result = solve_few_shot_cot(
+    "A juggler can juggle 16 balls. Half are golf balls, "
+    "and half of the golf balls are blue. How many blue golf balls?"
+)
+print(result)
+# 1. Total balls: 16
+# 2. Golf balls: 16 / 2 = 8
+# 3. Blue golf balls: 8 / 2 = 4
+# The answer is 4.</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">📊 Few-Shot vs Zero-Shot CoT</div>
+                <p>Few-shot CoT consistently outperforms zero-shot CoT on benchmarks like GSM8K (grade-school math). The difference is most pronounced for complex multi-step problems where the model needs guidance on reasoning format.</p>
+            </div>
+        </div>
+
+        <!-- Section 5: Self-Consistency -->
+        <div class="section">
+            <h2>🔄 Self-Consistency (Majority Voting)</h2>
+            <p>Self-Consistency, introduced by Wang et al. (2022), improves CoT by sampling <strong>multiple reasoning paths</strong> at higher temperature and then taking a <strong>majority vote</strong> on the final answer. The intuition: if many different reasoning chains arrive at the same answer, that answer is likely correct.</p>
+
+            <h3>How It Works</h3>
+            <ol>
+                <li>Prompt the model with CoT (zero-shot or few-shot)</li>
+                <li>Sample N responses at temperature 0.7–1.0 (diversity matters)</li>
+                <li>Extract the final answer from each response</li>
+                <li>Return the answer that appears most frequently (majority vote)</li>
+            </ol>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>self_consistency.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>import re
+from collections import Counter
+from openai import OpenAI
+
+client = OpenAI()
+
+def self_consistency_solve(problem: str, n_samples: int = 5) -> dict:
+    """Solve using Self-Consistency: sample multiple CoT paths, majority vote."""
+    responses = []
+
+    for _ in range(n_samples):
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {
+                    "role": "system",
+                    "content": "Solve step by step. End with 'ANSWER: <number>'"
+                },
+                {
+                    "role": "user",
+                    "content": f"{problem}\n\nLet's think step by step."
+                }
+            ],
+            temperature=0.7  # Higher temp for diverse reasoning paths
+        )
+        responses.append(response.choices[0].message.content)
+
+    # Extract final answers
+    answers = []
+    for resp in responses:
+        match = re.search(r"ANSWER:\s*(.+?)(?:\s|$)", resp)
+        if match:
+            answers.append(match.group(1).strip())
+
+    # Majority vote
+    vote_counts = Counter(answers)
+    best_answer = vote_counts.most_common(1)[0] if vote_counts else ("unknown", 0)
+
+    return {
+        "answer": best_answer[0],
+        "confidence": best_answer[1] / len(answers) if answers else 0,
+        "votes": dict(vote_counts),
+        "n_samples": n_samples
+    }
+
+result = self_consistency_solve(
+    "A bat and a ball cost $1.10. The bat costs $1.00 more than the ball. "
+    "How much does the ball cost?"
+)
+print(result)
+# {'answer': '$0.05', 'confidence': 1.0, 'votes': {'$0.05': 5}, 'n_samples': 5}</pre>
+                </div>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Cost Consideration</div>
+                <p>Self-Consistency multiplies your API cost by N (the number of samples). Use it for high-stakes decisions where accuracy matters more than cost. For typical tasks, N=5 gives a good accuracy/cost trade-off.</p>
+            </div>
+        </div>
+
+        <!-- Section 6: When CoT Helps vs Hurts -->
+        <div class="section">
+            <h2>📊 When CoT Helps vs. Hurts</h2>
+            <p>Chain-of-Thought isn't universally beneficial. Understanding when to use it (and when to skip it) is crucial for efficient prompt engineering.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Scenario</th>
+                        <th>CoT Helps?</th>
+                        <th>Why</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Multi-step math problems</td>
+                        <td>✅ Strong benefit</td>
+                        <td>Forces decomposition of complex arithmetic</td>
+                    </tr>
+                    <tr>
+                        <td>Logical reasoning / puzzles</td>
+                        <td>✅ Strong benefit</td>
+                        <td>Makes implicit constraints explicit</td>
+                    </tr>
+                    <tr>
+                        <td>Code debugging</td>
+                        <td>✅ Moderate benefit</td>
+                        <td>Step-by-step trace catches logic errors</td>
+                    </tr>
+                    <tr>
+                        <td>Planning & strategy</td>
+                        <td>✅ Moderate benefit</td>
+                        <td>Surfaces trade-offs and dependencies</td>
+                    </tr>
+                    <tr>
+                        <td>Simple factual recall</td>
+                        <td>❌ No benefit / hurts</td>
+                        <td>Adds latency without improving "What's the capital of France?"</td>
+                    </tr>
+                    <tr>
+                        <td>Creative writing</td>
+                        <td>❌ Usually hurts</td>
+                        <td>Over-rationalizes, kills spontaneity and flow</td>
+                    </tr>
+                    <tr>
+                        <td>Simple classification</td>
+                        <td>⚠️ Depends</td>
+                        <td>Helps for nuanced categories, hurts for obvious ones</td>
+                    </tr>
+                    <tr>
+                        <td>Small models (&lt;7B params)</td>
+                        <td>❌ Often hurts</td>
+                        <td>Model may produce incoherent reasoning that misleads itself</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Rule of Thumb</div>
+                <p>Use CoT when the task requires more than one mental step to solve. If a human would need to "think about it" before answering, CoT likely helps. If the answer is immediate recall, skip it.</p>
+            </div>
+        </div>
+
+        <!-- Section 7: Tree-of-Thought -->
+        <div class="section">
+            <h2>🌳 Tree-of-Thought (Brief Introduction)</h2>
+            <p>Tree-of-Thought (ToT), introduced by Yao et al. (2023), extends CoT by exploring <strong>multiple reasoning branches</strong> at each step, evaluating them, and backtracking when a path seems unpromising. Think of it as combining CoT with a search algorithm.</p>
+
+            <h3>CoT vs. Self-Consistency vs. Tree-of-Thought</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Method</th>
+                        <th>Reasoning Strategy</th>
+                        <th>When to Use</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>CoT</strong></td>
+                        <td>Single linear chain of reasoning</td>
+                        <td>Most tasks; good balance of cost and accuracy</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Self-Consistency</strong></td>
+                        <td>Multiple independent chains → majority vote</td>
+                        <td>When you need higher confidence on a single answer</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Tree-of-Thought</strong></td>
+                        <td>Branching + evaluation + backtracking</td>
+                        <td>Complex puzzles, planning, game-playing (expensive)</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout info">
+                <div class="callout-title">📖 Deeper Dive</div>
+                <p>We'll implement Tree-of-Thought in detail during Week 5 (Agents & Multi-Step Reasoning). For now, understand it as the "chess player thinking several moves ahead" extension of CoT.</p>
+            </div>
+        </div>
+
+        <!-- Section 8: Code — CoT with Pydantic AI Agent -->
+        <div class="section">
+            <h2>💻 Code: CoT with Pydantic AI Agent</h2>
+            <p>In production systems, you often want to capture the reasoning trace separately from the final answer. Pydantic AI makes this clean by defining a structured output that has both a <code>reasoning</code> field and an <code>answer</code> field.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>cot_pydantic_agent.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field
+from pydantic_ai import Agent
+
+class ReasonedAnswer(BaseModel):
+    """Structured output separating reasoning from the final answer."""
+    reasoning: str = Field(
+        description="Step-by-step reasoning chain showing how you arrived at the answer"
+    )
+    answer: str = Field(
+        description="The final concise answer to the question"
+    )
+    confidence: float = Field(
+        ge=0, le=1,
+        description="Confidence in the answer from 0.0 to 1.0"
+    )
+
+# Create an agent that always reasons before answering
+reasoning_agent = Agent(
+    "openai:gpt-4o",
+    output_type=ReasonedAnswer,
+    system_prompt=(
+        "You are a precise analytical assistant. "
+        "For every question, think step by step in the 'reasoning' field, "
+        "then provide a concise answer in the 'answer' field. "
+        "Rate your confidence based on how certain the reasoning is."
+    ),
+)
+
+async def solve_with_reasoning(question: str) -> ReasonedAnswer:
+    """Ask the reasoning agent a question and get structured output."""
+    result = await reasoning_agent.run(question)
+    return result.output
+
+# Usage
+import asyncio
+
+async def main():
+    question = (
+        "A farmer has 17 sheep. All but 9 die. "
+        "How many sheep does the farmer have left?"
+    )
+    result = await solve_with_reasoning(question)
+    print(f"Reasoning: {result.reasoning}")
+    print(f"Answer: {result.answer}")
+    print(f"Confidence: {result.confidence}")
+    # Reasoning: "All but 9 die" means 9 survive. It doesn't matter
+    #            that the farmer started with 17 — the phrase tells us
+    #            directly that 9 remain alive.
+    # Answer: 9
+    # Confidence: 0.99
+
+asyncio.run(main())</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Why Separate Reasoning from Answer?</div>
+                <p>Keeping reasoning in a dedicated field lets you: (1) log traces for debugging, (2) display reasoning to users on demand, (3) filter out the reasoning for downstream systems that only need the answer, and (4) measure reasoning quality independently.</p>
+            </div>
+        </div>
+
+        <!-- Section 9: Common Mistakes -->
+        <div class="section">
+            <h2>⚠️ Common Mistakes</h2>
+            <p>Avoid these pitfalls when implementing Chain-of-Thought in your applications:</p>
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Trusting the Reasoning Blindly</h4>
+                    <p>A model can produce plausible-sounding but wrong reasoning</p>
+                    <div class="card-detail">Models are excellent at generating convincing explanations even for incorrect answers. The reasoning chain might "sound right" while containing logical errors, math mistakes, or fabricated facts. Always validate the final answer independently — especially for high-stakes decisions. CoT improves accuracy but doesn't guarantee it.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Using CoT for Simple Tasks</h4>
+                    <p>Adding reasoning overhead to trivial questions wastes tokens</p>
+                    <div class="card-detail">If you ask "What color is the sky?" with CoT, you'll get 100 tokens of reasoning for a 1-word answer. This increases latency and cost without improving accuracy. Reserve CoT for tasks where a human would also need to "think it through" — multi-step math, logical deduction, complex classification with edge cases.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Inconsistent Example Formats</h4>
+                    <p>Few-shot CoT examples with different reasoning styles confuse the model</p>
+                    <div class="card-detail">If one example uses numbered steps, another uses bullet points, and a third uses prose — the model gets mixed signals about the expected format. Keep your reasoning format consistent across all examples: same structure, same markers (e.g., "Step 1:", "Step 2:"), and same level of detail in each step.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Too Many Steps in Reasoning</h4>
+                    <p>Overly granular reasoning can cause the model to lose the thread</p>
+                    <div class="card-detail">Breaking a problem into 15+ micro-steps can actually degrade performance. The model may get lost in details, repeat itself, or introduce errors in trivial sub-steps. Aim for 3–7 meaningful reasoning steps. Each step should represent a real cognitive move, not just rewriting what was already said.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 10: Key Takeaways -->
+        <div class="section">
+            <h2>🗝️ Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🧠 CoT = Show Your Work</h4>
+                    <p>Explicit reasoning steps dramatically improve accuracy on complex tasks</p>
+                    <div class="card-detail">Chain-of-Thought prompting works because LLMs generate tokens sequentially — each reasoning step provides context for the next. This transforms "guess the answer" into "compute the answer." The original CoT paper showed up to 50%+ improvement on math benchmarks by simply adding reasoning steps.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>⚡ Zero-Shot is Surprisingly Good</h4>
+                    <p>"Let's think step by step" — five words that unlock reasoning</p>
+                    <div class="card-detail">Kojima et al. demonstrated that simply appending "Let's think step by step" to any prompt triggers structured reasoning in capable models. This requires zero examples and zero domain knowledge. It's the lowest-effort, highest-impact prompt engineering technique you can apply today.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔄 Self-Consistency Boosts Reliability</h4>
+                    <p>Multiple reasoning paths + majority vote = more trustworthy answers</p>
+                    <div class="card-detail">Self-Consistency doesn't rely on a single reasoning chain being correct. By sampling diverse paths and voting, it's robust to individual reasoning errors. On GSM8K, Self-Consistency with 40 samples achieves near-human accuracy. For most use cases, 5–10 samples provide significant improvement.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🎯 Right Tool for the Right Job</h4>
+                    <p>CoT shines on reasoning tasks but hurts on simple recall and creative work</p>
+                    <div class="card-detail">Don't apply CoT universally. It adds cost and latency. Use it for: math, logic, planning, debugging, complex classification. Skip it for: factual recall, creative writing, simple text generation, sentiment analysis of obvious cases. Always ask: "Would a human need to think before answering?"</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 11: Assignment -->
+        <div class="section">
+            <h2>📋 Assignment</h2>
+            <p>Complete these exercises to solidify your understanding of Chain-of-Thought prompting:</p>
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 1: Zero-Shot CoT Comparison</h4>
+                    <p>Test 5 word problems with and without "Let's think step by step"</p>
+                    <div class="card-detail">Choose 5 multi-step word problems (math, logic, or scheduling). Run each problem twice: once with a direct prompt and once with "Let's think step by step" appended. Record the accuracy for each approach. Calculate the accuracy improvement percentage. Document which problem types benefit most.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 2: Few-Shot CoT Template</h4>
+                    <p>Build a reusable few-shot CoT prompt for a domain of your choice</p>
+                    <div class="card-detail">Pick a domain (e.g., tax calculation, medical triage, code review). Write 3 few-shot examples with explicit reasoning chains. Ensure consistent formatting across examples. Test on 5 new problems in that domain. Measure accuracy and reasoning quality. Iterate on your examples if accuracy is below 80%.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 3: Self-Consistency Implementation</h4>
+                    <p>Implement Self-Consistency and measure the confidence/accuracy trade-off</p>
+                    <div class="card-detail">Using the bat-and-ball problem (or similar trick questions), implement Self-Consistency with N=3, 5, 10, and 20 samples. Plot accuracy vs. N. Calculate the cost at each N level. Find the "sweet spot" where additional samples stop improving accuracy. Compare temperature settings (0.5, 0.7, 1.0).</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 4: Pydantic AI Reasoning Agent</h4>
+                    <p>Build a structured reasoning agent that logs traces for auditability</p>
+                    <div class="card-detail">Extend the Pydantic AI example to: (1) accept a list of questions, (2) store reasoning traces in a log file, (3) calculate average confidence across questions, (4) flag low-confidence answers (below 0.7) for human review. Bonus: add a "reasoning_steps" field that counts the number of steps used.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-10/day-10-teaching.html">← Day 10: Few-Shot Prompting</a>
+            <a href="../day-12/day-12-teaching.html">Day 12: Structured Outputs →</a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>Day 11 of 60 — GenAI Mastery Course © 2025</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const codeBlock = btn.closest('.code-block');
+            const code = codeBlock.querySelector('pre').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+    </script>
+</body>
+</html>

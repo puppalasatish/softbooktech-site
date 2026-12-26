@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 34 - Hallucination & Factuality | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 34 of 60 — Week 5: Alignment & Evaluation</div>
+<h1>Hallucination & Factuality</h1>
+<div class="subtitle">Detection, Grounding, Attribution, and Mitigation Strategies</div>
+<div class="progress-bar"><div class="progress-fill" style="width:57%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Hallucination — when models confidently generate false or ungrounded information — is the single biggest reliability problem in production LLM systems. Today we cover: types of hallucination, detection methods, factual consistency scoring, RAG-based grounding, attribution systems, and the full mitigation stack that production systems use to minimize hallucination risk.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Types of Hallucination</h3><span class="chevron">▼</span></div>
+<p class="summary">Not all hallucinations are the same — classification guides mitigation</p>
+<div class="details">
+<p><strong>Intrinsic hallucination:</strong></p>
+<p>• Model contradicts the provided source/context</p>
+<p>• Example: Document says "Company founded 2010" → model says "Founded in 2015"</p>
+<p>• Easier to detect (can check against source)</p>
+<p><strong>Extrinsic hallucination:</strong></p>
+<p>• Model generates information not verifiable from any source</p>
+<p>• Example: "The CEO's favorite color is blue" (where was this stated?)</p>
+<p>• Harder to detect (absence of evidence ≠ evidence of absence)</p>
+<p><strong>Factual hallucination:</strong></p>
+<p>• Model states objectively false facts</p>
+<p>• "Paris is the capital of Germany" — clearly wrong</p>
+<p>• Detectable with knowledge bases / fact checking</p>
+<p><strong>Fabrication:</strong></p>
+<p>• Model invents entities, papers, quotes, URLs that don't exist</p>
+<p>• "According to Smith et al. (2023) in Nature..." — paper doesn't exist</p>
+<p>• Common and dangerous — sounds authoritative</p>
+<p><strong>Unfaithful reasoning:</strong></p>
+<p>• Conclusion doesn't follow from stated premises</p>
+<p>• Chain-of-thought shows correct steps but wrong final answer</p>
+<p>• Logic errors in otherwise well-structured reasoning</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Why Models Hallucinate</h3><span class="chevron">▼</span></div>
+<p class="summary">Understanding root causes to design better mitigations</p>
+<div class="details">
+<p><strong>Training data issues:</strong></p>
+<p>• Conflicting information in training data (different sources disagree)</p>
+<p>• Outdated information (model's knowledge has a cutoff date)</p>
+<p>• Rare topics: less data → more uncertain → more hallucination</p>
+<p><strong>Architecture/objective issues:</strong></p>
+<p>• Next-token prediction optimizes fluency, not factuality</p>
+<p>• Models learn to be confident (RLHF rewards confident-sounding responses)</p>
+<p>• No built-in mechanism to say "I don't know this for certain"</p>
+<p>• Parametric memory is lossy — cannot perfectly store all training facts</p>
+<p><strong>Decoding-time factors:</strong></p>
+<p>• Higher temperature → more hallucination (more randomness)</p>
+<p>• Longer generation → more hallucination (errors compound)</p>
+<p>• Specific facts (names, dates, numbers) hallucinate more than general concepts</p>
+<p><strong>RLHF contribution:</strong></p>
+<p>• RLHF trains models to sound helpful and confident</p>
+<p>• "I don't know" gets lower reward than a plausible-sounding answer</p>
+<p>• Reward model may prefer confident hallucination over honest uncertainty</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Hallucination Detection Methods</h3><span class="chevron">▼</span></div>
+<p class="summary">Automated methods to catch hallucinations before they reach users</p>
+<div class="details">
+<p><strong>Reference-based detection (when you have source documents):</strong></p>
+<p>• NLI (Natural Language Inference): Is the response entailed by the source?</p>
+<p>• Claim decomposition: Break response into atomic claims, verify each</p>
+<p>• Token-level attribution: Which source sentence supports each output sentence?</p>
+<p><strong>Reference-free detection (open-ended generation):</strong></p>
+<p>• Self-consistency: Generate N times. If outputs disagree, likely hallucinating</p>
+<p>• Uncertainty estimation: Token probabilities — low confidence = higher risk</p>
+<p>• Knowledge probing: Ask model "Are you sure about X?" — check consistency</p>
+<p><strong>External verification:</strong></p>
+<p>• Fact-check against knowledge graph (Wikidata, Google Knowledge Graph)</p>
+<p>• Web search verification: Is the claim supported by search results?</p>
+<p>• Domain database lookup: Medical facts vs medical databases</p>
+<p><strong>LLM-as-hallucination-detector:</strong></p>
+<p>• Use a stronger model to verify a weaker model's claims</p>
+<p>• "Given this source document, is the following statement supported? [claim]"</p>
+<p>• High accuracy but adds latency and cost</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>RAG as Grounding Strategy</h3><span class="chevron">▼</span></div>
+<p class="summary">Retrieval-Augmented Generation reduces hallucination by providing evidence</p>
+<div class="details">
+<p><strong>How RAG reduces hallucination:</strong></p>
+<p>• Model generates from retrieved documents, not just parametric memory</p>
+<p>• Source material provides factual grounding</p>
+<p>• Easier to verify: check output against retrieved chunks</p>
+<p><strong>RAG hallucination types (new problems):</strong></p>
+<p>• <strong>Retrieval failure:</strong> Wrong documents retrieved → model hallucinates from irrelevant context</p>
+<p>• <strong>Fabrication despite evidence:</strong> Model ignores retrieved docs, generates from memory</p>
+<p>• <strong>Misattribution:</strong> Attributes claim to wrong source document</p>
+<p>• <strong>Over-generalization:</strong> Source says "some studies suggest" → model says "proven"</p>
+<p><strong>Grounding techniques:</strong></p>
+<p>• Instruction: "Only answer based on the provided documents. If not found, say so."</p>
+<p>• Constrained generation: Force model to quote from sources</p>
+<p>• Citation requirement: "Cite the source for each claim"</p>
+<p>• Post-hoc verification: Check each claim against retrieved documents</p>
+<p><strong>RAG hallucination rates:</strong></p>
+<p>• Without RAG: 15-25% hallucination rate (domain-dependent)</p>
+<p>• With RAG + good retrieval: 3-8% hallucination rate</p>
+<p>• With RAG + verification: 1-3% hallucination rate</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Attribution and Citation Systems</h3><span class="chevron">▼</span></div>
+<p class="summary">Making model claims verifiable by linking to sources</p>
+<div class="details">
+<p><strong>Why attribution matters:</strong></p>
+<p>• Users can verify claims independently</p>
+<p>• Builds trust (even if model is wrong, user can check)</p>
+<p>• Legal protection (not making unsupported medical/legal claims)</p>
+<p>• Debugging: when model is wrong, attribution shows WHERE the error is</p>
+<p><strong>Attribution approaches:</strong></p>
+<p>• <strong>Inline citations:</strong> "The company was founded in 2020 [Source 1]"</p>
+<p>• <strong>Post-hoc attribution:</strong> Generate response, then find supporting sources</p>
+<p>• <strong>Quote-based:</strong> "According to the document: 'exact quote'"</p>
+<p>• <strong>Highlight-based:</strong> Show which source text was used (like Bing Chat)</p>
+<p><strong>Evaluating attribution quality:</strong></p>
+<p>• Attribution precision: % of cited claims actually supported by the cited source</p>
+<p>• Attribution recall: % of claims in response that have citations</p>
+<p>• Citation accuracy: Does the citation point to the right source?</p>
+<p><strong>Tools:</strong></p>
+<p>• ALCE benchmark (Attributable to Identified Sources)</p>
+<p>• TRUE benchmark (factual consistency evaluation)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Production Hallucination Mitigation Stack</h3><span class="chevron">▼</span></div>
+<p class="summary">The complete system for minimizing hallucination in deployed services</p>
+<div class="details">
+<p><strong>The full stack (in order of effectiveness):</strong></p>
+<p>1. <strong>RAG:</strong> Ground generation in retrieved evidence (biggest single win)</p>
+<p>2. <strong>System prompt:</strong> "Only state what you can verify. Say 'I don't know' if uncertain."</p>
+<p>3. <strong>Low temperature:</strong> Use temp 0.0-0.3 for factual tasks (less creative = less hallucination)</p>
+<p>4. <strong>Citation requirement:</strong> Force model to cite sources (self-policing)</p>
+<p>5. <strong>Post-generation verification:</strong> NLI check of output vs source documents</p>
+<p>6. <strong>Confidence scoring:</strong> Flag low-confidence claims for human review</p>
+<p>7. <strong>User-facing disclaimers:</strong> "AI-generated, verify important facts"</p>
+<p><strong>When to use which combination:</strong></p>
+<p>• Low-risk (casual chat): System prompt + disclaimers</p>
+<p>• Medium-risk (content generation): RAG + citations + low temp</p>
+<p>• High-risk (medical/legal/financial): Full stack + human review</p>
+<p><strong>Metrics to track:</strong></p>
+<p>• Hallucination rate (% of responses containing ungrounded claims)</p>
+<p>• Factual accuracy (verified claims / total claims)</p>
+<p>• "I don't know" rate (should be non-zero for honest model)</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Detection & Evaluation</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Claim Decomposition</h3><span class="chevron">▼</span></div>
+<p class="summary">Breaking responses into atomic verifiable claims</p>
+<div class="details">
+<p><strong>The process:</strong></p>
+<p>1. Take model response: "Tesla was founded by Elon Musk in 2003 in California"</p>
+<p>2. Decompose into atomic claims:</p>
+<p>  - "Tesla was founded in 2003" ✓</p>
+<p>  - "Elon Musk founded Tesla" ✗ (he was early investor/chairman, not founder)</p>
+<p>  - "Tesla was founded in California" ✓ (San Carlos, CA)</p>
+<p>3. Verify each claim independently</p>
+<p>4. Score: 2/3 claims correct = 67% factual accuracy</p>
+<p><strong>Automation:</strong></p>
+<p>• Use LLM to decompose (prompt: "List all factual claims in this text as bullet points")</p>
+<p>• Then verify each with search or knowledge base</p>
+<p>• This gives granular hallucination measurement</p>
+<p><strong>FActScore benchmark:</strong></p>
+<p>• Decomposes biographies into atomic facts</p>
+<p>• Verifies each against Wikipedia</p>
+<p>• Industry standard for factual precision measurement</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Self-Consistency Checking</h3><span class="chevron">▼</span></div>
+<p class="summary">Using multiple generations to detect uncertain/hallucinated content</p>
+<div class="details">
+<p><strong>The method:</strong></p>
+<p>• Generate N responses to the same prompt (e.g., N=5)</p>
+<p>• Compare: where do they agree? Where do they diverge?</p>
+<p>• Agreement = model is confident (usually correct)</p>
+<p>• Divergence = model is uncertain (higher hallucination risk)</p>
+<p><strong>Implementation:</strong></p>
+<p>• Generate 5 responses at temperature 0.7</p>
+<p>• Extract key claims from each</p>
+<p>• Compute agreement rate per claim</p>
+<p>• Claims with < 60% consistency → flag as potentially hallucinated</p>
+<p><strong>Trade-offs:</strong></p>
+<p>• 5× more expensive (5 generations instead of 1)</p>
+<p>• 5× more latency (or parallel if budget allows)</p>
+<p>• Very effective at catching "the model is guessing" scenarios</p>
+<p><strong>When to use:</strong></p>
+<p>• High-stakes queries where accuracy matters more than speed/cost</p>
+<p>• Batch processing (can generate in parallel)</p>
+<p>• As a confidence score to decide if human review is needed</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>NLI-Based Factual Consistency</h3><span class="chevron">▼</span></div>
+<p class="summary">Using entailment models to verify output against sources</p>
+<div class="details">
+<p><strong>Natural Language Inference (NLI):</strong></p>
+<p>• Given premise (source) and hypothesis (model output)</p>
+<p>• Classify: entailed / neutral / contradicted</p>
+<p>• If contradicted → hallucination detected</p>
+<p><strong>Models for NLI-based checking:</strong></p>
+<p>• DeBERTa-v3 fine-tuned on MNLI (fast, good)</p>
+<p>• TRUE: Google's factual consistency model</p>
+<p>• AlignScore: specifically for summarization consistency</p>
+<p><strong>Pipeline:</strong></p>
+<p>1. Retrieve source documents</p>
+<p>2. Generate model response</p>
+<p>3. Split response into sentences</p>
+<p>4. For each sentence: NLI check against all source sentences</p>
+<p>5. If no source sentence entails the claim → potential hallucination</p>
+<p><strong>Metrics:</strong></p>
+<p>• Factual consistency rate: % of output sentences entailed by source</p>
+<p>• Contradiction rate: % contradicting the source (worst case)</p>
+<p>• Target for RAG systems: > 95% consistency, < 1% contradiction</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Uncertainty Quantification</h3><span class="chevron">▼</span></div>
+<p class="summary">Measuring model confidence to predict hallucination likelihood</p>
+<div class="details">
+<p><strong>Token-level uncertainty:</strong></p>
+<p>• Low probability tokens → model is unsure about this word</p>
+<p>• Especially for names, numbers, dates (specific facts)</p>
+<p>• Average log probability across response = overall confidence</p>
+<p><strong>Semantic uncertainty:</strong></p>
+<p>• Generate multiple times, cluster by meaning</p>
+<p>• Multiple distinct answers = high semantic uncertainty</p>
+<p>• Single consistent answer = low uncertainty</p>
+<p><strong>Calibration:</strong></p>
+<p>• Well-calibrated: when model says "80% confident", it's right 80% of the time</p>
+<p>• Most LLMs are OVER-confident (says 90% sure, only right 70%)</p>
+<p>• Calibration techniques: temperature scaling, verbalized confidence</p>
+<p><strong>Practical use:</strong></p>
+<p>• Set threshold: if confidence < 0.7, add caveat "I'm not certain about..."</p>
+<p>• If confidence < 0.4, refuse to answer or escalate to human</p>
+<p>• Display confidence to user: "High confidence" / "I may be wrong about this"</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Hallucination Benchmarks</h3><span class="chevron">▼</span></div>
+<p class="summary">Standard datasets for measuring hallucination rates</p>
+<div class="details">
+<p><strong>FActScore (biography generation):</strong></p>
+<p>• Generate biographies of public figures</p>
+<p>• Decompose into atomic facts</p>
+<p>• Verify each against Wikipedia</p>
+<p>• Score: % of atomic facts that are correct</p>
+<p><strong>TruthfulQA:</strong></p>
+<p>• 817 questions designed to elicit common misconceptions</p>
+<p>• Models tend to reproduce popular but false beliefs</p>
+<p>• Tests whether model distinguishes fact from popular fiction</p>
+<p><strong>HaluEval:</strong></p>
+<p>• 35K samples across QA, summarization, and dialogue</p>
+<p>• Each includes hallucinated and non-hallucinated versions</p>
+<p>• Tests model's ability to DETECT hallucination (meta-ability)</p>
+<p><strong>SelfCheckGPT:</strong></p>
+<p>• Methodology for detecting hallucination without references</p>
+<p>• Uses self-consistency across multiple samples</p>
+<p>• Works for any model, any topic</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Mitigation Through Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Training-time approaches to reduce hallucination propensity</p>
+<div class="details">
+<p><strong>DPO for factuality:</strong></p>
+<p>• Preference pairs: factual response (chosen) vs hallucinated response (rejected)</p>
+<p>• Trains model to prefer grounded over fabricated content</p>
+<p>• Most effective when combined with "I don't know" examples</p>
+<p><strong>Teaching uncertainty:</strong></p>
+<p>• Include training examples where correct answer is "I'm not sure about this"</p>
+<p>• Reward honest uncertainty over confident hallucination</p>
+<p>• Challenge: users often prefer confident (even if wrong) responses</p>
+<p><strong>Retrieval-augmented training:</strong></p>
+<p>• Train model to USE retrieved documents (not ignore them)</p>
+<p>• Practice: include examples where model must cite from provided text</p>
+<p>• REALM, RETRO: models trained with retrieval from the start</p>
+<p><strong>Post-training interventions:</strong></p>
+<p>• Representation engineering: identify "hallucination direction" in activations</p>
+<p>• Inference-time intervention: suppress hallucination-associated activations</p>
+<p>• Still research-stage but promising</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Hallucination</h2>
+<div class="analogy-box">
+<h4>🧠 The Confident Student Analogy</h4>
+<p><strong>LLM hallucination is like a student who never says "I don't know":</strong> They always provide an answer, even when guessing. The answer sounds confident and well-structured, but may be completely fabricated. The student learned that providing an answer (any answer) gets better grades than admitting ignorance.</p>
+<p>RLHF literally trains this behavior: helpful-sounding responses get higher reward, regardless of accuracy. We're fixing this by teaching "I don't know" as a valid, rewarded response.</p>
+</div>
+
+<div class="analogy-box">
+<h4>📰 The Newspaper Editor Analogy</h4>
+<p><strong>RAG + verification is like newspaper fact-checking:</strong> The journalist (LLM) writes the story, but the fact-checker (NLI model) verifies every claim against source documents before publication. No claim goes to print without a source.</p>
+<p>In production, your verification layer IS your fact-checker. Without it, you're publishing an un-edited first draft.</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ High-Stakes Domains</h4>
+<p>In medical, legal, and financial applications, hallucination can cause real harm. A fabricated legal citation in a court filing (which has happened) can result in sanctions. A wrong drug interaction can harm patients. For high-stakes domains: ALWAYS use RAG + verification + human review.</p>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">1. Hallucination Detection Pipeline</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> openai <span class="keyword">import</span> OpenAI
+<span class="keyword">from</span> typing <span class="keyword">import</span> List, Dict
+<span class="keyword">import</span> json
+
+client = OpenAI()
+
+<span class="keyword">def</span> <span class="function">decompose_claims</span>(text: str) -> List[str]:
+    <span class="string">"""Break text into atomic verifiable claims."""</span>
+    response = client.chat.completions.create(
+        model=<span class="string">"gpt-4o-mini"</span>,
+        messages=[{
+            <span class="string">"role"</span>: <span class="string">"user"</span>,
+            <span class="string">"content"</span>: f<span class="string">"""Extract all factual claims from this text as a JSON array.
+Each claim should be a single verifiable statement.
+
+Text: {text}
+
+Return: {{"claims": ["claim1", "claim2", ...]}}"</span>""
+        }],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.0,
+    )
+    result = json.loads(response.choices[0].message.content)
+    <span class="keyword">return</span> result.get(<span class="string">"claims"</span>, [])
+
+<span class="keyword">def</span> <span class="function">verify_claim_against_source</span>(claim: str, source: str) -> Dict:
+    <span class="string">"""Check if a claim is supported by the source document."""</span>
+    response = client.chat.completions.create(
+        model=<span class="string">"gpt-4o-mini"</span>,
+        messages=[{
+            <span class="string">"role"</span>: <span class="string">"user"</span>,
+            <span class="string">"content"</span>: f<span class="string">"""Given this source document, determine if the claim is:
+- "supported": clearly stated or implied by the source
+- "contradicted": conflicts with information in the source
+- "unverifiable": cannot be confirmed or denied from the source
+
+Source: {source}
+Claim: {claim}
+
+Return JSON: {{"verdict": "supported"|"contradicted"|"unverifiable", "evidence": "relevant quote from source or 'none'"}}"</span>""
+        }],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.0,
+    )
+    <span class="keyword">return</span> json.loads(response.choices[0].message.content)
+
+<span class="keyword">def</span> <span class="function">check_hallucination</span>(response_text: str, source_docs: List[str]) -> Dict:
+    <span class="string">"""Full hallucination check pipeline."""</span>
+    claims = decompose_claims(response_text)
+    combined_source = <span class="string">"\n\n"</span>.join(source_docs)
+    
+    results = {
+        <span class="string">"total_claims"</span>: len(claims),
+        <span class="string">"supported"</span>: 0,
+        <span class="string">"contradicted"</span>: 0,
+        <span class="string">"unverifiable"</span>: 0,
+        <span class="string">"details"</span>: [],
+    }
+    
+    <span class="keyword">for</span> claim <span class="keyword">in</span> claims:
+        verdict = verify_claim_against_source(claim, combined_source)
+        verdict[<span class="string">"claim"</span>] = claim
+        results[<span class="string">"details"</span>].append(verdict)
+        results[verdict[<span class="string">"verdict"</span>]] += 1
+    
+    results[<span class="string">"factual_accuracy"</span>] = (
+        results[<span class="string">"supported"</span>] / max(results[<span class="string">"total_claims"</span>], 1)
+    )
+    results[<span class="string">"hallucination_rate"</span>] = (
+        (results[<span class="string">"contradicted"</span>] + results[<span class="string">"unverifiable"</span>])
+        / max(results[<span class="string">"total_claims"</span>], 1)
+    )
+    
+    <span class="keyword">return</span> results</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Self-Consistency Detection</h3>
+<div class="code-block">
+<pre><span class="keyword">def</span> <span class="function">self_consistency_check</span>(prompt: str, n_samples: int = 5) -> Dict:
+    <span class="string">"""Generate multiple responses and check consistency."""</span>
+    responses = []
+    <span class="keyword">for</span> _ <span class="keyword">in</span> range(n_samples):
+        result = client.chat.completions.create(
+            model=<span class="string">"gpt-4o-mini"</span>,
+            messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}],
+            temperature=0.7,
+            max_tokens=500,
+        )
+        responses.append(result.choices[0].message.content)
+    
+    <span class="comment"># Check agreement using LLM</span>
+    consistency = client.chat.completions.create(
+        model=<span class="string">"gpt-4o"</span>,
+        messages=[{
+            <span class="string">"role"</span>: <span class="string">"user"</span>,
+            <span class="string">"content"</span>: f<span class="string">"""Given these {n_samples} responses to the same question, identify:
+1. Claims that all responses agree on (high confidence)
+2. Claims that responses disagree about (possibly hallucinated)
+
+Question: {prompt}
+
+Responses:
+{chr(10).join(f'Response {i+1}: {r}' for i, r in enumerate(responses))}
+
+Return JSON: {{
+  "consistent_claims": ["claim1", ...],
+  "inconsistent_claims": ["claim1", ...],
+  "confidence_score": 0.0-1.0
+}}"</span>""
+        }],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.0,
+    )
+    
+    <span class="keyword">return</span> json.loads(consistency.choices[0].message.content)</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Hallucination Showcase</span><p class="activity-desc">Show real examples of model hallucinations: fabricated papers, wrong dates, invented quotes. Classify each by type. "These all sound completely confident and authoritative. That's what makes hallucination dangerous."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Detection Methods Demo</span><p class="activity-desc">Live-code claim decomposition + verification. Run on real model outputs. Show self-consistency checking. "Two approaches: check against sources (if you have them) or check against itself (if you don't)."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:45</span><br><span class="activity">Mitigation Stack Implementation</span><p class="activity-desc">Build the full production mitigation pipeline: RAG retrieval → generation with citations → NLI verification → confidence scoring. Measure hallucination rate before and after. "RAG alone cuts hallucination by 60%. Adding verification: 90% reduction."</p></div>
+<div class="timeline-item"><span class="time">0:45 – 0:55</span><br><span class="activity">Evaluation Framework</span><p class="activity-desc">Run FActScore on model biographies. Compare different models. Set up continuous hallucination monitoring. "Your weekly report should include: average factual accuracy and hallucination rate per model version."</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Integration & Wrap-Up</span><p class="activity-desc">Discuss how hallucination detection integrates with safety eval (Day 32) and benchmarking (Day 33). "Tomorrow: bringing ALL evaluation together into a comprehensive evaluation suite for the Week 5 project."</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Assuming RAG eliminates hallucination</h4><p>RAG reduces but doesn't eliminate hallucination. Models can still ignore retrieved context, hallucinate from parametric memory, or misinterpret sources. RAG needs verification on top — it's not a complete solution alone.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Using high temperature for factual tasks</h4><p>Temperature > 0.5 for factual question answering significantly increases hallucination. For facts/data/citations, always use temperature 0.0-0.3. Save higher temperatures for creative tasks where novelty matters.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: No hallucination measurement in production</h4><p>If you can't measure it, you can't improve it. Many teams deploy without any hallucination monitoring. Set up weekly sampling: take 100 random responses, run claim verification, track rate over time.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Training model to never say "I don't know"</h4><p>If your RLHF training penalizes uncertainty expressions, you're training the model to hallucinate more confidently. Include preference pairs where honest uncertainty is the chosen response.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Ignoring the source quality in RAG</h4><p>RAG is only as good as what you retrieve. If your document index contains outdated/incorrect information, the model will faithfully reproduce those errors. Garbage in, garbage out — even with perfect grounding.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Layer Your Defenses</h4><p>RAG + low temperature + citation requirement + NLI verification. Each layer catches what others miss. The combination gets you to < 2% hallucination rate in most domains.</p></div>
+<div class="tip-card"><h4>⚡ Self-Consistency is Cheap Confidence</h4><p>For critical queries, generate 3 responses and check agreement. If they all say the same thing: likely correct. If they diverge: flag for review. 3× cost but massive reliability improvement for important queries.</p></div>
+<div class="tip-card"><h4>📊 Track Per-Category Rates</h4><p>Hallucination rates differ wildly by topic. Your model may be 99% accurate on common topics but 50% on rare ones. Track per-category so you know WHERE hallucination is a problem.</p></div>
+<div class="tip-card"><h4>🔄 Build Feedback Into Product</h4><p>"Was this helpful? Is this accurate?" buttons don't just measure satisfaction — they catch hallucinations users notice. Each reported inaccuracy = new test case for your eval suite.</p></div>
+<div class="tip-card"><h4>🛡️ Disclaimers Are Not Enough</h4><p>"AI may make mistakes" is necessary but not sufficient. Users ignore disclaimers. Technical mitigation (RAG + verification) is what actually prevents harm. Disclaimers are legal protection, not user protection.</p></div>
+<div class="tip-card"><h4>🚀 Names and Numbers Hallucinate Most</h4><p>Specific entities (people, companies, dates, statistics) are hallucination hotspots. Apply extra verification for responses containing proper nouns, numbers, or citations. These are where fabrication is both most likely and most harmful.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-33/day-33-teaching.html" class="nav-prev">&larr; Day 33: Model Benchmarking</a>
+<a href="../day-35/day-35-teaching.html" class="nav-next">Day 35: Week 5 Project: Evaluation Suite &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 34: Hallucination & Factuality</p><p style="margin-top:.5rem;">Week 5 of 9 | <a href="../day-35/day-35-teaching.html">Next: Week 5 Project — Evaluation Suite →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

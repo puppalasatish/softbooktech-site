@@ -1,0 +1,1766 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 34 — RAG Quality & Evaluation | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 34 OF 60</span>
+        <h1>RAG Quality & Evaluation</h1>
+        <p>Week 5: RAG & Knowledge Systems — Measuring and improving what matters</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of today's lesson, you will be able to:</p>
+            <ul>
+                <li>Define and compute retrieval quality metrics: precision@k, recall@k, and MRR</li>
+                <li>Evaluate generation quality using faithfulness, relevance, and completeness scores</li>
+                <li>Use the RAGAS framework for automated end-to-end RAG evaluation</li>
+                <li>Build gold-standard evaluation datasets with questions, expected answers, and sources</li>
+                <li>Implement LLM-as-Judge patterns for scalable automated evaluation</li>
+                <li>Diagnose common RAG failures and apply targeted fixes</li>
+                <li>Improve retrieval with re-ranking, query expansion, and hybrid search</li>
+                <li>Improve generation with citation enforcement and structured prompts</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: Why RAG Evaluation Matters -->
+        <section>
+            <h2>⚠️ Why RAG Evaluation Matters</h2>
+            <p>A RAG system without evaluation is like flying blind. You might think your pipeline works because it produces fluent text — but fluent doesn't mean correct. Without measurement, you can't tell if your system is retrieving the right documents or generating faithful answers.</p>
+
+            <h3>The "Garbage In, Garbage Out" Problem</h3>
+            <p>RAG systems have <strong>two failure modes</strong> that compound each other:</p>
+            <ul>
+                <li><strong>Retrieval failure:</strong> Wrong documents are fetched → the LLM hallucinates from irrelevant context</li>
+                <li><strong>Generation failure:</strong> Right documents are fetched → the LLM ignores them or fabricates details</li>
+            </ul>
+
+            <div class="callout warning">
+                <div class="callout-title">⚡ Real-World Impact</div>
+                <p>In production RAG systems, studies show that 40-60% of errors come from retrieval (wrong chunks), while 20-30% come from generation (ignoring or misinterpreting correct chunks). Without metrics, you won't know which to fix.</p>
+            </div>
+
+            <h3>What We Need to Measure</h3>
+            <div class="ascii-art">
+┌─────────────────────────────────────────────────────────────────┐
+│                    RAG Evaluation Framework                       │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                   │
+│  Query → [RETRIEVAL] → Chunks → [GENERATION] → Answer           │
+│              │                        │                           │
+│              ▼                        ▼                           │
+│    ┌─────────────────┐     ┌──────────────────┐                  │
+│    │ Retrieval Metrics│     │ Generation Metrics│                 │
+│    │ • Precision@k    │     │ • Faithfulness     │                │
+│    │ • Recall@k       │     │ • Relevance        │                │
+│    │ • MRR            │     │ • Completeness     │                │
+│    │ • NDCG           │     │ • Hallucination    │                │
+│    └─────────────────┘     └──────────────────┘                  │
+│                                                                   │
+└─────────────────────────────────────────────────────────────────┘</div>
+        </section>
+
+        <!-- Section 3: Retrieval Quality Metrics -->
+        <section>
+            <h2>📊 Retrieval Quality Metrics</h2>
+            <p>Retrieval metrics answer: <em>"Did we fetch the right documents?"</em> These are computed by comparing retrieved chunks against known relevant documents in your evaluation set.</p>
+
+            <h3>Precision@k</h3>
+            <p><strong>Definition:</strong> Of the top-k retrieved documents, how many are actually relevant?</p>
+            <p><code>Precision@k = (relevant docs in top-k) / k</code></p>
+
+            <h3>Recall@k</h3>
+            <p><strong>Definition:</strong> Of all relevant documents in the corpus, how many did we retrieve in the top-k?</p>
+            <p><code>Recall@k = (relevant docs in top-k) / (total relevant docs)</code></p>
+
+            <h3>Mean Reciprocal Rank (MRR)</h3>
+            <p><strong>Definition:</strong> How high is the first relevant document ranked? MRR averages 1/rank of the first correct result across all queries.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import numpy as np
+from typing import List, Dict, Set
+
+
+def precision_at_k(retrieved: List[str], relevant: Set[str], k: int) -> float:
+    """Calculate precision@k for a single query."""
+    top_k = retrieved[:k]
+    relevant_in_top_k = sum(1 for doc in top_k if doc in relevant)
+    return relevant_in_top_k / k
+
+
+def recall_at_k(retrieved: List[str], relevant: Set[str], k: int) -> float:
+    """Calculate recall@k for a single query."""
+    top_k = retrieved[:k]
+    relevant_in_top_k = sum(1 for doc in top_k if doc in relevant)
+    return relevant_in_top_k / len(relevant) if relevant else 0.0
+
+
+def mean_reciprocal_rank(retrieved: List[str], relevant: Set[str]) -> float:
+    """Calculate MRR for a single query."""
+    for i, doc in enumerate(retrieved):
+        if doc in relevant:
+            return 1.0 / (i + 1)
+    return 0.0
+
+
+def evaluate_retrieval(
+    queries: List[Dict],
+    retriever_fn,
+    k: int = 5
+) -> Dict[str, float]:
+    """Evaluate retrieval across multiple queries.
+    
+    Each query dict has: {"question": str, "relevant_docs": Set[str]}
+    """
+    precisions = []
+    recalls = []
+    mrrs = []
+    
+    for query in queries:
+        retrieved = retriever_fn(query["question"], k=k)
+        relevant = query["relevant_docs"]
+        
+        precisions.append(precision_at_k(retrieved, relevant, k))
+        recalls.append(recall_at_k(retrieved, relevant, k))
+        mrrs.append(mean_reciprocal_rank(retrieved, relevant))
+    
+    return {
+        f"precision@{k}": np.mean(precisions),
+        f"recall@{k}": np.mean(recalls),
+        "mrr": np.mean(mrrs),
+    }
+
+
+# Example usage
+eval_data = [
+    {
+        "question": "What is backpropagation?",
+        "relevant_docs": {"doc_nn_basics", "doc_backprop_explained"}
+    },
+    {
+        "question": "How does attention work?",
+        "relevant_docs": {"doc_transformer", "doc_attention_mechanism"}
+    }
+]
+
+# results = evaluate_retrieval(eval_data, my_retriever, k=5)
+# print(results)
+# {'precision@5': 0.6, 'recall@5': 0.75, 'mrr': 0.83}</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Good Benchmarks</div>
+                <p>For most RAG systems: Precision@5 > 0.7, Recall@5 > 0.8, MRR > 0.75. If your MRR is low but recall is high, relevant docs exist but are ranked too low — a re-ranker will help.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Generation Quality Metrics -->
+        <section>
+            <h2>✍️ Generation Quality Metrics</h2>
+            <p>Generation metrics answer: <em>"Given the retrieved context, did the LLM produce a correct and faithful answer?"</em> These are harder to compute because they require semantic judgment.</p>
+
+            <h3>Key Dimensions</h3>
+            <ul>
+                <li><strong>Faithfulness:</strong> Is every claim in the answer supported by the retrieved context? (No hallucinations)</li>
+                <li><strong>Relevance:</strong> Does the answer actually address the question asked?</li>
+                <li><strong>Completeness:</strong> Does the answer cover all important aspects from the context?</li>
+            </ul>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from openai import OpenAI
+
+client = OpenAI()
+
+
+def evaluate_faithfulness(answer: str, context: str) -> Dict[str, any]:
+    """Score faithfulness: is the answer grounded in the context?"""
+    prompt = f"""You are an evaluation judge. Score the faithfulness of the answer 
+based on the provided context.
+
+CONTEXT:
+{context}
+
+ANSWER:
+{answer}
+
+Score from 1-5:
+1 = Contains major claims not in context (hallucination)
+2 = Some claims unsupported by context
+3 = Mostly faithful with minor extrapolations
+4 = Faithful with only trivial additions
+5 = Completely faithful, every claim supported by context
+
+Respond in JSON: {{"score": int, "reasoning": str, "unsupported_claims": [str]}}"""
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[{"role": "user", "content": prompt}],
+        response_format={"type": "json_object"}
+    )
+    return json.loads(response.choices[0].message.content)
+
+
+def evaluate_relevance(answer: str, question: str) -> Dict[str, any]:
+    """Score relevance: does the answer address the question?"""
+    prompt = f"""Score how relevant this answer is to the question.
+
+QUESTION: {question}
+ANSWER: {answer}
+
+Score from 1-5:
+1 = Completely off-topic
+2 = Tangentially related
+3 = Partially addresses the question
+4 = Mostly addresses the question
+5 = Directly and fully addresses the question
+
+Respond in JSON: {{"score": int, "reasoning": str}}"""
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[{"role": "user", "content": prompt}],
+        response_format={"type": "json_object"}
+    )
+    return json.loads(response.choices[0].message.content)
+
+
+def evaluate_completeness(
+    answer: str, 
+    context: str, 
+    question: str
+) -> Dict[str, any]:
+    """Score completeness: does the answer cover key info from context?"""
+    prompt = f"""Score how completely the answer covers the relevant information 
+from the context for the given question.
+
+QUESTION: {question}
+CONTEXT: {context}
+ANSWER: {answer}
+
+Score from 1-5:
+1 = Misses all key information
+2 = Covers less than half of key points
+3 = Covers about half of relevant information
+4 = Covers most key points
+5 = Comprehensive coverage of all relevant information
+
+Respond in JSON: {{"score": int, "reasoning": str, "missing_points": [str]}}"""
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[{"role": "user", "content": prompt}],
+        response_format={"type": "json_object"}
+    )
+    return json.loads(response.choices[0].message.content)</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 5: RAGAS Framework -->
+        <section>
+            <h2>🔬 RAGAS Framework Overview</h2>
+            <p><strong>RAGAS</strong> (Retrieval Augmented Generation Assessment) is an open-source framework that automates RAG evaluation with reference-free metrics — meaning you don't always need ground-truth answers.</p>
+
+            <h3>Core RAGAS Metrics</h3>
+            <ul>
+                <li><strong>Faithfulness:</strong> Fraction of generated claims supported by the context</li>
+                <li><strong>Answer Relevancy:</strong> How relevant the generated answer is to the question</li>
+                <li><strong>Context Precision:</strong> Are the relevant items in the retrieved context ranked higher?</li>
+                <li><strong>Context Recall:</strong> Can all claims in the ground truth be attributed to retrieved context?</li>
+            </ul>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># pip install ragas datasets
+
+from ragas import evaluate
+from ragas.metrics import (
+    faithfulness,
+    answer_relevancy,
+    context_precision,
+    context_recall,
+)
+from datasets import Dataset
+
+
+# Prepare evaluation dataset
+eval_questions = [
+    "What is the transformer architecture?",
+    "How does self-attention compute scores?",
+    "What is the purpose of positional encoding?",
+]
+
+eval_answers = [
+    "The transformer is a neural network architecture based on self-attention...",
+    "Self-attention computes query, key, value vectors and uses dot products...",
+    "Positional encoding adds sequence position information to embeddings...",
+]
+
+eval_contexts = [
+    ["The transformer architecture, introduced in 'Attention Is All You Need'..."],
+    ["Self-attention computes attention scores using Q, K, V matrices..."],
+    ["Since transformers have no recurrence, positional encodings are added..."],
+]
+
+ground_truths = [
+    "The transformer uses self-attention instead of recurrence...",
+    "Attention scores are computed as softmax(QK^T / sqrt(d_k))V...",
+    "Positional encoding uses sine/cosine functions to encode position...",
+]
+
+# Create RAGAS dataset
+eval_dataset = Dataset.from_dict({
+    "question": eval_questions,
+    "answer": eval_answers,
+    "contexts": eval_contexts,
+    "ground_truth": ground_truths,
+})
+
+# Run evaluation
+results = evaluate(
+    eval_dataset,
+    metrics=[
+        faithfulness,
+        answer_relevancy,
+        context_precision,
+        context_recall,
+    ],
+)
+
+print(results)
+# {'faithfulness': 0.87, 'answer_relevancy': 0.92, 
+#  'context_precision': 0.83, 'context_recall': 0.79}
+
+# Get per-sample results
+df = results.to_pandas()
+print(df[['question', 'faithfulness', 'answer_relevancy']].to_string())</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Pro Tip</div>
+                <p>RAGAS uses an LLM internally to decompose answers into claims and verify them. This means evaluation costs money — budget ~$0.01-0.05 per evaluation sample with GPT-4o. Run full evaluations nightly, not on every query.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Building an Evaluation Dataset -->
+        <section>
+            <h2>📝 Building an Evaluation Dataset</h2>
+            <p>Your evaluation is only as good as your test data. A gold-standard evaluation set needs three components: the question, the expected answer, and the source documents that contain the answer.</p>
+
+            <h3>Structure of an Evaluation Sample</h3>
+            <ul>
+                <li><strong>question:</strong> A realistic user query</li>
+                <li><strong>expected_answer:</strong> The ideal answer (can be a summary of key points)</li>
+                <li><strong>source_docs:</strong> Document IDs that contain the answer</li>
+                <li><strong>difficulty:</strong> easy / medium / hard (for stratified analysis)</li>
+            </ul>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import json
+from pathlib import Path
+from dataclasses import dataclass, asdict
+from typing import List, Optional
+
+
+@dataclass
+class EvalSample:
+    """A single evaluation sample for RAG testing."""
+    question: str
+    expected_answer: str
+    source_doc_ids: List[str]
+    difficulty: str = "medium"  # easy, medium, hard
+    category: str = "general"
+    metadata: Optional[dict] = None
+
+
+class EvalDatasetBuilder:
+    """Build and manage RAG evaluation datasets."""
+    
+    def __init__(self, name: str):
+        self.name = name
+        self.samples: List[EvalSample] = []
+    
+    def add_sample(self, sample: EvalSample):
+        self.samples.append(sample)
+    
+    def add_from_documents(
+        self,
+        documents: List[dict],
+        llm_client,
+        questions_per_doc: int = 3
+    ):
+        """Auto-generate evaluation samples from documents using an LLM."""
+        for doc in documents:
+            prompt = f"""Generate {questions_per_doc} question-answer pairs from this document.
+            
+Document ID: {doc['id']}
+Content: {doc['content'][:2000]}
+
+For each pair, generate:
+1. A realistic user question
+2. The correct answer based only on this document
+3. Difficulty level (easy/medium/hard)
+
+Respond as JSON array: [{{"question": str, "answer": str, "difficulty": str}}]"""
+            
+            response = llm_client.chat.completions.create(
+                model="gpt-4o",
+                messages=[{"role": "user", "content": prompt}],
+                response_format={"type": "json_object"}
+            )
+            
+            pairs = json.loads(response.choices[0].message.content)
+            for pair in pairs.get("pairs", pairs):
+                self.add_sample(EvalSample(
+                    question=pair["question"],
+                    expected_answer=pair["answer"],
+                    source_doc_ids=[doc["id"]],
+                    difficulty=pair.get("difficulty", "medium"),
+                ))
+    
+    def save(self, path: str):
+        """Save dataset to JSON."""
+        data = {
+            "name": self.name,
+            "version": "1.0",
+            "num_samples": len(self.samples),
+            "samples": [asdict(s) for s in self.samples],
+        }
+        Path(path).write_text(json.dumps(data, indent=2))
+        print(f"Saved {len(self.samples)} samples to {path}")
+    
+    def load(self, path: str):
+        """Load dataset from JSON."""
+        data = json.loads(Path(path).read_text())
+        self.samples = [EvalSample(**s) for s in data["samples"]]
+        print(f"Loaded {len(self.samples)} samples")
+    
+    def get_by_difficulty(self, difficulty: str) -> List[EvalSample]:
+        return [s for s in self.samples if s.difficulty == difficulty]
+    
+    def summary(self):
+        difficulties = {}
+        for s in self.samples:
+            difficulties[s.difficulty] = difficulties.get(s.difficulty, 0) + 1
+        print(f"Dataset '{self.name}': {len(self.samples)} samples")
+        for d, count in sorted(difficulties.items()):
+            print(f"  {d}: {count}")
+
+
+# Build a dataset
+builder = EvalDatasetBuilder("rag-eval-v1")
+builder.add_sample(EvalSample(
+    question="What is the learning rate in neural networks?",
+    expected_answer="The learning rate is a hyperparameter that controls the step size during gradient descent optimization.",
+    source_doc_ids=["doc_training_basics"],
+    difficulty="easy",
+    category="fundamentals",
+))
+builder.save("eval_dataset.json")</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Dataset Best Practices</div>
+                <p>Aim for 50-200 evaluation samples covering different topics, difficulty levels, and query types (factoid, comparative, procedural). Include adversarial samples where the answer is NOT in the corpus to test hallucination resistance.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: Automated Evaluation with LLM-as-Judge -->
+        <section>
+            <h2>🤖 Automated Evaluation with LLM-as-Judge</h2>
+            <p>Manual evaluation doesn't scale. The <strong>LLM-as-Judge</strong> pattern uses a powerful model (e.g., GPT-4o) to evaluate the outputs of your RAG system, mimicking human judgment at scale.</p>
+
+            <h3>Why LLM-as-Judge?</h3>
+            <ul>
+                <li>Correlates 80-90% with human judgments on most NLG tasks</li>
+                <li>Runs in seconds vs. hours for human annotation</li>
+                <li>Provides structured reasoning, not just scores</li>
+                <li>Can evaluate thousands of samples per dollar</li>
+            </ul>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import json
+from typing import List, Dict
+from openai import OpenAI
+from dataclasses import dataclass
+
+
+@dataclass
+class JudgmentResult:
+    score: float
+    reasoning: str
+    dimension: str
+    details: dict
+
+
+class RAGJudge:
+    """LLM-as-Judge for RAG evaluation."""
+    
+    def __init__(self, model: str = "gpt-4o"):
+        self.client = OpenAI()
+        self.model = model
+    
+    def judge_single(
+        self,
+        question: str,
+        answer: str,
+        context: str,
+        expected_answer: str = None
+    ) -> Dict[str, JudgmentResult]:
+        """Evaluate a single RAG response across all dimensions."""
+        
+        prompt = f"""You are an expert evaluator for RAG (Retrieval-Augmented Generation) systems.
+Evaluate the following response across three dimensions.
+
+QUESTION: {question}
+RETRIEVED CONTEXT: {context}
+GENERATED ANSWER: {answer}
+{"EXPECTED ANSWER: " + expected_answer if expected_answer else ""}
+
+Evaluate on these dimensions (score 1-5 each):
+
+1. FAITHFULNESS: Is every claim in the answer supported by the context?
+   - 5: All claims directly supported
+   - 3: Some minor extrapolation
+   - 1: Major unsupported claims (hallucination)
+
+2. RELEVANCE: Does the answer address the question?
+   - 5: Directly and completely answers the question
+   - 3: Partially addresses it
+   - 1: Off-topic or irrelevant
+
+3. COMPLETENESS: Does the answer cover key information from the context?
+   - 5: Covers all relevant points
+   - 3: Covers about half
+   - 1: Misses most key information
+
+Respond as JSON:
+{{
+  "faithfulness": {{"score": int, "reasoning": str}},
+  "relevance": {{"score": int, "reasoning": str}},
+  "completeness": {{"score": int, "reasoning": str}},
+  "overall_score": float,
+  "critical_issues": [str]
+}}"""
+        
+        response = self.client.chat.completions.create(
+            model=self.model,
+            messages=[{"role": "user", "content": prompt}],
+            response_format={"type": "json_object"},
+            temperature=0.0,
+        )
+        
+        result = json.loads(response.choices[0].message.content)
+        
+        return {
+            dim: JudgmentResult(
+                score=result[dim]["score"],
+                reasoning=result[dim]["reasoning"],
+                dimension=dim,
+                details=result[dim]
+            )
+            for dim in ["faithfulness", "relevance", "completeness"]
+        }
+    
+    def judge_batch(
+        self,
+        eval_samples: List[Dict],
+        rag_pipeline
+    ) -> Dict[str, float]:
+        """Run evaluation over a batch of samples."""
+        all_scores = {"faithfulness": [], "relevance": [], "completeness": []}
+        
+        for sample in eval_samples:
+            # Run the RAG pipeline
+            rag_result = rag_pipeline.query(sample["question"])
+            
+            # Judge the result
+            judgments = self.judge_single(
+                question=sample["question"],
+                answer=rag_result["answer"],
+                context="\n".join(rag_result["contexts"]),
+                expected_answer=sample.get("expected_answer"),
+            )
+            
+            for dim, judgment in judgments.items():
+                all_scores[dim].append(judgment.score)
+        
+        # Aggregate
+        return {
+            dim: sum(scores) / len(scores)
+            for dim, scores in all_scores.items()
+        }
+
+
+# Usage
+judge = RAGJudge(model="gpt-4o")
+results = judge.judge_single(
+    question="What is dropout regularization?",
+    answer="Dropout randomly deactivates neurons during training to prevent overfitting.",
+    context="Dropout is a regularization technique where random neurons are set to zero during training...",
+)
+for dim, result in results.items():
+    print(f"{dim}: {result.score}/5 - {result.reasoning}")</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Reducing Judge Bias</div>
+                <p>LLM judges have known biases: they prefer longer answers, their own style, and position-biased options. Mitigate by using temperature=0, structured rubrics, and periodically calibrating against human annotations on 20-50 samples.</p>
+            </div>
+        </section>
+
+        <!-- Section 8: Common RAG Failures & Fixes -->
+        <section>
+            <h2>🔧 Common RAG Failures & Fixes</h2>
+            <p>Here are the most frequent failure modes in RAG systems, how to diagnose them, and what to do about them:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Problem</th>
+                        <th>Symptom</th>
+                        <th>Fix</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Wrong chunks retrieved</strong></td>
+                        <td>Answer is fluent but factually wrong; context doesn't match query</td>
+                        <td>Improve embeddings, add re-ranking, or use hybrid search</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Relevant doc ranked too low</strong></td>
+                        <td>Low MRR; relevant doc exists but below top-k cutoff</td>
+                        <td>Increase k, add cross-encoder re-ranker, or tune embedding model</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Chunk too small (missing context)</strong></td>
+                        <td>Answer is partial; misses surrounding information</td>
+                        <td>Increase chunk size or overlap; use parent-doc retrieval</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Chunk too large (diluted signal)</strong></td>
+                        <td>Low precision; retrieved chunks contain irrelevant text</td>
+                        <td>Reduce chunk size; use sentence-level retrieval + expansion</td>
+                    </tr>
+                    <tr>
+                        <td><strong>LLM ignores context</strong></td>
+                        <td>Answer contradicts retrieved docs; uses parametric knowledge</td>
+                        <td>Strengthen system prompt: "Only use provided context"</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Hallucinated citations</strong></td>
+                        <td>Model claims "According to Doc X..." but Doc X says otherwise</td>
+                        <td>Force inline citations with verification step</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Query-document mismatch</strong></td>
+                        <td>Query uses different terminology than documents</td>
+                        <td>Add query expansion or use HyDE (hypothetical document embeddings)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Out-of-scope question</strong></td>
+                        <td>Model answers confidently on topics not in the corpus</td>
+                        <td>Add relevance threshold; return "I don't know" below threshold</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 The Silent Killer</div>
+                <p>The most dangerous failure is high faithfulness but low relevance — the answer is grounded in context but doesn't answer the question. Users see a confident, well-sourced response that's actually answering a different question entirely.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: Improving Retrieval -->
+        <section>
+            <h2>🚀 Improving Retrieval</h2>
+            <p>When your evaluation shows retrieval is the bottleneck, here are three powerful techniques to improve it.</p>
+
+            <h3>1. Cross-Encoder Re-ranking</h3>
+            <p>Use a bi-encoder for fast initial retrieval (top-50), then a cross-encoder to re-rank down to top-5. Cross-encoders are more accurate because they see query and document together.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from sentence_transformers import CrossEncoder
+import numpy as np
+
+
+class ReRanker:
+    """Cross-encoder re-ranker for improved retrieval precision."""
+    
+    def __init__(self, model_name: str = "cross-encoder/ms-marco-MiniLM-L-12-v2"):
+        self.model = CrossEncoder(model_name)
+    
+    def rerank(
+        self, 
+        query: str, 
+        documents: List[Dict], 
+        top_k: int = 5
+    ) -> List[Dict]:
+        """Re-rank documents using cross-encoder scores."""
+        # Create query-document pairs
+        pairs = [(query, doc["content"]) for doc in documents]
+        
+        # Score with cross-encoder
+        scores = self.model.predict(pairs)
+        
+        # Sort by score descending
+        scored_docs = list(zip(documents, scores))
+        scored_docs.sort(key=lambda x: x[1], reverse=True)
+        
+        # Return top-k with scores
+        results = []
+        for doc, score in scored_docs[:top_k]:
+            doc["rerank_score"] = float(score)
+            results.append(doc)
+        
+        return results
+
+
+# Integration with RAG pipeline
+reranker = ReRanker()
+
+def retrieve_with_reranking(query: str, k: int = 5) -> List[Dict]:
+    # Step 1: Fast retrieval (bi-encoder) - get more candidates
+    candidates = vector_store.similarity_search(query, k=50)
+    
+    # Step 2: Re-rank with cross-encoder
+    reranked = reranker.rerank(query, candidates, top_k=k)
+    
+    return reranked</code></pre>
+            </div>
+
+            <h3>2. Query Expansion</h3>
+            <p>The user's query may not use the same terms as the documents. Generate multiple query variations to improve recall.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>def expand_query(query: str, client, n_expansions: int = 3) -> List[str]:
+    """Generate query expansions using an LLM."""
+    prompt = f"""Generate {n_expansions} alternative phrasings of this search query.
+Each should capture the same intent but use different words/angles.
+
+Original query: {query}
+
+Return as JSON array of strings."""
+    
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[{"role": "user", "content": prompt}],
+        response_format={"type": "json_object"},
+        temperature=0.7,
+    )
+    
+    result = json.loads(response.choices[0].message.content)
+    expansions = result.get("queries", result.get("expansions", []))
+    return [query] + expansions  # Include original
+
+
+def retrieve_with_expansion(
+    query: str, 
+    vector_store, 
+    client, 
+    k: int = 5
+) -> List[Dict]:
+    """Retrieve using multiple query expansions and deduplicate."""
+    expanded_queries = expand_query(query, client)
+    
+    all_docs = {}
+    for q in expanded_queries:
+        docs = vector_store.similarity_search(q, k=k)
+        for doc in docs:
+            doc_id = doc["id"]
+            if doc_id not in all_docs:
+                all_docs[doc_id] = doc
+                all_docs[doc_id]["match_count"] = 1
+            else:
+                all_docs[doc_id]["match_count"] += 1
+    
+    # Sort by number of query matches (fusion)
+    ranked = sorted(all_docs.values(), key=lambda x: x["match_count"], reverse=True)
+    return ranked[:k]</code></pre>
+            </div>
+
+            <h3>3. Hybrid Search (Dense + Sparse)</h3>
+            <p>Combine embedding-based search (semantic) with keyword-based search (BM25) for the best of both worlds.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from rank_bm25 import BM25Okapi
+import numpy as np
+
+
+class HybridRetriever:
+    """Combines dense (embedding) and sparse (BM25) retrieval."""
+    
+    def __init__(self, documents: List[Dict], embedding_model):
+        self.documents = documents
+        self.embedding_model = embedding_model
+        
+        # Build BM25 index (sparse)
+        tokenized = [doc["content"].lower().split() for doc in documents]
+        self.bm25 = BM25Okapi(tokenized)
+        
+        # Build embedding index (dense)
+        self.embeddings = embedding_model.encode(
+            [doc["content"] for doc in documents]
+        )
+    
+    def search(
+        self, 
+        query: str, 
+        k: int = 5, 
+        alpha: float = 0.5
+    ) -> List[Dict]:
+        """Hybrid search with tunable dense/sparse balance.
+        
+        alpha=1.0 → pure dense (embedding)
+        alpha=0.0 → pure sparse (BM25)
+        alpha=0.5 → equal blend
+        """
+        # Dense scores
+        query_embedding = self.embedding_model.encode([query])[0]
+        dense_scores = np.dot(self.embeddings, query_embedding)
+        dense_scores = (dense_scores - dense_scores.min()) / (dense_scores.max() - dense_scores.min() + 1e-8)
+        
+        # Sparse scores (BM25)
+        sparse_scores = self.bm25.get_scores(query.lower().split())
+        sparse_scores = (sparse_scores - sparse_scores.min()) / (sparse_scores.max() - sparse_scores.min() + 1e-8)
+        
+        # Combine
+        hybrid_scores = alpha * dense_scores + (1 - alpha) * sparse_scores
+        
+        # Get top-k
+        top_indices = np.argsort(hybrid_scores)[::-1][:k]
+        
+        results = []
+        for idx in top_indices:
+            doc = self.documents[idx].copy()
+            doc["hybrid_score"] = float(hybrid_scores[idx])
+            doc["dense_score"] = float(dense_scores[idx])
+            doc["sparse_score"] = float(sparse_scores[idx])
+            results.append(doc)
+        
+        return results</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ When to Use Each</div>
+                <p><strong>Re-ranking:</strong> Low precision, good recall. <strong>Query expansion:</strong> Low recall, vocabulary mismatch. <strong>Hybrid search:</strong> Need to handle both exact keyword matches and semantic similarity. Most production systems combine all three.</p>
+            </div>
+        </section>
+
+        <!-- Section 10: Improving Generation -->
+        <section>
+            <h2>📐 Improving Generation</h2>
+            <p>When retrieval is good but the LLM still produces poor answers, focus on prompt engineering and citation enforcement.</p>
+
+            <h3>1. Structured Generation Prompt</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>GENERATION_PROMPT = """You are a helpful assistant that answers questions 
+based ONLY on the provided context documents.
+
+STRICT RULES:
+1. Only use information from the CONTEXT below
+2. If the context doesn't contain the answer, say "I don't have enough information to answer this"
+3. Never make up facts or use your training knowledge
+4. Cite sources using [Doc N] format for every factual claim
+5. If information conflicts between documents, mention both views
+
+CONTEXT:
+{context}
+
+QUESTION: {question}
+
+Provide a clear, well-structured answer with citations:"""
+
+
+def generate_with_citations(
+    question: str,
+    retrieved_docs: List[Dict],
+    client
+) -> Dict[str, str]:
+    """Generate answer with forced citations."""
+    # Format context with document numbers
+    context_parts = []
+    for i, doc in enumerate(retrieved_docs, 1):
+        context_parts.append(f"[Doc {i}] (Source: {doc['source']})\n{doc['content']}")
+    
+    context = "\n\n---\n\n".join(context_parts)
+    
+    prompt = GENERATION_PROMPT.format(context=context, question=question)
+    
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "You are a precise, citation-aware assistant."},
+            {"role": "user", "content": prompt}
+        ],
+        temperature=0.1,  # Low temperature for factual accuracy
+    )
+    
+    answer = response.choices[0].message.content
+    
+    return {
+        "answer": answer,
+        "sources": [doc["source"] for doc in retrieved_docs],
+        "num_docs_used": len(retrieved_docs),
+    }</code></pre>
+            </div>
+
+            <h3>2. Citation Verification</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import re
+
+
+def verify_citations(answer: str, contexts: List[str]) -> Dict:
+    """Verify that citations in the answer are supported by context."""
+    # Extract citation references
+    citations = re.findall(r'\[Doc (\d+)\]', answer)
+    
+    # Split answer into cited claims
+    sentences = answer.split('. ')
+    
+    verification = {
+        "total_citations": len(citations),
+        "unique_docs_cited": len(set(citations)),
+        "sentences_without_citation": 0,
+        "invalid_citations": [],
+    }
+    
+    for sent in sentences:
+        if sent.strip() and '[Doc' not in sent:
+            # Factual sentence without citation
+            if not sent.startswith("I don't") and len(sent.split()) > 5:
+                verification["sentences_without_citation"] += 1
+    
+    for cite_num in set(citations):
+        idx = int(cite_num) - 1
+        if idx >= len(contexts):
+            verification["invalid_citations"].append(f"Doc {cite_num}")
+    
+    verification["citation_coverage"] = 1 - (
+        verification["sentences_without_citation"] / max(len(sentences), 1)
+    )
+    
+    return verification
+
+
+# Example
+answer = "Transformers use self-attention [Doc 1]. They were introduced in 2017 [Doc 2]. The model is very fast."
+contexts = ["Self-attention is the core of transformers...", "Vaswani et al. 2017..."]
+print(verify_citations(answer, contexts))
+# {'total_citations': 2, 'unique_docs_cited': 2, 
+#  'sentences_without_citation': 1, 'invalid_citations': [],
+#  'citation_coverage': 0.67}</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Temperature Matters</div>
+                <p>For factual RAG answers, use temperature 0.0-0.2. Higher temperatures increase creativity but also hallucination risk. Reserve temperature > 0.5 for creative tasks where grounding is less critical.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Full Evaluation Pipeline -->
+        <section>
+            <h2>🏗️ Full Evaluation Pipeline</h2>
+            <p>Here's a complete implementation that ties together all the components: dataset loading, retrieval evaluation, generation evaluation, and reporting.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import json
+import time
+from pathlib import Path
+from datetime import datetime
+from typing import List, Dict
+from dataclasses import dataclass, asdict
+
+
+@dataclass
+class EvalResult:
+    question: str
+    retrieved_docs: List[str]
+    generated_answer: str
+    precision_at_k: float
+    recall_at_k: float
+    mrr: float
+    faithfulness: float
+    relevance: float
+    completeness: float
+    latency_ms: float
+
+
+class RAGEvaluationPipeline:
+    """End-to-end RAG evaluation pipeline."""
+    
+    def __init__(self, rag_pipeline, judge, eval_dataset_path: str):
+        self.rag = rag_pipeline
+        self.judge = judge
+        self.dataset = self._load_dataset(eval_dataset_path)
+        self.results: List[EvalResult] = []
+    
+    def _load_dataset(self, path: str) -> List[Dict]:
+        data = json.loads(Path(path).read_text())
+        return data["samples"]
+    
+    def run_evaluation(self, k: int = 5, verbose: bool = True) -> Dict:
+        """Run full evaluation over the dataset."""
+        self.results = []
+        
+        for i, sample in enumerate(self.dataset):
+            if verbose:
+                print(f"Evaluating {i+1}/{len(self.dataset)}: {sample['question'][:50]}...")
+            
+            # Time the RAG pipeline
+            start = time.time()
+            rag_output = self.rag.query(sample["question"], k=k)
+            latency = (time.time() - start) * 1000
+            
+            # Retrieval metrics
+            retrieved_ids = [doc["id"] for doc in rag_output["documents"]]
+            relevant_ids = set(sample["source_doc_ids"])
+            
+            p_at_k = precision_at_k(retrieved_ids, relevant_ids, k)
+            r_at_k = recall_at_k(retrieved_ids, relevant_ids, k)
+            mrr_score = mean_reciprocal_rank(retrieved_ids, relevant_ids)
+            
+            # Generation metrics (LLM-as-Judge)
+            context_text = "\n".join([d["content"] for d in rag_output["documents"]])
+            judgments = self.judge.judge_single(
+                question=sample["question"],
+                answer=rag_output["answer"],
+                context=context_text,
+                expected_answer=sample.get("expected_answer"),
+            )
+            
+            result = EvalResult(
+                question=sample["question"],
+                retrieved_docs=retrieved_ids,
+                generated_answer=rag_output["answer"],
+                precision_at_k=p_at_k,
+                recall_at_k=r_at_k,
+                mrr=mrr_score,
+                faithfulness=judgments["faithfulness"].score,
+                relevance=judgments["relevance"].score,
+                completeness=judgments["completeness"].score,
+                latency_ms=latency,
+            )
+            self.results.append(result)
+        
+        return self.aggregate_results()
+    
+    def aggregate_results(self) -> Dict:
+        """Compute aggregate metrics."""
+        n = len(self.results)
+        if n == 0:
+            return {}
+        
+        return {
+            "num_samples": n,
+            "retrieval": {
+                "precision@k": sum(r.precision_at_k for r in self.results) / n,
+                "recall@k": sum(r.recall_at_k for r in self.results) / n,
+                "mrr": sum(r.mrr for r in self.results) / n,
+            },
+            "generation": {
+                "faithfulness": sum(r.faithfulness for r in self.results) / n,
+                "relevance": sum(r.relevance for r in self.results) / n,
+                "completeness": sum(r.completeness for r in self.results) / n,
+            },
+            "latency": {
+                "mean_ms": sum(r.latency_ms for r in self.results) / n,
+                "p95_ms": sorted([r.latency_ms for r in self.results])[int(n * 0.95)],
+            },
+            "timestamp": datetime.now().isoformat(),
+        }
+    
+    def save_report(self, output_path: str):
+        """Save detailed evaluation report."""
+        report = {
+            "summary": self.aggregate_results(),
+            "per_sample": [asdict(r) for r in self.results],
+            "failures": self._identify_failures(),
+        }
+        Path(output_path).write_text(json.dumps(report, indent=2))
+        print(f"Report saved to {output_path}")
+    
+    def _identify_failures(self) -> List[Dict]:
+        """Identify samples that failed evaluation thresholds."""
+        failures = []
+        for r in self.results:
+            issues = []
+            if r.faithfulness < 3:
+                issues.append("low_faithfulness")
+            if r.relevance < 3:
+                issues.append("low_relevance")
+            if r.precision_at_k < 0.4:
+                issues.append("poor_retrieval")
+            if r.mrr < 0.5:
+                issues.append("poor_ranking")
+            
+            if issues:
+                failures.append({
+                    "question": r.question,
+                    "issues": issues,
+                    "scores": {
+                        "faithfulness": r.faithfulness,
+                        "relevance": r.relevance,
+                        "precision": r.precision_at_k,
+                    }
+                })
+        return failures
+
+
+# Usage
+# pipeline = RAGEvaluationPipeline(my_rag, judge, "eval_dataset.json")
+# results = pipeline.run_evaluation(k=5)
+# print(json.dumps(results, indent=2))
+# pipeline.save_report("eval_report.json")</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>❌ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🎯</div>
+                    <h4>Evaluating Only End-to-End</h4>
+                    <p>Testing the final answer without isolating retrieval vs. generation failures</p>
+                    <div class="card-detail">
+                        Always measure retrieval and generation separately. If your final answer is bad, you need to know whether it's because you fetched wrong documents (retrieval issue) or the LLM misused correct documents (generation issue). Fix the root cause, not the symptom.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📊</div>
+                    <h4>Too Few Evaluation Samples</h4>
+                    <p>Drawing conclusions from 5-10 test questions</p>
+                    <div class="card-detail">
+                        Small eval sets give noisy, unreliable metrics. A single outlier can swing your score by 20%. Aim for at least 50 diverse samples covering different topics, question types, and difficulty levels. Statistical significance requires volume.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>Not Testing Edge Cases</h4>
+                    <p>Only evaluating "happy path" queries that are easy to answer</p>
+                    <div class="card-detail">
+                        Include adversarial samples: questions where the answer ISN'T in the corpus, multi-hop questions requiring multiple documents, ambiguous queries, and questions using different terminology than your docs. These reveal real-world failure modes.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">💰</div>
+                    <h4>Ignoring Evaluation Cost</h4>
+                    <p>Running full LLM-judge evaluation on every pipeline change</p>
+                    <div class="card-detail">
+                        LLM-as-Judge costs add up quickly. Use a tiered approach: fast metrics (precision@k, latency) for every change, LLM evaluation for weekly regression tests, and human review for quarterly deep-dives. Cache evaluation results and only re-run affected samples.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>🎯 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📏</div>
+                    <h4>Measure Both Stages</h4>
+                    <p>Evaluate retrieval (precision, recall, MRR) and generation (faithfulness, relevance) independently</p>
+                    <div class="card-detail">
+                        RAG has two distinct failure modes that require different fixes. Retrieval metrics tell you if you're finding the right documents. Generation metrics tell you if the LLM is using them correctly. Always diagnose which stage is underperforming before applying fixes.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🤖</div>
+                    <h4>LLM-as-Judge Scales</h4>
+                    <p>Use GPT-4 class models to evaluate outputs — 80-90% human correlation at 100x speed</p>
+                    <div class="card-detail">
+                        The LLM-as-Judge pattern is the practical solution for continuous RAG evaluation. It provides structured reasoning, handles nuanced quality judgments, and processes thousands of samples cheaply. Calibrate against human annotations periodically to maintain trust.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔧</div>
+                    <h4>Targeted Improvements</h4>
+                    <p>Re-ranking, query expansion, and hybrid search each solve different retrieval problems</p>
+                    <div class="card-detail">
+                        Don't apply all techniques blindly. Re-ranking improves precision when recall is already good. Query expansion fixes vocabulary mismatch. Hybrid search handles both keyword and semantic queries. Match the technique to your diagnosed failure mode.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📋</div>
+                    <h4>Invest in Eval Data</h4>
+                    <p>A 50+ sample gold dataset is your most valuable RAG asset</p>
+                    <div class="card-detail">
+                        Your evaluation dataset defines what "good" means for your system. Invest time in creating diverse, realistic, well-annotated samples. Auto-generate candidates with LLMs but always human-review. Version your eval data and track metric trends over time.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a complete evaluation pipeline for the RAG system you created on Day 33.</p>
+
+            <h3>Requirements</h3>
+            <ol>
+                <li><strong>Create an evaluation dataset</strong> with at least 20 question-answer-source triples covering your document corpus</li>
+                <li><strong>Implement retrieval metrics</strong> (precision@5, recall@5, MRR) and run them against your pipeline</li>
+                <li><strong>Implement LLM-as-Judge</strong> evaluation for faithfulness, relevance, and completeness</li>
+                <li><strong>Build a failure analysis</strong> that identifies the 5 worst-performing queries and diagnoses whether the issue is retrieval or generation</li>
+                <li><strong>Apply one improvement</strong> (re-ranking, query expansion, or prompt engineering) and measure the before/after difference</li>
+            </ol>
+
+            <h3>Stretch Goals</h3>
+            <ul>
+                <li>Integrate RAGAS framework and compare its scores with your custom LLM-Judge</li>
+                <li>Implement hybrid search and compare precision/recall against pure dense retrieval</li>
+                <li>Add a relevance threshold that returns "I don't know" for out-of-scope questions</li>
+                <li>Generate an evaluation report with visualizations (matplotlib charts of metric distributions)</li>
+            </ul>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Success Criteria</div>
+                <p>Your pipeline should: (1) report per-sample and aggregate metrics, (2) correctly identify at least 3 failure cases with root cause diagnosis, and (3) show measurable improvement from your chosen optimization technique.</p>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-33/day-33-teaching.html">← Day 33: Building a RAG Pipeline</a>
+            <a href="../day-35/day-35-teaching.html">Day 35: Week 5 Mini-Project →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 34 of 60 — RAG Quality & Evaluation</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                if (saved === 'dark') {
+                    document.querySelector('.theme-toggle').textContent = '☀️';
+                }
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const code = pre.querySelector('code') || pre;
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

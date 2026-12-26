@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 30 — Understanding Embeddings | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .pipeline-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1rem;
+            margin: 0.75rem 0;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .pipeline-step .step-number {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            color: #ffffff;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+        }
+
+        .pipeline-step .step-content h4 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .pipeline-step .step-content p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 30 OF 60</span>
+        <h1>Understanding Embeddings</h1>
+        <p>Week 5: RAG & Knowledge Systems — GPS coordinates for meaning in vector space</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of today's lesson, you will be able to:</p>
+            <ul>
+                <li>Explain what embeddings are and why they matter for AI systems</li>
+                <li>Understand how text is converted into numerical vectors</li>
+                <li>Calculate and interpret cosine similarity between embeddings</li>
+                <li>Use the OpenAI Embeddings API to generate vectors from text</li>
+                <li>Run Sentence Transformers locally for free embedding generation</li>
+                <li>Build a basic semantic search system using embeddings</li>
+                <li>Compare different embedding models and their trade-offs</li>
+                <li>Recognize common pitfalls when working with embeddings</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: What Are Embeddings -->
+        <section>
+            <h2>🗺️ What Are Embeddings?</h2>
+            <p><strong>Embeddings</strong> are numerical representations of text (or images, audio, etc.) that capture semantic meaning. Think of them as <strong>GPS coordinates for meaning</strong> — just like GPS coordinates tell you how close two physical locations are, embeddings tell you how close two pieces of text are <em>in meaning</em>.</p>
+
+            <h3>The GPS Analogy</h3>
+            <p>Consider physical locations:</p>
+            <ul>
+                <li><strong>New York</strong> → (40.71, -74.01)</li>
+                <li><strong>New Jersey</strong> → (40.06, -74.41) — very close coordinates, very close locations</li>
+                <li><strong>Tokyo</strong> → (35.68, 139.69) — very different coordinates, very far away</li>
+            </ul>
+            <p>Now imagine the same concept for <em>meaning</em>:</p>
+            <ul>
+                <li><strong>"The cat sat on the mat"</strong> → [0.21, 0.85, -0.34, ...]</li>
+                <li><strong>"A kitten rested on the rug"</strong> → [0.19, 0.82, -0.31, ...] — nearby vectors, similar meaning!</li>
+                <li><strong>"Stock prices fell sharply"</strong> → [-0.67, 0.12, 0.91, ...] — distant vector, different meaning</li>
+            </ul>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Key Insight</div>
+                <p>Embeddings convert the fuzzy, subjective concept of "meaning" into precise numbers that computers can compare, search, and cluster. Similar meanings produce similar numbers — that's the entire magic.</p>
+            </div>
+
+            <h3>Why Not Just Use Keywords?</h3>
+            <p>Traditional keyword search fails in many cases:</p>
+            <ul>
+                <li><strong>Synonyms:</strong> "car" vs "automobile" — same meaning, zero keyword overlap</li>
+                <li><strong>Paraphrases:</strong> "How to fix a bug" vs "debugging techniques" — same intent</li>
+                <li><strong>Context:</strong> "Python" could mean a snake or a programming language</li>
+            </ul>
+            <p>Embeddings solve all of these because they encode <em>meaning</em>, not just surface-level text.</p>
+        </section>
+
+        <!-- Section 3: How Embeddings Work -->
+        <section>
+            <h2>⚙️ How Embeddings Work</h2>
+            <p>At a high level, an embedding model takes text input and outputs a fixed-length vector of floating-point numbers. This process is sometimes called "encoding."</p>
+
+            <div class="ascii-art">
+┌─────────────────────┐       ┌───────────────────┐       ┌─────────────────────────────┐
+│                     │       │                   │       │                             │
+│   "I love coffee"  │──────▶│  Embedding Model  │──────▶│  [0.23, -0.41, 0.87, ...]   │
+│                     │       │  (neural network) │       │  (1536 dimensions)          │
+└─────────────────────┘       └───────────────────┘       └─────────────────────────────┘
+
+         Text                    Transformer                   Vector (numbers)
+</div>
+
+            <h3>What Each Number Means</h3>
+            <p>Each dimension in the vector captures some <em>aspect</em> of meaning. Unlike GPS (where dimension 1 = latitude, dimension 2 = longitude), embedding dimensions don't have human-readable labels. Instead:</p>
+            <ul>
+                <li>Some dimensions might encode "formality" vs "casual tone"</li>
+                <li>Others might capture "positive" vs "negative sentiment"</li>
+                <li>Many capture complex, abstract relationships that don't map to simple words</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">💡 Think of It This Way</div>
+                <p>If a word has 1536 dimensions, it's like describing a person with 1536 different traits — height, hair color, humor level, empathy, creativity... except the "traits" for text are abstract mathematical features learned during training.</p>
+            </div>
+
+            <h3>The Training Process (Simplified)</h3>
+            <div class="pipeline-step">
+                <div class="step-number">1</div>
+                <div class="step-content">
+                    <h4>Feed Text Pairs</h4>
+                    <p>The model sees millions of text pairs that are semantically similar (e.g., question-answer pairs, paraphrases).</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">2</div>
+                <div class="step-content">
+                    <h4>Learn to Map</h4>
+                    <p>It learns to produce vectors where similar texts are close together and dissimilar texts are far apart.</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">3</div>
+                <div class="step-content">
+                    <h4>Generalize</h4>
+                    <p>After training, the model can embed text it has never seen before, positioning it correctly in the meaning space.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: Cosine Similarity -->
+        <section>
+            <h2>📐 Cosine Similarity — Measuring Distance Between Meanings</h2>
+            <p>Once we have two vectors, how do we determine how "similar" they are? The most common metric is <strong>cosine similarity</strong>, which measures the angle between two vectors.</p>
+
+            <h3>The Intuition</h3>
+            <ul>
+                <li><strong>Cosine = 1.0</strong> → Vectors point in the exact same direction → identical meaning</li>
+                <li><strong>Cosine ≈ 0.85-0.95</strong> → Very similar meaning (paraphrases, synonyms)</li>
+                <li><strong>Cosine ≈ 0.5-0.7</strong> → Somewhat related (same topic, different aspect)</li>
+                <li><strong>Cosine ≈ 0.0</strong> → Unrelated (orthogonal)</li>
+                <li><strong>Cosine = -1.0</strong> → Opposite meaning (rare in practice with modern models)</li>
+            </ul>
+
+            <h3>The Formula</h3>
+            <p>Cosine similarity between vectors A and B:</p>
+            <div class="ascii-art">
+                    A · B          Σ(Aᵢ × Bᵢ)
+cos(θ) = ─────────── = ─────────────────────────
+              ‖A‖ × ‖B‖     √Σ(Aᵢ²) × √Σ(Bᵢ²)
+</div>
+
+            <h3>Python Implementation</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import numpy as np
+
+def cosine_similarity(vec_a, vec_b):
+    """Calculate cosine similarity between two vectors."""
+    dot_product = np.dot(vec_a, vec_b)
+    magnitude_a = np.linalg.norm(vec_a)
+    magnitude_b = np.linalg.norm(vec_b)
+    
+    if magnitude_a == 0 or magnitude_b == 0:
+        return 0.0
+    
+    return dot_product / (magnitude_a * magnitude_b)
+
+# Example: Simple 3D vectors for demonstration
+cat_vector = np.array([0.9, 0.1, 0.8])    # "cat"
+kitten_vector = np.array([0.85, 0.15, 0.78])  # "kitten" - similar!
+car_vector = np.array([0.1, 0.95, 0.2])   # "car" - very different
+
+print(f"cat vs kitten: {cosine_similarity(cat_vector, kitten_vector):.4f}")  # ~0.998
+print(f"cat vs car:    {cosine_similarity(cat_vector, car_vector):.4f}")     # ~0.388</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Important Note</div>
+                <p>Real embeddings have hundreds or thousands of dimensions (not just 3). The 3D examples here are simplified for illustration. In practice, you'll rarely implement cosine similarity yourself — libraries like NumPy, scikit-learn, or vector databases handle it efficiently.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: OpenAI Embeddings API -->
+        <section>
+            <h2>🔌 OpenAI Embeddings API</h2>
+            <p>The easiest way to get started with embeddings is via the OpenAI API. Their <code>text-embedding-3-small</code> and <code>text-embedding-3-large</code> models produce high-quality vectors with a simple API call.</p>
+
+            <h3>Basic Usage</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from openai import OpenAI
+import numpy as np
+
+client = OpenAI()  # Uses OPENAI_API_KEY env variable
+
+def get_embedding(text, model="text-embedding-3-small"):
+    """Get embedding vector for a piece of text."""
+    response = client.embeddings.create(
+        input=text,
+        model=model
+    )
+    return response.data[0].embedding
+
+# Generate embeddings
+emb1 = get_embedding("Machine learning is fascinating")
+emb2 = get_embedding("AI and deep learning are interesting")
+emb3 = get_embedding("The weather is sunny today")
+
+# Compare similarity
+def cosine_sim(a, b):
+    a, b = np.array(a), np.array(b)
+    return np.dot(a, b) / (np.linalg.norm(a) * np.linalg.norm(b))
+
+print(f"ML vs AI:      {cosine_sim(emb1, emb2):.4f}")  # High (~0.85)
+print(f"ML vs Weather: {cosine_sim(emb1, emb3):.4f}")  # Low (~0.30)
+print(f"Vector length: {len(emb1)} dimensions")         # 1536</code></pre>
+            </div>
+
+            <h3>Batch Embeddings (Efficient)</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Embed multiple texts in one API call (more efficient)
+texts = [
+    "How to train a neural network",
+    "Best practices for model fine-tuning",
+    "Italian pasta recipes for beginners",
+    "Understanding backpropagation algorithm"
+]
+
+response = client.embeddings.create(
+    input=texts,
+    model="text-embedding-3-small"
+)
+
+embeddings = [item.embedding for item in response.data]
+print(f"Generated {len(embeddings)} embeddings of {len(embeddings[0])} dims each")</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Pricing Tip</div>
+                <p><code>text-embedding-3-small</code> costs ~$0.02 per 1M tokens — extremely cheap. You can embed an entire book for a few cents. For most use cases, the "small" model is sufficient. Use "large" only when you need maximum accuracy on nuanced tasks.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Sentence Transformers -->
+        <section>
+            <h2>🏠 Sentence Transformers — Local, Free Alternative</h2>
+            <p>If you don't want to pay for API calls or need to keep data private, <strong>Sentence Transformers</strong> is an excellent open-source library that runs embedding models locally on your machine.</p>
+
+            <h3>Installation & Basic Usage</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Install: pip install sentence-transformers
+
+from sentence_transformers import SentenceTransformer
+
+# Load a pre-trained model (downloads ~90MB on first run)
+model = SentenceTransformer('all-MiniLM-L6-v2')
+
+# Encode text into embeddings
+sentences = [
+    "The cat sits on the windowsill",
+    "A kitten is resting by the window",
+    "Stock markets crashed yesterday",
+    "Financial markets experienced a downturn"
+]
+
+# Generate embeddings (runs locally, no API key needed!)
+embeddings = model.encode(sentences)
+
+print(f"Shape: {embeddings.shape}")  # (4, 384) - 4 sentences, 384 dims each
+
+# Calculate similarities
+from sentence_transformers.util import cos_sim
+
+similarities = cos_sim(embeddings, embeddings)
+print(f"\nCat vs Kitten:    {similarities[0][1]:.4f}")  # High
+print(f"Cat vs Stocks:    {similarities[0][2]:.4f}")  # Low
+print(f"Stocks vs Markets:{similarities[2][3]:.4f}")  # High</code></pre>
+            </div>
+
+            <h3>When to Use Local vs API</h3>
+            <table>
+                <tr>
+                    <th>Factor</th>
+                    <th>OpenAI API</th>
+                    <th>Sentence Transformers</th>
+                </tr>
+                <tr>
+                    <td>Cost</td>
+                    <td>Pay per token (~$0.02/1M)</td>
+                    <td>Free (your hardware)</td>
+                </tr>
+                <tr>
+                    <td>Privacy</td>
+                    <td>Data sent to OpenAI</td>
+                    <td>100% local, offline</td>
+                </tr>
+                <tr>
+                    <td>Quality</td>
+                    <td>State-of-the-art</td>
+                    <td>Very good (slightly lower)</td>
+                </tr>
+                <tr>
+                    <td>Speed</td>
+                    <td>Network latency</td>
+                    <td>Fast on GPU, slower on CPU</td>
+                </tr>
+                <tr>
+                    <td>Setup</td>
+                    <td>API key only</td>
+                    <td>Install library + download model</td>
+                </tr>
+            </table>
+        </section>
+
+        <!-- Section 7: Embedding Different Content Types -->
+        <section>
+            <h2>📝 Embedding Different Content Types</h2>
+            <p>Embeddings aren't just for single sentences. You can embed various content types, but the strategy matters for quality results.</p>
+
+            <h3>Sentences vs Paragraphs vs Documents</h3>
+            <div class="pipeline-step">
+                <div class="step-number">S</div>
+                <div class="step-content">
+                    <h4>Sentences (1-2 lines)</h4>
+                    <p>Best for precise semantic matching. Great for FAQ lookup, sentence-level similarity. Most models are optimized for this length.</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">P</div>
+                <div class="step-content">
+                    <h4>Paragraphs (3-10 sentences)</h4>
+                    <p>Good balance of context and specificity. Ideal for RAG chunking. Captures a complete thought without too much noise.</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">D</div>
+                <div class="step-content">
+                    <h4>Documents (full pages)</h4>
+                    <p>Captures overall topic but loses specific details. Useful for document classification or clustering, not for precise Q&A retrieval.</p>
+                </div>
+            </div>
+
+            <h3>Embedding Code</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from sentence_transformers import SentenceTransformer
+
+model = SentenceTransformer('all-MiniLM-L6-v2')
+
+# Embedding code snippets alongside natural language descriptions
+code_snippets = [
+    "def sort_list(arr): return sorted(arr)",
+    "function quickSort(arr) { ... }",
+    "SELECT * FROM users ORDER BY name ASC"
+]
+
+descriptions = [
+    "Sort a list of elements in ascending order",
+    "How to order items in a collection",
+    "Retrieve all users sorted alphabetically"
+]
+
+code_embs = model.encode(code_snippets)
+desc_embs = model.encode(descriptions)
+
+# Find which description matches which code
+from sentence_transformers.util import cos_sim
+cross_sim = cos_sim(desc_embs, code_embs)
+print("Description → Code similarities:")
+print(cross_sim)</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Code Embedding Caveat</div>
+                <p>General-purpose embedding models understand code at a surface level but may miss programming-specific semantics. For code-heavy use cases, consider specialized models like <code>CodeBERT</code> or OpenAI's models which handle code well.</p>
+            </div>
+        </section>
+
+        <!-- Section 8: Semantic Search with Embeddings -->
+        <section>
+            <h2>🔍 Semantic Search with Embeddings</h2>
+            <p>The most powerful application of embeddings is <strong>semantic search</strong> — finding relevant documents based on meaning rather than keywords. This is the foundation of RAG retrieval.</p>
+
+            <h3>Building a Simple Semantic Search Engine</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import numpy as np
+from openai import OpenAI
+
+client = OpenAI()
+
+# Our "knowledge base" - imagine these are chunks from documents
+knowledge_base = [
+    "Python is a high-level programming language known for its readability.",
+    "Machine learning models learn patterns from training data.",
+    "The Eiffel Tower is a wrought-iron lattice tower in Paris, France.",
+    "Neural networks are inspired by biological brain structures.",
+    "Django is a Python web framework that encourages rapid development.",
+    "The Great Wall of China stretches over 13,000 miles.",
+    "Transfer learning reuses a pre-trained model on a new task.",
+    "Flask is a lightweight Python web framework for building APIs.",
+]
+
+# Step 1: Embed all documents (do this once, store the results)
+def embed_texts(texts):
+    response = client.embeddings.create(
+        input=texts,
+        model="text-embedding-3-small"
+    )
+    return [item.embedding for item in response.data]
+
+doc_embeddings = embed_texts(knowledge_base)
+
+# Step 2: Search function
+def semantic_search(query, top_k=3):
+    """Find the most relevant documents for a query."""
+    # Embed the query
+    query_emb = embed_texts([query])[0]
+    
+    # Calculate similarity with all documents
+    similarities = []
+    for i, doc_emb in enumerate(doc_embeddings):
+        sim = np.dot(query_emb, doc_emb) / (
+            np.linalg.norm(query_emb) * np.linalg.norm(doc_emb)
+        )
+        similarities.append((sim, i))
+    
+    # Sort by similarity (highest first)
+    similarities.sort(reverse=True)
+    
+    # Return top-k results
+    results = []
+    for sim, idx in similarities[:top_k]:
+        results.append({
+            "text": knowledge_base[idx],
+            "score": round(sim, 4)
+        })
+    return results
+
+# Step 3: Try it out!
+query = "What Python frameworks can I use for web development?"
+results = semantic_search(query)
+
+print(f"Query: {query}\n")
+for i, r in enumerate(results, 1):
+    print(f"  {i}. [{r['score']}] {r['text']}")</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Notice the Magic</div>
+                <p>The query mentions "web development" and "Python frameworks." Semantic search finds Django and Flask documents even though they don't contain the exact words "web development" together. It understands that Django and Flask are Python web frameworks — that's the power of embeddings over keyword search.</p>
+            </div>
+
+            <h3>Search Results Example</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Expected output:
+# Query: What Python frameworks can I use for web development?
+#
+#   1. [0.8741] Django is a Python web framework that encourages rapid development.
+#   2. [0.8523] Flask is a lightweight Python web framework for building APIs.
+#   3. [0.7102] Python is a high-level programming language known for its readability.</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 9: Embedding Dimensions & Model Comparison -->
+        <section>
+            <h2>📊 Embedding Dimensions & Model Comparison</h2>
+            <p>Different embedding models produce vectors of different sizes (dimensions). More dimensions generally means more capacity to capture nuance, but also more storage and computation cost.</p>
+
+            <table>
+                <tr>
+                    <th>Model</th>
+                    <th>Provider</th>
+                    <th>Dimensions</th>
+                    <th>Max Tokens</th>
+                    <th>Best For</th>
+                </tr>
+                <tr>
+                    <td>text-embedding-3-small</td>
+                    <td>OpenAI</td>
+                    <td>1536</td>
+                    <td>8191</td>
+                    <td>General purpose, cost-effective</td>
+                </tr>
+                <tr>
+                    <td>text-embedding-3-large</td>
+                    <td>OpenAI</td>
+                    <td>3072</td>
+                    <td>8191</td>
+                    <td>Maximum accuracy, nuanced tasks</td>
+                </tr>
+                <tr>
+                    <td>all-MiniLM-L6-v2</td>
+                    <td>Sentence Transformers</td>
+                    <td>384</td>
+                    <td>256</td>
+                    <td>Fast, lightweight, local use</td>
+                </tr>
+                <tr>
+                    <td>all-mpnet-base-v2</td>
+                    <td>Sentence Transformers</td>
+                    <td>768</td>
+                    <td>384</td>
+                    <td>Higher quality local embeddings</td>
+                </tr>
+                <tr>
+                    <td>embed-english-v3.0</td>
+                    <td>Cohere</td>
+                    <td>1024</td>
+                    <td>512</td>
+                    <td>Search & classification</td>
+                </tr>
+                <tr>
+                    <td>voyage-large-2</td>
+                    <td>Voyage AI</td>
+                    <td>1536</td>
+                    <td>16000</td>
+                    <td>Long document embedding</td>
+                </tr>
+                <tr>
+                    <td>gecko</td>
+                    <td>Google</td>
+                    <td>768</td>
+                    <td>2048</td>
+                    <td>Vertex AI ecosystem</td>
+                </tr>
+            </table>
+
+            <div class="callout">
+                <div class="callout-title">💡 Dimension Trade-offs</div>
+                <p><strong>More dimensions</strong> = more expressive, captures subtle differences, but uses more storage and is slower to compare. <strong>Fewer dimensions</strong> = faster search, less memory, but may miss fine-grained distinctions. For most RAG applications, 768-1536 dimensions is the sweet spot.</p>
+            </div>
+
+            <h3>Storage Estimation</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># How much storage do embeddings need?
+num_documents = 1_000_000  # 1 million chunks
+dimensions = 1536          # OpenAI small model
+bytes_per_float = 4        # float32
+
+storage_bytes = num_documents * dimensions * bytes_per_float
+storage_gb = storage_bytes / (1024 ** 3)
+
+print(f"1M documents × 1536 dims = {storage_gb:.2f} GB")
+# Output: 1M documents × 1536 dims = 5.72 GB</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 10: Visualizing Embeddings -->
+        <section>
+            <h2>🎨 Visualizing Embeddings</h2>
+            <p>Embeddings live in high-dimensional space (768, 1536, or 3072 dimensions), which is impossible to visualize directly. We use <strong>dimensionality reduction</strong> techniques to project them down to 2D or 3D for visualization.</p>
+
+            <h3>Common Techniques</h3>
+            <ul>
+                <li><strong>t-SNE</strong> — Preserves local neighborhood structure. Great for seeing clusters but distances between clusters aren't meaningful.</li>
+                <li><strong>UMAP</strong> — Faster than t-SNE, preserves both local and some global structure. Best general-purpose choice.</li>
+                <li><strong>PCA</strong> — Linear projection, fastest but loses the most information. Good for a quick first look.</li>
+            </ul>
+
+            <h3>Visualization Example</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from sklearn.manifold import TSNE
+import matplotlib.pyplot as plt
+import numpy as np
+
+# Assume we have embeddings and labels from different categories
+categories = ["AI/ML", "AI/ML", "AI/ML", "Cooking", "Cooking", "Sports", "Sports"]
+texts = [
+    "Neural networks learn patterns",
+    "Deep learning requires GPUs",
+    "Transformers revolutionized NLP",
+    "Italian pasta with tomato sauce",
+    "Baking bread at home",
+    "Football championship results",
+    "Tennis match highlights"
+]
+
+# Get embeddings (using any model)
+# embeddings = model.encode(texts)  # shape: (7, 384)
+
+# Reduce to 2D for visualization
+tsne = TSNE(n_components=2, random_state=42, perplexity=3)
+embeddings_2d = tsne.fit_transform(embeddings)
+
+# Plot
+colors = {"AI/ML": "purple", "Cooking": "orange", "Sports": "green"}
+for i, (x, y) in enumerate(embeddings_2d):
+    plt.scatter(x, y, c=colors[categories[i]], s=100)
+    plt.annotate(texts[i][:20], (x, y), fontsize=8)
+
+plt.title("Embedding Space (t-SNE projection)")
+plt.legend(colors.keys())
+plt.show()</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 What to Expect</div>
+                <p>In the visualization, you'll see clear clusters: AI/ML texts group together, cooking texts cluster separately, and sports texts form their own group. This visually confirms that embeddings capture semantic meaning — similar topics end up in the same region of space.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔀</div>
+                    <h4>Mixing Embedding Models</h4>
+                    <p>Using different models for query vs documents</p>
+                    <div class="card-detail">
+                        Embeddings from different models live in completely different vector spaces. A vector from OpenAI's model cannot be meaningfully compared with a vector from Sentence Transformers. Always use the same model for both indexing documents and embedding queries. If you switch models, you must re-embed your entire document collection.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📏</div>
+                    <h4>Ignoring Chunk Size</h4>
+                    <p>Embedding entire documents as single vectors</p>
+                    <div class="card-detail">
+                        Embedding a 50-page document into a single vector averages out all the information, making specific details impossible to retrieve. Break documents into meaningful chunks (200-500 tokens) that each contain a complete thought. The chunk size should roughly match your expected query length for best similarity scores.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔢</div>
+                    <h4>Not Normalizing Vectors</h4>
+                    <p>Comparing unnormalized embeddings with dot product</p>
+                    <div class="card-detail">
+                        If you use dot product (instead of cosine similarity) to compare vectors, the magnitude matters. Longer texts tend to have larger magnitude vectors, biasing results toward longer chunks regardless of relevance. Either normalize your vectors to unit length before storing, or always use cosine similarity which normalizes automatically.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🌍</div>
+                    <h4>Ignoring Language/Domain</h4>
+                    <p>Using English-only model for multilingual content</p>
+                    <div class="card-detail">
+                        Most embedding models are trained primarily on English text. If your knowledge base contains other languages, medical jargon, legal terminology, or highly specialized code, a general-purpose model may produce poor embeddings. Choose models trained on multilingual data or fine-tune on your specific domain for best results.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>🎓 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🗺️</div>
+                    <h4>GPS for Meaning</h4>
+                    <p>Embeddings are numerical coordinates that represent semantic meaning</p>
+                    <div class="card-detail">
+                        Just like physical coordinates tell you how close two locations are, embedding vectors tell you how close two texts are in meaning. This makes "understanding" computable — a search for "automobile repair" will find "car maintenance" because their vectors are nearby in the embedding space.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📐</div>
+                    <h4>Cosine Similarity is King</h4>
+                    <p>The standard metric for comparing embedding vectors</p>
+                    <div class="card-detail">
+                        Cosine similarity measures the angle between two vectors, giving a score from -1 to 1. Scores above 0.8 typically indicate strong semantic similarity. It's direction-based (not magnitude-based), making it robust to differences in text length. Most vector databases use this as their default distance metric.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔑</div>
+                    <h4>Foundation of RAG</h4>
+                    <p>Embeddings power the "Retrieve" step in RAG pipelines</p>
+                    <div class="card-detail">
+                        Without embeddings, RAG would rely on keyword matching (which misses synonyms and paraphrases). Embeddings enable semantic retrieval — finding documents by meaning rather than exact word matches. Tomorrow we'll see how vector databases store and search these embeddings at scale.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">⚖️</div>
+                    <h4>API vs Local Trade-off</h4>
+                    <p>Choose based on cost, privacy, and quality requirements</p>
+                    <div class="card-detail">
+                        OpenAI's embedding API offers top-tier quality with zero setup but sends data externally. Sentence Transformers runs completely locally with no cost but requires more setup and slightly lower quality. For learning and prototyping, local models are perfect. For production with sensitive data, evaluate your privacy requirements carefully.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a mini semantic search system to solidify today's concepts:</p>
+
+            <h3>Task 1: Basic Embedding Exploration</h3>
+            <ol>
+                <li>Install <code>sentence-transformers</code> and load the <code>all-MiniLM-L6-v2</code> model</li>
+                <li>Create 10 sentences across 3 different topics (e.g., cooking, programming, sports)</li>
+                <li>Generate embeddings for all 10 sentences</li>
+                <li>Compute a full similarity matrix (all pairs) and print it as a formatted table</li>
+                <li>Verify that sentences in the same topic have higher similarity than cross-topic pairs</li>
+            </ol>
+
+            <h3>Task 2: Semantic Search Engine</h3>
+            <ol>
+                <li>Create a "knowledge base" of 15-20 text chunks about a topic you know well</li>
+                <li>Implement a <code>search(query, top_k=3)</code> function that returns the most relevant chunks</li>
+                <li>Test with 5 different queries, including some that use different words than your chunks</li>
+                <li>Show that semantic search finds relevant results even without keyword overlap</li>
+            </ol>
+
+            <h3>Bonus Challenge</h3>
+            <ol>
+                <li>Compare results between <code>all-MiniLM-L6-v2</code> (384 dims) and <code>all-mpnet-base-v2</code> (768 dims)</li>
+                <li>Find a query where the larger model gives noticeably better results</li>
+                <li>Measure the speed difference between the two models on 100 embeddings</li>
+            </ol>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Success Criteria</div>
+                <p>Your search function should return relevant results for queries that don't share exact keywords with the documents. For example, a query like "How do I fix errors in my program?" should match a chunk about "debugging techniques" even though the words are completely different.</p>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-29/day-29-teaching.html">← Day 29: What is RAG</a>
+            <a href="../day-31/day-31-teaching.html">Day 31: Vector Databases →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 30 of 60 — Understanding Embeddings</p>
+        <p>Week 5: RAG & Knowledge Systems</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                if (saved === 'dark') {
+                    document.querySelector('.theme-toggle').textContent = '☀️';
+                }
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.parentElement.querySelector('code');
+            navigator.clipboard.writeText(code.textContent).then(function() {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(function() {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

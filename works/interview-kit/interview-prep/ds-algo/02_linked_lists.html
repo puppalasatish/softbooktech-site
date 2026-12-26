@@ -1,0 +1,309 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>linked lists</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>DS & Algo: Linked Lists</h1>
+<h2>Core Operations Template</h2>
+<h3>ListNode Definition</h3>
+<pre><code class="language-java">public class ListNode {
+    int val;
+    ListNode next;
+    ListNode(int val) { this.val = val; }
+}</code></pre>
+<hr>
+<h2>Pattern 1: Fast & Slow Pointers (Floyd's)</h2>
+<p><strong>1. Detect Cycle</strong></p>
+<pre><code class="language-java">public boolean hasCycle(ListNode head) {
+    ListNode slow = head, fast = head;
+    while (fast != null &amp;&amp; fast.next != null) {
+        slow = slow.next;
+        fast = fast.next.next;
+        if (slow == fast) return true;
+    }
+    return false;
+}</code></pre>
+<p><strong>2. Find Cycle Start</strong></p>
+<pre><code class="language-java">public ListNode detectCycle(ListNode head) {
+    ListNode slow = head, fast = head;
+    while (fast != null &amp;&amp; fast.next != null) {
+        slow = slow.next;
+        fast = fast.next.next;
+        if (slow == fast) {
+            ListNode entry = head;
+            while (entry != slow) {
+                entry = entry.next;
+                slow = slow.next;
+            }
+            return entry;
+        }
+    }
+    return null;
+}</code></pre>
+<p><strong>3. Find Middle</strong></p>
+<pre><code class="language-java">public ListNode middleNode(ListNode head) {
+    ListNode slow = head, fast = head;
+    while (fast != null &amp;&amp; fast.next != null) {
+        slow = slow.next;
+        fast = fast.next.next;
+    }
+    return slow; // For odd length: exact middle, even: second middle
+}</code></pre>
+<hr>
+<h2>Pattern 2: Reverse Linked List</h2>
+<p><strong>4. Reverse Entire List (Iterative)</strong></p>
+<pre><code class="language-java">public ListNode reverseList(ListNode head) {
+    ListNode prev = null, curr = head;
+    while (curr != null) {
+        ListNode next = curr.next;
+        curr.next = prev;
+        prev = curr;
+        curr = next;
+    }
+    return prev;
+}</code></pre>
+<p><strong>5. Reverse Between Positions (m to n)</strong></p>
+<pre><code class="language-java">public ListNode reverseBetween(ListNode head, int m, int n) {
+    ListNode dummy = new ListNode(0);
+    dummy.next = head;
+    ListNode pre = dummy;
+    for (int i = 1; i &lt; m; i++) pre = pre.next;
+    
+    ListNode curr = pre.next;
+    for (int i = 0; i &lt; n - m; i++) {
+        ListNode next = curr.next;
+        curr.next = next.next;
+        next.next = pre.next;
+        pre.next = next;
+    }
+    return dummy.next;
+}</code></pre>
+<p><strong>6. Reverse in K-Groups</strong></p>
+<pre><code class="language-java">public ListNode reverseKGroup(ListNode head, int k) {
+    // Check if we have k nodes
+    ListNode check = head;
+    for (int i = 0; i &lt; k; i++) {
+        if (check == null) return head;
+        check = check.next;
+    }
+    // Reverse k nodes
+    ListNode prev = null, curr = head;
+    for (int i = 0; i &lt; k; i++) {
+        ListNode next = curr.next;
+        curr.next = prev;
+        prev = curr;
+        curr = next;
+    }
+    head.next = reverseKGroup(curr, k); // head is now the tail of reversed segment
+    return prev;
+}</code></pre>
+<hr>
+<h2>Pattern 3: Merge Operations</h2>
+<p><strong>7. Merge Two Sorted Lists</strong></p>
+<pre><code class="language-java">public ListNode mergeTwoLists(ListNode l1, ListNode l2) {
+    ListNode dummy = new ListNode(0), curr = dummy;
+    while (l1 != null &amp;&amp; l2 != null) {
+        if (l1.val &lt;= l2.val) { curr.next = l1; l1 = l1.next; }
+        else { curr.next = l2; l2 = l2.next; }
+        curr = curr.next;
+    }
+    curr.next = (l1 != null) ? l1 : l2;
+    return dummy.next;
+}</code></pre>
+<p><strong>8. Merge K Sorted Lists (Min-Heap)</strong></p>
+<pre><code class="language-java">public ListNode mergeKLists(ListNode[] lists) {
+    PriorityQueue&lt;ListNode&gt; pq = new PriorityQueue&lt;&gt;((a, b) -&gt; a.val - b.val);
+    for (ListNode node : lists) if (node != null) pq.offer(node);
+    
+    ListNode dummy = new ListNode(0), curr = dummy;
+    while (!pq.isEmpty()) {
+        ListNode min = pq.poll();
+        curr.next = min;
+        curr = curr.next;
+        if (min.next != null) pq.offer(min.next);
+    }
+    return dummy.next;
+}
+// Time: O(N log K) where N = total nodes, K = number of lists</code></pre>
+<hr>
+<h2>Pattern 4: Dummy Node Technique</h2>
+<p><strong>9. Remove Nth Node From End</strong></p>
+<pre><code class="language-java">public ListNode removeNthFromEnd(ListNode head, int n) {
+    ListNode dummy = new ListNode(0);
+    dummy.next = head;
+    ListNode fast = dummy, slow = dummy;
+    for (int i = 0; i &lt;= n; i++) fast = fast.next; // advance fast by n+1
+    while (fast != null) {
+        fast = fast.next;
+        slow = slow.next;
+    }
+    slow.next = slow.next.next; // skip the nth node
+    return dummy.next;
+}</code></pre>
+<p><strong>10. Partition List</strong></p>
+<pre><code class="language-java">public ListNode partition(ListNode head, int x) {
+    ListNode lessHead = new ListNode(0), greaterHead = new ListNode(0);
+    ListNode less = lessHead, greater = greaterHead;
+    while (head != null) {
+        if (head.val &lt; x) { less.next = head; less = less.next; }
+        else { greater.next = head; greater = greater.next; }
+        head = head.next;
+    }
+    greater.next = null;
+    less.next = greaterHead.next;
+    return lessHead.next;
+}</code></pre>
+<hr>
+<h2>Pattern 5: Palindrome & Reorder</h2>
+<p><strong>11. Palindrome Linked List</strong></p>
+<pre><code class="language-java">public boolean isPalindrome(ListNode head) {
+    // 1. Find middle
+    ListNode slow = head, fast = head;
+    while (fast != null &amp;&amp; fast.next != null) {
+        slow = slow.next;
+        fast = fast.next.next;
+    }
+    // 2. Reverse second half
+    ListNode rev = reverse(slow);
+    // 3. Compare
+    ListNode p1 = head, p2 = rev;
+    while (p2 != null) {
+        if (p1.val != p2.val) return false;
+        p1 = p1.next;
+        p2 = p2.next;
+    }
+    return true;
+}</code></pre>
+<p><strong>12. Reorder List (L0→Ln→L1→Ln-1...)</strong></p>
+<pre><code class="language-java">public void reorderList(ListNode head) {
+    // 1. Find middle
+    ListNode slow = head, fast = head;
+    while (fast.next != null &amp;&amp; fast.next.next != null) {
+        slow = slow.next;
+        fast = fast.next.next;
+    }
+    // 2. Reverse second half
+    ListNode second = reverse(slow.next);
+    slow.next = null;
+    // 3. Merge alternately
+    ListNode first = head;
+    while (second != null) {
+        ListNode tmp1 = first.next, tmp2 = second.next;
+        first.next = second;
+        second.next = tmp1;
+        first = tmp1;
+        second = tmp2;
+    }
+}</code></pre>
+<hr>
+<h2>Pattern 6: Copy / Deep Clone</h2>
+<p><strong>13. Copy List with Random Pointer</strong></p>
+<pre><code class="language-java">public Node copyRandomList(Node head) {
+    if (head == null) return null;
+    // Step 1: Interleave copies (A-&gt;A&#39;-&gt;B-&gt;B&#39;-&gt;...)
+    Node curr = head;
+    while (curr != null) {
+        Node copy = new Node(curr.val);
+        copy.next = curr.next;
+        curr.next = copy;
+        curr = copy.next;
+    }
+    // Step 2: Set random pointers
+    curr = head;
+    while (curr != null) {
+        if (curr.random != null) curr.next.random = curr.random.next;
+        curr = curr.next.next;
+    }
+    // Step 3: Separate lists
+    Node dummy = new Node(0), copyCurr = dummy;
+    curr = head;
+    while (curr != null) {
+        copyCurr.next = curr.next;
+        curr.next = curr.next.next;
+        copyCurr = copyCurr.next;
+        curr = curr.next;
+    }
+    return dummy.next;
+}
+// O(n) time, O(1) space (no hashmap!)</code></pre>
+<hr>
+<h2>Complexity Reference</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Operation</th>
+<th>Singly Linked</th>
+<th>Doubly Linked</th>
+</tr></thead><tbody>
+<tr>
+<td>Access by index</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Insert at head</td>
+<td>O(1)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Insert at tail (with pointer)</td>
+<td>O(1)</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Delete node (given pointer)</td>
+<td>O(n)*</td>
+<td>O(1)</td>
+</tr>
+<tr>
+<td>Search</td>
+<td>O(n)</td>
+<td>O(n)</td>
+</tr>
+</tbody></table></div>
+<p>*O(1) if you copy next node's value and delete next</p>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

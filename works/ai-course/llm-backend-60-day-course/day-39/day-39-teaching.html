@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 39 - vLLM Deep Dive | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 39 of 60 — Week 6: Inference Optimization</div>
+<h1>vLLM Deep Dive</h1>
+<div class="subtitle">Architecture, PagedAttention, Scheduling, Deployment & Benchmarking</div>
+<div class="progress-bar"><div class="progress-fill" style="width:65%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>vLLM is the de facto open-source inference engine for production LLM serving. Born from UC Berkeley's research on PagedAttention, it combines continuous batching, efficient memory management, and OpenAI-compatible APIs. Today: hands-on deployment, configuration tuning, understanding its architecture, performance benchmarking, and when to use vLLM vs alternatives.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>vLLM Architecture Overview</h3><span class="chevron">▼</span></div>
+<p class="summary">The core components that make vLLM fast</p>
+<div class="details">
+<p><strong>Key components:</strong></p>
+<p>• <strong>Engine:</strong> Core inference engine managing model execution</p>
+<p>• <strong>Scheduler:</strong> Decides which requests to process each iteration</p>
+<p>• <strong>Block Manager:</strong> PagedAttention memory management (virtual → physical blocks)</p>
+<p>• <strong>Worker:</strong> GPU execution (runs the model forward pass)</p>
+<p>• <strong>API Server:</strong> OpenAI-compatible HTTP/gRPC endpoints</p>
+<p><strong>Request lifecycle:</strong></p>
+<p>1. Request arrives at API server → added to waiting queue</p>
+<p>2. Scheduler picks requests based on available memory</p>
+<p>3. Block manager allocates KV cache pages</p>
+<p>4. Worker executes forward pass for batch</p>
+<p>5. Continuous batching: finished requests removed, new ones added</p>
+<p>6. Tokens streamed back to client as generated</p>
+<p><strong>Why it's fast:</strong></p>
+<p>• PagedAttention: near-zero memory waste</p>
+<p>• Continuous batching: GPU always fully utilized</p>
+<p>• Optimized CUDA kernels: custom attention, sampling</p>
+<p>• Tensor parallelism: split model across GPUs seamlessly</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Installation & Basic Deployment</h3><span class="chevron">▼</span></div>
+<p class="summary">Getting vLLM running with your model in minutes</p>
+<div class="details">
+<p><strong>Installation:</strong></p>
+<p>• pip install vllm (includes CUDA dependencies)</p>
+<p>• Requires: CUDA 11.8+, Python 3.8+, compatible GPU (A100/H100/L40S/RTX 4090)</p>
+<p><strong>Simplest deployment (one command):</strong></p>
+<p>• vllm serve meta-llama/Llama-3-8B-Instruct</p>
+<p>• Automatically: downloads model, starts OpenAI-compatible API on port 8000</p>
+<p>• That's it. Production-ready inference server.</p>
+<p><strong>Key launch flags:</strong></p>
+<p>• --tensor-parallel-size 2 (split across 2 GPUs)</p>
+<p>• --max-model-len 8192 (limit context length)</p>
+<p>• --gpu-memory-utilization 0.9 (use 90% of GPU memory)</p>
+<p>• --quantization awq (load AWQ quantized model)</p>
+<p>• --enable-prefix-caching (cache shared prefixes)</p>
+<p>• --kv-cache-dtype fp8 (FP8 KV cache on H100)</p>
+<p><strong>Docker deployment:</strong></p>
+<p>• docker run --gpus all vllm/vllm-openai --model meta-llama/Llama-3-8B-Instruct</p>
+<p>• Pre-built image with all dependencies</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>OpenAI-Compatible API</h3><span class="chevron">▼</span></div>
+<p class="summary">Drop-in replacement for OpenAI API with your own models</p>
+<div class="details">
+<p><strong>Supported endpoints:</strong></p>
+<p>• /v1/chat/completions (chat format, streaming)</p>
+<p>• /v1/completions (raw completion)</p>
+<p>• /v1/embeddings (if model supports)</p>
+<p>• /v1/models (list loaded models)</p>
+<p><strong>Why this matters:</strong></p>
+<p>• Any OpenAI SDK client works with zero code changes</p>
+<p>• Just change base_url from api.openai.com to your vLLM server</p>
+<p>• LangChain, LlamaIndex, etc. all work immediately</p>
+<p>• Migration from OpenAI → self-hosted = 1 line change</p>
+<p><strong>Streaming support:</strong></p>
+<p>• Server-Sent Events (SSE) for token-by-token streaming</p>
+<p>• stream=True in request → tokens arrive as generated</p>
+<p>• Critical for chat UX (user sees response building)</p>
+<p><strong>Additional vLLM-specific features:</strong></p>
+<p>• Guided generation (JSON schema, regex constraints)</p>
+<p>• Logprobs exposure</p>
+<p>• Custom stop sequences</p>
+<p>• Multi-LoRA serving (multiple adapters, one base model)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Memory Configuration</h3><span class="chevron">▼</span></div>
+<p class="summary">Tuning GPU memory allocation for optimal performance</p>
+<div class="details">
+<p><strong>--gpu-memory-utilization (default: 0.9):</strong></p>
+<p>• Fraction of GPU memory vLLM can use</p>
+<p>• 0.9 = use 90%, leave 10% for PyTorch overhead</p>
+<p>• Lower if getting OOM; higher for max batch size</p>
+<p><strong>Memory breakdown in vLLM:</strong></p>
+<p>• Model weights: fixed, loaded at startup</p>
+<p>• KV cache pool: allocated at startup, managed by block manager</p>
+<p>• Remaining: CUDA overhead, activations</p>
+<p><strong>--max-model-len:</strong></p>
+<p>• Maximum context length (prompt + output)</p>
+<p>• Lower = more KV cache blocks available = larger batch size</p>
+<p>• Example: 32K context can serve fewer concurrent requests than 4K</p>
+<p>• Set to your actual use case (don't default to model max)</p>
+<p><strong>Calculation vLLM does at startup:</strong></p>
+<p>• Available memory = GPU total × utilization - model weights - overhead</p>
+<p>• KV block size = num_layers × num_kv_heads × head_dim × dtype × block_size</p>
+<p>• Num blocks = available memory / KV block size</p>
+<p>• Reports: "# GPU blocks: 2048, # CPU blocks: 512"</p>
+<p>• More blocks = more concurrent requests possible</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Tensor Parallelism in vLLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Serving large models across multiple GPUs</p>
+<div class="details">
+<p><strong>When you need it:</strong></p>
+<p>• Model doesn't fit on one GPU (70B FP16 = 140GB > 80GB A100)</p>
+<p>• Even if model fits, spreading across 2 GPUs can increase throughput</p>
+<p><strong>How to enable:</strong></p>
+<p>• --tensor-parallel-size 2 (or 4, 8)</p>
+<p>• vLLM handles sharding automatically</p>
+<p>• Must use GPUs connected via NVLink for best performance</p>
+<p><strong>What happens internally:</strong></p>
+<p>• Model layers split across GPUs (column-wise for attention, row-wise for FFN)</p>
+<p>• Each GPU computes partial result → all-reduce to combine</p>
+<p>• Synchronization overhead: ~5-15% per additional GPU</p>
+<p><strong>Scaling guidelines:</strong></p>
+<p>• 8B model: 1 GPU (A100 80GB)</p>
+<p>• 70B FP16: 2× A100 80GB (TP=2)</p>
+<p>• 70B INT4: 1× A100 80GB (fits!)</p>
+<p>• 405B: 8× A100 80GB (TP=8) or 4× H100</p>
+<p><strong>Pipeline parallelism (--pipeline-parallel-size):</strong></p>
+<p>• Alternative to TP for cross-node deployment</p>
+<p>• Higher latency than TP but works across slower interconnects</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Benchmarking vLLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Measuring and understanding performance metrics</p>
+<div class="details">
+<p><strong>vLLM built-in benchmark:</strong></p>
+<p>• python -m vllm.entrypoints.openai.api_server (start server)</p>
+<p>• python benchmarks/benchmark_serving.py (load test)</p>
+<p><strong>Key metrics to measure:</strong></p>
+<p>• Request throughput: requests/second at various concurrency levels</p>
+<p>• Token throughput: tokens/second (output + input/time)</p>
+<p>• TTFT: Time to first token (p50, p95, p99)</p>
+<p>• ITL: Inter-token latency (p50, p95, p99)</p>
+<p>• E2E latency: Total time per request</p>
+<p><strong>Typical A100 80GB numbers (Llama 3 8B, FP16):</strong></p>
+<p>• Throughput: 2000-3000 output tokens/sec at batch 32-64</p>
+<p>• TTFT: 50-200ms (depends on prompt length)</p>
+<p>• ITL: 20-40ms per token at moderate load</p>
+<p><strong>External benchmarking tools:</strong></p>
+<p>• LiteLLM benchmark suite</p>
+<p>• llmperf (Anyscale)</p>
+<p>• Custom scripts with asyncio + httpx</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: vLLM Advanced Features</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Multi-LoRA Serving</h3><span class="chevron">▼</span></div>
+<p class="summary">Serve multiple fine-tuned models from one base model</p>
+<div class="details">
+<p><strong>The scenario:</strong></p>
+<p>• One base model (Llama 3 8B)</p>
+<p>• Multiple LoRA adapters (customer-support, code-gen, medical)</p>
+<p>• Without multi-LoRA: 3 separate model instances (24GB)</p>
+<p>• With multi-LoRA: 1 base model + 3 tiny adapters (8.5GB)</p>
+<p><strong>How vLLM handles it:</strong></p>
+<p>• Base model loaded once in memory</p>
+<p>• LoRA adapters loaded on demand (few MB each)</p>
+<p>• Request specifies which adapter via model parameter</p>
+<p>• Batch can contain requests for different LoRAs</p>
+<p><strong>Configuration:</strong></p>
+<p>• --enable-lora --lora-modules adapter1=/path/to/lora1 adapter2=/path/to/lora2</p>
+<p>• --max-loras 4 (max concurrent adapters in memory)</p>
+<p>• Client sends: model="adapter1" in request</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Guided Generation</h3><span class="chevron">▼</span></div>
+<p class="summary">Constraining output to valid JSON, regex patterns, or grammars</p>
+<div class="details">
+<p><strong>The problem:</strong></p>
+<p>• LLMs sometimes output invalid JSON, wrong formats</p>
+<p>• Retry loops are expensive and slow</p>
+<p>• Need guaranteed valid structure</p>
+<p><strong>vLLM guided decoding:</strong></p>
+<p>• JSON schema: output guaranteed to match schema</p>
+<p>• Regex: output matches regex pattern</p>
+<p>• Grammar (EBNF): arbitrary context-free grammar</p>
+<p>• Choice: output is one of N options</p>
+<p><strong>How it works:</strong></p>
+<p>• At each token, mask logits of tokens that would violate constraint</p>
+<p>• Only allow tokens that lead to valid output</p>
+<p>• Zero-overhead for correctness (never need retries)</p>
+<p>• Small overhead per token (~5-10% slower)</p>
+<p><strong>Use cases:</strong></p>
+<p>• API responses (always valid JSON)</p>
+<p>• Classification (force output to be one of N labels)</p>
+<p>• Structured extraction (dates, emails, phone numbers)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Speculative Decoding in vLLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Using a draft model to speed up generation</p>
+<div class="details">
+<p><strong>The idea:</strong></p>
+<p>• Small "draft" model generates K tokens quickly</p>
+<p>• Large "target" model verifies in one pass</p>
+<p>• If all K tokens match: K tokens for price of 1 forward pass!</p>
+<p>• If mismatch: reject from mismatch point, continue normally</p>
+<p><strong>vLLM implementation:</strong></p>
+<p>• --speculative-model small-model-name</p>
+<p>• --num-speculative-tokens 5 (how many to draft)</p>
+<p>• Automatic: vLLM handles draft → verify → accept/reject</p>
+<p><strong>Speedup:</strong></p>
+<p>• 1.5-2.5× speedup for repetitive/predictable text</p>
+<p>• Less benefit for creative/novel generation</p>
+<p>• Best for: code completion, structured output, templates</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Production Deployment Patterns</h3><span class="chevron">▼</span></div>
+<p class="summary">How real companies deploy vLLM at scale</p>
+<div class="details">
+<p><strong>Pattern 1: Single GPU, single model</strong></p>
+<p>• Simplest: one vLLM instance per GPU</p>
+<p>• Load balancer in front (nginx, HAProxy)</p>
+<p>• Good for: startups, < 100 QPS</p>
+<p><strong>Pattern 2: Multi-GPU tensor parallel</strong></p>
+<p>• Large model split across 2-8 GPUs</p>
+<p>• One logical instance, multiple GPUs</p>
+<p>• Good for: 70B+ models</p>
+<p><strong>Pattern 3: Replicated with autoscaling</strong></p>
+<p>• N replicas behind load balancer</p>
+<p>• Kubernetes HPA scales based on queue depth/GPU utilization</p>
+<p>• Good for: variable traffic, multiple teams sharing</p>
+<p><strong>Pattern 4: Ray Serve + vLLM</strong></p>
+<p>• Ray Serve handles HTTP, routing, autoscaling</p>
+<p>• vLLM engine handles inference</p>
+<p>• Best for: complex pipelines (RAG + LLM + post-processing)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>vLLM vs Alternatives</h3><span class="chevron">▼</span></div>
+<p class="summary">When to choose vLLM vs TGI, TensorRT-LLM, or others</p>
+<div class="details">
+<p><strong>vLLM strengths:</strong></p>
+<p>• Best open-source PagedAttention implementation</p>
+<p>• Widest model support (HuggingFace compatible)</p>
+<p>• Active community, rapid updates</p>
+<p>• Easy to deploy (pip install, one command)</p>
+<p><strong>Choose TGI when:</strong></p>
+<p>• Deep HuggingFace ecosystem integration needed</p>
+<p>• Flash Attention 2 optimizations critical</p>
+<p>• Need built-in watermarking</p>
+<p><strong>Choose TensorRT-LLM when:</strong></p>
+<p>• Maximum absolute performance needed (5-20% faster)</p>
+<p>• NVIDIA hardware only, willing to invest setup time</p>
+<p>• Enterprise support needed (NVIDIA backing)</p>
+<p><strong>Choose SGLang when:</strong></p>
+<p>• Complex multi-turn, multi-model pipelines</p>
+<p>• RadixAttention for advanced prefix sharing</p>
+<p>• Programming model flexibility</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Monitoring & Observability</h3><span class="chevron">▼</span></div>
+<p class="summary">Prometheus metrics and health monitoring</p>
+<div class="details">
+<p><strong>Built-in metrics endpoint (/metrics):</strong></p>
+<p>• vllm:num_requests_running — current batch size</p>
+<p>• vllm:num_requests_waiting — queue depth</p>
+<p>• vllm:gpu_cache_usage_perc — KV cache utilization</p>
+<p>• vllm:avg_generation_throughput — tokens/sec</p>
+<p>• vllm:request_latency — histogram of latencies</p>
+<p><strong>Health endpoint (/health):</strong></p>
+<p>• Returns 200 if model loaded and ready</p>
+<p>• Use for Kubernetes readiness/liveness probes</p>
+<p><strong>Alerting rules:</strong></p>
+<p>• gpu_cache_usage > 95%: memory pressure, may preempt</p>
+<p>• num_requests_waiting > 50 for > 5min: need more capacity</p>
+<p>• request_latency p95 > SLA: performance degradation</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World vLLM</h2>
+<div class="analogy-box">
+<h4>🏭 vLLM as a Smart Factory</h4>
+<p><strong>PagedAttention = Just-in-Time manufacturing.</strong> Raw materials (memory) allocated only when needed, not stockpiled. The factory floor (GPU) is always producing, never idle waiting for materials or clearing waste.</p>
+<p><strong>Continuous batching = Assembly line with no stops.</strong> Finished products leave the line immediately, new orders start without waiting for a full batch. The line runs 24/7 at maximum capacity.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🔌 The Power Grid Analogy</h4>
+<p><strong>vLLM is like a modern power grid:</strong> Demand (requests) fluctuates second by second. The grid (scheduler) dynamically allocates generators (GPU compute) to meet real-time demand. No power wasted, no blackouts. PagedAttention is the smart meter that ensures no household (request) hogs resources it isn't using.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Production Numbers</h4>
+<ul>
+<li>Llama 3 8B on 1× A100 80GB: ~2500 output tokens/sec at batch 32</li>
+<li>Llama 3 70B INT4 on 1× A100: ~600 output tokens/sec at batch 16</li>
+<li>Mistral 7B on 1× L40S 48GB: ~1800 output tokens/sec at batch 24</li>
+<li>Cost: ~$0.05-0.10 per million output tokens (self-hosted vs $15 GPT-4)</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">vLLM Server Launch & Client</h3>
+<div class="code-block">
+<pre><span class="comment"># === SERVER LAUNCH (terminal command) ===</span>
+<span class="comment"># Basic launch</span>
+<span class="comment"># vllm serve meta-llama/Llama-3-8B-Instruct \</span>
+<span class="comment">#   --tensor-parallel-size 1 \</span>
+<span class="comment">#   --max-model-len 8192 \</span>
+<span class="comment">#   --gpu-memory-utilization 0.9 \</span>
+<span class="comment">#   --enable-prefix-caching \</span>
+<span class="comment">#   --port 8000</span>
+
+<span class="comment"># === CLIENT CODE ===</span>
+<span class="keyword">from</span> openai <span class="keyword">import</span> OpenAI
+
+<span class="comment"># Drop-in replacement for OpenAI client</span>
+client = OpenAI(
+    base_url=<span class="string">"http://localhost:8000/v1"</span>,
+    api_key=<span class="string">"not-needed"</span>,  <span class="comment"># vLLM doesn't require API key by default</span>
+)
+
+<span class="comment"># Standard chat completion</span>
+response = client.chat.completions.create(
+    model=<span class="string">"meta-llama/Llama-3-8B-Instruct"</span>,
+    messages=[
+        {<span class="string">"role"</span>: <span class="string">"system"</span>, <span class="string">"content"</span>: <span class="string">"You are a helpful assistant."</span>},
+        {<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: <span class="string">"Explain PagedAttention in 3 sentences."</span>},
+    ],
+    max_tokens=200,
+    temperature=0.7,
+)
+print(response.choices[0].message.content)
+
+<span class="comment"># Streaming response</span>
+stream = client.chat.completions.create(
+    model=<span class="string">"meta-llama/Llama-3-8B-Instruct"</span>,
+    messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: <span class="string">"Write a poem about GPUs."</span>}],
+    max_tokens=200,
+    stream=<span class="keyword">True</span>,
+)
+<span class="keyword">for</span> chunk <span class="keyword">in</span> stream:
+    <span class="keyword">if</span> chunk.choices[0].delta.content:
+        print(chunk.choices[0].delta.content, end=<span class="string">""</span>, flush=<span class="keyword">True</span>)
+
+<span class="comment"># Guided generation (JSON output)</span>
+response = client.chat.completions.create(
+    model=<span class="string">"meta-llama/Llama-3-8B-Instruct"</span>,
+    messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: <span class="string">"Extract: John is 30 years old and lives in NYC"</span>}],
+    extra_body={
+        <span class="string">"guided_json"</span>: {
+            <span class="string">"type"</span>: <span class="string">"object"</span>,
+            <span class="string">"properties"</span>: {
+                <span class="string">"name"</span>: {<span class="string">"type"</span>: <span class="string">"string"</span>},
+                <span class="string">"age"</span>: {<span class="string">"type"</span>: <span class="string">"integer"</span>},
+                <span class="string">"city"</span>: {<span class="string">"type"</span>: <span class="string">"string"</span>},
+            },
+            <span class="string">"required"</span>: [<span class="string">"name"</span>, <span class="string">"age"</span>, <span class="string">"city"</span>],
+        }
+    },
+    max_tokens=100,
+)
+print(response.choices[0].message.content)
+<span class="comment"># Output: {"name": "John", "age": 30, "city": "NYC"}</span></pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Installation & First Launch</span><p class="activity-desc">pip install vllm → vllm serve → first request. Show: it just works. OpenAI client with one line changed. "Your entire existing codebase works with self-hosted LLMs now."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Architecture Walkthrough</span><p class="activity-desc">Trace a request through: API → scheduler → block manager → worker → response. Show startup logs: "# GPU blocks: 2048" — explain what each number means for capacity.</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Configuration Tuning</span><p class="activity-desc">Live demo: change --gpu-memory-utilization, --max-model-len, observe effect on batch capacity. Enable prefix caching, show TTFT improvement. "These 3 flags are 90% of production tuning."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Benchmarking</span><p class="activity-desc">Run throughput benchmark at different concurrency levels. Plot results. Compare with/without prefix caching. "Know your numbers before going to production."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Advanced Features Demo</span><p class="activity-desc">Multi-LoRA serving, guided JSON generation, streaming. Show monitoring metrics. "Tomorrow: TGI — the alternative, and when to pick which."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Not setting --max-model-len</h4><p>vLLM defaults to model's max context (e.g., 128K for Llama 3). This reserves enormous KV cache space, leaving little room for batch size. If your use case needs only 4K context, set --max-model-len 4096 and enjoy 30× more concurrent capacity.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Using tensor parallelism when not needed</h4><p>TP=2 does NOT give 2× throughput. It gives ~1.8× memory but introduces synchronization overhead. If your INT4 model fits on one GPU, use TP=1 and deploy more replicas instead. TP=2 only when model literally doesn't fit.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Not enabling prefix caching for repeated prompts</h4><p>If you have a system prompt or RAG context that repeats across requests, --enable-prefix-caching is free performance. 2-5× TTFT improvement for cached prefixes. There's no reason NOT to enable it.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Ignoring the metrics endpoint</h4><p>vLLM exposes /metrics with detailed Prometheus metrics. Not monitoring = flying blind. When users complain about latency, you need gpu_cache_usage, queue_depth, and request_latency to diagnose. Set up dashboards on day 1.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Running without health checks in production</h4><p>vLLM can become unresponsive (GPU errors, OOM). Without health checks, Kubernetes doesn't know to restart it. Configure liveness probe to /health, readiness probe to /health. Auto-restart on failure.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start Simple, Tune Later</h4><p>Launch with defaults first. Measure baseline performance. Then tune one parameter at a time: max-model-len, gpu-memory-utilization, then prefix caching. Don't optimize blind.</p></div>
+<div class="tip-card"><h4>⚡ Use Docker for Reproducibility</h4><p>CUDA version mismatches are the #1 setup issue. Use vLLM's official Docker image to avoid dependency hell. Pin the version tag for production stability.</p></div>
+<div class="tip-card"><h4>📊 Benchmark YOUR Workload</h4><p>Generic benchmarks show best-case. Your actual workload (prompt lengths, output lengths, concurrency patterns) may perform very differently. Always benchmark with representative traffic.</p></div>
+<div class="tip-card"><h4>🔄 Version Pin in Production</h4><p>vLLM updates weekly with potential breaking changes. Pin your version (pip install vllm==0.5.0). Update deliberately with testing, not accidentally from pip install --upgrade.</p></div>
+<div class="tip-card"><h4>🛡️ Add Auth in Front</h4><p>vLLM has no built-in authentication. Put nginx/Envoy in front with API key validation. Never expose vLLM directly to the internet without an auth layer.</p></div>
+<div class="tip-card"><h4>🚀 Consider Ray Serve for Scale</h4><p>For complex deployments (multiple models, auto-scaling, request routing), Ray Serve + vLLM engine gives you infrastructure-grade orchestration while keeping vLLM's inference speed.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-38/day-38-teaching.html" class="nav-prev">&larr; Day 38: Batching Strategies</a>
+<a href="../day-40/day-40-teaching.html" class="nav-next">Day 40: TGI (Text Generation Inference) &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 39: vLLM Deep Dive</p><p style="margin-top:.5rem;">Week 6 of 9 | <a href="../day-40/day-40-teaching.html">Next: TGI (Text Generation Inference) →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

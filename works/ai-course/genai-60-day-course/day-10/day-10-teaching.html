@@ -1,0 +1,1272 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 10 — Few-Shot Prompting Patterns | 60-Day GenAI Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
+                0 4px 6px -4px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --code-bg: #1e1e2e;
+            --code-text: #cdd6f4;
+            --code-header-bg: #313244;
+            --callout-tip-bg: #f0fdf4;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #eff6ff;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #fffbeb;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #fef2f2;
+            --callout-danger-border: #ef4444;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
+                0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4),
+                0 4px 6px -4px rgba(0, 0, 0, 0.3);
+            --code-bg: #11111b;
+            --code-header-bg: #1e1e2e;
+            --callout-tip-bg: #052e16;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #172554;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #451a03;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #450a0a;
+            --callout-danger-border: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+            font-weight: 300;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            padding: 0.6rem;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-size: 1.3rem;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .section ul,
+        .section ol {
+            color: var(--text-secondary);
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            border-radius: var(--radius);
+            overflow: hidden;
+            margin: 1.5rem 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            background: var(--code-header-bg);
+            padding: 0.6rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #a6adc8;
+        }
+
+        .code-header span {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #a6adc8;
+            padding: 0.3rem 0.7rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #cdd6f4;
+        }
+
+        .code-body {
+            background: var(--code-bg);
+            padding: 1.2rem;
+            overflow-x: auto;
+        }
+
+        .code-body pre {
+            margin: 0;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--code-text);
+        }
+
+        .callout {
+            border-left: 4px solid;
+            border-radius: var(--radius);
+            padding: 1.2rem 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .callout.tip {
+            background: var(--callout-tip-bg);
+            border-color: var(--callout-tip-border);
+        }
+
+        .callout.info {
+            background: var(--callout-info-bg);
+            border-color: var(--callout-info-border);
+        }
+
+        .callout.warning {
+            background: var(--callout-warning-bg);
+            border-color: var(--callout-warning-border);
+        }
+
+        .callout.danger {
+            background: var(--callout-danger-bg);
+            border-color: var(--callout-danger-border);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout p {
+            margin: 0;
+            color: var(--text-secondary);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+        .concept-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .concept-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .concept-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .concept-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .concept-card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .concept-card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        code {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85em;
+            background: var(--bg-secondary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 2rem;
+            padding: 1.5rem 0;
+            border-top: 1px solid var(--border-color);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .nav-footer a:hover {
+            border-color: var(--gradient-start);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .header-subtitle {
+                font-size: 1rem;
+            }
+
+            .meta-row {
+                gap: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+
+    <header class="header">
+        <div class="header-badge">DAY 10 OF 60</div>
+        <h1>Few-Shot Prompting Patterns</h1>
+        <p class="header-subtitle">Teaching AI by example — the most reliable way to control output format, style, and reasoning</p>
+        <div class="meta-row">
+            <span class="meta-item">⏱️ 55 minutes</span>
+            <span class="meta-item">📅 Week 2: Prompt Engineering &amp; Structured Output</span>
+            <span class="meta-item">🎯 Few-Shot Prompting</span>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Explain zero-shot, one-shot, and few-shot prompting and when to use each</li>
+                <li>Design effective examples that teach the model format, style, and reasoning patterns</li>
+                <li>Implement few-shot prompting for classification, extraction, and format conversion tasks</li>
+                <li>Build dynamic few-shot selectors that choose the best examples at runtime</li>
+                <li>Understand the trade-offs between more examples (better accuracy) and fewer examples (lower cost)</li>
+                <li>Apply the "showing a new employee examples of completed work" pattern to real tasks</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: What Is Few-Shot Prompting -->
+        <div class="section">
+            <h2>📚 What Is Few-Shot Prompting?</h2>
+            <p>Few-shot prompting means <strong>teaching the model by showing it examples</strong> of the input-output pairs you expect. Instead of explaining what to do in words, you show the model completed examples and let it learn the pattern.</p>
+
+            <div class="callout info">
+                <div class="callout-title">💡 The New Employee Analogy</div>
+                <p>Imagine you hired a new employee to categorize support tickets. You could give them a 10-page manual of rules... or you could show them 5 completed examples: "This ticket was categorized as 'billing,' this one as 'technical,' this one as 'feature request.'" Most people learn faster from examples. LLMs are the same way.</p>
+            </div>
+
+            <h3>The Spectrum: Zero to Many</h3>
+            <ul>
+                <li><strong>Zero-shot</strong> — No examples. Just instructions. "Classify this ticket."</li>
+                <li><strong>One-shot</strong> — One example. "Here's how I classified one. Now do this one."</li>
+                <li><strong>Few-shot</strong> — 2-5 examples. "Here are several completed examples. Follow the pattern."</li>
+                <li><strong>Many-shot</strong> — 10+ examples. High accuracy but uses lots of tokens.</li>
+            </ul>
+        </div>
+
+        <!-- Section 3: Zero-Shot vs One-Shot vs Few-Shot -->
+        <div class="section">
+            <h2>⚖️ Comparison: Zero-Shot vs One-Shot vs Few-Shot</h2>
+            <p>Each approach has different strengths. Here's when to use each:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Approach</th>
+                        <th>Examples</th>
+                        <th>Best For</th>
+                        <th>Trade-off</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Zero-shot</strong></td>
+                        <td>0</td>
+                        <td>Simple tasks the model already knows well</td>
+                        <td>Fewest tokens, but less control over format</td>
+                    </tr>
+                    <tr>
+                        <td><strong>One-shot</strong></td>
+                        <td>1</td>
+                        <td>Showing a specific output format</td>
+                        <td>Minimal tokens, good format adherence</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Few-shot (3)</strong></td>
+                        <td>3</td>
+                        <td>Classification, pattern matching, style copying</td>
+                        <td>Balanced — good accuracy, moderate tokens</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Few-shot (5)</strong></td>
+                        <td>5</td>
+                        <td>Complex tasks with edge cases</td>
+                        <td>High accuracy, more tokens used</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Many-shot (10+)</strong></td>
+                        <td>10+</td>
+                        <td>Very specific domains, unusual formats</td>
+                        <td>Highest accuracy, significant token cost</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Rule of Thumb</div>
+                <p>Start with zero-shot. If the output format isn't right, add one example. If accuracy is still low, add 3 examples covering different categories. Only go beyond 5 examples if you're dealing with unusual or nuanced tasks that the model struggles with.</p>
+            </div>
+        </div>
+
+        <!-- Section 4: Zero-Shot Example -->
+        <div class="section">
+            <h2>🚀 Code: Zero-Shot Classification</h2>
+            <p>Zero-shot works when the task is simple and well-defined. The model uses its pre-training knowledge to figure out what to do:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>zero_shot_classification.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+
+class TicketClassification(BaseModel):
+    category: str = Field(description="One of: billing, technical, feature_request, account")
+    priority: str = Field(description="One of: low, medium, high, urgent")
+    summary: str = Field(description="One-sentence summary of the issue")
+
+# Zero-shot: no examples, just instructions
+classifier = Agent(
+    model='openai:gpt-4o-mini',
+    result_type=TicketClassification,
+    system_prompt="""
+Classify support tickets into categories and priorities.
+
+Categories: billing, technical, feature_request, account
+Priorities:
+- urgent: system down, data loss, security breach
+- high: major feature broken, blocking issue
+- medium: minor bug, inconvenience
+- low: question, suggestion, cosmetic issue
+""",
+)
+
+# Test it
+tickets = [
+    "My credit card was charged twice this month",
+    "The API returns 500 errors every time I call /users endpoint",
+    "It would be great if you could add dark mode to the dashboard",
+]
+
+for ticket in tickets:
+    result = classifier.run_sync(ticket)
+    print(f"Ticket: {ticket[:50]}...")
+    print(f"  Category: {result.data.category}")
+    print(f"  Priority: {result.data.priority}")
+    print(f"  Summary: {result.data.summary}\n")</pre>
+                </div>
+            </div>
+
+            <p>Zero-shot works here because classification is a well-understood task. But what if we need a very specific output format that the model hasn't seen before?</p>
+        </div>
+
+        <!-- Section 5: One-Shot Example -->
+        <div class="section">
+            <h2>☝️ Code: One-Shot with Example</h2>
+            <p>One-shot is perfect when you need to show the model a specific format. One example is often enough to nail the structure:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>one_shot_format.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+
+# One-shot: show one complete example so the model matches the format
+changelog_writer = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt="""
+Convert git commit messages into user-friendly changelog entries.
+Follow this exact format:
+
+## Example
+Input: "fix(auth): resolve JWT token expiration check failing on leap years"
+Output: "🔒 **Authentication**: Fixed an issue where login sessions could expire
+unexpectedly on certain dates. Users should no longer experience random logouts."
+
+## Rules
+- Replace technical jargon with user-friendly language
+- Add a relevant emoji prefix
+- Bold the component name
+- Explain the user impact, not the technical fix
+- Keep to 1-2 sentences
+
+Now convert the following commit message:
+""",
+)
+
+commits = [
+    "perf(db): add index on users.email column to speed up login queries",
+    "feat(dashboard): implement drag-and-drop widget reordering with persist",
+    "fix(payments): handle race condition in concurrent subscription upgrades",
+]
+
+for commit in commits:
+    result = changelog_writer.run_sync(commit)
+    print(f"Commit: {commit}")
+    print(f"Entry:  {result.data}\n")</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Why One Example Works Here</div>
+                <p>The task (rewriting commit messages) has a consistent pattern. One example shows: emoji + bold component + user-friendly explanation. The model generalizes from this single example to handle all commit types. If the outputs start varying in quality, add 2 more examples covering different commit types (feat, fix, perf).</p>
+            </div>
+        </div>
+
+        <!-- Section 6: Few-Shot Multiple Examples -->
+        <div class="section">
+            <h2>🎯 Code: Few-Shot with Multiple Examples</h2>
+            <p>For tasks with multiple categories or nuanced decisions, 3-5 examples dramatically improve accuracy. The key is covering different cases:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>few_shot_sentiment.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+
+class SentimentResult(BaseModel):
+    sentiment: str = Field(description="positive, negative, neutral, or mixed")
+    confidence: float = Field(ge=0.0, le=1.0)
+    key_phrases: list[str] = Field(description="Phrases that indicate the sentiment")
+
+# Few-shot: multiple examples covering each category + edge cases
+sentiment_analyzer = Agent(
+    model='openai:gpt-4o-mini',
+    result_type=SentimentResult,
+    system_prompt="""
+Analyze the sentiment of product reviews. Use these examples as a guide:
+
+## Example 1 (Positive)
+Review: "Absolutely love this laptop! The battery lasts all day and the screen is gorgeous."
+Sentiment: positive
+Confidence: 0.95
+Key phrases: ["Absolutely love", "lasts all day", "gorgeous"]
+
+## Example 2 (Negative)
+Review: "Terrible experience. The app crashes every 5 minutes and support never responds."
+Sentiment: negative
+Confidence: 0.92
+Key phrases: ["Terrible experience", "crashes every 5 minutes", "never responds"]
+
+## Example 3 (Neutral)
+Review: "It's a phone. It makes calls, sends texts. Nothing special but nothing wrong either."
+Sentiment: neutral
+Confidence: 0.85
+Key phrases: ["Nothing special", "nothing wrong"]
+
+## Example 4 (Mixed)
+Review: "The camera is incredible, best I've ever used. But the battery barely lasts 4 hours."
+Sentiment: mixed
+Confidence: 0.88
+Key phrases: ["incredible", "best I've ever used", "barely lasts 4 hours"]
+
+## Example 5 (Tricky - Sarcasm)
+Review: "Oh great, another update that breaks everything. Thanks for the 'improvement'."
+Sentiment: negative
+Confidence: 0.82
+Key phrases: ["Oh great" (sarcastic), "breaks everything", "'improvement'" (sarcastic)]
+
+Now analyze the following review:
+""",
+)
+
+reviews = [
+    "The software is decent for the price, but I wish it had more integrations. Support was quick though.",
+    "I can't believe how fast this shipped! Everything works perfectly out of the box.",
+    "Sure, it 'works' if you enjoy restarting it three times a day. Fantastic quality.",
+]
+
+for review in reviews:
+    result = sentiment_analyzer.run_sync(review)
+    print(f"Review: {review[:60]}...")
+    print(f"  Sentiment: {result.data.sentiment} (confidence: {result.data.confidence})")
+    print(f"  Key phrases: {result.data.key_phrases}\n")</pre>
+                </div>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Example 5 is Critical</div>
+                <p>Notice we included a sarcasm example. Without it, the model often misclassifies sarcastic reviews as positive (because of words like "great" and "fantastic"). Your examples should cover <strong>edge cases and tricky situations</strong>, not just obvious ones.</p>
+            </div>
+        </div>
+
+        <!-- Section 7: Dynamic Few-Shot Selection -->
+        <div class="section">
+            <h2>🔄 Code: Dynamic Few-Shot Example Selection</h2>
+            <p>In production, you don't always want to send the same examples. Dynamic selection picks the most relevant examples based on the current input:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>dynamic_few_shot.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent, RunContext
+from dataclasses import dataclass
+
+# Example bank — all possible examples stored here
+EXAMPLE_BANK = {
+    "email": [
+        {"input": "john.doe@example.com", "output": "name: John Doe, domain: company.com, type: corporate"},
+        {"input": "jane_smith123@example.com", "output": "name: Jane Smith, domain: gmail.com, type: personal"},
+        {"input": "support@example.com", "output": "name: Support (generic), domain: helpdesk.io, type: service"},
+    ],
+    "phone": [
+        {"input": "+1 (555) 123-4567", "output": "country: US, number: 5551234567, type: mobile"},
+        {"input": "+44 20 7946 0958", "output": "country: UK, number: 2079460958, type: landline"},
+        {"input": "1-800-FLOWERS", "output": "country: US, number: 1800356937, type: toll-free"},
+    ],
+    "address": [
+        {"input": "123 Main St, Springfield, IL 62701", "output": "street: 123 Main St, city: Springfield, state: IL, zip: 62701"},
+        {"input": "10 Downing Street, London SW1A 2AA, UK", "output": "street: 10 Downing Street, city: London, postal: SW1A 2AA, country: UK"},
+    ],
+}
+
+@dataclass
+class ExtractionDeps:
+    input_type: str  # "email", "phone", or "address"
+
+# Create agent with dynamic examples
+extractor = Agent(
+    model='openai:gpt-4o-mini',
+    deps_type=ExtractionDeps,
+    system_prompt="You extract structured data from unstructured text. Follow the exact format shown in the examples.",
+)
+
+@extractor.system_prompt
+async def add_relevant_examples(ctx: RunContext[ExtractionDeps]) -&gt; str:
+    """Dynamically select examples based on input type."""
+    input_type = ctx.deps.input_type
+    examples = EXAMPLE_BANK.get(input_type, [])
+
+    if not examples:
+        return "Extract the data into structured key-value pairs."
+
+    prompt_section = f"\n## Examples for {input_type} extraction:\n"
+    for i, ex in enumerate(examples, 1):
+        prompt_section += f"\nExample {i}:\n  Input: {ex['input']}\n  Output: {ex['output']}\n"
+
+    prompt_section += "\nFollow this exact format for the new input."
+    return prompt_section
+
+# Usage — examples are selected based on what we're extracting
+result = extractor.run_sync(
+    "Please parse: alice.wonderland@example.com",
+    deps=ExtractionDeps(input_type="email"),
+)
+print(f"Email extraction: {result.data}")
+
+result = extractor.run_sync(
+    "Please parse: +81 3-1234-5678",
+    deps=ExtractionDeps(input_type="phone"),
+)
+print(f"Phone extraction: {result.data}")</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Production Pattern</div>
+                <p>In production systems, the example bank is stored in a database or vector store. When a new input arrives, you use semantic similarity to find the 3-5 most relevant examples. This gives you the accuracy of many-shot prompting while only sending relevant examples (saving tokens).</p>
+            </div>
+        </div>
+
+        <!-- Section 8: Entity Extraction Pattern -->
+        <div class="section">
+            <h2>🔍 Code: Entity Extraction with Few-Shot</h2>
+            <p>Entity extraction is one of the most common real-world few-shot use cases. Show the model exactly what to extract:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>entity_extraction.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+from pydantic import BaseModel, Field
+
+class ExtractedEntities(BaseModel):
+    people: list[str] = Field(default_factory=list, description="Person names found")
+    companies: list[str] = Field(default_factory=list, description="Company names found")
+    locations: list[str] = Field(default_factory=list, description="Places found")
+    dates: list[str] = Field(default_factory=list, description="Dates or time references")
+    monetary: list[str] = Field(default_factory=list, description="Money amounts")
+
+entity_extractor = Agent(
+    model='openai:gpt-4o-mini',
+    result_type=ExtractedEntities,
+    system_prompt="""
+Extract named entities from text. Follow these examples:
+
+## Example 1
+Text: "Tim Cook announced that Apple will invest $1 billion in a new Austin, Texas campus by March 2025."
+Result:
+- People: ["Tim Cook"]
+- Companies: ["Apple"]
+- Locations: ["Austin, Texas"]
+- Dates: ["March 2025"]
+- Monetary: ["$1 billion"]
+
+## Example 2
+Text: "The meeting between Sarah and the Microsoft team in Seattle was postponed to next Friday."
+Result:
+- People: ["Sarah"]
+- Companies: ["Microsoft"]
+- Locations: ["Seattle"]
+- Dates: ["next Friday"]
+- Monetary: []
+
+## Example 3
+Text: "No specific people or companies were mentioned in the quarterly report."
+Result:
+- People: []
+- Companies: []
+- Locations: []
+- Dates: []
+- Monetary: []
+
+## Rules
+- Only extract explicitly mentioned entities, never infer
+- Use exact text as it appears (preserve capitalization)
+- Empty list if no entities of that type exist
+""",
+)
+
+text = """
+Elon Musk confirmed that Tesla and SpaceX will move their headquarters from
+California to Austin, Texas. The $50 million relocation is expected to complete
+by Q2 2025. Jeff Bezos of Amazon commented on the move during last Thursday's
+conference in New York.
+"""
+
+result = entity_extractor.run_sync(text)
+print(f"People: {result.data.people}")
+print(f"Companies: {result.data.companies}")
+print(f"Locations: {result.data.locations}")
+print(f"Dates: {result.data.dates}")
+print(f"Monetary: {result.data.monetary}")</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 9: Style Matching Pattern -->
+        <div class="section">
+            <h2>🎨 Code: Style Matching with Few-Shot</h2>
+            <p>Few-shot excels at teaching the model to match a specific writing style. Show examples of the target style:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>style_matching.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic_ai import Agent
+
+# Teach the model to write in a specific documentation style
+doc_writer = Agent(
+    model='openai:gpt-4o-mini',
+    system_prompt="""
+Write API documentation in our specific house style. Follow these examples exactly:
+
+## Example 1
+Function: get_user(user_id: int) -&gt; User
+Documentation:
+### `get_user(user_id)`
+Retrieves a user by their unique identifier.
+
+**Parameters:**
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `user_id` | `int` | Yes | The unique numeric ID of the user |
+
+**Returns:** `User` object with fields: id, name, email, created_at
+
+**Raises:**
+- `NotFoundError` — if no user exists with the given ID
+- `DatabaseError` — if the database connection fails
+
+**Example:**
+```python
+user = get_user(42)
+print(user.name)  # "Alice Johnson"
+```
+
+---
+
+## Example 2
+Function: send_email(to: str, subject: str, body: str, cc: list[str] = None) -&gt; bool
+Documentation:
+### `send_email(to, subject, body, cc=None)`
+Sends an email to the specified recipient.
+
+**Parameters:**
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `to` | `str` | Yes | Recipient email address |
+| `subject` | `str` | Yes | Email subject line (max 200 chars) |
+| `body` | `str` | Yes | Email body in plain text or HTML |
+| `cc` | `list[str]` | No | Additional recipients to CC |
+
+**Returns:** `bool` — True if sent successfully, False otherwise
+
+**Raises:**
+- `InvalidEmailError` — if 'to' is not a valid email format
+- `RateLimitError` — if sending quota exceeded
+
+**Example:**
+```python
+success = send_email("bob@example.com", "Meeting", "Let's meet at 3pm")
+```
+
+---
+
+Now write documentation for the following function:
+""",
+)
+
+result = doc_writer.run_sync(
+    "Function: create_project(name: str, description: str, owner_id: int, tags: list[str] = None, private: bool = False) -> Project"
+)
+print(result.data)</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Why Style Matching Needs Examples</div>
+                <p>You could describe your documentation style in words ("use a table for parameters, show raises, include an example"), but showing actual examples is far more effective. The model picks up subtle patterns: the exact heading format, the table structure, the error documentation style, even the tone of descriptions.</p>
+            </div>
+        </div>
+
+        <!-- Section 10: When to Use How Many Examples -->
+        <div class="section">
+            <h2>📊 Decision Guide: How Many Examples?</h2>
+            <p>Use this table to decide how many examples to include for common tasks:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Task Type</th>
+                        <th>Recommended</th>
+                        <th>Reasoning</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Simple classification (2-3 categories)</td>
+                        <td>0-1 examples</td>
+                        <td>Models already know how to classify; one example locks the format</td>
+                    </tr>
+                    <tr>
+                        <td>Multi-class classification (5+ categories)</td>
+                        <td>3-5 examples</td>
+                        <td>Cover each major category so model sees the boundaries</td>
+                    </tr>
+                    <tr>
+                        <td>Format conversion (e.g., commit → changelog)</td>
+                        <td>1-2 examples</td>
+                        <td>Pattern is consistent; one example usually shows the format clearly</td>
+                    </tr>
+                    <tr>
+                        <td>Entity extraction</td>
+                        <td>3 examples</td>
+                        <td>Show what to extract AND what to ignore; include an empty-result case</td>
+                    </tr>
+                    <tr>
+                        <td>Style matching / tone copying</td>
+                        <td>2-3 examples</td>
+                        <td>Enough to establish the pattern; more doesn't help much</td>
+                    </tr>
+                    <tr>
+                        <td>Nuanced judgment (e.g., sarcasm detection)</td>
+                        <td>5+ examples</td>
+                        <td>Edge cases require many examples for the model to calibrate</td>
+                    </tr>
+                    <tr>
+                        <td>Domain-specific format (unusual output structure)</td>
+                        <td>3-5 examples</td>
+                        <td>The model hasn't seen this format in training; needs multiple examples</td>
+                    </tr>
+                    <tr>
+                        <td>Translation (language or code)</td>
+                        <td>2-3 examples</td>
+                        <td>Show conventions and edge case handling</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Diminishing Returns</div>
+                <p>Adding more examples beyond 5 rarely improves accuracy for most tasks — but it always increases token cost. If 5 examples aren't enough, the problem is usually with example quality (not covering edge cases) rather than example quantity. One great example beats ten mediocre ones.</p>
+            </div>
+        </div>
+
+        <!-- Section 11: Common Mistakes -->
+        <div class="section">
+            <h2>⚠️ Common Mistakes</h2>
+            <p>These few-shot prompting mistakes can reduce accuracy or waste tokens:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ All Examples Are Similar</h4>
+                    <p>Using examples that only cover the easy/obvious cases</p>
+                    <div class="card-detail">If all your sentiment examples are clearly positive or clearly negative, the model won't learn how to handle sarcasm, mixed reviews, or neutral content. Your examples should cover the full range of categories AND include at least one edge case or tricky example that demonstrates nuanced judgment.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Inconsistent Format Across Examples</h4>
+                    <p>Examples that use different output structures confuse the model</p>
+                    <div class="card-detail">If Example 1 uses "Category: billing" and Example 2 uses "Type: technical support", the model doesn't know which format to follow. Every example must use the exact same output structure, labels, and formatting. Consistency is more important than variety in the output format.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Too Many Tokens in Examples</h4>
+                    <p>Long, verbose examples that waste context window space</p>
+                    <div class="card-detail">Examples should be as concise as possible while clearly demonstrating the pattern. If your examples are paragraphs long but the actual task produces 1-2 sentences, you're wasting tokens on unnecessary detail. Keep examples tight — the model picks up the pattern from structure, not length.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Examples Contradict the Rules</h4>
+                    <p>System prompt says one thing, examples show another</p>
+                    <div class="card-detail">If your system prompt says "always include confidence scores" but your examples don't show confidence scores, the model might follow the examples (since they're more concrete). Always verify that your examples perfectly demonstrate the rules stated in your system prompt. Examples override instructions.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 12: Few-Shot with Message History -->
+        <div class="section">
+            <h2>💬 Code: Few-Shot via Message History (Assistant Prefilling)</h2>
+            <p>An advanced technique: instead of putting examples in the system prompt, use the message history to create a "conversation" of examples:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>message_history_few_shot.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from openai import OpenAI
+
+client = OpenAI()
+
+# Few-shot via message history — each example is a user/assistant pair
+messages = [
+    {
+        "role": "system",
+        "content": "You convert informal text to formal business English.",
+    },
+    # Example 1 (user shows informal, assistant shows formal)
+    {
+        "role": "user",
+        "content": "hey can u send me the report asap? thx",
+    },
+    {
+        "role": "assistant",
+        "content": "Dear colleague, could you please send me the report at your earliest convenience? Thank you for your assistance.",
+    },
+    # Example 2
+    {
+        "role": "user",
+        "content": "gonna be late to the meeting, start without me",
+    },
+    {
+        "role": "assistant",
+        "content": "I will be arriving slightly late to the meeting. Please proceed without me, and I will join as soon as possible.",
+    },
+    # Example 3
+    {
+        "role": "user",
+        "content": "the new feature is broken lol, can someone look at it?",
+    },
+    {
+        "role": "assistant",
+        "content": "I have noticed an issue with the new feature. Could someone from the team please investigate and provide an update?",
+    },
+    # NOW the real input:
+    {
+        "role": "user",
+        "content": "yo the client meeting got pushed back, no worries tho we got more time to prep",
+    },
+]
+
+response = client.chat.completions.create(model="gpt-4o-mini", messages=messages)
+print(response.choices[0].message.content)
+# Output: "The client meeting has been rescheduled to a later time. This provides
+#          us with additional time to prepare, which should prove beneficial."</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Why This Works So Well</div>
+                <p>Placing examples as user/assistant message pairs is the most powerful few-shot technique. The model treats them as "things it already said" and naturally continues the pattern. This is even more reliable than examples in the system prompt because the model's continuation instinct kicks in.</p>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>📝 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>📖 Examples Beat Instructions</h4>
+                    <p>Showing is more effective than telling for most tasks</p>
+                    <div class="card-detail">When you have a clear input/output pattern, one good example communicates more than a paragraph of instructions. The model excels at pattern matching — give it patterns to match. Reserve lengthy instructions for rules and constraints that can't be shown by example.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🎯 Cover Edge Cases</h4>
+                    <p>Include tricky examples that demonstrate nuanced judgment</p>
+                    <div class="card-detail">Your examples should include at least one edge case — sarcasm in sentiment analysis, empty results in extraction, ambiguous inputs in classification. These edge case examples are where few-shot truly shines over zero-shot, because they calibrate the model's judgment for tricky scenarios.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>💰 Balance Accuracy vs Cost</h4>
+                    <p>More examples = more tokens = higher cost per request</p>
+                    <div class="card-detail">Each example adds 50-200+ tokens to every API call. For high-volume applications processing thousands of requests per hour, the token cost of 5 examples vs 2 examples can be significant. Start minimal and add examples only where accuracy needs improvement — measure, don't guess.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔄 Dynamic Selection is Production-Grade</h4>
+                    <p>Pick relevant examples at runtime based on the input</p>
+                    <div class="card-detail">Static examples work for prototypes, but production systems should dynamically select the most relevant examples based on the current input. Use embedding similarity, keyword matching, or category detection to pick 3 examples from a bank of 100+. This gives you accuracy at any scale without token waste.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📋 Assignment</h2>
+            <p>Practice few-shot prompting with these hands-on exercises:</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 1: Build a Zero-to-Few-Shot Comparison</h4>
+                    <p>Compare 0, 1, 3, and 5 examples on the same classification task</p>
+                    <div class="card-detail">Pick a classification task (e.g., email intent detection: question, complaint, request, spam, compliment). Run the same 10 test inputs with 0, 1, 3, and 5 examples. Record accuracy for each. Create a table showing how accuracy improves with more examples and where diminishing returns kick in. Measure token cost for each variant.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 2: Entity Extraction Pipeline</h4>
+                    <p>Build a few-shot entity extractor for a specific domain</p>
+                    <div class="card-detail">Choose a domain (job postings, product reviews, news articles). Create a structured result type with 4-5 entity categories specific to that domain. Write 3 few-shot examples including one edge case (no entities found). Test on 5 new inputs and evaluate extraction quality. How many entities did it miss? How many false positives?</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 3: Dynamic Example Selection</h4>
+                    <p>Build an example bank with 15+ examples and auto-select the best 3</p>
+                    <div class="card-detail">Create an example bank with 5 examples for each of 3 categories. Implement a selector function that determines the input category and picks the 3 most relevant examples. Test with inputs from each category and verify the correct examples are selected. Compare accuracy vs sending all 15 examples (many-shot) vs random 3.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>Task 4: Style Transfer with Few-Shot</h4>
+                    <p>Teach the model to write in a specific author/brand voice</p>
+                    <div class="card-detail">Pick a distinctive writing style (e.g., Hemingway's short sentences, corporate jargon, Twitter-style brevity). Write 3 examples that demonstrate the style. Then test: give the model a neutral paragraph and ask it to rewrite in the target style. Evaluate whether it captures the style's distinctive features. Try with 1 vs 3 examples and compare.</div>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Submission Checklist</div>
+                <p>For each task: include your example bank, the complete prompt, test inputs with outputs, accuracy measurements, and token usage comparison. Bonus: calculate cost-per-request for each approach and determine the optimal number of examples for your use case.</p>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-09/day-09-teaching.html">← Day 9: User Messages & Conversation Design</a>
+            <a href="../day-11/day-11-teaching.html">Day 11: Chain-of-Thought Prompting →</a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>60-Day GenAI Mastery Course — Week 2: Prompt Engineering & Structured Output — Day 10 of 60</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('pre').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+
+        document.querySelectorAll('.concept-card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

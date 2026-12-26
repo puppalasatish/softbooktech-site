@@ -1,0 +1,366 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>system design cheatsheet</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design Interview Cheatsheet</h1>
+<h2>Step-by-Step Framework (Use in Every Interview)</h2>
+<h3>Step 1: Requirements (2-3 min)</h3>
+<ul>
+<li><strong>Functional</strong>: What features? Core use cases?</li>
+<li><strong>Non-functional</strong>: Scale (DAU/QPS), Latency, Availability, Consistency?</li>
+<li><strong>Constraints</strong>: Read-heavy or write-heavy? Data size? Geographic distribution?</li>
+</ul>
+<h3>Step 2: Capacity Estimation (2-3 min)</h3>
+<pre><code>DAU → QPS → Storage → Bandwidth
+- QPS = DAU &#215; actions_per_user / 86400
+- Peak QPS = QPS &#215; 3-5
+- Storage = daily_data &#215; retention_days
+- Bandwidth = QPS &#215; avg_object_size</code></pre>
+<h3>Step 3: API Design (2-3 min)</h3>
+<pre><code>POST /api/v1/resource  — Create
+GET  /api/v1/resource/:id — Read
+PUT  /api/v1/resource/:id — Update
+DELETE /api/v1/resource/:id — Delete
+GET  /api/v1/resources?filter=X&amp;page=1&amp;limit=20 — List</code></pre>
+<h3>Step 4: High-Level Design (5-7 min)</h3>
+<ul>
+<li>Draw major components: Client → LB → API → Service → DB</li>
+<li>Identify data flow for core use cases</li>
+</ul>
+<h3>Step 5: Deep Dive (10-15 min)</h3>
+<ul>
+<li>Database schema + choice (SQL vs NoSQL)</li>
+<li>Caching strategy</li>
+<li>Scaling bottlenecks</li>
+<li>Trade-offs made</li>
+</ul>
+<hr>
+<h2>Database Selection</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Use Case</th>
+<th>Choose</th>
+<th>Why</th>
+</tr></thead><tbody>
+<tr>
+<td>Transactions, relationships</td>
+<td>PostgreSQL/MySQL</td>
+<td>ACID, JOINs</td>
+</tr>
+<tr>
+<td>High write throughput, flexible schema</td>
+<td>MongoDB/DynamoDB</td>
+<td>Horizontal scale</td>
+</tr>
+<tr>
+<td>Time-series data</td>
+<td>InfluxDB/TimescaleDB</td>
+<td>Optimized for time queries</td>
+</tr>
+<tr>
+<td>Graph relationships</td>
+<td>Neo4j</td>
+<td>Traversal performance</td>
+</tr>
+<tr>
+<td>Caching, sessions</td>
+<td>Redis</td>
+<td>In-memory, sub-ms</td>
+</tr>
+<tr>
+<td>Full-text search</td>
+<td>Elasticsearch</td>
+<td>Inverted index</td>
+</tr>
+<tr>
+<td>Analytics (OLAP)</td>
+<td>ClickHouse/BigQuery</td>
+<td>Columnar storage</td>
+</tr>
+<tr>
+<td>Vectors/embeddings</td>
+<td>Pinecone/Weaviate</td>
+<td>ANN search</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2>Scaling Patterns</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Pattern</th>
+<th>When to Use</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Horizontal scaling</strong></td>
+<td>Stateless services, read replicas</td>
+</tr>
+<tr>
+<td><strong>Vertical scaling</strong></td>
+<td>Quick fix, DB before sharding</td>
+</tr>
+<tr>
+<td><strong>Database sharding</strong></td>
+<td>>1TB data, partition by user_id/geo</td>
+</tr>
+<tr>
+<td><strong>Read replicas</strong></td>
+<td>Read-heavy (>80% reads)</td>
+</tr>
+<tr>
+<td><strong>Caching</strong></td>
+<td>Repeated reads, expensive queries</td>
+</tr>
+<tr>
+<td><strong>CDN</strong></td>
+<td>Static assets, geo-distributed users</td>
+</tr>
+<tr>
+<td><strong>Message queue</strong></td>
+<td>Async processing, decoupling</td>
+</tr>
+<tr>
+<td><strong>CQRS</strong></td>
+<td>Different read/write patterns</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2>Caching Strategies</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Strategy</th>
+<th>How</th>
+<th>Use When</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Cache-Aside</strong></td>
+<td>App checks cache → miss → read DB → write cache</td>
+<td>General purpose, most common</td>
+</tr>
+<tr>
+<td><strong>Write-Through</strong></td>
+<td>Write to cache + DB simultaneously</td>
+<td>Strong consistency needed</td>
+</tr>
+<tr>
+<td><strong>Write-Behind</strong></td>
+<td>Write to cache, async write to DB</td>
+<td>Write-heavy, eventual consistency OK</td>
+</tr>
+<tr>
+<td><strong>Read-Through</strong></td>
+<td>Cache auto-loads from DB on miss</td>
+<td>Simplify app code</td>
+</tr>
+</tbody></table></div>
+<p><strong>Cache Invalidation</strong>: TTL, event-driven (pub/sub on write), versioning</p>
+<hr>
+<h2>Consistency Models</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Model</th>
+<th>Guarantee</th>
+<th>Example</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Strong</strong></td>
+<td>Read always returns latest write</td>
+<td>Banking (account balance)</td>
+</tr>
+<tr>
+<td><strong>Eventual</strong></td>
+<td>Reads converge to latest write</td>
+<td>Social media (like count)</td>
+</tr>
+<tr>
+<td><strong>Causal</strong></td>
+<td>Related operations ordered correctly</td>
+<td>Chat messages</td>
+</tr>
+<tr>
+<td><strong>Read-your-writes</strong></td>
+<td>User sees own writes immediately</td>
+<td>Profile updates</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2>Common Numbers for Estimation</h2>
+<pre><code>1 day = 86,400 seconds ≈ 100K seconds
+1 million req/day ≈ 12 QPS
+1 billion req/day ≈ 12K QPS
+
+Storage:
+- 1 char = 1 byte (ASCII) / 2-4 bytes (Unicode)
+- 1 tweet (140 chars) ≈ 300 bytes (with metadata)
+- 1 image = 200KB-2MB
+- 1 video minute = 50-150MB
+
+Latency:
+- L1 cache: 0.5ns
+- RAM: 100ns
+- SSD random read: 150μs
+- HDD seek: 10ms
+- Network round trip (same DC): 0.5ms
+- Network round trip (cross-country): 30-100ms</code></pre>
+<hr>
+<h2>Load Balancing Algorithms</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Algorithm</th>
+<th>Best For</th>
+</tr></thead><tbody>
+<tr>
+<td>Round Robin</td>
+<td>Equal capacity servers</td>
+</tr>
+<tr>
+<td>Weighted Round Robin</td>
+<td>Mixed capacity servers</td>
+</tr>
+<tr>
+<td>Least Connections</td>
+<td>Variable request duration</td>
+</tr>
+<tr>
+<td>IP Hash</td>
+<td>Session affinity (sticky)</td>
+</tr>
+<tr>
+<td>Consistent Hashing</td>
+<td>Cache/DB sharding</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2>Message Queue vs Event Stream</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th></th>
+<th>Message Queue (RabbitMQ/SQS)</th>
+<th>Event Stream (Kafka)</th>
+</tr></thead><tbody>
+<tr>
+<td>Delivery</td>
+<td>At-least-once, at-most-once</td>
+<td>At-least-once, exactly-once</td>
+</tr>
+<tr>
+<td>Retention</td>
+<td>Delete after consume</td>
+<td>Retain for days/weeks</td>
+</tr>
+<tr>
+<td>Consumers</td>
+<td>Single consumer per message</td>
+<td>Multiple consumer groups</td>
+</tr>
+<tr>
+<td>Ordering</td>
+<td>Per-queue</td>
+<td>Per-partition</td>
+</tr>
+<tr>
+<td>Use case</td>
+<td>Task processing, RPC</td>
+<td>Event sourcing, CDC, analytics</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2>Rate Limiting Algorithms</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Algorithm</th>
+<th>Pros</th>
+<th>Cons</th>
+</tr></thead><tbody>
+<tr>
+<td>Token Bucket</td>
+<td>Smooth, allows bursts</td>
+<td>Memory per user</td>
+</tr>
+<tr>
+<td>Leaky Bucket</td>
+<td>Fixed output rate</td>
+<td>No burst allowed</td>
+</tr>
+<tr>
+<td>Fixed Window</td>
+<td>Simple</td>
+<td>Boundary burst problem</td>
+</tr>
+<tr>
+<td>Sliding Window Log</td>
+<td>Precise</td>
+<td>Memory intensive</td>
+</tr>
+<tr>
+<td>Sliding Window Counter</td>
+<td>Good balance</td>
+<td>Approximation</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2>CAP Theorem Quick Reference</h2>
+<ul>
+<li><strong>CA</strong>: Traditional RDBMS (single node)</li>
+<li><strong>CP</strong>: MongoDB, HBase, Redis Cluster (consistent but may reject writes during partition)</li>
+<li><strong>AP</strong>: Cassandra, DynamoDB, CouchDB (available but eventual consistency)</li>
+</ul>
+<p><em>In practice during network partition, choose between C and A.</em></p>
+<hr>
+<h2>Security Checklist for System Design</h2>
+<ul>
+<li class="unchecked">&#9744; Authentication (OAuth2, JWT)</li>
+<li class="unchecked">&#9744; Authorization (RBAC/ABAC)</li>
+<li class="unchecked">&#9744; Rate limiting (per user/IP)</li>
+<li class="unchecked">&#9744; Input validation & sanitization</li>
+<li class="unchecked">&#9744; HTTPS/TLS everywhere</li>
+<li class="unchecked">&#9744; Data encryption at rest</li>
+<li class="unchecked">&#9744; Audit logging</li>
+<li class="unchecked">&#9744; DDoS protection (WAF, CloudFlare)</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

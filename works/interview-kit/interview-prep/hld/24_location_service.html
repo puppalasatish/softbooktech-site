@@ -1,0 +1,177 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>location service</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Location-Based Service (Yelp / Nearby Places)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Search nearby places (restaurants, gas stations, etc.)</li>
+<li>Filter by category, rating, price, open now</li>
+<li>View place details (photos, reviews, hours)</li>
+<li>Add/update business listings</li>
+<li>Real-time user location for "near me" queries</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Search latency < 100ms</li>
+<li>Scale: 200M places, 500M searches/day</li>
+<li>Accuracy: Return places within requested radius</li>
+<li>Freshness: New places searchable within minutes</li>
+</ul>
+<h2>2. Geospatial Indexing Options</h2>
+<h3>Option A: Geohash</h3>
+<pre><code>Encode lat/lng into string: (40.7128, -74.0060) → &quot;dr5ru7&quot;
+Same prefix = nearby: &quot;dr5ru7&quot; and &quot;dr5ru6&quot; are neighbors
+
+Storage: Redis/DB index on geohash prefix
+Query: Get all places where geohash LIKE &#39;dr5ru%&#39;
+
+Precision levels:
+- 4 chars: ~39km &#215; 20km (city level)
+- 5 chars: ~5km &#215; 5km (neighborhood)
+- 6 chars: ~1.2km &#215; 0.6km (block level)
+- 7 chars: ~150m &#215; 150m (street level)
+
+Edge problem: Points near geohash boundaries may be close
+but have different prefixes → search current cell + 8 neighbors</code></pre>
+<h3>Option B: QuadTree</h3>
+<pre><code>Recursively divide 2D space into 4 quadrants
+Stop subdividing when cell has &lt; K points (e.g., K=100)
+
+Search: Start at root, find target cell, expand to neighbors
+Pros: Adaptive (dense areas get more cells)
+Cons: Not easily distributed, complex updates
+
+        ┌───────┬───────┐
+        │ NW    │ NE    │
+        │       │ ┌─┬─┐ │ (dense area subdivided more)
+        │       │ │ │ │ │
+        ├───────┼─┼─┼─┤ │
+        │ SW    │ │ │ │ │
+        │       │ └─┴─┘ │
+        └───────┴───────┘</code></pre>
+<h3>Option C: S2 Geometry (Google's approach)</h3>
+<pre><code>Map Earth&#39;s surface to cells on a Hilbert curve
+Cells at different levels for variable precision
+S2CellId: 64-bit integer (range-queryable in standard DBs)
+
+Advantages:
+- No edge cases (covers sphere uniformly)
+- Efficient range queries in standard databases
+- Variable precision
+- Mathematically precise distance calculations</code></pre>
+<h2>3. Architecture</h2>
+<pre><code>┌──────────┐     ┌──────────────┐     ┌────────────────────┐
+│ Client   │────▶│ API Gateway  │────▶│ Search Service     │
+└──────────┘     └──────────────┘     └────────────────────┘
+                                              │
+                                    ┌─────────┼─────────┐
+                                    ▼                   ▼
+                            ┌──────────────┐   ┌──────────────┐
+                            │ Geo Index    │   │ Place Store  │
+                            │ (QuadTree/   │   │ (details,    │
+                            │  Geohash)    │   │  reviews)    │
+                            └──────────────┘   └──────────────┘</code></pre>
+<h2>4. Search Flow</h2>
+<pre><code>&quot;Find restaurants within 2km of me&quot;:
+
+1. Client sends: {lat: 40.7128, lng: -74.0060, radius: 2000, category: &quot;restaurant&quot;}
+2. Convert to geohash cells covering the search area
+3. Query index: Get all place IDs in those cells
+4. Filter: By category, rating, open hours
+5. Calculate exact distance (Haversine formula) → filter by radius
+6. Rank: By distance &#215; rating &#215; relevance
+7. Return top 20 with pagination
+
+Haversine formula (exact distance on sphere):
+d = 2r &#215; arcsin(√(sin&#178;(Δlat/2) + cos(lat1)&#215;cos(lat2)&#215;sin&#178;(Δlng/2)))</code></pre>
+<h2>5. Scaling</h2>
+<pre><code>200M places globally:
+- Shard by geohash prefix (region-based)
+- Each shard handles one geographic region
+- Most queries hit single shard (local search)
+
+Read replicas per region:
+- US-East, US-West, EU, Asia-Pacific
+- User routed to nearest region
+- New place writes → primary → replicate to regional replicas
+
+Caching:
+- Redis Geo for hot areas (cities)
+- GEOADD places:nyc {lng} {lat} {place_id}
+- GEORADIUS places:nyc {lng} {lat} 2 km COUNT 50 ASC</code></pre>
+<h2>6. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Geohash vs QuadTree vs S2</td>
+<td>Simplicity vs adaptiveness vs precision</td>
+</tr>
+<tr>
+<td>In-memory index vs DB</td>
+<td>Speed vs persistence/cost</td>
+</tr>
+<tr>
+<td>Pre-computed grids vs real-time</td>
+<td>Staleness vs compute</td>
+</tr>
+<tr>
+<td>Exact distance vs approximate</td>
+<td>Accuracy vs speed</td>
+</tr>
+<tr>
+<td>Global index vs regional shards</td>
+<td>Query flexibility vs latency</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

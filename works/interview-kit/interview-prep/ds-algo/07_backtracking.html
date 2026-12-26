@@ -1,0 +1,310 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>backtracking</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>DS & Algo: Backtracking and Recursion</h1>
+<h2>Backtracking Template</h2>
+<pre><code class="language-java">void backtrack(List&lt;List&lt;Integer&gt;&gt; result, List&lt;Integer&gt; current, /* params */) {
+    if (isComplete(current)) {
+        result.add(new ArrayList&lt;&gt;(current)); // COPY!
+        return;
+    }
+    for (choice : availableChoices) {
+        if (isValid(choice)) {
+            current.add(choice);          // Make choice
+            backtrack(result, current);    // Explore
+            current.remove(current.size() - 1); // Undo choice
+        }
+    }
+}</code></pre>
+<hr>
+<h2>Pattern 1: Subsets / Combinations</h2>
+<p><strong>1. All Subsets (Power Set)</strong></p>
+<pre><code class="language-java">public List&lt;List&lt;Integer&gt;&gt; subsets(int[] nums) {
+    List&lt;List&lt;Integer&gt;&gt; result = new ArrayList&lt;&gt;();
+    backtrack(result, new ArrayList&lt;&gt;(), nums, 0);
+    return result;
+}
+
+private void backtrack(List&lt;List&lt;Integer&gt;&gt; result, List&lt;Integer&gt; current, int[] nums, int start) {
+    result.add(new ArrayList&lt;&gt;(current)); // every path is a valid subset
+    for (int i = start; i &lt; nums.length; i++) {
+        current.add(nums[i]);
+        backtrack(result, current, nums, i + 1);
+        current.remove(current.size() - 1);
+    }
+}</code></pre>
+<p><strong>2. Subsets with Duplicates</strong></p>
+<pre><code class="language-java">public List&lt;List&lt;Integer&gt;&gt; subsetsWithDup(int[] nums) {
+    Arrays.sort(nums); // MUST sort to handle duplicates
+    List&lt;List&lt;Integer&gt;&gt; result = new ArrayList&lt;&gt;();
+    backtrack(result, new ArrayList&lt;&gt;(), nums, 0);
+    return result;
+}
+
+private void backtrack(List&lt;List&lt;Integer&gt;&gt; result, List&lt;Integer&gt; current, int[] nums, int start) {
+    result.add(new ArrayList&lt;&gt;(current));
+    for (int i = start; i &lt; nums.length; i++) {
+        if (i &gt; start &amp;&amp; nums[i] == nums[i-1]) continue; // skip duplicates
+        current.add(nums[i]);
+        backtrack(result, current, nums, i + 1);
+        current.remove(current.size() - 1);
+    }
+}</code></pre>
+<p><strong>3. Combination Sum (reuse allowed)</strong></p>
+<pre><code class="language-java">public List&lt;List&lt;Integer&gt;&gt; combinationSum(int[] candidates, int target) {
+    List&lt;List&lt;Integer&gt;&gt; result = new ArrayList&lt;&gt;();
+    backtrack(result, new ArrayList&lt;&gt;(), candidates, target, 0);
+    return result;
+}
+
+private void backtrack(List&lt;List&lt;Integer&gt;&gt; result, List&lt;Integer&gt; current, int[] candidates, int remaining, int start) {
+    if (remaining == 0) { result.add(new ArrayList&lt;&gt;(current)); return; }
+    if (remaining &lt; 0) return;
+    for (int i = start; i &lt; candidates.length; i++) {
+        current.add(candidates[i]);
+        backtrack(result, current, candidates, remaining - candidates[i], i); // i not i+1 (reuse)
+        current.remove(current.size() - 1);
+    }
+}</code></pre>
+<hr>
+<h2>Pattern 2: Permutations</h2>
+<p><strong>4. All Permutations (no duplicates)</strong></p>
+<pre><code class="language-java">public List&lt;List&lt;Integer&gt;&gt; permute(int[] nums) {
+    List&lt;List&lt;Integer&gt;&gt; result = new ArrayList&lt;&gt;();
+    backtrack(result, new ArrayList&lt;&gt;(), nums, new boolean[nums.length]);
+    return result;
+}
+
+private void backtrack(List&lt;List&lt;Integer&gt;&gt; result, List&lt;Integer&gt; current, int[] nums, boolean[] used) {
+    if (current.size() == nums.length) { result.add(new ArrayList&lt;&gt;(current)); return; }
+    for (int i = 0; i &lt; nums.length; i++) {
+        if (used[i]) continue;
+        used[i] = true;
+        current.add(nums[i]);
+        backtrack(result, current, nums, used);
+        current.remove(current.size() - 1);
+        used[i] = false;
+    }
+}</code></pre>
+<p><strong>5. Permutations with Duplicates</strong></p>
+<pre><code class="language-java">public List&lt;List&lt;Integer&gt;&gt; permuteUnique(int[] nums) {
+    Arrays.sort(nums);
+    List&lt;List&lt;Integer&gt;&gt; result = new ArrayList&lt;&gt;();
+    backtrack(result, new ArrayList&lt;&gt;(), nums, new boolean[nums.length]);
+    return result;
+}
+
+private void backtrack(List&lt;List&lt;Integer&gt;&gt; result, List&lt;Integer&gt; current, int[] nums, boolean[] used) {
+    if (current.size() == nums.length) { result.add(new ArrayList&lt;&gt;(current)); return; }
+    for (int i = 0; i &lt; nums.length; i++) {
+        if (used[i]) continue;
+        if (i &gt; 0 &amp;&amp; nums[i] == nums[i-1] &amp;&amp; !used[i-1]) continue; // skip dup
+        used[i] = true;
+        current.add(nums[i]);
+        backtrack(result, current, nums, used);
+        current.remove(current.size() - 1);
+        used[i] = false;
+    }
+}</code></pre>
+<hr>
+<h2>Pattern 3: Grid Backtracking</h2>
+<p><strong>6. Word Search</strong></p>
+<pre><code class="language-java">public boolean exist(char[][] board, String word) {
+    for (int i = 0; i &lt; board.length; i++)
+        for (int j = 0; j &lt; board[0].length; j++)
+            if (dfs(board, word, i, j, 0)) return true;
+    return false;
+}
+
+private boolean dfs(char[][] board, String word, int r, int c, int idx) {
+    if (idx == word.length()) return true;
+    if (r &lt; 0 || r &gt;= board.length || c &lt; 0 || c &gt;= board[0].length) return false;
+    if (board[r][c] != word.charAt(idx)) return false;
+    
+    char temp = board[r][c];
+    board[r][c] = &#39;#&#39;; // mark visited
+    boolean found = dfs(board, word, r+1, c, idx+1) || dfs(board, word, r-1, c, idx+1)
+                 || dfs(board, word, r, c+1, idx+1) || dfs(board, word, r, c-1, idx+1);
+    board[r][c] = temp; // restore
+    return found;
+}</code></pre>
+<p><strong>7. N-Queens</strong></p>
+<pre><code class="language-java">public List&lt;List&lt;String&gt;&gt; solveNQueens(int n) {
+    List&lt;List&lt;String&gt;&gt; result = new ArrayList&lt;&gt;();
+    char[][] board = new char[n][n];
+    for (char[] row : board) Arrays.fill(row, &#39;.&#39;);
+    backtrack(result, board, 0, n);
+    return result;
+}
+
+private void backtrack(List&lt;List&lt;String&gt;&gt; result, char[][] board, int row, int n) {
+    if (row == n) {
+        List&lt;String&gt; solution = new ArrayList&lt;&gt;();
+        for (char[] r : board) solution.add(new String(r));
+        result.add(solution);
+        return;
+    }
+    for (int col = 0; col &lt; n; col++) {
+        if (isValid(board, row, col, n)) {
+            board[row][col] = &#39;Q&#39;;
+            backtrack(result, board, row + 1, n);
+            board[row][col] = &#39;.&#39;;
+        }
+    }
+}
+
+private boolean isValid(char[][] board, int row, int col, int n) {
+    for (int i = 0; i &lt; row; i++) if (board[i][col] == &#39;Q&#39;) return false;
+    for (int i = row-1, j = col-1; i &gt;= 0 &amp;&amp; j &gt;= 0; i--, j--) if (board[i][j] == &#39;Q&#39;) return false;
+    for (int i = row-1, j = col+1; i &gt;= 0 &amp;&amp; j &lt; n; i--, j++) if (board[i][j] == &#39;Q&#39;) return false;
+    return true;
+}</code></pre>
+<hr>
+<h2>Pattern 4: String Backtracking</h2>
+<p><strong>8. Generate Parentheses</strong></p>
+<pre><code class="language-java">public List&lt;String&gt; generateParenthesis(int n) {
+    List&lt;String&gt; result = new ArrayList&lt;&gt;();
+    generate(result, new StringBuilder(), 0, 0, n);
+    return result;
+}
+
+private void generate(List&lt;String&gt; result, StringBuilder sb, int open, int close, int n) {
+    if (sb.length() == 2 * n) { result.add(sb.toString()); return; }
+    if (open &lt; n) {
+        sb.append(&#39;(&#39;);
+        generate(result, sb, open + 1, close, n);
+        sb.deleteCharAt(sb.length() - 1);
+    }
+    if (close &lt; open) {
+        sb.append(&#39;)&#39;);
+        generate(result, sb, open, close + 1, n);
+        sb.deleteCharAt(sb.length() - 1);
+    }
+}</code></pre>
+<p><strong>9. Palindrome Partitioning</strong></p>
+<pre><code class="language-java">public List&lt;List&lt;String&gt;&gt; partition(String s) {
+    List&lt;List&lt;String&gt;&gt; result = new ArrayList&lt;&gt;();
+    backtrack(result, new ArrayList&lt;&gt;(), s, 0);
+    return result;
+}
+
+private void backtrack(List&lt;List&lt;String&gt;&gt; result, List&lt;String&gt; current, String s, int start) {
+    if (start == s.length()) { result.add(new ArrayList&lt;&gt;(current)); return; }
+    for (int end = start + 1; end &lt;= s.length(); end++) {
+        String sub = s.substring(start, end);
+        if (isPalindrome(sub)) {
+            current.add(sub);
+            backtrack(result, current, s, end);
+            current.remove(current.size() - 1);
+        }
+    }
+}</code></pre>
+<p><strong>10. Letter Combinations of Phone Number</strong></p>
+<pre><code class="language-java">private static final String[] MAPPING = {&quot;&quot;, &quot;&quot;, &quot;abc&quot;, &quot;def&quot;, &quot;ghi&quot;, &quot;jkl&quot;, &quot;mno&quot;, &quot;pqrs&quot;, &quot;tuv&quot;, &quot;wxyz&quot;};
+
+public List&lt;String&gt; letterCombinations(String digits) {
+    List&lt;String&gt; result = new ArrayList&lt;&gt;();
+    if (digits.isEmpty()) return result;
+    backtrack(result, new StringBuilder(), digits, 0);
+    return result;
+}
+
+private void backtrack(List&lt;String&gt; result, StringBuilder sb, String digits, int idx) {
+    if (idx == digits.length()) { result.add(sb.toString()); return; }
+    for (char c : MAPPING[digits.charAt(idx) - &#39;0&#39;].toCharArray()) {
+        sb.append(c);
+        backtrack(result, sb, digits, idx + 1);
+        sb.deleteCharAt(sb.length() - 1);
+    }
+}</code></pre>
+<hr>
+<h2>Complexity Analysis</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Problem</th>
+<th>Time</th>
+<th>Space</th>
+</tr></thead><tbody>
+<tr>
+<td>Subsets</td>
+<td>O(n × 2ⁿ)</td>
+<td>O(n) recursion depth</td>
+</tr>
+<tr>
+<td>Permutations</td>
+<td>O(n × n!)</td>
+<td>O(n)</td>
+</tr>
+<tr>
+<td>Combination Sum</td>
+<td>O(2ⁿ) worst case</td>
+<td>O(target/min)</td>
+</tr>
+<tr>
+<td>N-Queens</td>
+<td>O(n!)</td>
+<td>O(n²)</td>
+</tr>
+<tr>
+<td>Word Search</td>
+<td>O(m×n × 4^L)</td>
+<td>O(L) L=word length</td>
+</tr>
+</tbody></table></div>
+<h2>Key Interview Tips</h2>
+<ul>
+<li>Always make a <strong>copy</strong> when adding to results (<code class="inline">new ArrayList<>(current)</code>)</li>
+<li>Sort array first when dealing with <strong>duplicates</strong></li>
+<li>Use <code class="inline">start</code> parameter to avoid revisiting earlier elements (subsets/combinations)</li>
+<li>Use <code class="inline">used[]</code> boolean array for permutations</li>
+<li>Mark/unmark visited cells in grid problems</li>
+<li>Pruning early (return if invalid) dramatically improves performance</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

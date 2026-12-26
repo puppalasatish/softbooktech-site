@@ -1,0 +1,201 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>distributed lock</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Distributed Locking Service (Chubby/ZooKeeper)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Acquire/release distributed locks</li>
+<li>Lock with TTL (auto-release on holder failure)</li>
+<li>Leader election</li>
+<li>Service discovery (register/discover services)</li>
+<li>Distributed configuration storage</li>
+<li>Watch/notify on changes</li>
+<li>Fencing tokens (prevent stale lock holders)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Strong consistency (linearizability)</li>
+<li>High availability (survive minority failures)</li>
+<li>Low latency for lock operations (< 10ms)</li>
+<li>Scale: Millions of lock operations/day</li>
+<li>Exactly-once semantics for lock grants</li>
+</ul>
+<h2>2. Architecture (Consensus-Based)</h2>
+<pre><code>┌─────────────────────────────────────────────────────────┐
+│                  Lock Service Cluster                     │
+│                                                          │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐             │
+│  │ Node 1   │  │ Node 2   │  │ Node 3   │  (5 nodes)  │
+│  │ (Leader) │  │ (Follower)│  │ (Follower)│             │
+│  │          │  │          │  │          │             │
+│  │ ┌──────┐ │  │ ┌──────┐ │  │ ┌──────┐ │             │
+│  │ │State │ │  │ │State │ │  │ │State │ │             │
+│  │ │Machine│ │  │ │Machine│ │  │ │Machine│ │             │
+│  │ └──────┘ │  │ └──────┘ │  │ └──────┘ │             │
+│  │ ┌──────┐ │  │ ┌──────┐ │  │ ┌──────┐ │             │
+│  │ │Raft  │ │  │ │Raft  │ │  │ │Raft  │ │             │
+│  │ │Log   │ │  │ │Log   │ │  │ │Log   │ │             │
+│  │ └──────┘ │  │ └──────┘ │  │ └──────┘ │             │
+│  └──────────┘  └──────────┘  └──────────┘             │
+└─────────────────────────────────────────────────────────┘
+         ▲
+         │ (all writes go to leader)
+┌──────────────┐  ┌──────────────┐  ┌──────────────┐
+│ Client A     │  │ Client B     │  │ Client C     │
+└──────────────┘  └──────────────┘  └──────────────┘</code></pre>
+<h2>3. Consensus: Raft Protocol</h2>
+<pre><code>Leader Election:
+1. All nodes start as followers
+2. If follower doesn&#39;t hear from leader → becomes candidate
+3. Candidate requests votes from other nodes
+4. Majority votes → becomes leader
+5. Leader sends heartbeats to maintain authority
+
+Log Replication:
+1. Client sends write to leader
+2. Leader appends to log, sends to followers
+3. Followers append to log, ACK leader
+4. Majority ACK → leader commits
+5. Leader responds to client
+6. Followers apply committed entries
+
+Safety:
+- Only one leader per term
+- Leader has all committed entries
+- Committed entries never lost (majority has them)</code></pre>
+<h2>4. Lock Implementation</h2>
+<pre><code>Lock acquisition:
+1. Client sends LOCK(resource, ttl) to leader
+2. Leader checks if resource is locked:
+   - If free: Grant lock, record {resource, owner, expiry, fencing_token}
+   - If locked by another: Reject (or queue)
+3. Replicate through Raft (majority ACK)
+4. Return success + fencing_token to client
+
+Lock release:
+1. Client sends UNLOCK(resource, fencing_token)
+2. Leader verifies ownership (fencing token matches)
+3. Remove lock record
+4. Replicate through Raft
+5. Notify waiters (if any)
+
+Fencing token:
+- Monotonically increasing number with each lock grant
+- Client includes token in all operations
+- Backend systems reject operations with old token
+- Prevents: Client A holds lock → pauses → lock expires → Client B gets lock → Client A wakes up and acts on stale lock</code></pre>
+<h2>5. Session & Failure Detection</h2>
+<pre><code>Client sessions:
+- Client establishes session with heartbeat
+- Session has TTL (e.g., 30 seconds)
+- Client must renew before TTL expires
+- If session expires → all locks held by that client released
+
+Why sessions? Detect client failure:
+- Client crash → no heartbeat → session expires → locks released
+- Network partition → client can&#39;t reach cluster → session expires
+- Prevents indefinite lock holding by dead clients
+
+Ephemeral nodes (ZooKeeper style):
+- Nodes tied to session lifecycle
+- Session dies → ephemeral nodes deleted
+- Used for: Service registration, leader election</code></pre>
+<h2>6. Redlock (Redis-based Alternative)</h2>
+<pre><code>For environments where Raft is too heavy:
+
+Algorithm (5 independent Redis nodes):
+1. Get current time T1
+2. Try to acquire lock on all 5 nodes (SET key value NX EX ttl)
+3. Get current time T2
+4. Lock acquired if:
+   - Majority (≥3) of nodes granted lock
+   - T2 - T1 &lt; lock TTL (not expired during acquisition)
+5. Effective TTL = original TTL - (T2 - T1)
+
+Release:
+- Send DEL to ALL nodes (even ones that didn&#39;t grant)
+
+Controversy:
+- Martin Kleppmann argues Redlock is unsafe (clock skew, GC pauses)
+- For critical correctness: Use proper consensus (Raft/Paxos)
+- For practical distributed locking: Redlock is often sufficient</code></pre>
+<h2>7. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Raft vs Paxos</td>
+<td>Understandability vs theoretical elegance</td>
+</tr>
+<tr>
+<td>3 vs 5 nodes</td>
+<td>Availability (f=2 vs f=1) vs latency</td>
+</tr>
+<tr>
+<td>Strong vs eventual consistency</td>
+<td>Correctness vs performance</td>
+</tr>
+<tr>
+<td>Session TTL (short vs long)</td>
+<td>Fast failure detection vs false positives</td>
+</tr>
+<tr>
+<td>Redlock vs consensus-based</td>
+<td>Simplicity vs safety guarantees</td>
+</tr>
+<tr>
+<td>Lock queuing vs immediate reject</td>
+<td>Fairness vs complexity</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

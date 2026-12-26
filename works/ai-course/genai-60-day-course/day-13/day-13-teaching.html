@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 13 — Output Validation & Retry Logic | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-info: #3b82f6;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-success: #10b981;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            color: #ffffff;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+            animation: pulse 4s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                transform: scale(1);
+                opacity: 0.5;
+            }
+            50% {
+                transform: scale(1.1);
+                opacity: 0.8;
+            }
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            margin-bottom: 1rem;
+            position: relative;
+        }
+
+        header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            position: relative;
+        }
+
+        header p {
+            font-size: 1.15rem;
+            opacity: 0.9;
+            position: relative;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul, ol {
+            margin: 1rem 0;
+            padding-left: 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 8px;
+            margin: 1.5rem 0;
+            overflow: hidden;
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 0.8rem;
+            color: #94a3b8;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.7rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+            color: #e2e8f0;
+        }
+
+        .callout {
+            border-left: 4px solid;
+            border-radius: 8px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.5rem 0;
+            background: var(--bg-secondary);
+        }
+
+        .callout-info {
+            border-color: var(--callout-info);
+        }
+
+        .callout-warn {
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            border-color: var(--callout-danger);
+        }
+
+        .callout-success {
+            border-color: var(--callout-success);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            color: var(--text-primary);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.5rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 1.3rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .card:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.92rem;
+        }
+
+        thead th {
+            background: var(--bg-secondary);
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            border-bottom: 2px solid var(--border-color);
+            color: var(--text-primary);
+        }
+
+        tbody td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tbody tr:hover {
+            background: var(--bg-secondary);
+        }
+
+        code {
+            background: var(--bg-secondary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        [data-theme="dark"] code {
+            color: #c4b5fd;
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 0;
+            margin-top: 2rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .nav-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            transition: background 0.2s ease, transform 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-secondary);
+            transform: translateY(-1px);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 13 OF 60</span>
+        <h1>Output Validation & Retry Logic</h1>
+        <p>Week 2: Prompt Engineering & Structured Output</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Validate LLM outputs using Pydantic field and model validators</li>
+                <li>Implement custom semantic correctness checks on generated content</li>
+                <li>Design retry strategies with exponential backoff and jitter</li>
+                <li>Configure fallback models for reliability</li>
+                <li>Combine validation and retry logic into production-ready pipelines</li>
+                <li>Apply graceful degradation patterns when all retries are exhausted</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: Why Validation Matters -->
+        <section>
+            <h2>🏭 Why Validation Matters</h2>
+            <p>Think of output validation like <strong>quality control on an assembly line</strong> — you catch defects before they ship to customers. LLMs are powerful but non-deterministic; the same prompt can produce wildly different outputs across calls.</p>
+
+            <div class="callout callout-warn">
+                <div class="callout-title">⚠️ The Reality of LLM Outputs</div>
+                <p>Even with structured output schemas, LLMs can produce: invalid enum values, out-of-range numbers, logically inconsistent data, hallucinated references, and incomplete responses. Validation is your safety net.</p>
+            </div>
+
+            <h3>Without Validation</h3>
+            <ul>
+                <li>Silent data corruption propagates downstream</li>
+                <li>Cascading failures in dependent systems</li>
+                <li>Users receive nonsensical or harmful content</li>
+                <li>Debugging becomes a nightmare — "when did the bad data enter?"</li>
+            </ul>
+
+            <h3>With Validation</h3>
+            <ul>
+                <li>Bad outputs are caught immediately at the source</li>
+                <li>Retries give the model a second chance to produce correct output</li>
+                <li>Fallbacks ensure the system never completely fails</li>
+                <li>Logging captures failure patterns for prompt improvement</li>
+            </ul>
+
+            <div class="callout callout-info">
+                <div class="callout-title">💡 Key Insight</div>
+                <p>Validation transforms LLM outputs from "probably correct" to "guaranteed correct or explicitly failed." This is the difference between a prototype and a production system.</p>
+            </div>
+        </section>
+
+        <!-- Section 3: Pydantic Validation for LLM Outputs -->
+        <section>
+            <h2>🔍 Pydantic Validation for LLM Outputs</h2>
+            <p>Pydantic provides two powerful validation hooks: <code>field_validator</code> for individual fields and <code>model_validator</code> for cross-field logic.</p>
+
+            <h3>Field Validators</h3>
+            <p>Use <code>@field_validator</code> to enforce constraints on individual fields after the LLM returns data:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>python — field_validators.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic import BaseModel, field_validator, ValidationError
+from typing import Literal
+
+class ProductReview(BaseModel):
+    """Validated LLM output for product review analysis."""
+    sentiment: Literal["positive", "negative", "neutral"]
+    confidence: float
+    summary: str
+    key_phrases: list[str]
+
+    @field_validator("confidence")
+    @classmethod
+    def confidence_in_range(cls, v: float) -> float:
+        if not 0.0 <= v <= 1.0:
+            raise ValueError(f"Confidence must be 0-1, got {v}")
+        return round(v, 3)
+
+    @field_validator("summary")
+    @classmethod
+    def summary_not_empty(cls, v: str) -> str:
+        if len(v.strip()) < 10:
+            raise ValueError("Summary must be at least 10 characters")
+        if len(v) > 500:
+            raise ValueError("Summary must be under 500 characters")
+        return v.strip()
+
+    @field_validator("key_phrases")
+    @classmethod
+    def validate_phrases(cls, v: list[str]) -> list[str]:
+        if len(v) < 1:
+            raise ValueError("At least one key phrase required")
+        if len(v) > 10:
+            raise ValueError("Maximum 10 key phrases allowed")
+        return [phrase.strip().lower() for phrase in v if phrase.strip()]</code></pre>
+            </div>
+
+            <h3>Model Validators</h3>
+            <p>Use <code>@model_validator</code> to enforce cross-field constraints that involve multiple fields together:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>python — model_validators.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic import BaseModel, model_validator
+
+class FinancialReport(BaseModel):
+    """Cross-validated financial data from LLM."""
+    revenue: float
+    expenses: float
+    profit: float
+    profit_margin: float
+    quarter: str
+    year: int
+
+    @model_validator(mode="after")
+    def validate_financial_consistency(self):
+        # Check profit = revenue - expenses
+        expected_profit = self.revenue - self.expenses
+        if abs(self.profit - expected_profit) > 0.01:
+            raise ValueError(
+                f"Profit ({self.profit}) != Revenue ({self.revenue}) "
+                f"- Expenses ({self.expenses}) = {expected_profit}"
+            )
+
+        # Check profit margin calculation
+        if self.revenue > 0:
+            expected_margin = (self.profit / self.revenue) * 100
+            if abs(self.profit_margin - expected_margin) > 0.1:
+                raise ValueError(
+                    f"Profit margin ({self.profit_margin}%) doesn't match "
+                    f"calculated ({expected_margin:.1f}%)"
+                )
+
+        # Check year is reasonable
+        if not 2000 <= self.year <= 2030:
+            raise ValueError(f"Year {self.year} out of reasonable range")
+
+        return self</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 4: Custom Validators -->
+        <section>
+            <h2>🛡️ Custom Validators (Semantic Correctness)</h2>
+            <p>Beyond structural validation, you often need <strong>semantic checks</strong> — verifying the content makes logical sense in context.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>python — semantic_validators.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic import BaseModel, model_validator
+import re
+from datetime import date
+
+class EventExtraction(BaseModel):
+    """Validated event data extracted by LLM."""
+    event_name: str
+    start_date: date
+    end_date: date
+    location: str
+    attendee_count: int
+    description: str
+
+    @model_validator(mode="after")
+    def validate_semantics(self):
+        # End date must be after start date
+        if self.end_date < self.start_date:
+            raise ValueError(
+                f"End date ({self.end_date}) before start "
+                f"date ({self.start_date})"
+            )
+
+        # Event shouldn't be more than 30 days long
+        duration = (self.end_date - self.start_date).days
+        if duration > 30:
+            raise ValueError(
+                f"Event duration {duration} days seems unreasonable"
+            )
+
+        # Attendee count sanity check
+        if self.attendee_count < 0:
+            raise ValueError("Attendee count cannot be negative")
+        if self.attendee_count > 1_000_000:
+            raise ValueError(
+                f"Attendee count {self.attendee_count} seems unrealistic"
+            )
+
+        # Description should relate to event name
+        name_words = set(self.event_name.lower().split())
+        desc_words = set(self.description.lower().split())
+        overlap = name_words & desc_words
+        if len(overlap) == 0 and len(name_words) > 2:
+            raise ValueError(
+                "Description doesn't appear related to event name"
+            )
+
+        return self
+
+
+class CodeReview(BaseModel):
+    """Validated code review output from LLM."""
+    file_path: str
+    issues: list[dict]
+    overall_score: int
+    recommendation: str
+
+    @model_validator(mode="after")
+    def validate_review_logic(self):
+        # Score should correlate with issue count
+        if self.overall_score > 8 and len(self.issues) > 5:
+            raise ValueError(
+                f"High score ({self.overall_score}) contradicts "
+                f"many issues ({len(self.issues)})"
+            )
+        if self.overall_score < 3 and len(self.issues) == 0:
+            raise ValueError(
+                f"Low score ({self.overall_score}) but no issues listed"
+            )
+
+        # Validate score range
+        if not 1 <= self.overall_score <= 10:
+            raise ValueError("Score must be between 1 and 10")
+
+        return self</code></pre>
+            </div>
+
+            <div class="callout callout-success">
+                <div class="callout-title">✅ Best Practice</div>
+                <p>Keep semantic validators focused and fast. If a validation requires another LLM call (e.g., fact-checking), treat it as a separate pipeline stage rather than a Pydantic validator.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: Retry Strategies Overview -->
+        <section>
+            <h2>🔄 Retry Strategies Overview</h2>
+            <p>When validation fails, retrying is often the best strategy — LLMs are non-deterministic, so a second attempt may succeed. Here's how common strategies compare:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Strategy</th>
+                        <th>Description</th>
+                        <th>Best For</th>
+                        <th>Risk</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Immediate Retry</strong></td>
+                        <td>Retry instantly on failure</td>
+                        <td>Transient errors, fast APIs</td>
+                        <td>Rate limiting, wasted tokens</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Fixed Delay</strong></td>
+                        <td>Wait N seconds between retries</td>
+                        <td>Simple use cases</td>
+                        <td>Thundering herd if many clients</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Exponential Backoff</strong></td>
+                        <td>Double delay each retry (1s, 2s, 4s...)</td>
+                        <td>Rate-limited APIs</td>
+                        <td>Slow recovery time</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Backoff + Jitter</strong></td>
+                        <td>Exponential backoff + random offset</td>
+                        <td>High-concurrency systems</td>
+                        <td>Slightly unpredictable timing</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Fallback Model</strong></td>
+                        <td>Switch to a different model/provider</td>
+                        <td>Provider outages, model failures</td>
+                        <td>Inconsistent quality/cost</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prompt Refinement</strong></td>
+                        <td>Modify prompt with error context on retry</td>
+                        <td>Validation failures</td>
+                        <td>More tokens per attempt</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-info">
+                <div class="callout-title">💡 Rule of Thumb</div>
+                <p>Use <strong>exponential backoff + jitter</strong> for rate-limit errors, <strong>prompt refinement retries</strong> for validation failures, and <strong>fallback models</strong> for persistent failures or outages.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Pydantic AI Built-in Retries -->
+        <section>
+            <h2>⚡ Pydantic AI's Built-in Retries</h2>
+            <p>Pydantic AI provides a built-in retry mechanism via the <code>max_retries</code> parameter. When a <code>ModelRetry</code> exception is raised inside a tool or result validator, the framework automatically feeds the error message back to the model.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>python — pydantic_ai_retries.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic_ai import Agent, ModelRetry
+from pydantic import BaseModel
+
+class CityInfo(BaseModel):
+    name: str
+    country: str
+    population: int
+    famous_for: list[str]
+
+# Agent with built-in retry support
+agent = Agent(
+    "openai:gpt-4o",
+    result_type=CityInfo,
+    max_retries=3,  # Will retry up to 3 times on validation failure
+    system_prompt=(
+        "Extract city information. Population must be "
+        "a realistic number (not zero, not negative)."
+    ),
+)
+
+@agent.result_validator
+async def validate_city(result: CityInfo) -> CityInfo:
+    """Validate the extracted city data."""
+    if result.population <= 0:
+        raise ModelRetry(
+            f"Population {result.population} is invalid. "
+            "Please provide a realistic population number."
+        )
+    if result.population > 50_000_000:
+        raise ModelRetry(
+            f"Population {result.population} exceeds any known city. "
+            "Please verify and correct."
+        )
+    if len(result.famous_for) == 0:
+        raise ModelRetry(
+            "Please provide at least one thing the city is famous for."
+        )
+    return result
+
+# Usage
+async def main():
+    result = await agent.run("Tell me about Tokyo")
+    print(result.data)
+    # CityInfo(name='Tokyo', country='Japan',
+    #   population=13960000, famous_for=['technology', ...])</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <div class="callout-title">💡 How ModelRetry Works</div>
+                <p>When you raise <code>ModelRetry("message")</code>, Pydantic AI sends the error message back to the model as context, saying "Your previous response was invalid because: [message]. Please try again." This gives the model specific guidance on what to fix.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: Exponential Backoff -->
+        <section>
+            <h2>⏱️ Exponential Backoff Implementation</h2>
+            <p>For API-level retries (rate limits, timeouts, server errors), implement exponential backoff with jitter to avoid thundering herd problems:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>python — exponential_backoff.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+import random
+import logging
+from typing import TypeVar, Callable, Any
+from functools import wraps
+
+logger = logging.getLogger(__name__)
+T = TypeVar("T")
+
+class RetryConfig:
+    """Configuration for retry behavior."""
+    def __init__(
+        self,
+        max_retries: int = 3,
+        base_delay: float = 1.0,
+        max_delay: float = 60.0,
+        exponential_base: float = 2.0,
+        jitter: bool = True,
+    ):
+        self.max_retries = max_retries
+        self.base_delay = base_delay
+        self.max_delay = max_delay
+        self.exponential_base = exponential_base
+        self.jitter = jitter
+
+    def get_delay(self, attempt: int) -> float:
+        """Calculate delay for given attempt number."""
+        delay = self.base_delay * (self.exponential_base ** attempt)
+        delay = min(delay, self.max_delay)
+        if self.jitter:
+            delay = delay * (0.5 + random.random())
+        return delay
+
+
+async def retry_with_backoff(
+    func: Callable[..., Any],
+    config: RetryConfig = RetryConfig(),
+    retryable_exceptions: tuple = (Exception,),
+    **kwargs,
+) -> Any:
+    """Execute function with exponential backoff retry."""
+    last_exception = None
+
+    for attempt in range(config.max_retries + 1):
+        try:
+            result = await func(**kwargs)
+            if attempt > 0:
+                logger.info(f"Succeeded on attempt {attempt + 1}")
+            return result
+        except retryable_exceptions as e:
+            last_exception = e
+            if attempt == config.max_retries:
+                logger.error(
+                    f"All {config.max_retries + 1} attempts failed: {e}"
+                )
+                raise
+            delay = config.get_delay(attempt)
+            logger.warning(
+                f"Attempt {attempt + 1} failed: {e}. "
+                f"Retrying in {delay:.1f}s..."
+            )
+            await asyncio.sleep(delay)
+
+    raise last_exception  # Should never reach here
+
+
+# Usage example
+async def call_llm(prompt: str) -> str:
+    """Simulated LLM call that might fail."""
+    # Your actual LLM API call here
+    ...
+
+config = RetryConfig(
+    max_retries=3,
+    base_delay=1.0,
+    max_delay=30.0,
+    jitter=True,
+)
+
+# Retries: 1s, ~2s, ~4s (with jitter)
+result = await retry_with_backoff(
+    call_llm,
+    config=config,
+    retryable_exceptions=(TimeoutError, ConnectionError),
+    prompt="Explain quantum computing",
+)</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 8: Fallback Models -->
+        <section>
+            <h2>🔀 Fallback Models</h2>
+            <p>When your primary model fails repeatedly, switch to an alternative. This ensures your system stays operational even during provider outages or model-specific issues.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>python — fallback_models.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+import logging
+from dataclasses import dataclass, field
+from pydantic_ai import Agent
+from pydantic import BaseModel
+
+logger = logging.getLogger(__name__)
+
+@dataclass
+class ModelConfig:
+    """Configuration for a single model."""
+    name: str
+    max_retries: int = 2
+    timeout: float = 30.0
+    cost_tier: str = "standard"  # "premium", "standard", "economy"
+
+@dataclass
+class FallbackChain:
+    """Ordered chain of models to try."""
+    models: list[ModelConfig] = field(default_factory=list)
+
+    def add_model(self, name: str, **kwargs) -> "FallbackChain":
+        self.models.append(ModelConfig(name=name, **kwargs))
+        return self
+
+# Define your fallback chain
+chain = FallbackChain()
+chain.add_model("openai:gpt-4o", max_retries=2, cost_tier="premium")
+chain.add_model("anthropic:claude-sonnet", max_retries=2, cost_tier="premium")
+chain.add_model("openai:gpt-4o-mini", max_retries=3, cost_tier="economy")
+
+
+class AnalysisResult(BaseModel):
+    summary: str
+    sentiment: str
+    confidence: float
+
+
+async def run_with_fallback(
+    chain: FallbackChain,
+    prompt: str,
+    result_type: type[BaseModel],
+    system_prompt: str = "",
+) -> tuple[BaseModel, str]:
+    """Try each model in the chain until one succeeds.
+
+    Returns (result, model_name) tuple.
+    """
+    errors: list[tuple[str, Exception]] = []
+
+    for model_config in chain.models:
+        agent = Agent(
+            model_config.name,
+            result_type=result_type,
+            max_retries=model_config.max_retries,
+            system_prompt=system_prompt,
+        )
+        try:
+            logger.info(f"Trying model: {model_config.name}")
+            result = await agent.run(prompt)
+            logger.info(f"Success with: {model_config.name}")
+            return result.data, model_config.name
+
+        except Exception as e:
+            logger.warning(
+                f"Model {model_config.name} failed: {type(e).__name__}: {e}"
+            )
+            errors.append((model_config.name, e))
+            continue
+
+    # All models failed
+    error_summary = "; ".join(
+        f"{name}: {type(e).__name__}" for name, e in errors
+    )
+    raise RuntimeError(
+        f"All models in fallback chain failed: {error_summary}"
+    )
+
+
+# Usage
+async def analyze_text(text: str) -> AnalysisResult:
+    result, model_used = await run_with_fallback(
+        chain=chain,
+        prompt=f"Analyze this text:\n\n{text}",
+        result_type=AnalysisResult,
+        system_prompt="You are a text analysis expert.",
+    )
+    logger.info(f"Analysis completed using: {model_used}")
+    return result</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <div class="callout-title">⚠️ Cost Awareness</div>
+                <p>Fallback chains can be expensive. Track which model ultimately served the request and monitor costs per model. Consider setting budget limits that prevent runaway spending from retry storms.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: Combining Validation + Retry -->
+        <section>
+            <h2>🔗 Combining Validation + Retry</h2>
+            <p>Here's a full working example that ties together Pydantic validation, retries with error context, and fallback models into a production-ready pipeline:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>python — validation_retry_pipeline.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+import logging
+from pydantic import BaseModel, field_validator, model_validator
+from pydantic_ai import Agent, ModelRetry
+from dataclasses import dataclass
+from datetime import datetime
+
+logger = logging.getLogger(__name__)
+
+
+# ─── Validated Output Schema ─────────────────────────────────
+class RecipeOutput(BaseModel):
+    """Strictly validated recipe output."""
+    title: str
+    prep_time_minutes: int
+    cook_time_minutes: int
+    servings: int
+    difficulty: str
+    ingredients: list[dict]
+    steps: list[str]
+    nutritional_info: dict
+
+    @field_validator("prep_time_minutes", "cook_time_minutes")
+    @classmethod
+    def time_is_positive(cls, v: int, info) -> int:
+        if v <= 0:
+            raise ValueError(f"{info.field_name} must be positive, got {v}")
+        if v > 480:  # 8 hours max
+            raise ValueError(f"{info.field_name} exceeds 8 hours: {v}")
+        return v
+
+    @field_validator("servings")
+    @classmethod
+    def valid_servings(cls, v: int) -> int:
+        if not 1 <= v <= 100:
+            raise ValueError(f"Servings must be 1-100, got {v}")
+        return v
+
+    @field_validator("difficulty")
+    @classmethod
+    def valid_difficulty(cls, v: str) -> str:
+        allowed = {"easy", "medium", "hard", "expert"}
+        if v.lower() not in allowed:
+            raise ValueError(f"Difficulty must be one of {allowed}")
+        return v.lower()
+
+    @field_validator("steps")
+    @classmethod
+    def steps_not_empty(cls, v: list[str]) -> list[str]:
+        if len(v) < 2:
+            raise ValueError("Recipe must have at least 2 steps")
+        if any(len(step.strip()) < 10 for step in v):
+            raise ValueError("Each step must be at least 10 characters")
+        return v
+
+    @model_validator(mode="after")
+    def validate_recipe_logic(self):
+        # Ingredients count should roughly match complexity
+        if self.difficulty == "easy" and len(self.ingredients) > 15:
+            raise ValueError(
+                "Easy recipe shouldn't have 15+ ingredients"
+            )
+        # Must have at least some ingredients
+        if len(self.ingredients) < 2:
+            raise ValueError("Recipe needs at least 2 ingredients")
+        return self
+
+
+# ─── Pipeline with Retries and Fallback ──────────────────────
+@dataclass
+class PipelineStats:
+    attempts: int = 0
+    model_used: str = ""
+    validation_errors: list[str] = None
+    total_time_ms: float = 0
+
+    def __post_init__(self):
+        if self.validation_errors is None:
+            self.validation_errors = []
+
+
+MODELS = ["openai:gpt-4o", "anthropic:claude-sonnet", "openai:gpt-4o-mini"]
+
+
+async def generate_recipe(
+    dish: str,
+    dietary_restrictions: list[str] = None,
+) -> tuple[RecipeOutput, PipelineStats]:
+    """Generate a validated recipe with full retry + fallback."""
+    stats = PipelineStats()
+    start = datetime.now()
+
+    restrictions_note = ""
+    if dietary_restrictions:
+        restrictions_note = (
+            f"\nDietary restrictions: {', '.join(dietary_restrictions)}"
+        )
+
+    for model_name in MODELS:
+        agent = Agent(
+            model_name,
+            result_type=RecipeOutput,
+            max_retries=2,
+            system_prompt=(
+                "You are a professional chef. Generate detailed, "
+                "accurate recipes with precise measurements. "
+                "Ensure all fields are complete and logically consistent."
+            ),
+        )
+
+        @agent.result_validator
+        async def validate_recipe(result: RecipeOutput) -> RecipeOutput:
+            stats.attempts += 1
+            # Additional runtime validation
+            if "unknown" in result.title.lower():
+                raise ModelRetry("Don't use 'unknown' in the title")
+            return result
+
+        try:
+            response = await agent.run(
+                f"Create a recipe for: {dish}{restrictions_note}"
+            )
+            stats.model_used = model_name
+            stats.total_time_ms = (
+                (datetime.now() - start).total_seconds() * 1000
+            )
+            return response.data, stats
+
+        except Exception as e:
+            stats.validation_errors.append(f"{model_name}: {e}")
+            logger.warning(f"{model_name} failed: {e}")
+            continue
+
+    stats.total_time_ms = (datetime.now() - start).total_seconds() * 1000
+    raise RuntimeError(
+        f"All models failed after {stats.attempts} total attempts. "
+        f"Errors: {stats.validation_errors}"
+    )
+
+
+# ─── Run It ──────────────────────────────────────────────────
+async def main():
+    recipe, stats = await generate_recipe(
+        "spicy Thai basil chicken",
+        dietary_restrictions=["gluten-free"],
+    )
+    print(f"✅ {recipe.title} ({recipe.difficulty})")
+    print(f"   Model: {stats.model_used}")
+    print(f"   Attempts: {stats.attempts}")
+    print(f"   Time: {stats.total_time_ms:.0f}ms")
+
+if __name__ == "__main__":
+    asyncio.run(main())</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 10: Graceful Degradation -->
+        <section>
+            <h2>🪂 Graceful Degradation Patterns</h2>
+            <p>When all retries and fallbacks are exhausted, your system should degrade gracefully rather than crash. Here are proven patterns:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>python — graceful_degradation.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic import BaseModel
+from typing import Optional
+from enum import Enum
+
+class ResponseQuality(Enum):
+    FULL = "full"           # All fields validated
+    PARTIAL = "partial"     # Some fields missing/unvalidated
+    CACHED = "cached"       # Returned from cache
+    DEFAULT = "default"     # Static fallback response
+    FAILED = "failed"       # Complete failure
+
+class GracefulResponse(BaseModel):
+    """Wrapper that indicates response quality."""
+    data: Optional[dict] = None
+    quality: ResponseQuality
+    message: str
+    model_used: Optional[str] = None
+
+async def generate_with_degradation(prompt: str) -> GracefulResponse:
+    """Try to generate, degrade gracefully on failure."""
+
+    # Level 1: Try full generation with validation
+    try:
+        result = await run_validated_pipeline(prompt)
+        return GracefulResponse(
+            data=result.model_dump(),
+            quality=ResponseQuality.FULL,
+            message="Fully validated response",
+            model_used="gpt-4o",
+        )
+    except ValidationError:
+        pass
+
+    # Level 2: Try without strict validation
+    try:
+        result = await run_relaxed_pipeline(prompt)
+        return GracefulResponse(
+            data=result.model_dump(),
+            quality=ResponseQuality.PARTIAL,
+            message="Partial validation — review recommended",
+            model_used="gpt-4o-mini",
+        )
+    except Exception:
+        pass
+
+    # Level 3: Check cache for similar requests
+    cached = await check_semantic_cache(prompt)
+    if cached:
+        return GracefulResponse(
+            data=cached,
+            quality=ResponseQuality.CACHED,
+            message="Returned cached response for similar query",
+        )
+
+    # Level 4: Return static default
+    return GracefulResponse(
+        data=None,
+        quality=ResponseQuality.DEFAULT,
+        message="Service temporarily unavailable. Using defaults.",
+    )</code></pre>
+            </div>
+
+            <div class="callout callout-success">
+                <div class="callout-title">✅ Degradation Principles</div>
+                <p><strong>1)</strong> Always return something useful to the user. <strong>2)</strong> Clearly communicate quality level. <strong>3)</strong> Log degradation events for monitoring. <strong>4)</strong> Set up alerts when degradation exceeds thresholds.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Common Mistakes -->
+        <section>
+            <h2>❌ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>Infinite Retry Loops</h4>
+                    <p>Always set a maximum retry count. Without a cap, a consistently failing prompt will burn tokens and time indefinitely. Use circuit breakers for persistent failures.</p>
+                </div>
+                <div class="card">
+                    <h4>No Error Context in Retries</h4>
+                    <p>Retrying with the exact same prompt rarely helps. Feed the validation error back to the model so it knows what to fix. Pydantic AI's ModelRetry does this automatically.</p>
+                </div>
+                <div class="card">
+                    <h4>Validating Too Late</h4>
+                    <p>Don't validate only at the end of a multi-step pipeline. Validate after each LLM call to catch errors early. Fail fast, not at the final step where recovery is expensive.</p>
+                </div>
+                <div class="card">
+                    <h4>Ignoring Partial Successes</h4>
+                    <p>If 9 out of 10 fields are valid, don't throw everything away. Consider partial acceptance with flagging, or fix individual fields with targeted re-prompts.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>📝 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>Validate Everything</h4>
+                    <p>Use Pydantic's field_validator for individual constraints and model_validator for cross-field logic. Never trust raw LLM output in production systems.</p>
+                </div>
+                <div class="card">
+                    <h4>Smart Retries</h4>
+                    <p>Use exponential backoff + jitter for API errors, ModelRetry with error context for validation failures, and fallback chains for reliability.</p>
+                </div>
+                <div class="card">
+                    <h4>Degrade Gracefully</h4>
+                    <p>Plan for total failure. Implement cache layers, default responses, and quality indicators so users always get something useful.</p>
+                </div>
+                <div class="card">
+                    <h4>Monitor & Improve</h4>
+                    <p>Track retry rates, validation failure patterns, and fallback usage. These metrics reveal prompt weaknesses and guide iterative improvement.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Assignment -->
+        <section>
+            <h2>📋 Assignment</h2>
+            <p>Build a <strong>Validated Data Extraction Pipeline</strong> that demonstrates all concepts from today:</p>
+            <ol>
+                <li><strong>Define a Pydantic model</strong> with at least 3 field validators and 1 model validator for extracting job posting data (title, company, salary range, requirements, location)</li>
+                <li><strong>Implement a result validator</strong> using Pydantic AI's <code>@agent.result_validator</code> with <code>ModelRetry</code> for semantic checks</li>
+                <li><strong>Add exponential backoff</strong> wrapper for API-level retries with configurable delays</li>
+                <li><strong>Create a fallback chain</strong> with at least 2 models</li>
+                <li><strong>Implement graceful degradation</strong> — return cached/default data when all else fails</li>
+                <li><strong>Add logging</strong> that tracks: attempts count, model used, validation errors encountered, total latency</li>
+            </ol>
+
+            <div class="callout callout-info">
+                <div class="callout-title">💡 Bonus Challenge</div>
+                <p>Add a "confidence score" to your pipeline output that decreases with each retry/fallback level. A first-attempt success from GPT-4 scores 1.0, while a third-attempt result from the economy model scores 0.4.</p>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <nav class="nav-footer">
+            <a href="../day-12/day-12-teaching.html">← Day 12: Structured Outputs</a>
+            <a href="../day-14/day-14-teaching.html">Day 14: Week 2 Mini-Project →</a>
+        </nav>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 13 of 60</p>
+        <p>Output Validation & Retry Logic</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                if (saved === 'dark') {
+                    document.querySelector('.theme-toggle').textContent = '☀️';
+                }
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.closest('.code-block').querySelector('pre');
+            const code = pre.textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => { btn.textContent = 'Copy'; }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

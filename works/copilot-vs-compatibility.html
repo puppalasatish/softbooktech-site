@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Copilot Feature Availability — VS Code vs Visual Studio</title>
+    <style>
+        /* Dark theme (default) */
+        :root, [data-theme="dark"] {
+            --bg: #0d1117;
+            --surface: #161b22;
+            --surface2: #1c2333;
+            --border: #30363d;
+            --text: #e6edf3;
+            --text-dim: #8b949e;
+            --accent: #58a6ff;
+            --green: #3fb950;
+            --red: #ff7b72;
+            --orange: #f0883e;
+            --purple: #d2a8ff;
+            --cyan: #79c0ff;
+            --header-bg: linear-gradient(135deg, #1a1f35 0%, #161b22 100%);
+            --legend-bg: rgba(22,27,34,0.5);
+            --row-highlight: rgba(63,185,80,0.03);
+            --row-warn: rgba(255,123,114,0.02);
+            --row-hover: rgba(88,166,255,0.03);
+            --section-bg: rgba(88,166,255,0.04);
+            --td-border: rgba(48,54,61,0.5);
+            --badge-green-bg: rgba(63,185,80,0.12);
+            --badge-green-border: rgba(63,185,80,0.25);
+            --badge-blue-bg: rgba(88,166,255,0.12);
+            --badge-blue-border: rgba(88,166,255,0.25);
+            --badge-purple-bg: rgba(210,168,255,0.12);
+            --badge-purple-border: rgba(210,168,255,0.25);
+            --icon-green-bg: rgba(63,185,80,0.12);
+            --icon-blue-bg: rgba(88,166,255,0.12);
+            --icon-orange-bg: rgba(240,136,62,0.12);
+            --icon-purple-bg: rgba(210,168,255,0.12);
+            --icon-red-bg: rgba(255,123,114,0.1);
+            --icon-cyan-bg: rgba(121,192,255,0.12);
+            --status-yes-bg: rgba(63,185,80,0.2);
+            --status-no-bg: rgba(255,123,114,0.15);
+            --status-partial-bg: rgba(240,136,62,0.15);
+            --toggle-bg: var(--surface2);
+            --toggle-border: var(--border);
+            --toggle-hover: var(--accent);
+        }
+
+        /* Light theme */
+        [data-theme="light"] {
+            --bg: #ffffff;
+            --surface: #f6f8fa;
+            --surface2: #eef1f5;
+            --border: #d0d7de;
+            --text: #1f2328;
+            --text-dim: #656d76;
+            --accent: #0969da;
+            --green: #1a7f37;
+            --red: #cf222e;
+            --orange: #bc4c00;
+            --purple: #8250df;
+            --cyan: #0550ae;
+            --header-bg: linear-gradient(135deg, #f0f3f8 0%, #f6f8fa 100%);
+            --legend-bg: rgba(246,248,250,0.8);
+            --row-highlight: rgba(31,136,61,0.04);
+            --row-warn: rgba(207,34,46,0.03);
+            --row-hover: rgba(9,105,218,0.04);
+            --section-bg: rgba(9,105,218,0.04);
+            --td-border: rgba(208,215,222,0.6);
+            --badge-green-bg: rgba(31,136,61,0.08);
+            --badge-green-border: rgba(31,136,61,0.2);
+            --badge-blue-bg: rgba(9,105,218,0.08);
+            --badge-blue-border: rgba(9,105,218,0.2);
+            --badge-purple-bg: rgba(130,80,223,0.08);
+            --badge-purple-border: rgba(130,80,223,0.2);
+            --icon-green-bg: rgba(31,136,61,0.1);
+            --icon-blue-bg: rgba(9,105,218,0.1);
+            --icon-orange-bg: rgba(188,76,0,0.1);
+            --icon-purple-bg: rgba(130,80,223,0.1);
+            --icon-red-bg: rgba(207,34,46,0.08);
+            --icon-cyan-bg: rgba(5,80,174,0.1);
+            --status-yes-bg: rgba(31,136,61,0.15);
+            --status-no-bg: rgba(207,34,46,0.12);
+            --status-partial-bg: rgba(188,76,0,0.12);
+            --toggle-bg: var(--surface);
+            --toggle-border: var(--border);
+            --toggle-hover: var(--accent);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', -apple-system, sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .card {
+            max-width: 1200px;
+            width: 100%;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .card-header {
+            padding: 28px 32px 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--header-bg);
+        }
+
+        .card-header h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+            background: linear-gradient(90deg, var(--accent), var(--purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 6px;
+        }
+
+        .card-header .subtitle {
+            font-size: 0.88rem;
+            color: var(--text-dim);
+        }
+
+        .badge-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 14px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 14px;
+            font-size: 0.72rem;
+            font-weight: 600;
+        }
+
+        .b-green { background: var(--badge-green-bg); color: var(--green); border: 1px solid var(--badge-green-border); }
+        .b-blue { background: var(--badge-blue-bg); color: var(--accent); border: 1px solid var(--badge-blue-border); }
+        .b-purple { background: var(--badge-purple-bg); color: var(--purple); border: 1px solid var(--badge-purple-border); }
+
+        /* Legend */
+        .legend {
+            display: flex;
+            gap: 20px;
+            padding: 14px 32px;
+            border-bottom: 1px solid var(--border);
+            background: var(--legend-bg);
+            flex-wrap: wrap;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.8rem;
+            color: var(--text-dim);
+        }
+
+        .legend-icon {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .legend-icon.full { background: var(--status-yes-bg); color: var(--green); }
+        .legend-icon.partial { background: var(--status-partial-bg); color: var(--orange); }
+        .legend-icon.no { background: var(--status-no-bg); color: var(--red); }
+
+        /* Table */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead th {
+            padding: 14px 16px;
+            text-align: left;
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.6px;
+            color: var(--text-dim);
+            border-bottom: 2px solid var(--border);
+            background: var(--surface2);
+        }
+
+        thead th:first-child { padding-left: 32px; }
+
+        /* Column widths */
+        thead th:nth-child(1) { width: 30%; }
+        thead th:nth-child(2) { width: 14%; }
+        thead th:nth-child(3) { width: 20%; }
+        thead th:nth-child(4) { width: 14%; }
+        thead th:nth-child(5) { width: 22%; }
+
+        tbody td {
+            padding: 12px 16px;
+            font-size: 0.88rem;
+            border-bottom: 1px solid var(--td-border);
+            vertical-align: middle;
+        }
+
+        tbody td:first-child { padding-left: 32px; }
+
+        tbody tr:hover td { background: var(--row-hover); }
+        tbody tr:last-child td { border-bottom: none; }
+
+        /* Feature name */
+        .feature-name {
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .feature-name .icon {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            flex-shrink: 0;
+        }
+
+        /* Status cells */
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+        }
+
+        .status-icon {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .s-yes .status-icon { background: var(--status-yes-bg); color: var(--green); }
+        .s-no .status-icon { background: var(--status-no-bg); color: var(--red); }
+        .s-partial .status-icon { background: var(--status-partial-bg); color: var(--orange); }
+
+        .status-detail {
+            font-size: 0.78rem;
+            color: var(--text-dim);
+        }
+
+        /* Source */
+        .source {
+            font-size: 0.78rem;
+            color: var(--text-dim);
+            font-style: italic;
+        }
+
+        /* Section dividers */
+        .section-row td {
+            padding: 8px 16px 8px 32px;
+            background: var(--section-bg);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .section-label {
+            font-size: 0.72rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            color: var(--accent);
+        }
+
+        /* Footer */
+        .card-footer {
+            padding: 16px 32px;
+            border-top: 1px solid var(--border);
+            background: var(--surface2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .card-footer .note {
+            font-size: 0.8rem;
+            color: var(--text-dim);
+            max-width: 600px;
+        }
+
+        .card-footer .note strong { color: var(--orange); }
+
+        .card-footer .date {
+            font-size: 0.75rem;
+            color: var(--text-dim);
+        }
+
+        /* Highlight rows */
+        .row-highlight td {
+            background: var(--row-highlight);
+        }
+
+        .row-warn td {
+            background: var(--row-warn);
+        }
+
+        /* VS icons */
+        .ide-header {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .ide-icon {
+            font-size: 0.9rem;
+        }
+
+        /* Theme Toggle */
+        .theme-toggle {
+            position: fixed;
+            top: 16px;
+            right: 16px;
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 6px 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 0.82rem;
+            color: var(--text-dim);
+            font-family: 'Segoe UI', sans-serif;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .theme-toggle:hover {
+            border-color: var(--accent);
+            color: var(--text);
+        }
+
+        .theme-toggle .toggle-icon {
+            font-size: 1rem;
+            transition: transform 0.3s;
+        }
+
+        .theme-toggle:hover .toggle-icon {
+            transform: rotate(20deg);
+        }
+
+        /* Smooth transitions */
+        body, .card, .card-header, .legend, thead th, tbody td, .card-footer,
+        .badge, .legend-icon, .status-icon, .section-row td {
+            transition: background-color 0.3s, color 0.3s, border-color 0.3s;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Theme Toggle -->
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle light/dark mode">
+    <span class="toggle-icon" id="themeIcon">🌙</span>
+    <span id="themeLabel">Dark</span>
+</button>
+
+<div class="card">
+    <!-- Header -->
+    <div class="card-header">
+        <h1>GitHub Copilot Features — IDE Availability</h1>
+        <div class="subtitle">What's supported in VS Code, Visual Studio 2022, and Visual Studio 2026 — verified from official Microsoft docs</div>
+        <div class="badge-row">
+            <span class="badge b-blue">📄 Source: learn.microsoft.com</span>
+            <span class="badge b-green">✅ Verified April 2026</span>
+            <span class="badge b-purple">8 Features Compared</span>
+        </div>
+    </div>
+
+    <!-- Legend -->
+    <div class="legend">
+        <div class="legend-item">
+            <span class="legend-icon full">✓</span>
+            Fully Supported
+        </div>
+        <div class="legend-item">
+            <span class="legend-icon partial">◐</span>
+            Partial / Conditional
+        </div>
+        <div class="legend-item">
+            <span class="legend-icon no">✗</span>
+            Not Available
+        </div>
+    </div>
+
+    <!-- Table -->
+    <table>
+        <thead>
+            <tr>
+                <th>Feature</th>
+                <th>
+                    <div class="ide-header">
+                        <span class="ide-icon">💠</span> VS Code
+                    </div>
+                </th>
+                <th>
+                    <div class="ide-header">
+                        <span class="ide-icon">🟣</span> Visual Studio 2022 (17.14+)
+                    </div>
+                </th>
+                <th>
+                    <div class="ide-header">
+                        <span class="ide-icon">🔵</span> VS 2026
+                    </div>
+                </th>
+                <th>Source</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- Section: Context & Instructions -->
+            <tr class="section-row">
+                <td colspan="5"><span class="section-label">📋 Context & Instructions</span></td>
+            </tr>
+            <tr class="row-highlight">
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-green-bg); color:var(--green);">📋</span>
+                        copilot-instructions.md
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                        <span class="status-detail">Since 17.10</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td><span class="source">Customize chat responses docs</span></td>
+            </tr>
+            <tr class="row-highlight">
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-blue-bg); color:var(--accent);">📚</span>
+                        *.instructions.md <span style="color:var(--text-dim); font-weight:400; font-size:0.8rem;">(with applyTo)</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                        <span class="status-detail">Supported</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td><span class="source">"Use .instructions.md files" section</span></td>
+            </tr>
+            <tr class="row-highlight">
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-orange-bg); color:var(--orange);">⚡</span>
+                        *.prompt.md <span style="color:var(--text-dim); font-weight:400; font-size:0.8rem;">(via #prompt:)</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                        <span class="status-detail">Supported</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td><span class="source">"Use prompt files" section</span></td>
+            </tr>
+            <tr>
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-purple-bg); color:var(--purple);">🧠</span>
+                        Copilot Memories <span style="color:var(--text-dim); font-weight:400; font-size:0.8rem;">(auto-learn prefs)</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td><span class="source">Context overview docs</span></td>
+            </tr>
+
+            <!-- Section: Agents & AI Modes -->
+            <tr class="section-row">
+                <td colspan="5"><span class="section-label">🤖 Agents & AI Modes</span></td>
+            </tr>
+            <tr>
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-blue-bg); color:var(--accent);">🤖</span>
+                        Agent Mode
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                        <span class="status-detail">Since 17.14</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td><span class="source">Agent mode docs</span></td>
+            </tr>
+            <tr>
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-green-bg); color:var(--green);">👤</span>
+                        Built-in Agents
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-partial">
+                        <span class="status-icon">◐</span>
+                        <span class="status-detail">@workspace, @terminal, @vscode</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                        <span class="status-detail">@profiler, @debug, @test, @vs</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                        <span class="status-detail">@profiler, @debug, @test, @vs</span>
+                    </div>
+                </td>
+                <td><span class="source">Custom agents docs</span></td>
+            </tr>
+            <tr>
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-purple-bg); color:var(--purple);">👨‍⚕️</span>
+                        Custom Agents <span style="color:var(--text-dim); font-weight:400; font-size:0.8rem;">(*.agent.md)</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-no">
+                        <span class="status-icon">✗</span>
+                        <span class="status-detail">Not yet</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                        <span class="status-detail">Since 18.4</span>
+                    </div>
+                </td>
+                <td><span class="source">Custom agents docs — "VS 2026 version 18.4"</span></td>
+            </tr>
+
+
+
+            <!-- Section: VS Code Only -->
+            <tr class="section-row">
+                <td colspan="5"><span class="section-label" style="color:var(--orange);">⚠️ VS Code Exclusive (Not Available in Visual Studio)</span></td>
+            </tr>
+            <tr class="row-warn">
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-red-bg); color:var(--red);">🍳</span>
+                        skills/SKILL.md <span style="color:var(--text-dim); font-weight:400; font-size:0.8rem;">(slash commands)</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-no">
+                        <span class="status-icon">✗</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-no">
+                        <span class="status-icon">✗</span>
+                    </div>
+                </td>
+                <td><span class="source">VS Code only</span></td>
+            </tr>
+            <tr class="row-warn">
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-red-bg); color:var(--red);">🤖</span>
+                        hooks/*.json <span style="color:var(--text-dim); font-weight:400; font-size:0.8rem;">(enforcement)</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-yes">
+                        <span class="status-icon">✓</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-no">
+                        <span class="status-icon">✗</span>
+                    </div>
+                </td>
+                <td>
+                    <div class="status s-no">
+                        <span class="status-icon">✗</span>
+                    </div>
+                </td>
+                <td><span class="source">VS Code only</span></td>
+            </tr>
+        </tbody>
+    </table>
+
+    <!-- Footer -->
+    <div class="card-footer">
+        <div class="note">
+            <strong>Key Takeaway:</strong> VS 2022 (17.14+) supports the core customization files — 
+            <em>copilot-instructions.md</em>, <em>*.instructions.md</em>, <em>*.prompt.md</em>, Agent Mode, and Memories. 
+            Custom agents (*.agent.md) require VS 2026. Skills and Hooks remain VS Code exclusive.
+        </div>
+        <div class="date">Sources: learn.microsoft.com · April 2026</div>
+    </div>
+</div>
+
+<!-- Summary Box below -->
+<div class="card" style="margin-top: 24px;">
+    <div class="card-header" style="padding: 20px 32px;">
+        <h1 style="font-size: 1.2rem;">Quick Summary — What's Available for Your Team?</h1>
+    </div>
+    <table>
+        <thead>
+            <tr>
+                <th style="width:40%;">If your team uses...</th>
+                <th>You can use these .github/ files</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-purple-bg); color:var(--purple);">🟣</span>
+                        <strong>Visual Studio 2022 (17.14+)</strong>
+                    </div>
+                </td>
+                <td>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <span class="badge b-green">copilot-instructions.md</span>
+                        <span class="badge b-green">*.instructions.md</span>
+                        <span class="badge b-green">*.prompt.md</span>
+                        <span class="badge b-blue">Agent Mode</span>
+                        <span class="badge b-blue">Memories</span>
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-blue-bg); color:var(--accent);">🔵</span>
+                        <strong>Visual Studio 2026</strong>
+                    </div>
+                </td>
+                <td>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <span class="badge b-green">Everything above</span>
+                        <span class="badge b-purple">+ Custom Agents (*.agent.md)</span>
+                    </div>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <div class="feature-name">
+                        <span class="icon" style="background:var(--icon-green-bg); color:var(--green);">💠</span>
+                        <strong>VS Code</strong>
+                    </div>
+                </td>
+                <td>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                        <span class="badge b-green">Everything above</span>
+                        <span class="badge b-purple">+ skills/SKILL.md</span>
+                        <span class="badge b-purple">+ hooks/*.json</span>
+                    </div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    function toggleTheme() {
+        const html = document.documentElement;
+        const current = html.getAttribute('data-theme') || 'dark';
+        const next = current === 'dark' ? 'light' : 'dark';
+        html.setAttribute('data-theme', next);
+        document.getElementById('themeIcon').textContent = next === 'dark' ? '🌙' : '☀️';
+        document.getElementById('themeLabel').textContent = next === 'dark' ? 'Dark' : 'Light';
+        localStorage.setItem('theme', next);
+    }
+
+    // Restore saved preference
+    (function() {
+        const saved = localStorage.getItem('theme') || 'dark';
+        document.documentElement.setAttribute('data-theme', saved);
+        document.getElementById('themeIcon').textContent = saved === 'dark' ? '🌙' : '☀️';
+        document.getElementById('themeLabel').textContent = saved === 'dark' ? 'Dark' : 'Light';
+    })();
+</script>
+
+</body>
+</html>

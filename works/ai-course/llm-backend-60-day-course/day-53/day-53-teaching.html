@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 53 - Cost Optimization | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px)}.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}.theme-toggle:hover{background:var(--primary);color:#fff}.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}h3{font-size:1.1rem;font-weight:600}h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}.concept-card.expanded .chevron{transform:rotate(180deg)}.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}.concept-card .details p{margin-bottom:.8rem}.concept-card .details strong{color:var(--text)}.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}.key-box p{line-height:1.8;color:var(--text-muted)}.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}.callout ul{margin-top:.5rem;padding-left:1.5rem}.callout li{margin-bottom:.3rem}.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}.timeline-item:last-child{border-bottom:none}.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}.activity{font-weight:600;margin-top:.3rem;font-size:1rem}.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}.footer a{color:var(--primary);text-decoration:none}@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 53 of 60 — Week 8: Deployment & Operations</div>
+<h1>Cost Optimization</h1>
+<div class="subtitle">Token Economics, Caching ROI, Model Selection & Batch vs Real-Time Trade-offs</div>
+<div class="progress-bar"><div class="progress-fill" style="width:88%"></div></div>
+</div>
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>GPU compute is the #1 cost for LLM services — a single A100 runs $3-4/hour. A naive deployment can cost $100K+/month. Today: understanding token economics, calculating the ROI of caching, choosing the right model size for each use case, batching strategies for throughput vs latency, and the decision framework for self-hosted vs API providers. Every optimization directly impacts your margin.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Token Economics</h3><span class="chevron">▼</span></div>
+<p class="summary">Understanding the cost per token at every layer</p>
+<div class="details">
+<p><strong>Self-hosted cost breakdown:</strong></p>
+<p>• A100 80GB: ~$3.50/hour (cloud on-demand)</p>
+<p>• vLLM on A100 with 8B model: ~2000 tokens/sec throughput</p>
+<p>• Cost: $3.50 / 3600s / 2000 tok/s = $0.0000005/token</p>
+<p>• Per 1M tokens: ~$0.50 (10× cheaper than GPT-4)</p>
+<p><strong>But hidden costs exist:</strong></p>
+<p>• Engineering time: setup, maintenance, on-call</p>
+<p>• Infrastructure: K8s cluster, networking, storage</p>
+<p>• Idle time: GPU paying even when no requests</p>
+<p>• Scaling headroom: need 2-3× capacity for spikes</p>
+<p><strong>API provider comparison (per 1M tokens):</strong></p>
+<p>• GPT-4o: $5 input / $15 output</p>
+<p>• Claude 3.5 Sonnet: $3 input / $15 output</p>
+<p>• GPT-4o-mini: $0.15 input / $0.60 output</p>
+<p>• Self-hosted Llama-3-8B: ~$0.50 (blended)</p>
+<p><strong>Break-even analysis:</strong></p>
+<p>• Low volume (< 10M tokens/day): use API (no infra cost)</p>
+<p>• Medium (10-100M tokens/day): hybrid (cache + API)</p>
+<p>• High (> 100M tokens/day): self-hosted wins on cost</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Caching ROI</h3><span class="chevron">▼</span></div>
+<p class="summary">When caching saves more than it costs</p>
+<div class="details">
+<p><strong>Types of caching and their ROI:</strong></p>
+<p>• Semantic cache (exact/similar response): highest ROI</p>
+<p>• Prefix cache (KV-cache reuse): medium ROI, always on</p>
+<p>• Prompt template cache: low effort, medium savings</p>
+<p><strong>Semantic cache math:</strong></p>
+<p>• Cache hit: ~$0 cost (Redis lookup, no GPU)</p>
+<p>• Cache miss: $0.003 cost (full inference)</p>
+<p>• 40% hit rate: saves 40% of inference cost</p>
+<p>• Cost of cache: Redis instance ~$50/month</p>
+<p>• Break-even: if you save > $50/month in GPU (trivial)</p>
+<p><strong>Prefix caching math:</strong></p>
+<p>• System prompt: 500 tokens × 1000 req/hour</p>
+<p>• Without prefix cache: process 500 tokens every request</p>
+<p>• With prefix cache: process 500 tokens once, reuse</p>
+<p>• Savings: ~30% faster TTFT, ~20% more throughput</p>
+<p><strong>When NOT to cache:</strong></p>
+<p>• Unique creative generation (every response different)</p>
+<p>• Time-sensitive data (stale cache = wrong answers)</p>
+<p>• Privacy-sensitive (can't share cached answers across users)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Model Selection for Cost</h3><span class="chevron">▼</span></div>
+<p class="summary">Right-sizing model to task complexity</p>
+<div class="details">
+<p><strong>Model routing strategy:</strong></p>
+<p>• Simple tasks (classification, extraction): 1-3B model</p>
+<p>• Medium tasks (summarization, Q&A): 7-8B model</p>
+<p>• Complex tasks (reasoning, code): 70B model or API</p>
+<p>• Route by: task type, estimated complexity, user tier</p>
+<p><strong>Cost comparison by model size:</strong></p>
+<p>• 1B model on T4: $0.05/1M tokens</p>
+<p>• 8B model on A10G: $0.50/1M tokens</p>
+<p>• 70B model on 4×A100: $5.00/1M tokens</p>
+<p>• 10× cost increase per size tier</p>
+<p><strong>Quality vs cost trade-off:</strong></p>
+<p>• 80% of requests can be handled by smallest model</p>
+<p>• 15% need medium model</p>
+<p>• 5% truly need large model</p>
+<p>• Routing saves 60-70% vs always using largest model</p>
+<p><strong>Quantization for cost:</strong></p>
+<p>• 70B FP16: needs 4×A100 ($14/hour)</p>
+<p>• 70B GPTQ-4bit: fits on 1×A100 ($3.50/hour)</p>
+<p>• 4× cost reduction, ~2-5% quality loss</p>
+<p>• Always quantize for production unless quality is critical</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Batch vs Real-Time</h3><span class="chevron">▼</span></div>
+<p class="summary">Trading latency for throughput and cost</p>
+<div class="details">
+<p><strong>Real-time inference:</strong></p>
+<p>• User-facing: chat, search, autocomplete</p>
+<p>• Latency target: TTFT < 500ms</p>
+<p>• Low batch size (1-8 concurrent requests)</p>
+<p>• GPU utilization: 40-70% (latency-optimized)</p>
+<p><strong>Batch inference:</strong></p>
+<p>• Background: document processing, classification</p>
+<p>• Latency target: minutes to hours acceptable</p>
+<p>• High batch size (64-256 requests)</p>
+<p>• GPU utilization: 90%+ (throughput-optimized)</p>
+<p><strong>Cost difference:</strong></p>
+<p>• Real-time: $2.00/1M tokens (low utilization)</p>
+<p>• Batch: $0.30/1M tokens (high utilization)</p>
+<p>• 6-7× cheaper for batch processing</p>
+<p><strong>Hybrid approach:</strong></p>
+<p>• Queue non-urgent requests (batch at off-hours)</p>
+<p>• Reserve GPU capacity for real-time during peak</p>
+<p>• Batch process at night when GPU is idle</p>
+<p>• Result: 50-70% cost reduction vs always real-time</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Self-Hosted vs API Provider</h3><span class="chevron">▼</span></div>
+<p class="summary">The build vs buy decision for LLM inference</p>
+<div class="details">
+<p><strong>When to use API (OpenAI, Anthropic):</strong></p>
+<p>• Low volume (< 10M tokens/day)</p>
+<p>• Need frontier model quality (GPT-4, Claude 3.5)</p>
+<p>• No ML engineering team available</p>
+<p>• Fast time-to-market (no infra setup)</p>
+<p>• Variable/unpredictable traffic patterns</p>
+<p><strong>When to self-host:</strong></p>
+<p>• High volume (> 100M tokens/day) — cost savings 5-10×</p>
+<p>• Data privacy requirements (can't send to external API)</p>
+<p>• Need custom fine-tuned models</p>
+<p>• Predictable traffic (GPU utilization stays high)</p>
+<p>• Need full control (latency, availability, features)</p>
+<p><strong>Hybrid strategy (most common):</strong></p>
+<p>• Self-host: high-volume, simple tasks (8B model)</p>
+<p>• API: complex tasks needing frontier quality</p>
+<p>• Fallback: if self-hosted fails → route to API</p>
+<p>• Gradual migration: start with API, move to self-hosted</p>
+<p><strong>Total cost comparison (1B tokens/month):</strong></p>
+<p>• GPT-4o: $5,000 input + $15,000 output = $20,000</p>
+<p>• Self-hosted 8B: 2×A100 × $3.50/hr × 730hrs = $5,110</p>
+<p>• Savings: $15,000/month (but need engineering team)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Infrastructure Cost Levers</h3><span class="chevron">▼</span></div>
+<p class="summary">Reducing GPU and compute costs</p>
+<div class="details">
+<p><strong>Spot/preemptible instances:</strong></p>
+<p>• 60-90% cheaper than on-demand</p>
+<p>• Good for batch processing (tolerates interruption)</p>
+<p>• Not suitable for real-time serving (user impact)</p>
+<p>• Mix: on-demand for baseline, spot for burst capacity</p>
+<p><strong>Reserved instances:</strong></p>
+<p>• 1-year commit: 30-40% discount</p>
+<p>• 3-year commit: 50-60% discount</p>
+<p>• Good for predictable baseline load</p>
+<p>• Risk: locked in if needs change</p>
+<p><strong>Right-sizing GPUs:</strong></p>
+<p>• Don't use A100 for a model that fits on A10G</p>
+<p>• A10G: $1.00/hr (24GB VRAM) — 8B models</p>
+<p>• A100: $3.50/hr (80GB VRAM) — 70B models</p>
+<p>• L4: $0.80/hr (24GB VRAM) — inference-optimized</p>
+<p><strong>Multi-tenancy:</strong></p>
+<p>• Single vLLM instance serves multiple customers</p>
+<p>• Continuous batching keeps GPU busy</p>
+<p>• More users = higher utilization = lower cost per user</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Cost Analysis Frameworks</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>TCO (Total Cost of Ownership)</h3><span class="chevron">▼</span></div>
+<p class="summary">All costs beyond just GPU compute</p>
+<div class="details">
+<p><strong>Visible costs:</strong></p>
+<p>• GPU compute: $3.50/hr per A100</p>
+<p>• Storage: model weights, logs, cache</p>
+<p>• Network: egress, inter-zone traffic</p>
+<p>• Supporting infra: Redis, Postgres, monitoring</p>
+<p><strong>Hidden costs (often 2-3× visible costs):</strong></p>
+<p>• Engineering time: 1-2 engineers × $150K/year</p>
+<p>• On-call: operational burden, incident response</p>
+<p>• Security/compliance: auditing, pen testing</p>
+<p>• Opportunity cost: engineers not building features</p>
+<p><strong>TCO calculation template:</strong></p>
+<p>• Monthly GPU: N_GPUs × $3.50 × 730 hours</p>
+<p>• Monthly infra: cluster + storage + network</p>
+<p>• Monthly engineering: (salary / 12) × % time allocated</p>
+<p>• Monthly total = GPU + infra + engineering</p>
+<p>• Compare to: API cost × volume</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Prompt Engineering for Cost</h3><span class="chevron">▼</span></div>
+<p class="summary">Reducing token count without losing quality</p>
+<div class="details">
+<p><strong>Input token reduction:</strong></p>
+<p>• Shorter system prompts (500 → 200 tokens = 60% savings)</p>
+<p>• Compress context: summarize conversation history</p>
+<p>• Remove examples from few-shot (use fine-tuning instead)</p>
+<p>• Relevant-only RAG: top-3 chunks instead of top-10</p>
+<p><strong>Output token reduction:</strong></p>
+<p>• max_tokens: set appropriate limit per task</p>
+<p>• "Be concise" instruction: reduces verbosity 30-50%</p>
+<p>• Structured output (JSON): less verbose than prose</p>
+<p>• Stop sequences: prevent unnecessary continuation</p>
+<p><strong>Impact calculation:</strong></p>
+<p>• 1000 tokens → 500 tokens per request</p>
+<p>• 1M requests/day × 500 tokens saved = 500M tokens/day saved</p>
+<p>• At $1/1M tokens = $500/day = $15,000/month saved</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Capacity Planning</h3><span class="chevron">▼</span></div>
+<p class="summary">Right-sizing for current and future load</p>
+<div class="details">
+<p><strong>Calculate required GPUs:</strong></p>
+<p>• Peak requests/sec × avg tokens per request = peak tokens/sec needed</p>
+<p>• vLLM throughput per GPU: ~2000 tokens/sec (8B model)</p>
+<p>• Required GPUs = peak tokens/sec ÷ per-GPU throughput</p>
+<p>• Add 30% headroom for spikes</p>
+<p><strong>Example:</strong></p>
+<p>• 100 req/sec × 500 tokens/req = 50,000 tokens/sec</p>
+<p>• 50,000 ÷ 2,000 = 25 GPUs needed</p>
+<p>• + 30% headroom = 33 GPUs</p>
+<p>• Cost: 33 × $3.50/hr = $115/hr = $84,000/month</p>
+<p><strong>Optimization levers:</strong></p>
+<p>• Caching (40% hit rate): 25 GPUs → 15 GPUs</p>
+<p>• Quantization (2× throughput): 15 → 8 GPUs</p>
+<p>• Batch at off-hours (queue 30%): 8 → 6 GPUs peak</p>
+<p>• Result: $84K → $15K/month (82% reduction)</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Cost Optimization</h2>
+<div class="analogy-box">
+<h4>🚗 The Car vs Taxi Analogy</h4>
+<p><strong>Self-hosted LLM = owning a car. API provider = taking taxis.</strong> If you drive 2 hours/day, owning is cheaper. If you drive 20 minutes/week, taxis are cheaper. The car (GPU) costs money whether you drive or not (idle cost). Taxis (API) cost only when you ride (pay-per-use). Most companies should start with taxis (API), then buy a car (self-host) once they know their usage pattern.</p>
+</div>
+<div class="analogy-box">
+<h4>🏪 The Grocery Store Analogy for Model Routing</h4>
+<p><strong>Don't send a delivery truck to deliver a letter.</strong> Use the smallest vehicle (model) that fits the cargo (task). Classification = bicycle (1B model). Summarization = car (8B model). Complex reasoning = truck (70B model). Most of your deliveries are letters — don't waste truck fuel (GPU cost) on them.</p>
+</div>
+<div class="callout callout-takeaway">
+<h4>🎯 Cost Optimization Priority Stack</h4>
+<ul>
+<li>1. Caching: highest ROI, lowest effort (40% savings)</li>
+<li>2. Model routing: right model for right task (50-70% savings)</li>
+<li>3. Quantization: compress model, 2× throughput (50% savings)</li>
+<li>4. Batch processing: defer non-urgent work (6× cheaper)</li>
+<li>5. Prompt optimization: reduce token counts (20-40% savings)</li>
+<li>6. Infrastructure: spots, reservations, right-sizing (30-60% savings)</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">Cost Tracking Middleware</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass
+<span class="keyword">from</span> prometheus_client <span class="keyword">import</span> Counter, Histogram
+<span class="keyword">import</span> time
+
+<span class="comment"># Cost tracking metrics</span>
+TOKENS_COST = Counter(
+    <span class="string">"llm_cost_dollars_total"</span>,
+    <span class="string">"Estimated cost in dollars"</span>,
+    [<span class="string">"model"</span>, <span class="string">"customer_id"</span>, <span class="string">"task_type"</span>]
+)
+CACHE_SAVINGS = Counter(
+    <span class="string">"llm_cache_savings_dollars_total"</span>,
+    <span class="string">"Money saved by cache hits"</span>
+)
+
+<span class="keyword">@dataclass</span>
+<span class="keyword">class</span> <span class="function">CostConfig</span>:
+    <span class="comment"># Cost per 1M tokens by model (self-hosted)</span>
+    model_costs = {
+        <span class="string">"llama-3-8b"</span>: {<span class="string">"input"</span>: 0.30, <span class="string">"output"</span>: 0.50},
+        <span class="string">"llama-3-70b"</span>: {<span class="string">"input"</span>: 2.50, <span class="string">"output"</span>: 5.00},
+        <span class="string">"mistral-7b"</span>: {<span class="string">"input"</span>: 0.25, <span class="string">"output"</span>: 0.40},
+    }
+
+<span class="keyword">def</span> <span class="function">calculate_request_cost</span>(
+    model: str,
+    input_tokens: int,
+    output_tokens: int
+) -> float:
+    <span class="string">"""Calculate cost for a single request."""</span>
+    costs = CostConfig.model_costs.get(model)
+    <span class="keyword">if not</span> costs:
+        <span class="keyword">return</span> 0.0
+    
+    input_cost = (input_tokens / 1_000_000) * costs[<span class="string">"input"</span>]
+    output_cost = (output_tokens / 1_000_000) * costs[<span class="string">"output"</span>]
+    <span class="keyword">return</span> input_cost + output_cost
+
+<span class="keyword">async def</span> <span class="function">cost_tracking_middleware</span>(request, response, metadata):
+    <span class="string">"""Track cost per request for billing and optimization."""</span>
+    cost = calculate_request_cost(
+        model=metadata[<span class="string">"model"</span>],
+        input_tokens=metadata[<span class="string">"input_tokens"</span>],
+        output_tokens=metadata[<span class="string">"output_tokens"</span>]
+    )
+    
+    TOKENS_COST.labels(
+        model=metadata[<span class="string">"model"</span>],
+        customer_id=metadata[<span class="string">"customer_id"</span>],
+        task_type=metadata[<span class="string">"task_type"</span>]
+    ).inc(cost)
+    
+    <span class="keyword">if</span> metadata.get(<span class="string">"cache_hit"</span>):
+        CACHE_SAVINGS.inc(cost)  <span class="comment"># Track what we saved</span></pre>
+</div>
+
+<h3 style="margin-top:1.5rem;">Model Router for Cost Optimization</h3>
+<div class="code-block">
+<pre><span class="keyword">class</span> <span class="function">CostAwareRouter</span>:
+    <span class="string">"""Route requests to cheapest model that meets quality requirements."""</span>
+    
+    ROUTING_RULES = {
+        <span class="string">"classification"</span>: <span class="string">"mistral-7b"</span>,     <span class="comment"># Simple → small model</span>
+        <span class="string">"extraction"</span>: <span class="string">"mistral-7b"</span>,         <span class="comment"># Structured → small</span>
+        <span class="string">"summarization"</span>: <span class="string">"llama-3-8b"</span>,      <span class="comment"># Medium → medium model</span>
+        <span class="string">"qa"</span>: <span class="string">"llama-3-8b"</span>,                 <span class="comment"># Q&A → medium model</span>
+        <span class="string">"reasoning"</span>: <span class="string">"llama-3-70b"</span>,         <span class="comment"># Complex → large model</span>
+        <span class="string">"code_generation"</span>: <span class="string">"llama-3-70b"</span>,   <span class="comment"># Code → large model</span>
+    }
+    
+    <span class="keyword">def</span> <span class="function">route</span>(self, task_type: str, user_tier: str) -> str:
+        <span class="comment"># Premium users always get best model</span>
+        <span class="keyword">if</span> user_tier == <span class="string">"premium"</span>:
+            <span class="keyword">return</span> <span class="string">"llama-3-70b"</span>
+        
+        <span class="comment"># Route by task complexity</span>
+        <span class="keyword">return</span> self.ROUTING_RULES.get(task_type, <span class="string">"llama-3-8b"</span>)</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Token Economics Deep Dive</span><p class="activity-desc">Cost per token calculation. Self-hosted vs API break-even. Hidden costs: engineering, idle time, scaling headroom. "Know your cost per request before you ship."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:25</span><br><span class="activity">Caching ROI Analysis</span><p class="activity-desc">Semantic cache savings calculation. Prefix caching impact. When caching helps vs hurts. Build cost tracking dashboard.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:35</span><br><span class="activity">Model Routing Strategy</span><p class="activity-desc">Right-size model to task. Cost-aware router implementation. Quality vs cost trade-offs. Quantization for cost reduction.</p></div>
+<div class="timeline-item"><span class="time">0:35 – 0:45</span><br><span class="activity">Batch Processing Economics</span><p class="activity-desc">Real-time vs batch cost comparison. Queue strategies for off-peak processing. Hybrid architecture design.</p></div>
+<div class="timeline-item"><span class="time">0:45 – 1:00</span><br><span class="activity">Capacity Planning Exercise</span><p class="activity-desc">Calculate GPUs needed for target load. Apply optimization stack. Show: 82% cost reduction with all optimizations. Build cost projection dashboard.</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Using largest model for everything</h4><p>70B model for "classify this as positive/negative" is like using a chainsaw to cut paper. An 8B model does classification just as well at 10× lower cost. Match model size to task complexity.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Ignoring idle GPU costs</h4><p>GPU running at 20% utilization still costs 100% of the hourly rate. If your service has peaks at 2PM and valleys at 3AM, you're paying full price for idle GPUs 16 hours/day. Scale down during off-hours.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: No caching for repeated queries</h4><p>In most applications, 20-40% of queries are similar/identical. Without caching, you pay full inference cost every time. A $50/month Redis instance can save $5,000/month in GPU costs. Infinite ROI.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Comparing only token costs (ignoring TCO)</h4><p>"Self-hosted is 10× cheaper per token!" — but you forgot: 2 engineers ($300K/year), K8s cluster ($2K/month), on-call stress, security audits. At low volume, API is cheaper when you include ALL costs.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Long system prompts on every request</h4><p>A 2000-token system prompt × 1M requests = 2 BILLION input tokens/month. At $1/1M tokens = $2,000/month just for system prompt. Shorten it, use prefix caching, or fine-tune the behavior in instead.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start with Metrics</h4><p>You can't optimize what you don't measure. Track: cost per request, cost per customer, GPU utilization, cache hit rate. Dashboard these daily. Identify your biggest cost center before optimizing.</p></div>
+<div class="tip-card"><h4>⚡ Cascade Model Strategy</h4><p>Try cheapest model first. If confidence is low (based on output quality signals), retry with larger model. 80% of requests complete on cheap model. Only 20% escalate. Average cost drops 60%.</p></div>
+<div class="tip-card"><h4>📊 Set Cost Budgets per Team</h4><p>Give each team a monthly token budget. Track usage with labels (team, project). Alert at 80% budget. This prevents runaway costs from experiments or bugs and creates cost awareness culture.</p></div>
+<div class="tip-card"><h4>🔄 Off-Peak Processing</h4><p>Batch jobs (document processing, embeddings) at night when GPU is idle. Same GPU, same cost, more work done. During day: real-time serving. Night: batch processing. 24/7 GPU utilization.</p></div>
+<div class="tip-card"><h4>🛡️ Output Length Limits</h4><p>Set max_tokens aggressively per endpoint. Classification: max_tokens=50. Summary: max_tokens=300. Chat: max_tokens=1000. Prevents runaway generation that wastes tokens and money.</p></div>
+<div class="tip-card"><h4>🚀 Negotiate Volume Discounts</h4><p>If using API providers at scale, negotiate. OpenAI and Anthropic offer volume discounts at $10K+/month spend. Self-hosted: commit to reserved instances for 30-60% discount on GPUs.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-52/day-52-teaching.html" class="nav-prev">&larr; Day 52: Monitoring & Alerting</a>
+<a href="../day-54/day-54-teaching.html" class="nav-next">Day 54: Model Registry & CI/CD &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 53: Cost Optimization</p><p style="margin-top:.5rem;">Week 8 of 9 | <a href="../day-54/day-54-teaching.html">Next: Model Registry & CI/CD →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

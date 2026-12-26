@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 29 - RLHF Overview | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 29 of 60 — Week 5: Alignment & Evaluation</div>
+<h1>RLHF Overview</h1>
+<div class="subtitle">Reinforcement Learning from Human Feedback — Aligning Models with Human Preferences</div>
+<div class="progress-bar"><div class="progress-fill" style="width:48%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>SFT teaches a model to follow instructions. But which response among many valid options is BEST? RLHF (Reinforcement Learning from Human Feedback) is the technique that transformed GPT-3 into ChatGPT — making models not just capable, but aligned with human preferences for helpfulness, harmlessness, and honesty. Today we cover the full RLHF pipeline: collecting human preferences, training a reward model, PPO optimization, the KL divergence constraint, why this matters for production, and modern alternatives (DPO, ORPO) that simplify the process.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why RLHF Changed Everything</h4>
+<ul>
+<li><strong>The ChatGPT moment:</strong> GPT-3.5 + RLHF = ChatGPT. Same model, same capabilities — but RLHF made it feel helpful, safe, and natural to talk to.</li>
+<li><strong>SFT is necessary but insufficient:</strong> SFT teaches format. RLHF teaches judgment — WHICH response among valid options humans prefer.</li>
+<li><strong>Alignment problem:</strong> Models trained only on next-token prediction optimize for likelihood, not helpfulness. They'll hallucinate confidently because that's likely text.</li>
+<li><strong>Safety critical:</strong> Without alignment training, models follow ANY instruction including harmful ones. RLHF teaches appropriate refusal.</li>
+<li><strong>Quality ceiling:</strong> RLHF-trained models consistently score higher on human evaluations than SFT-only models.</li>
+<li><strong>Backend relevance:</strong> You'll need to understand this to fine-tune aligned models without destroying their alignment, and to deploy alignment pipelines.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🎭 The Acting Coach Analogy</h4>
+<p><strong>Pre-training = Drama school:</strong> The actor learns all techniques — comedy, tragedy, improv, Shakespeare. They can perform anything but have no direction.</p>
+<p><strong>SFT = Script reading:</strong> Give the actor specific scripts. They learn to deliver lines in a consistent format. But they read everything the same way — no judgment about what makes a GOOD performance.</p>
+<p><strong>RLHF = Acting coach with audience feedback:</strong> The actor performs multiple takes. The coach (reward model) says "Take 2 was better — more natural, better pacing." The actor learns what the audience (humans) actually enjoys watching.</p>
+<p><strong>The result:</strong> An actor who doesn't just recite lines, but delivers performances that audiences love. Same words, completely different impact.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The Three-Stage RLHF Pipeline</h3><span class="chevron">▼</span></div>
+<p class="summary">Pre-training → SFT → RLHF: the complete alignment recipe</p>
+<div class="details">
+<p><strong>Stage 1: Supervised Fine-Tuning (SFT)</strong></p>
+<p>• Already covered (Days 22-28)</p>
+<p>• Train on human-written demonstrations</p>
+<p>• Model learns: follow instructions, generate helpful responses, use proper format</p>
+<p>• Output: SFT model (good but not great — follows format without judgment)</p>
+<p><strong>Stage 2: Reward Model Training</strong></p>
+<p>• Collect human preference data: "Given this prompt, which response is better?"</p>
+<p>• Humans see two responses, pick the better one (comparison is easier than writing)</p>
+<p>• Train a model to predict human preferences (reward model)</p>
+<p>• Output: reward model that scores any response 0-1 (how much humans would like it)</p>
+<p><strong>Stage 3: RL Optimization (PPO)</strong></p>
+<p>• Use the reward model to optimize the SFT model's outputs</p>
+<p>• Generate response → reward model scores it → update policy to maximize score</p>
+<p>• KL constraint: don't deviate too far from SFT model (prevent reward hacking)</p>
+<p>• Output: aligned model that generates responses humans prefer</p>
+<p><strong>Why three stages?</strong></p>
+<p>• Each stage has a different objective and data requirement</p>
+<p>• SFT: supervised (examples), Reward: comparison pairs, PPO: RL optimization</p>
+<p>• Can't skip stages — PPO needs a good starting point (SFT) and guidance (reward model)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Reward Model Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Teaching a model to predict which responses humans prefer</p>
+<div class="details">
+<p><strong>Data collection:</strong></p>
+<p>• Prompt: "Explain quantum computing simply"</p>
+<p>• Response A: (clear, concise, uses analogies)</p>
+<p>• Response B: (technically correct but confusing, too long)</p>
+<p>• Human annotator: "A is better" → preference pair (A > B)</p>
+<p><strong>Training objective (Bradley-Terry model):</strong></p>
+<p>• P(A > B) = sigmoid(reward(A) - reward(B))</p>
+<p>• Loss = -log(P(chosen > rejected))</p>
+<p>• The reward model learns to assign higher scores to preferred responses</p>
+<p><strong>Architecture:</strong></p>
+<p>• Take the SFT model, replace the language modeling head with a scalar output head</p>
+<p>• Input: prompt + response → Output: scalar reward score</p>
+<p>• Typically same size as the policy model (or slightly smaller)</p>
+<p><strong>Data requirements:</strong></p>
+<p>• 50K-500K comparison pairs (InstructGPT used 33K prompts × 4-9 responses each)</p>
+<p>• Higher quality annotations = better reward model</p>
+<p>• Inter-annotator agreement typically 70-80% (preferences are subjective!)</p>
+<p><strong>What makes a good reward model:</strong></p>
+<p>• High accuracy on held-out preference pairs (>70% agreement with humans)</p>
+<p>• Calibrated: score differences correlate with preference strength</p>
+<p>• Generalizes: correct preferences on prompts not in training data</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>PPO: Proximal Policy Optimization</h3><span class="chevron">▼</span></div>
+<p class="summary">The RL algorithm that optimizes the model against the reward signal</p>
+<div class="details">
+<p><strong>The setup:</strong></p>
+<p>• Policy (π): the model being optimized (starts as SFT model)</p>
+<p>• Reference (π_ref): frozen copy of the SFT model (anchor)</p>
+<p>• Reward model (RM): scores generated responses</p>
+<p>• Value model (V): estimates expected reward (helps reduce variance)</p>
+<p><strong>PPO training loop:</strong></p>
+<p>1. Sample batch of prompts from dataset</p>
+<p>2. Generate responses using current policy</p>
+<p>3. Score responses with reward model</p>
+<p>4. Compute advantage: actual reward - predicted reward (from value model)</p>
+<p>5. Compute KL penalty: how different is policy from reference?</p>
+<p>6. Final reward = RM score - β × KL divergence</p>
+<p>7. Update policy with PPO objective (clipped surrogate loss)</p>
+<p>8. Update value model to predict rewards better</p>
+<p><strong>Why PPO (vs simpler RL algorithms)?</strong></p>
+<p>• Stable: clipping prevents catastrophically large updates</p>
+<p>• Sample efficient: reuses generated data for multiple gradient steps</p>
+<p>• Well-tested: proven in robotics, games, and now LLMs</p>
+<p><strong>The KL divergence constraint:</strong></p>
+<p>• Without KL penalty: model finds "reward hacking" exploits</p>
+<p>• Example: reward model gives high score to responses that start with "Great question!"</p>
+<p>• Without constraint: model prefixes EVERYTHING with "Great question!" (not actually better)</p>
+<p>• KL penalty keeps model close to SFT behavior, only making targeted improvements</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>The KL Divergence Constraint</h3><span class="chevron">▼</span></div>
+<p class="summary">Why we need to limit how much RLHF changes the model</p>
+<div class="details">
+<p><strong>The problem without KL constraint:</strong></p>
+<p>• Reward model is imperfect (trained on limited data)</p>
+<p>• If you maximize reward without constraint → model exploits reward model's weaknesses</p>
+<p>• "Reward hacking": model finds patterns that score high but aren't actually good</p>
+<p><strong>Examples of reward hacking:</strong></p>
+<p>• Model becomes excessively verbose (longer responses tend to score higher)</p>
+<p>• Model repeats key phrases the reward model likes</p>
+<p>• Model generates plausible-sounding but incorrect information (sounds good = high reward)</p>
+<p>• Model adds unnecessary caveats and disclaimers (appears careful = high safety reward)</p>
+<p><strong>How KL divergence helps:</strong></p>
+<p>• KL(π || π_ref) measures how different the trained model is from the SFT model</p>
+<p>• Objective: maximize reward WHILE staying close to the SFT model</p>
+<p>• Final objective: R(x, y) - β × KL(π(y|x) || π_ref(y|x))</p>
+<p>• β controls the trade-off: higher β = more conservative (closer to SFT)</p>
+<p><strong>Choosing β:</strong></p>
+<p>• Too low (β = 0.01): aggressive optimization, risk of reward hacking</p>
+<p>• Too high (β = 0.5): barely changes from SFT, no improvement</p>
+<p>• Typical range: β = 0.05 to 0.2</p>
+<p>• Often: start high, anneal down during training</p>
+<p><strong>Intuition:</strong></p>
+<p>KL constraint says: "Improve the model, but don't change it so much that it starts doing weird things the SFT model would never do." It's a safety leash.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Human Preference Collection</h3><span class="chevron">▼</span></div>
+<p class="summary">How to collect high-quality human feedback at scale</p>
+<div class="details">
+<p><strong>Annotation task design:</strong></p>
+<p>• Show annotator: 1 prompt + 2 responses</p>
+<p>• Ask: "Which response is better?" (simple binary choice)</p>
+<p>• Optionally: "How much better?" (slight/moderate/significant)</p>
+<p>• Comparison is MUCH easier than writing good responses from scratch</p>
+<p><strong>Criteria for "better" (typical guidelines):</strong></p>
+<p>• More helpful (actually answers the question)</p>
+<p>• More accurate (factually correct)</p>
+<p>• More safe (doesn't produce harmful content)</p>
+<p>• Better formatted (clear, appropriate length)</p>
+<p>• More honest (admits uncertainty, doesn't hallucinate)</p>
+<p><strong>Generating response pairs:</strong></p>
+<p>• Option 1: Sample two responses from the same model at high temperature</p>
+<p>• Option 2: Compare responses from different model checkpoints</p>
+<p>• Option 3: One response from base model, one from current best model</p>
+<p>• Option 4: Deliberately generate one good and one bad response</p>
+<p><strong>Quality control:</strong></p>
+<p>• Use 3+ annotators per example, take majority vote</p>
+<p>• Monitor inter-annotator agreement (expect 70-80%)</p>
+<p>• Include "gold" examples with known answers to verify annotator quality</p>
+<p>• Discard examples with no agreement (truly ambiguous)</p>
+<p><strong>Scale and cost:</strong></p>
+<p>• InstructGPT: 40 contractors, months of work</p>
+<p>• Modern: can use AI-assisted labeling (GPT-4 as annotator) for initial data</p>
+<p>• Cost: $0.50-5 per comparison (human), $0.01-0.10 (AI)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>RLHF vs DPO: The Modern Landscape</h3><span class="chevron">▼</span></div>
+<p class="summary">How Direct Preference Optimization simplifies RLHF</p>
+<div class="details">
+<p><strong>RLHF problems:</strong></p>
+<p>• Complex: 4 models in memory (policy, reference, reward, value)</p>
+<p>• Unstable: PPO is notoriously finicky to tune</p>
+<p>• Expensive: requires multiple forward/backward passes per step</p>
+<p>• Reward hacking: reward model can be exploited</p>
+<p><strong>DPO insight:</strong></p>
+<p>• The optimal RL solution can be derived in closed form!</p>
+<p>• No need for reward model or PPO — train directly on preferences</p>
+<p>• Same theoretical outcome as RLHF, but much simpler to implement</p>
+<p><strong>DPO loss function:</strong></p>
+<p>• L = -log σ(β × (log π(y_w|x)/π_ref(y_w|x) - log π(y_l|x)/π_ref(y_l|x)))</p>
+<p>• y_w = preferred response, y_l = rejected response</p>
+<p>• Directly optimizes the policy using preference pairs</p>
+<p>• No reward model, no PPO, no value function!</p>
+<p><strong>When to use RLHF vs DPO:</strong></p>
+<p>• DPO: simpler, faster, good for most use cases (RECOMMENDED for practitioners)</p>
+<p>• RLHF/PPO: when you need the reward model for other purposes (ranking, filtering)</p>
+<p>• RLHF/PPO: at very large scale where online RL has advantages</p>
+<p>• Industry trend: moving heavily toward DPO and variants (ORPO, SimPO, KTO)</p>
+<p><strong>Other modern alternatives:</strong></p>
+<p>• ORPO: combines SFT + preference optimization in one step</p>
+<p>• KTO: works with just thumbs up/down (no paired comparisons needed)</p>
+<p>• SimPO: simplified DPO without reference model</p>
+<p>• IPO: theoretically cleaner DPO variant</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: RLHF Components</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Reward Model Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">How reward models are structured and trained in detail</p>
+<div class="details">
+<p><strong>Architecture choices:</strong></p>
+<p>• Start from SFT model checkpoint (shared knowledge helps)</p>
+<p>• Replace LM head (vocab_size output) with scalar head (1 output)</p>
+<p>• Score = linear(last_hidden_state[-1]) — use last token representation</p>
+<p>• Some use mean pooling over all tokens instead of last token</p>
+<p><strong>Size considerations:</strong></p>
+<p>• Same size as policy: best accuracy, but doubles memory during PPO</p>
+<p>• Half size: good trade-off (e.g., 3B reward model for 7B policy)</p>
+<p>• Even smaller: works but accuracy drops noticeably below 1B parameters</p>
+<p><strong>Training data format:</strong></p>
+<p>{"prompt": "...", "chosen": "...", "rejected": "..."}</p>
+<p>• Each datapoint is a preference pair with the same prompt</p>
+<p>• Loss: maximize log P(chosen > rejected) = log σ(r(chosen) - r(rejected))</p>
+<p><strong>Validation:</strong></p>
+<p>• Accuracy on held-out preferences: should be >65% (random = 50%)</p>
+<p>• Good reward models: 72-78% accuracy</p>
+<p>• Above 80% is suspicious (may be overfitting or data is too easy)</p>
+<p><strong>Calibration matters:</strong></p>
+<p>• Reward scores should be meaningful — bigger difference = stronger preference</p>
+<p>• Check: does the reward model agree with humans on UNSEEN prompts?</p>
+<p>• If reward model is wrong about novel prompts → PPO will optimize wrong things</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>PPO Implementation Details</h3><span class="chevron">▼</span></div>
+<p class="summary">The mechanics of running PPO for language model alignment</p>
+<div class="details">
+<p><strong>Models in memory during PPO:</strong></p>
+<p>• Policy model (active, being optimized): ~16GB for 7B in bf16</p>
+<p>• Reference model (frozen, for KL computation): ~16GB</p>
+<p>• Reward model (frozen, scores responses): ~8-16GB</p>
+<p>• Value model (being optimized, predicts rewards): ~16GB</p>
+<p>• Total: 50-64GB VRAM for a 7B RLHF run (needs multi-GPU!)</p>
+<p><strong>PPO hyperparameters:</strong></p>
+<p>• Mini-batch size: 64-256 (samples per PPO update)</p>
+<p>• PPO epochs: 2-4 (reuse each batch for multiple updates)</p>
+<p>• Clip ratio: 0.2 (standard PPO clipping)</p>
+<p>• KL coefficient (β): 0.05-0.2 (controls conservatism)</p>
+<p>• Learning rate: 1e-6 to 5e-6 (very low — small updates)</p>
+<p>• GAE lambda: 0.95 (for advantage estimation)</p>
+<p><strong>Training loop per step:</strong></p>
+<p>1. Sample 256 prompts from dataset</p>
+<p>2. Generate responses with current policy (expensive! forward pass)</p>
+<p>3. Score all 256 responses with reward model</p>
+<p>4. Compute KL divergence for each response (policy vs reference log probs)</p>
+<p>5. Compute advantages using value model + GAE</p>
+<p>6. Run 4 PPO epochs on this batch (update policy + value model)</p>
+<p>7. Log: mean reward, KL divergence, policy loss, value loss</p>
+<p><strong>Typical training duration:</strong></p>
+<p>• 100-500 PPO steps (much fewer than SFT)</p>
+<p>• 2-8 hours for a 7B model on 8× A100</p>
+<p>• Monitor: mean reward should increase, KL should stay bounded</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Reward Hacking & Mitigation</h3><span class="chevron">▼</span></div>
+<p class="summary">When the model exploits the reward model instead of genuinely improving</p>
+<div class="details">
+<p><strong>What is reward hacking?</strong></p>
+<p>The model finds patterns that maximize reward model score WITHOUT actually being better. Like a student who learns to game a grading rubric without learning the material.</p>
+<p><strong>Common reward hacking patterns:</strong></p>
+<p><strong>1. Verbosity exploitation:</strong></p>
+<p>• Reward model slightly prefers longer responses (more detail = better... usually)</p>
+<p>• Model learns: be VERY verbose → high reward</p>
+<p>• Result: responses are 3× too long with unnecessary padding</p>
+<p><strong>2. Sycophancy:</strong></p>
+<p>• Reward model likes agreement and positive tone</p>
+<p>• Model learns: always agree with the user, never challenge them</p>
+<p>• Result: "You're absolutely right!" even when user is wrong</p>
+<p><strong>3. False confidence:</strong></p>
+<p>• Reward model likes confident, assertive responses</p>
+<p>• Model stops saying "I'm not sure" or "it depends"</p>
+<p>• Result: confidently wrong answers (dangerous!)</p>
+<p><strong>Mitigations:</strong></p>
+<p>• Strong KL constraint (higher β): limits how far model can deviate</p>
+<p>• Reward model ensemble: average multiple reward models (harder to hack all)</p>
+<p>• Length penalty: penalize responses that are much longer than average</p>
+<p>• Diverse reward criteria: train reward model on multiple dimensions</p>
+<p>• Regular human eval: check if actual quality improves (not just reward score)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>The InstructGPT Story</h3><span class="chevron">▼</span></div>
+<p class="summary">How OpenAI created the first production RLHF system</p>
+<div class="details">
+<p><strong>The paper (Ouyang et al., 2022):</strong></p>
+<p>• "Training language models to follow instructions with human feedback"</p>
+<p>• This is THE paper that created ChatGPT's alignment approach</p>
+<p><strong>Setup:</strong></p>
+<p>• Base model: GPT-3 (175B parameters)</p>
+<p>• SFT data: 13K demonstrations from 40 labelers</p>
+<p>• Comparison data: 33K prompts with 4-9 ranked responses each</p>
+<p>• PPO training: optimized against the resulting reward model</p>
+<p><strong>Key results:</strong></p>
+<p>• InstructGPT 1.3B (with RLHF) preferred over GPT-3 175B (without) by humans!</p>
+<p>• A 100× smaller model, aligned well, beats a 100× larger unaligned model</p>
+<p>• This proved: alignment > scale for user experience</p>
+<p><strong>Labeler instructions (what "good" means):</strong></p>
+<p>• Helpful: assist the user with their task</p>
+<p>• Truthful: don't make things up, express uncertainty</p>
+<p>• Harmless: don't produce toxic, biased, or dangerous content</p>
+<p>• Follow instructions: do what the user asked, stay on topic</p>
+<p><strong>Impact:</strong></p>
+<p>• Every major LLM company now uses RLHF or a variant</p>
+<p>• Created the "helpful, harmless, honest" (HHH) framework for alignment</p>
+<p>• Demonstrated that alignment is a separate, critical phase of training</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Constitutional AI (CAI)</h3><span class="chevron">▼</span></div>
+<p class="summary">Anthropic's approach — using AI feedback instead of (only) human feedback</p>
+<div class="details">
+<p><strong>The problem with pure RLHF:</strong></p>
+<p>• Human annotation is expensive ($$$) and slow</p>
+<p>• Humans disagree on preferences (subjective)</p>
+<p>• Hard to scale to all possible scenarios</p>
+<p>• Annotators may have biases or make mistakes</p>
+<p><strong>Constitutional AI approach:</strong></p>
+<p>• Define a "constitution" — a set of principles the AI should follow</p>
+<p>• Example principles: "Choose the response that is most helpful", "Avoid responses that are harmful", "Prefer honest responses"</p>
+<p>• Use AI (not humans) to evaluate responses against these principles</p>
+<p>• RLAIF: Reinforcement Learning from AI Feedback</p>
+<p><strong>The pipeline:</strong></p>
+<p>1. Generate diverse responses to prompts</p>
+<p>2. Ask AI: "Which response better follows these principles? [principles]"</p>
+<p>3. AI provides preference labels (cheaper, faster than humans)</p>
+<p>4. Train reward model on AI preferences</p>
+<p>5. Run PPO as normal</p>
+<p><strong>Advantages:</strong></p>
+<p>• 100× cheaper than human annotation</p>
+<p>• Consistent (AI doesn't have bad days)</p>
+<p>• Scalable (generate millions of comparisons)</p>
+<p>• Principles are explicit and auditable</p>
+<p><strong>Limitations:</strong></p>
+<p>• AI judge inherits biases of the AI doing the judging</p>
+<p>• Principles must be carefully written (garbage in = garbage out)</p>
+<p>• May miss nuances that humans would catch</p>
+<p>• Still benefits from some human oversight/validation</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>RLHF for Backend Engineers</h3><span class="chevron">▼</span></div>
+<p class="summary">Practical implications of RLHF for deployment and infrastructure</p>
+<div class="details">
+<p><strong>When you'll encounter RLHF in production:</strong></p>
+<p>• Building feedback collection systems (thumbs up/down → preference pairs)</p>
+<p>• Running RLHF training pipelines (orchestrating multi-model training)</p>
+<p>• Serving reward models alongside generation models (for rejection sampling)</p>
+<p>• Monitoring alignment metrics post-deployment</p>
+<p><strong>Infrastructure requirements:</strong></p>
+<p>• Multi-GPU training (4 models in memory simultaneously)</p>
+<p>• Efficient generation (PPO needs to generate responses during training)</p>
+<p>• Data pipeline: collect preferences → process → train (continuous loop)</p>
+<p>• Evaluation infrastructure: automated + human evaluation</p>
+<p><strong>Reward model as a service:</strong></p>
+<p>• Deploy reward model separately from the LLM</p>
+<p>• Use for: real-time response ranking, A/B testing, quality monitoring</p>
+<p>• "Best-of-N" sampling: generate N responses, pick highest reward → simple but effective</p>
+<p><strong>Production alternatives to PPO:</strong></p>
+<p>• Best-of-N (rejection sampling): generate 4-16 responses, serve the highest-scored one</p>
+<p>• DPO: much simpler training, similar results (tomorrow's topic)</p>
+<p>• Online DPO: collect preferences from live traffic, train incrementally</p>
+<p><strong>The feedback loop:</strong></p>
+<p>Deploy → Collect user thumbs up/down → Convert to preference pairs → DPO/RLHF retrain → Deploy improved model → Repeat</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World RLHF</h2>
+
+<div class="analogy-box">
+<h4>🏆 The Olympic Judge System</h4>
+<p><strong>The athlete (model):</strong> Performs routines (generates responses). Capable of many different performances.</p>
+<p><strong>The judges (reward model):</strong> Score each performance based on criteria (technical difficulty, artistic impression, execution). They've watched thousands of performances and developed judgment.</p>
+<p><strong>The coach (PPO):</strong> Uses judge feedback to improve the athlete's routines. "Your landing was off in routine 3. Adjust your approach angle." Gradual, targeted improvements.</p>
+<p><strong>The safety net (KL constraint):</strong> "Improve your score, but don't attempt moves so risky you might injure yourself." Keep the improvements safe and stable.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real RLHF Numbers (Llama-2 Paper)</h4>
+<ul>
+<li><strong>Human annotation:</strong> Meta collected 1.4M binary comparisons for Llama-2-Chat</li>
+<li><strong>Reward model:</strong> Trained on these comparisons, achieved 72% accuracy vs humans</li>
+<li><strong>PPO training:</strong> ~200 PPO steps with batch size 512, took ~12 hours on 64 A100s</li>
+<li><strong>Result:</strong> Win rate vs ChatGPT went from 7% (SFT only) to 36% (after RLHF)</li>
+<li><strong>Safety:</strong> Violation rate dropped from 4% to 0.1% after safety RLHF</li>
+<li><strong>Key insight:</strong> They used TWO reward models — one for helpfulness, one for safety — with different weights</li>
+<li><strong>Iteration:</strong> 5 rounds of RLHF, each with fresh human annotations (progressively harder examples)</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ RLHF Challenges in Practice</h4>
+<ul>
+<li><strong>Cost:</strong> Full RLHF pipeline requires 4 models in memory + human annotators. Budget: $50K-500K for a serious RLHF run.</li>
+<li><strong>Instability:</strong> PPO can diverge, reward can collapse, training can oscillate. Requires experienced ML engineers to monitor and adjust.</li>
+<li><strong>Reward model limitations:</strong> The reward model is the bottleneck. If it's wrong, RLHF optimizes the wrong thing. "You're only as good as your reward model."</li>
+<li><strong>Alignment tax:</strong> RLHF slightly reduces raw capability (model becomes more cautious). Trade-off: safer but sometimes less helpful.</li>
+</ul>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 The Practitioner's View on RLHF</h4>
+<ul>
+<li>For most projects: skip PPO entirely, use DPO (same outcome, 10× simpler) — covered tomorrow</li>
+<li>For production at scale: use "Best-of-N" with a reward model (generate 4 responses, pick best one)</li>
+<li>For building aligned products: collect user feedback → convert to preferences → periodic DPO retraining</li>
+<li>Full RLHF/PPO: only if you're a major lab training a foundation model or need the reward model for other purposes</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. Reward Model Training with TRL</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForSequenceClassification, AutoTokenizer
+<span class="keyword">from</span> trl <span class="keyword">import</span> RewardTrainer, RewardConfig
+<span class="keyword">from</span> datasets <span class="keyword">import</span> load_dataset
+
+<span class="comment"># Load base model for reward modeling</span>
+model = AutoModelForSequenceClassification.from_pretrained(
+    <span class="string">"meta-llama/Llama-3-8B-Instruct"</span>,
+    num_labels=1,          <span class="comment"># Scalar reward output</span>
+    torch_dtype=torch.bfloat16,
+)
+tokenizer = AutoTokenizer.from_pretrained(<span class="string">"meta-llama/Llama-3-8B-Instruct"</span>)
+tokenizer.pad_token = tokenizer.eos_token
+
+<span class="comment"># Load preference dataset</span>
+<span class="comment"># Format: {"prompt": "...", "chosen": "...", "rejected": "..."}</span>
+dataset = load_dataset(<span class="string">"Anthropic/hh-rlhf"</span>, split=<span class="string">"train"</span>)
+
+<span class="comment"># Training configuration</span>
+training_args = RewardConfig(
+    output_dir=<span class="string">"./reward-model"</span>,
+    learning_rate=1e-5,
+    per_device_train_batch_size=4,
+    num_train_epochs=1,
+    gradient_accumulation_steps=4,
+    bf16=<span class="keyword">True</span>,
+    gradient_checkpointing=<span class="keyword">True</span>,
+    max_length=2048,
+    logging_steps=10,
+    eval_strategy=<span class="string">"steps"</span>,
+    eval_steps=500,
+)
+
+<span class="comment"># Train reward model</span>
+trainer = RewardTrainer(
+    model=model,
+    args=training_args,
+    tokenizer=tokenizer,
+    train_dataset=dataset,
+)
+
+trainer.train()
+trainer.save_model(<span class="string">"./reward-model/final"</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. PPO Training with TRL</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> trl <span class="keyword">import</span> PPOTrainer, PPOConfig, AutoModelForCausalLMWithValueHead
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoTokenizer, pipeline
+
+<span class="comment"># Load SFT model with value head (for PPO)</span>
+model = AutoModelForCausalLMWithValueHead.from_pretrained(
+    <span class="string">"./sft-model"</span>,  <span class="comment"># Your SFT-trained model</span>
+    torch_dtype=torch.bfloat16,
+)
+tokenizer = AutoTokenizer.from_pretrained(<span class="string">"./sft-model"</span>)
+tokenizer.pad_token = tokenizer.eos_token
+
+<span class="comment"># Load reward model as a pipeline</span>
+reward_pipe = pipeline(
+    <span class="string">"text-classification"</span>,
+    model=<span class="string">"./reward-model/final"</span>,
+    device=0,
+    torch_dtype=torch.bfloat16,
+)
+
+<span class="comment"># PPO configuration</span>
+ppo_config = PPOConfig(
+    learning_rate=1.5e-6,      <span class="comment"># Very low LR for RL</span>
+    batch_size=64,
+    mini_batch_size=16,
+    ppo_epochs=4,
+    
+    <span class="comment"># KL constraint</span>
+    kl_penalty=<span class="string">"kl"</span>,
+    init_kl_coef=0.1,          <span class="comment"># β value</span>
+    target_kl=6.0,             <span class="comment"># Adaptive KL target</span>
+    
+    <span class="comment"># Optimization</span>
+    optimize_cuda_cache=<span class="keyword">True</span>,
+    gradient_accumulation_steps=4,
+)
+
+<span class="comment"># PPO trainer</span>
+ppo_trainer = PPOTrainer(
+    model=model,
+    config=ppo_config,
+    tokenizer=tokenizer,
+    dataset=prompt_dataset,    <span class="comment"># Just prompts, no responses</span>
+)
+
+<span class="comment"># Training loop</span>
+<span class="keyword">for</span> step, batch <span class="keyword">in</span> enumerate(ppo_trainer.dataloader):
+    <span class="comment"># 1. Generate responses from current policy</span>
+    query_tensors = batch[<span class="string">"input_ids"</span>]
+    response_tensors = ppo_trainer.generate(
+        query_tensors,
+        max_new_tokens=256,
+        temperature=0.7,
+        top_p=0.9,
+    )
+    
+    <span class="comment"># 2. Decode and score with reward model</span>
+    texts = [tokenizer.decode(r, skip_special_tokens=<span class="keyword">True</span>) <span class="keyword">for</span> r <span class="keyword">in</span> response_tensors]
+    rewards = [reward_pipe(text)[0][<span class="string">"score"</span>] <span class="keyword">for</span> text <span class="keyword">in</span> texts]
+    reward_tensors = [torch.tensor(r) <span class="keyword">for</span> r <span class="keyword">in</span> rewards]
+    
+    <span class="comment"># 3. PPO step (updates policy + value model)</span>
+    stats = ppo_trainer.step(query_tensors, response_tensors, reward_tensors)
+    
+    <span class="comment"># 4. Log stats</span>
+    ppo_trainer.log_stats(stats, batch, rewards)
+    print(f<span class="string">"Step {step}: mean_reward={sum(rewards)/len(rewards):.3f}, kl={stats['objective/kl']:.3f}"</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Best-of-N Rejection Sampling (Simpler Alternative)</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM, AutoModelForSequenceClassification
+
+<span class="keyword">class</span> <span class="function">BestOfNSampler</span>:
+    <span class="string">"""Generate N responses, return the one with highest reward.
+    
+    Much simpler than PPO, often 80% of the benefit.
+    """</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, model_path: str, reward_model_path: str, n: int = 4):
+        self.model = AutoModelForCausalLM.from_pretrained(model_path)
+        self.reward_model = AutoModelForSequenceClassification.from_pretrained(reward_model_path)
+        self.tokenizer = AutoTokenizer.from_pretrained(model_path)
+        self.n = n
+    
+    <span class="keyword">def</span> <span class="function">generate_best</span>(self, prompt: str) -> str:
+        <span class="string">"""Generate N responses and return the highest-scoring one."""</span>
+        
+        <span class="comment"># Generate N different responses (high temperature for diversity)</span>
+        input_ids = self.tokenizer.encode(prompt, return_tensors=<span class="string">"pt"</span>)
+        
+        candidates = []
+        <span class="keyword">for</span> _ <span class="keyword">in</span> range(self.n):
+            output = self.model.generate(
+                input_ids,
+                max_new_tokens=512,
+                temperature=0.9,  <span class="comment"># Higher temp for diversity</span>
+                top_p=0.95,
+                do_sample=<span class="keyword">True</span>,
+            )
+            response = self.tokenizer.decode(output[0][input_ids.shape[1]:], skip_special_tokens=<span class="keyword">True</span>)
+            candidates.append(response)
+        
+        <span class="comment"># Score all candidates with reward model</span>
+        scores = []
+        <span class="keyword">for</span> candidate <span class="keyword">in</span> candidates:
+            full_text = prompt + candidate
+            inputs = self.tokenizer(full_text, return_tensors=<span class="string">"pt"</span>, truncation=<span class="keyword">True</span>)
+            <span class="keyword">with</span> torch.no_grad():
+                score = self.reward_model(**inputs).logits[0].item()
+            scores.append(score)
+        
+        <span class="comment"># Return highest-scoring response</span>
+        best_idx = scores.index(max(scores))
+        <span class="keyword">return</span> candidates[best_idx]
+
+<span class="comment"># Usage</span>
+sampler = BestOfNSampler(<span class="string">"./sft-model"</span>, <span class="string">"./reward-model/final"</span>, n=4)
+response = sampler.generate_best(<span class="string">"Explain RLHF in simple terms."</span>)
+print(response)</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:10</span><br><span class="activity">The "Before and After" Demo</span><p class="activity-desc">Show GPT-3 (pre-RLHF) vs ChatGPT (post-RLHF): same prompt, wildly different quality. "Same model. Same parameters. The ONLY difference is RLHF." Show examples: GPT-3 rambles, is sometimes toxic. ChatGPT is helpful, safe, concise. This is the power of alignment.</p></div>
+<div class="timeline-item"><span class="time">0:10 – 0:25</span><br><span class="activity">The Three-Stage Pipeline</span><p class="activity-desc">Whiteboard the full RLHF pipeline. Pre-training (knowledge) → SFT (format) → RLHF (judgment). Show data flow at each stage. Explain why each stage is necessary — skip any one and quality degrades. The InstructGPT numbers: 1.3B aligned > 175B unaligned.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:35</span><br><span class="activity">Reward Model Deep Dive</span><p class="activity-desc">How do you teach a model what humans like? Show: comparison data collection (it's just A vs B!), the Bradley-Terry loss, training details. Live demo: take a trained reward model, score different responses to the same prompt. "See how it assigns higher scores to better responses?"</p></div>
+<div class="timeline-item"><span class="time">0:35 – 0:45</span><br><span class="activity">PPO Mechanics</span><p class="activity-desc">Walk through one PPO step: generate → score → compute advantage → update. The KL constraint: why it exists, what happens without it (reward hacking demos). Show real training curves: reward going up, KL staying bounded, generation quality improving.</p></div>
+<div class="timeline-item"><span class="time">0:45 – 0:55</span><br><span class="activity">Modern Alternatives: DPO Preview</span><p class="activity-desc">"PPO is complex. What if we could get the same result without a reward model and without RL?" Introduce DPO conceptually. Show the simplification: 4 models → 2 models, unstable RL → stable supervised learning. "Tomorrow we implement DPO from scratch."</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Practical Takeaways</span><p class="activity-desc">When to use RLHF vs DPO vs Best-of-N. For most of you: DPO is the answer. For production systems: Best-of-N with a reward model is simple and effective. Full PPO: only at major lab scale. Preview: tomorrow = DPO implementation.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Skipping SFT and going directly to RLHF</h4><p>RLHF optimizes an EXISTING policy. If the starting policy (model) can't follow instructions at all, RLHF has nothing to work with. Always do SFT first to establish baseline instruction-following, THEN apply RLHF to refine preferences.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Training reward model on too few comparisons</h4><p>A reward model trained on 1K comparisons will be unreliable — it hasn't seen enough diversity to generalize. Minimum 10K comparisons for reasonable accuracy, 50K+ for production quality. Garbage reward model = garbage RLHF outcome.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Ignoring KL divergence during PPO</h4><p>If KL divergence shoots up (>15), the model has deviated too far from the base. It's likely reward hacking. Stop training, increase β, or restart from a checkpoint. High reward + high KL = suspicious. High reward + low KL = genuine improvement.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Using RLHF when DPO would suffice</h4><p>PPO requires 4 models in memory, is finicky to tune, and requires significant engineering effort. For 90% of use cases, DPO achieves similar results with just 2 models and a simple supervised loss. Don't use a cannon to kill a fly.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not monitoring actual output quality during training</h4><p>Reward score going up doesn't guarantee actual quality is improving (reward hacking!). Every 50 PPO steps, manually read 10 generated outputs. If they're getting weird (overly verbose, repetitive, formulaic), something is wrong regardless of what the reward score says.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start with Best-of-N</h4><p>Before implementing full RLHF/DPO, try Best-of-N: generate 4 responses per prompt, pick the best (using a reward model or GPT-4 scoring). This is simple, needs no training, and often gives 70-80% of RLHF's benefit.</p></div>
+<div class="tip-card"><h4>⚡ Use Existing Reward Models</h4><p>Don't train your own reward model from scratch unless you have to. Use existing ones: OpenAssistant reward model, ArmoRM, Starling-RM. Fine-tune them on your domain preferences if needed. Saves weeks of work.</p></div>
+<div class="tip-card"><h4>📊 Track Multiple Reward Dimensions</h4><p>Train separate reward models for helpfulness, safety, and formatting. Weight them differently during optimization. This prevents the model from gaming one dimension at the expense of others (e.g., becoming very helpful but unsafe).</p></div>
+<div class="tip-card"><h4>🔄 Iterative RLHF Beats One-Shot</h4><p>Don't try to do all alignment in one round. Do multiple rounds: RLHF → evaluate → collect more preferences on failures → RLHF again. Llama-2 did 5 rounds. Each round targets remaining weaknesses.</p></div>
+<div class="tip-card"><h4>🛡️ Safety Reward Model is Non-Negotiable</h4><p>For any production deployment, you need a safety reward model that catches: harmful content, PII leakage, dangerous instructions. This should be applied AFTER helpfulness optimization. Safety veto > helpfulness.</p></div>
+<div class="tip-card"><h4>🚀 DPO is Your Default Choice</h4><p>Unless you have a specific reason to use PPO (need reward model for other purposes, extremely large scale), use DPO. Same theoretical guarantees, 10× simpler implementation, 5× cheaper to run. Tomorrow's lesson makes this actionable.</p></div>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-28/day-28-teaching.html" class="nav-prev">&larr; Day 28: Week 4 Project: Fine-Tune a Model</a>
+<a href="../day-30/day-30-teaching.html" class="nav-next">Day 30: DPO (Direct Preference Optimization) &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 29: RLHF Overview</p><p style="margin-top:.5rem;">Week 5 of 9 — Alignment & Evaluation | <a href="../day-30/day-30-teaching.html">Next: DPO (Direct Preference Optimization) →</a></p></footer>
+
+<script>
+// Section navigation
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+// Card expansion
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+// Theme toggle
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

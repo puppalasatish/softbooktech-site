@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 20 — Tool Design Patterns | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 20 OF 60</span>
+        <h1>Tool Design Patterns</h1>
+        <p>Week 3: Tools & Function Calling — Building robust, maintainable, and composable tools for AI agents</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Apply the Single Responsibility Principle to tool design</li>
+                <li>Name tools using clear, descriptive verb conventions the LLM understands</li>
+                <li>Write tool docstrings that guide the LLM's decision-making</li>
+                <li>Choose between granular and coarse-grained tool architectures</li>
+                <li>Build composable tools that orchestrate other tools</li>
+                <li>Implement input validation and idempotency patterns</li>
+                <li>Format tool results optimally for LLM consumption</li>
+                <li>Avoid common anti-patterns that degrade agent performance</li>
+            </ul>
+            <div class="callout">
+                <div class="callout-title">💡 Prerequisite</div>
+                You should be comfortable with basic tool definitions (Day 17), dependency injection (Day 18), and API integration (Day 19) before diving into design patterns.
+            </div>
+        </section>
+
+        <!-- Section 2: Single Responsibility Principle for Tools -->
+        <section>
+            <h2>🎯 Single Responsibility Principle for Tools</h2>
+            <p>Each tool should do <strong>one thing well</strong>. If you find yourself writing a tool with "and" in the description — split it. The LLM selects tools based on their descriptions; a focused tool is far easier to match to user intent than a Swiss-army-knife tool.</p>
+
+            <h3>Why SRP Matters for AI Tools</h3>
+            <ul>
+                <li><strong>Clearer selection:</strong> The LLM can reason about when to use a single-purpose tool</li>
+                <li><strong>Better error isolation:</strong> When something fails, you know exactly what broke</li>
+                <li><strong>Composability:</strong> Small tools combine into powerful workflows</li>
+                <li><strong>Testability:</strong> Easy to unit test one atomic operation</li>
+            </ul>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre># ❌ BAD: One tool doing too many things
+@agent.tool
+async def manage_user(ctx, action: str, user_id: str, data: dict) -&gt; str:
+    """Create, update, delete, or fetch a user."""
+    if action == "create":
+        ...
+    elif action == "update":
+        ...
+    elif action == "delete":
+        ...
+    elif action == "fetch":
+        ...
+
+# ✅ GOOD: Separate tools with single responsibilities
+@agent.tool
+async def create_user(ctx, name: str, email: str) -&gt; str:
+    """Create a new user account with the given name and email."""
+    ...
+
+@agent.tool
+async def get_user(ctx, user_id: str) -&gt; str:
+    """Retrieve user details by their unique ID."""
+    ...
+
+@agent.tool
+async def update_user_email(ctx, user_id: str, new_email: str) -&gt; str:
+    """Update the email address for an existing user."""
+    ...
+
+@agent.tool
+async def delete_user(ctx, user_id: str) -&gt; str:
+    """Permanently delete a user account. This cannot be undone."""
+    ...</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Rule of Thumb</div>
+                If your tool's docstring needs the word "or" to describe what it does, it should probably be two tools.
+            </div>
+        </section>
+
+        <!-- Section 3: Tool Naming Conventions -->
+        <section>
+            <h2>📛 Tool Naming Conventions</h2>
+            <p>Tool names are the <strong>first signal</strong> the LLM uses to decide which tool to call. Use descriptive <code>verb_noun</code> patterns that make the tool's purpose instantly clear.</p>
+
+            <h3>Naming Formula</h3>
+            <p>Follow the pattern: <code>action_resource</code> or <code>action_resource_qualifier</code></p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Pattern</th>
+                        <th>Good Examples</th>
+                        <th>Bad Examples</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>get_*</code></td>
+                        <td><code>get_weather</code>, <code>get_user_profile</code></td>
+                        <td><code>weather</code>, <code>user_data</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>search_*</code></td>
+                        <td><code>search_documents</code>, <code>search_products</code></td>
+                        <td><code>find</code>, <code>query</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>create_*</code></td>
+                        <td><code>create_ticket</code>, <code>create_invoice</code></td>
+                        <td><code>new_thing</code>, <code>make</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>update_*</code></td>
+                        <td><code>update_order_status</code>, <code>update_settings</code></td>
+                        <td><code>change</code>, <code>modify</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>delete_*</code></td>
+                        <td><code>delete_appointment</code>, <code>delete_file</code></td>
+                        <td><code>remove</code>, <code>destroy</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>send_*</code></td>
+                        <td><code>send_email</code>, <code>send_notification</code></td>
+                        <td><code>email</code>, <code>notify</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>calculate_*</code></td>
+                        <td><code>calculate_shipping_cost</code>, <code>calculate_tax</code></td>
+                        <td><code>math</code>, <code>compute</code></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Avoid Ambiguity</div>
+                Names like <code>process</code>, <code>handle</code>, <code>do_stuff</code>, or <code>run</code> give the LLM no information about what the tool actually does. Be specific.
+            </div>
+        </section>
+
+        <!-- Section 4: Tool Documentation -->
+        <section>
+            <h2>📝 Tool Documentation (Docstrings the LLM Reads)</h2>
+            <p>The docstring is the <strong>most critical part</strong> of a tool definition. The LLM reads it to decide when and how to call your tool. Think of it as a contract between you and the model.</p>
+
+            <h3>What to Include in a Tool Docstring</h3>
+            <ul>
+                <li><strong>What it does</strong> — one clear sentence</li>
+                <li><strong>When to use it</strong> — trigger conditions</li>
+                <li><strong>What it returns</strong> — output format</li>
+                <li><strong>Constraints</strong> — limitations, rate limits, side effects</li>
+            </ul>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre># ❌ BAD: Vague docstring
+@agent.tool
+async def search(ctx, q: str) -&gt; str:
+    """Search for stuff."""
+    ...
+
+# ✅ GOOD: Detailed, actionable docstring
+@agent.tool
+async def search_knowledge_base(
+    ctx,
+    query: str,
+    max_results: int = 5,
+    category: str | None = None,
+) -&gt; str:
+    """Search the internal knowledge base for relevant articles.
+
+    Use this tool when the user asks questions about company policies,
+    product documentation, or internal procedures.
+
+    Args:
+        query: Natural language search query. Be specific for better results.
+        max_results: Number of articles to return (1-20, default 5).
+        category: Optional filter — one of 'policy', 'product', 'engineering'.
+
+    Returns:
+        JSON list of matching articles with title, snippet, and relevance score.
+        Returns empty list if no matches found.
+
+    Note:
+        Only searches published articles. Draft content is not included.
+        Results are ranked by semantic similarity, not recency.
+    """
+    ...</pre>
+            </div>
+
+            <h3>Parameter Descriptions Matter</h3>
+            <p>The LLM uses parameter descriptions to decide what values to pass. Use Pydantic <code>Field</code> for typed tools:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>from pydantic import BaseModel, Field
+
+class SearchParams(BaseModel):
+    query: str = Field(
+        description="Natural language search query. Use keywords from the user's question."
+    )
+    date_from: str | None = Field(
+        default=None,
+        description="Filter results after this date. Format: YYYY-MM-DD."
+    )
+    include_archived: bool = Field(
+        default=False,
+        description="Set to True only if user explicitly asks for old/archived content."
+    )</pre>
+            </div>
+        </section>
+
+        <!-- Section 5: Granular vs Coarse-Grained Tools -->
+        <section>
+            <h2>⚖️ Granular vs Coarse-Grained Tools</h2>
+            <p>One of the most important architecture decisions: should you provide many small tools or fewer powerful ones? The answer depends on your use case.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>Granular (Many Small Tools)</th>
+                        <th>Coarse-Grained (Few Large Tools)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Tool Count</strong></td>
+                        <td>10-30+ focused tools</td>
+                        <td>3-5 multi-purpose tools</td>
+                    </tr>
+                    <tr>
+                        <td><strong>LLM Reasoning</strong></td>
+                        <td>More tool calls needed per task</td>
+                        <td>Fewer calls, more params per call</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Error Handling</strong></td>
+                        <td>Easy to isolate failures</td>
+                        <td>Complex error states</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Token Usage</strong></td>
+                        <td>Higher (more tool definitions in prompt)</td>
+                        <td>Lower prompt overhead</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Composability</strong></td>
+                        <td>Excellent — mix and match</td>
+                        <td>Limited — monolithic</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Best For</strong></td>
+                        <td>Complex workflows, open-ended agents</td>
+                        <td>Simple chatbots, constrained tasks</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Risk</strong></td>
+                        <td>LLM may pick wrong tool from many options</td>
+                        <td>Wrong parameter in a complex schema</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout">
+                <div class="callout-title">💡 Practical Guidance</div>
+                Start granular. If the LLM struggles to choose between similar tools, consolidate. Most production agents perform best with 8-15 well-named tools.
+            </div>
+        </section>
+
+        <!-- Section 6: Composable Tools -->
+        <section>
+            <h2>🔗 Composable Tools (Tools That Call Other Tools)</h2>
+            <p>Composable tools orchestrate lower-level tools into higher-level workflows. The LLM calls one "meta-tool" that internally coordinates multiple operations.</p>
+
+            <h3>Pattern: Orchestrator Tool</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>from pydantic_ai import Agent, RunContext
+from dataclasses import dataclass
+
+@dataclass
+class SupportDeps:
+    db: Database
+    email_client: EmailClient
+    ticket_system: TicketSystem
+
+agent = Agent('openai:gpt-4o', deps_type=SupportDeps)
+
+# Low-level tools
+@agent.tool
+async def get_customer(ctx: RunContext[SupportDeps], customer_id: str) -&gt; str:
+    """Retrieve customer details by ID."""
+    customer = await ctx.deps.db.get_customer(customer_id)
+    return customer.model_dump_json()
+
+@agent.tool
+async def create_support_ticket(
+    ctx: RunContext[SupportDeps], customer_id: str, subject: str, priority: str
+) -&gt; str:
+    """Create a support ticket for a customer issue."""
+    ticket = await ctx.deps.ticket_system.create(
+        customer_id=customer_id, subject=subject, priority=priority
+    )
+    return f"Ticket {ticket.id} created successfully."
+
+@agent.tool
+async def send_confirmation_email(
+    ctx: RunContext[SupportDeps], customer_id: str, ticket_id: str
+) -&gt; str:
+    """Send a ticket confirmation email to the customer."""
+    customer = await ctx.deps.db.get_customer(customer_id)
+    await ctx.deps.email_client.send(
+        to=customer.email,
+        subject=f"Support Ticket #{ticket_id} Confirmed",
+        body=f"We've received your request and will respond within 24h.",
+    )
+    return f"Confirmation email sent to {customer.email}."
+
+# High-level orchestrator tool
+@agent.tool
+async def escalate_customer_issue(
+    ctx: RunContext[SupportDeps],
+    customer_id: str,
+    issue_description: str,
+) -&gt; str:
+    """Escalate a critical customer issue: creates a priority ticket and notifies the customer.
+
+    Use this when the customer is frustrated, the issue is urgent, or they
+    explicitly ask to escalate.
+    """
+    # Compose lower-level operations
+    ticket = await ctx.deps.ticket_system.create(
+        customer_id=customer_id,
+        subject=f"ESCALATED: {issue_description}",
+        priority="critical",
+    )
+    customer = await ctx.deps.db.get_customer(customer_id)
+    await ctx.deps.email_client.send(
+        to=customer.email,
+        subject=f"Urgent: Ticket #{ticket.id} Escalated",
+        body=f"Your issue has been escalated to senior support. ETA: 2 hours.",
+    )
+    return f"Issue escalated. Ticket #{ticket.id} created with critical priority. Customer notified."</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Best Practice</div>
+                Keep both granular and orchestrator tools available. The LLM can use the simple tools for basic operations and the orchestrator for complex workflows — giving it flexibility without losing precision.
+            </div>
+        </section>
+
+        <!-- Section 7: Tool Validation -->
+        <section>
+            <h2>🛡️ Tool Validation (Validate Inputs Before Executing)</h2>
+            <p>Never trust tool inputs blindly. The LLM may hallucinate invalid values, pass wrong types, or provide out-of-range parameters. Validate early and return clear error messages.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>from pydantic import BaseModel, Field, field_validator
+from datetime import date
+
+class BookingParams(BaseModel):
+    hotel_id: str = Field(description="The hotel's unique identifier (format: HTL-XXXX)")
+    check_in: str = Field(description="Check-in date in YYYY-MM-DD format")
+    check_out: str = Field(description="Check-out date in YYYY-MM-DD format")
+    guests: int = Field(description="Number of guests (1-10)", ge=1, le=10)
+
+    @field_validator('hotel_id')
+    @classmethod
+    def validate_hotel_id(cls, v: str) -&gt; str:
+        if not v.startswith('HTL-') or len(v) != 8:
+            raise ValueError("hotel_id must be in format HTL-XXXX (e.g., HTL-1234)")
+        return v
+
+    @field_validator('check_out')
+    @classmethod
+    def validate_dates(cls, v: str, info) -&gt; str:
+        check_in = info.data.get('check_in')
+        if check_in and v &lt;= check_in:
+            raise ValueError("check_out must be after check_in")
+        return v
+
+@agent.tool
+async def book_hotel(ctx: RunContext[Deps], params: BookingParams) -&gt; str:
+    """Book a hotel room for the specified dates and guest count.
+
+    Returns confirmation number on success, or a clear error message
+    explaining what was wrong with the input.
+    """
+    try:
+        # Pydantic validates automatically — if we reach here, params are valid
+        confirmation = await ctx.deps.booking_api.reserve(
+            hotel_id=params.hotel_id,
+            check_in=params.check_in,
+            check_out=params.check_out,
+            guests=params.guests,
+        )
+        return f"Booking confirmed! Confirmation #: {confirmation.id}"
+    except HotelFullError:
+        return "Sorry, that hotel has no availability for those dates. Try different dates."
+    except Exception as e:
+        return f"Booking failed: {str(e)}. Please try again or choose a different hotel."</pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Return Errors, Don't Raise</div>
+                When validation fails, return a helpful error <strong>string</strong> to the LLM rather than raising an exception. The LLM can then self-correct and retry with valid inputs.
+            </div>
+        </section>
+
+        <!-- Section 8: Idempotent vs Side-Effect Tools -->
+        <section>
+            <h2>🔄 Idempotent Tools vs Side-Effect Tools</h2>
+            <p>Understanding idempotency is critical for reliable agents. An <strong>idempotent tool</strong> produces the same result no matter how many times you call it. A <strong>side-effect tool</strong> changes state with each call.</p>
+
+            <h3>Idempotent (Safe to Retry)</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre># ✅ Idempotent — calling twice gives same result, no harm done
+@agent.tool
+async def get_account_balance(ctx: RunContext[Deps], account_id: str) -&gt; str:
+    """Get the current balance for a bank account. Safe to call multiple times."""
+    balance = await ctx.deps.bank_api.get_balance(account_id)
+    return f"Account {account_id} balance: ${balance:.2f}"
+
+# ✅ Idempotent — uses upsert, not insert
+@agent.tool
+async def set_user_preference(
+    ctx: RunContext[Deps], user_id: str, key: str, value: str
+) -&gt; str:
+    """Set a user preference. Overwrites any existing value for the key."""
+    await ctx.deps.db.upsert_preference(user_id, key, value)
+    return f"Preference '{key}' set to '{value}' for user {user_id}."</pre>
+            </div>
+
+            <h3>Side-Effect (NOT Safe to Retry Blindly)</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre># ⚠️ Side-effect — calling twice sends two emails!
+@agent.tool
+async def send_welcome_email(ctx: RunContext[Deps], user_id: str) -&gt; str:
+    """Send a welcome email to a new user. WARNING: Not idempotent — each call sends a new email."""
+    user = await ctx.deps.db.get_user(user_id)
+    await ctx.deps.email.send(to=user.email, template="welcome")
+    return f"Welcome email sent to {user.email}."
+
+# ✅ Made idempotent with a guard
+@agent.tool
+async def send_welcome_email_safe(ctx: RunContext[Deps], user_id: str) -&gt; str:
+    """Send a welcome email to a new user (only if not already sent)."""
+    user = await ctx.deps.db.get_user(user_id)
+    if user.welcome_email_sent:
+        return f"Welcome email already sent to {user.email}. No action taken."
+    await ctx.deps.email.send(to=user.email, template="welcome")
+    await ctx.deps.db.mark_welcome_sent(user_id)
+    return f"Welcome email sent to {user.email}."</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Design Principle</div>
+                Make tools idempotent by default. For inherently non-idempotent operations (payments, emails, deletions), add guards: deduplication keys, "already done" checks, or confirmation steps.
+            </div>
+        </section>
+
+        <!-- Section 9: Tool Result Formatting -->
+        <section>
+            <h2>📤 Tool Result Formatting (What to Return to the LLM)</h2>
+            <p>The string your tool returns becomes part of the LLM's context. Format it so the model can <strong>easily extract and relay</strong> the information to the user.</p>
+
+            <h3>Formatting Guidelines</h3>
+            <ul>
+                <li><strong>Be concise:</strong> Don't return raw API responses with 50 unused fields</li>
+                <li><strong>Be structured:</strong> Use consistent formats the LLM can parse</li>
+                <li><strong>Include context:</strong> State what action was taken and whether it succeeded</li>
+                <li><strong>Omit secrets:</strong> Never include API keys, tokens, or internal IDs the user shouldn't see</li>
+            </ul>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>import json
+
+# ❌ BAD: Raw dump of everything
+@agent.tool
+async def get_order_bad(ctx, order_id: str) -&gt; str:
+    """Get order details."""
+    response = await ctx.deps.api.get(f"/orders/{order_id}")
+    return json.dumps(response.json())  # 200+ fields, internal IDs, debug info
+
+# ✅ GOOD: Curated, user-friendly result
+@agent.tool
+async def get_order(ctx: RunContext[Deps], order_id: str) -&gt; str:
+    """Get order details including status, items, and delivery estimate."""
+    order = await ctx.deps.api.get_order(order_id)
+    if not order:
+        return f"No order found with ID '{order_id}'."
+
+    items_summary = ", ".join(
+        f"{item.name} (x{item.qty})" for item in order.items
+    )
+    return (
+        f"Order #{order.id}:\n"
+        f"  Status: {order.status}\n"
+        f"  Items: {items_summary}\n"
+        f"  Total: ${order.total:.2f}\n"
+        f"  Estimated delivery: {order.delivery_date}\n"
+        f"  Tracking: {order.tracking_url or 'Not yet available'}"
+    )
+
+# ✅ GOOD: Structured JSON for complex data
+@agent.tool
+async def search_products(ctx: RunContext[Deps], query: str, limit: int = 5) -&gt; str:
+    """Search product catalog. Returns top matches with name, price, and rating."""
+    results = await ctx.deps.catalog.search(query, limit=limit)
+    if not results:
+        return f"No products found matching '{query}'."
+
+    formatted = [
+        {"name": r.name, "price": f"${r.price:.2f}", "rating": f"{r.rating}/5", "in_stock": r.available}
+        for r in results
+    ]
+    return json.dumps({"query": query, "results": formatted, "total_found": len(results)})</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Golden Rule</div>
+                Return exactly what the LLM needs to answer the user — no more, no less. Think: "If I were the AI reading this result, could I give a helpful answer?"
+            </div>
+        </section>
+
+        <!-- Section 10: Anti-Patterns -->
+        <section>
+            <h2>🚫 Anti-Patterns</h2>
+            <p>These are common mistakes that make tools unreliable, confusing to the LLM, or dangerous in production.</p>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 Anti-Pattern: The God Tool</div>
+                A single tool that accepts an "action" parameter and can do 10+ different things. The LLM struggles to understand when to use it and frequently passes incorrect action values. Split into focused tools instead.
+            </div>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 Anti-Pattern: Silent Failures</div>
+                A tool that catches all exceptions and returns "Done" regardless of whether the operation succeeded. The LLM has no way to know something went wrong and will confidently tell the user the action was completed. Always return meaningful error messages.
+            </div>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 Anti-Pattern: Leaking Internals</div>
+                Returning raw stack traces, database connection strings, internal microservice URLs, or API keys in tool results. The LLM may include these in its response to the user. Sanitize all outputs.
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Anti-Pattern: Unbounded Results</div>
+                A search tool that returns 1000 results without pagination. This burns tokens, slows the agent, and the LLM can't process it all anyway. Always cap results and provide a <code>max_results</code> parameter with a sensible default.
+            </div>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre># ❌ ANTI-PATTERN: Silent failure
+@agent.tool
+async def delete_record(ctx, record_id: str) -&gt; str:
+    """Delete a record."""
+    try:
+        await ctx.deps.db.delete(record_id)
+    except Exception:
+        pass  # Swallowed! LLM thinks it worked.
+    return "Done"
+
+# ✅ FIX: Report what actually happened
+@agent.tool
+async def delete_record(ctx: RunContext[Deps], record_id: str) -&gt; str:
+    """Delete a record by ID. Returns confirmation or error details."""
+    try:
+        existed = await ctx.deps.db.delete(record_id)
+        if existed:
+            return f"Record '{record_id}' successfully deleted."
+        return f"Record '{record_id}' not found — nothing was deleted."
+    except PermissionError:
+        return f"Permission denied: cannot delete record '{record_id}'."
+    except Exception as e:
+        return f"Failed to delete record '{record_id}': {type(e).__name__}"</pre>
+            </div>
+        </section>
+
+        <!-- Section 11: Complete Example -->
+        <section>
+            <h2>🏗️ Complete Example: Well-Designed Tool Suite</h2>
+            <p>Here's a complete, production-quality tool suite for a customer support agent. Notice how each tool follows the patterns we've covered: SRP, clear naming, rich docstrings, validation, and clean result formatting.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+<pre>"""Customer Support Agent — Tool Suite
+Demonstrates: SRP, naming, docstrings, validation, composability, result formatting.
+"""
+from pydantic_ai import Agent, RunContext
+from pydantic import BaseModel, Field
+from dataclasses import dataclass
+from datetime import datetime
+
+@dataclass
+class SupportDeps:
+    db: CustomerDB
+    orders_api: OrdersAPI
+    email_service: EmailService
+
+agent = Agent(
+    'openai:gpt-4o',
+    deps_type=SupportDeps,
+    system_prompt=(
+        "You are a helpful customer support agent. "
+        "Use the available tools to look up information and take actions. "
+        "Always verify the customer's identity before making changes."
+    ),
+)
+
+# --- Read Tools (Idempotent) ---
+
+@agent.tool
+async def get_customer_info(ctx: RunContext[SupportDeps], email: str) -&gt; str:
+    """Look up a customer by their email address.
+
+    Use this to verify the customer's identity at the start of a conversation.
+    Returns name, account status, and membership tier.
+    """
+    customer = await ctx.deps.db.find_by_email(email)
+    if not customer:
+        return f"No customer found with email '{email}'."
+    return (
+        f"Customer: {customer.name}\n"
+        f"Email: {customer.email}\n"
+        f"Account Status: {customer.status}\n"
+        f"Tier: {customer.tier}\n"
+        f"Member Since: {customer.created_at.strftime('%B %Y')}"
+    )
+
+@agent.tool
+async def get_recent_orders(
+    ctx: RunContext[SupportDeps], customer_id: str, limit: int = 5
+) -&gt; str:
+    """Get a customer's most recent orders.
+
+    Use this when the customer asks about their orders, deliveries, or purchases.
+    Returns order ID, date, status, and total for each order.
+    """
+    orders = await ctx.deps.orders_api.list_orders(customer_id, limit=limit)
+    if not orders:
+        return "No orders found for this customer."
+    lines = [f"Recent orders for customer {customer_id}:"]
+    for o in orders:
+        lines.append(f"  #{o.id} | {o.date} | {o.status} | ${o.total:.2f}")
+    return "\n".join(lines)
+
+# --- Write Tools (Side-Effect, Guarded) ---
+
+@agent.tool
+async def initiate_refund(
+    ctx: RunContext[SupportDeps], order_id: str, reason: str
+) -&gt; str:
+    """Initiate a refund for a specific order.
+
+    Use this only after confirming the customer wants a refund.
+    Only works for orders in 'delivered' or 'returned' status.
+    The refund will be processed within 5-7 business days.
+    """
+    order = await ctx.deps.orders_api.get_order(order_id)
+    if not order:
+        return f"Order '{order_id}' not found."
+    if order.status not in ('delivered', 'returned'):
+        return f"Cannot refund order '{order_id}' — status is '{order.status}'. Only delivered/returned orders qualify."
+    if order.refund_initiated:
+        return f"Refund already initiated for order '{order_id}' on {order.refund_date}."
+
+    refund = await ctx.deps.orders_api.create_refund(order_id, reason)
+    return (
+        f"Refund initiated for order #{order_id}.\n"
+        f"Amount: ${refund.amount:.2f}\n"
+        f"Expected processing: 5-7 business days.\n"
+        f"Reference: {refund.reference_id}"
+    )
+
+@agent.tool
+async def send_status_update(
+    ctx: RunContext[SupportDeps], customer_id: str, message: str
+) -&gt; str:
+    """Send an email status update to the customer.
+
+    Use this to proactively inform the customer about changes to their
+    order, account, or support ticket.
+    """
+    customer = await ctx.deps.db.get_customer(customer_id)
+    await ctx.deps.email_service.send(
+        to=customer.email,
+        subject="Update from Support",
+        body=message,
+    )
+    return f"Status update email sent to {customer.email}."</pre>
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🪤</div>
+                    <h4>Too Many Similar Tools</h4>
+                    <p>LLM can't distinguish between them</p>
+                    <div class="card-detail">Having <code>search_docs</code>, <code>find_documents</code>, and <code>query_knowledge_base</code> all doing roughly the same thing confuses the model. Consolidate similar tools and differentiate via parameters instead.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📜</div>
+                    <h4>Missing or Vague Docstrings</h4>
+                    <p>LLM doesn't know when to call the tool</p>
+                    <div class="card-detail">If your docstring just says "Do the thing", the LLM will either ignore the tool or misuse it. Include when-to-use guidance, parameter semantics, and return format. The docstring is your API contract with the model.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">💣</div>
+                    <h4>No Input Validation</h4>
+                    <p>Crashes on hallucinated values</p>
+                    <div class="card-detail">The LLM may pass "user_123" when your API expects a UUID, or a date in "March 5th" format instead of ISO-8601. Always validate inputs with Pydantic models and return clear error messages so the LLM can self-correct.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🌊</div>
+                    <h4>Returning Too Much Data</h4>
+                    <p>Burns tokens and overwhelms context</p>
+                    <div class="card-detail">Dumping a 500-line JSON response into the LLM's context wastes tokens and confuses the model. Curate your results — return only what's needed to answer the user's question. Use pagination, summaries, and field selection.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>🎓 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">1️⃣</div>
+                    <h4>One Tool, One Job</h4>
+                    <p>Single responsibility makes tools predictable</p>
+                    <div class="card-detail">The SRP isn't just good software engineering — it's critical for LLM tool selection. A focused tool with a clear name and description will be invoked correctly far more often than a multi-purpose tool that requires the model to figure out which "mode" to use.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">2️⃣</div>
+                    <h4>Docstrings Are Your API</h4>
+                    <p>The LLM reads them to decide tool usage</p>
+                    <div class="card-detail">Your tool's docstring is the primary interface between your code and the LLM. Invest time writing clear, specific documentation that tells the model when to use the tool, what inputs to provide, and what to expect back. This single factor has the biggest impact on agent reliability.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">3️⃣</div>
+                    <h4>Validate and Communicate</h4>
+                    <p>Return clear errors, never crash silently</p>
+                    <div class="card-detail">Every tool should validate its inputs with Pydantic and return structured error messages when things go wrong. The LLM can self-correct if you tell it what's wrong — but it can't recover from a silent failure or an unhandled exception.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">4️⃣</div>
+                    <h4>Design for Idempotency</h4>
+                    <p>Safe to retry = production-ready</p>
+                    <div class="card-detail">Agents may call tools multiple times due to retries, loops, or confusion. Idempotent tools are safe by default. For non-idempotent operations, add guards: deduplication keys, "already done" checks, or require explicit confirmation before executing destructive actions.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📋 Assignment</h2>
+            <p>Build a <strong>well-designed tool suite</strong> for a project management agent with the following requirements:</p>
+            <ol>
+                <li><strong>Design 5-7 tools</strong> following the Single Responsibility Principle (e.g., <code>create_task</code>, <code>get_task</code>, <code>update_task_status</code>, <code>list_project_tasks</code>, <code>assign_task</code>)</li>
+                <li><strong>Write production-quality docstrings</strong> — include when-to-use, parameter descriptions, return format, and constraints</li>
+                <li><strong>Add Pydantic validation</strong> — ensure task priorities are valid enum values, dates are in the future, assignees exist in the system</li>
+                <li><strong>Make at least 2 tools idempotent</strong> — use upsert patterns or "already done" guards</li>
+                <li><strong>Build 1 composable orchestrator tool</strong> (e.g., <code>create_sprint</code> that creates multiple tasks and sends notifications)</li>
+                <li><strong>Format results cleanly</strong> — return only what the LLM needs, no raw data dumps</li>
+            </ol>
+
+            <div class="callout">
+                <div class="callout-title">💡 Bonus Challenge</div>
+                Write a test that verifies your orchestrator tool is idempotent — calling it twice with the same sprint name should not create duplicate tasks.
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Evaluation Criteria</div>
+                Your tools will be evaluated on: clear naming (verb_noun), docstring quality, input validation coverage, idempotency guarantees, result formatting clarity, and whether the LLM can reliably select the right tool for common project management requests.
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-19/day-19-teaching.html">← Day 19: External API Integration</a>
+            <a href="../day-21/day-21-teaching.html">Day 21: Week 3 Mini-Project →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Mastery Course • Day 20 of 60 • Tool Design Patterns</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                if (saved === 'dark') {
+                    document.querySelector('.theme-toggle').textContent = '☀️';
+                }
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.parentElement.querySelector('pre');
+            const text = pre.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

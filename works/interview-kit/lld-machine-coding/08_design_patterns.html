@@ -1,0 +1,313 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>design patterns</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Design Patterns Quick Reference</h1>
+<h2>Creational Patterns</h2>
+<h3>Singleton (Thread-safe)</h3>
+<pre><code class="language-java">public class Singleton {
+    private static volatile Singleton instance;
+    
+    private Singleton() {}
+    
+    public static Singleton getInstance() {
+        if (instance == null) {
+            synchronized (Singleton.class) {
+                if (instance == null) {
+                    instance = new Singleton();
+                }
+            }
+        }
+        return instance;
+    }
+}
+// Better: Use enum
+public enum SingletonEnum {
+    INSTANCE;
+    public void doSomething() {}
+}</code></pre>
+<h3>Factory Method</h3>
+<pre><code class="language-java">public interface PaymentProcessor {
+    void processPayment(double amount);
+}
+
+public class PaymentProcessorFactory {
+    public static PaymentProcessor create(String type) {
+        return switch (type.toLowerCase()) {
+            case &quot;credit_card&quot; -&gt; new CreditCardProcessor();
+            case &quot;paypal&quot; -&gt; new PayPalProcessor();
+            case &quot;upi&quot; -&gt; new UPIProcessor();
+            default -&gt; throw new IllegalArgumentException(&quot;Unknown type: &quot; + type);
+        };
+    }
+}</code></pre>
+<h3>Builder</h3>
+<pre><code class="language-java">public class HttpRequest {
+    private final String url;
+    private final String method;
+    private final Map&lt;String, String&gt; headers;
+    private final String body;
+    private final int timeout;
+    
+    private HttpRequest(Builder builder) {
+        this.url = builder.url;
+        this.method = builder.method;
+        this.headers = builder.headers;
+        this.body = builder.body;
+        this.timeout = builder.timeout;
+    }
+    
+    public static class Builder {
+        private String url;
+        private String method = &quot;GET&quot;;
+        private Map&lt;String, String&gt; headers = new HashMap&lt;&gt;();
+        private String body;
+        private int timeout = 30000;
+        
+        public Builder(String url) { this.url = url; }
+        public Builder method(String method) { this.method = method; return this; }
+        public Builder header(String key, String value) { headers.put(key, value); return this; }
+        public Builder body(String body) { this.body = body; return this; }
+        public Builder timeout(int ms) { this.timeout = ms; return this; }
+        public HttpRequest build() { return new HttpRequest(this); }
+    }
+}
+// Usage: new HttpRequest.Builder(&quot;https://api.com&quot;).method(&quot;POST&quot;).body(&quot;{}&quot;).build();</code></pre>
+<h2>Structural Patterns</h2>
+<h3>Adapter</h3>
+<pre><code class="language-java">// Legacy system returns XML, new system needs JSON
+public interface DataSource {
+    JsonObject getData();
+}
+
+public class XmlDataAdapter implements DataSource {
+    private LegacyXmlService xmlService;
+    
+    public XmlDataAdapter(LegacyXmlService xmlService) {
+        this.xmlService = xmlService;
+    }
+    
+    @Override
+    public JsonObject getData() {
+        String xml = xmlService.fetchXml();
+        return XmlToJsonConverter.convert(xml); // Adapt XML to JSON
+    }
+}</code></pre>
+<h3>Decorator</h3>
+<pre><code class="language-java">public interface DataSource {
+    void writeData(String data);
+    String readData();
+}
+
+public class FileDataSource implements DataSource { /* basic file ops */ }
+
+public class EncryptionDecorator implements DataSource {
+    private DataSource wrapped;
+    
+    public EncryptionDecorator(DataSource source) { this.wrapped = source; }
+    
+    @Override
+    public void writeData(String data) {
+        wrapped.writeData(encrypt(data)); // Add encryption behavior
+    }
+    
+    @Override
+    public String readData() {
+        return decrypt(wrapped.readData());
+    }
+}
+
+public class CompressionDecorator implements DataSource {
+    private DataSource wrapped;
+    // Similar: compress on write, decompress on read
+}
+
+// Usage: Stack decorators
+DataSource source = new CompressionDecorator(new EncryptionDecorator(new FileDataSource(&quot;file.txt&quot;)));</code></pre>
+<h2>Behavioral Patterns</h2>
+<h3>Strategy</h3>
+<pre><code class="language-java">public interface SortStrategy {
+    &lt;T extends Comparable&lt;T&gt;&gt; void sort(List&lt;T&gt; list);
+}
+
+public class QuickSortStrategy implements SortStrategy {
+    @Override
+    public &lt;T extends Comparable&lt;T&gt;&gt; void sort(List&lt;T&gt; list) { /* quicksort */ }
+}
+
+public class MergeSortStrategy implements SortStrategy {
+    @Override
+    public &lt;T extends Comparable&lt;T&gt;&gt; void sort(List&lt;T&gt; list) { /* mergesort */ }
+}
+
+public class Sorter {
+    private SortStrategy strategy;
+    
+    public Sorter(SortStrategy strategy) { this.strategy = strategy; }
+    public void setStrategy(SortStrategy strategy) { this.strategy = strategy; }
+    
+    public &lt;T extends Comparable&lt;T&gt;&gt; void sort(List&lt;T&gt; list) {
+        // Choose strategy based on data characteristics
+        if (list.size() &lt; 100) setStrategy(new InsertionSortStrategy());
+        strategy.sort(list);
+    }
+}</code></pre>
+<h3>Observer</h3>
+<pre><code class="language-java">public interface EventListener {
+    void update(String event, Object data);
+}
+
+public class EventManager {
+    private Map&lt;String, List&lt;EventListener&gt;&gt; listeners = new HashMap&lt;&gt;();
+    
+    public void subscribe(String event, EventListener listener) {
+        listeners.computeIfAbsent(event, k -&gt; new ArrayList&lt;&gt;()).add(listener);
+    }
+    
+    public void unsubscribe(String event, EventListener listener) {
+        listeners.getOrDefault(event, List.of()).remove(listener);
+    }
+    
+    public void notify(String event, Object data) {
+        for (EventListener listener : listeners.getOrDefault(event, List.of())) {
+            listener.update(event, data);
+        }
+    }
+}</code></pre>
+<h3>State</h3>
+<pre><code class="language-java">public interface OrderState {
+    void next(Order order);
+    void prev(Order order);
+    void printStatus();
+}
+
+public class OrderedState implements OrderState {
+    @Override
+    public void next(Order order) { order.setState(new ShippedState()); }
+    @Override
+    public void prev(Order order) { order.setState(new CancelledState()); }
+    @Override
+    public void printStatus() { System.out.println(&quot;Order placed&quot;); }
+}
+
+public class ShippedState implements OrderState {
+    @Override
+    public void next(Order order) { order.setState(new DeliveredState()); }
+    @Override
+    public void prev(Order order) { order.setState(new OrderedState()); }
+    @Override
+    public void printStatus() { System.out.println(&quot;Order shipped&quot;); }
+}
+
+public class Order {
+    private OrderState state = new OrderedState();
+    public void setState(OrderState state) { this.state = state; }
+    public void nextState() { state.next(this); }
+}</code></pre>
+<h3>Chain of Responsibility</h3>
+<pre><code class="language-java">public abstract class Handler {
+    private Handler next;
+    
+    public Handler setNext(Handler next) {
+        this.next = next;
+        return next;
+    }
+    
+    public void handle(Request request) {
+        if (canHandle(request)) {
+            process(request);
+        } else if (next != null) {
+            next.handle(request);
+        }
+    }
+    
+    protected abstract boolean canHandle(Request request);
+    protected abstract void process(Request request);
+}
+
+// Usage: auth → rateLimit → validation → handler
+Handler chain = new AuthHandler();
+chain.setNext(new RateLimitHandler())
+     .setNext(new ValidationHandler())
+     .setNext(new BusinessLogicHandler());
+chain.handle(request);</code></pre>
+<h2>SOLID Principles Quick Reference</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Principle</th>
+<th>One-liner</th>
+<th>Example</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>S</strong>ingle Responsibility</td>
+<td>One class, one reason to change</td>
+<td>UserService doesn't handle email sending</td>
+</tr>
+<tr>
+<td><strong>O</strong>pen/Closed</td>
+<td>Open for extension, closed for modification</td>
+<td>Strategy pattern (add new strategies without changing client)</td>
+</tr>
+<tr>
+<td><strong>L</strong>iskov Substitution</td>
+<td>Subtypes must be substitutable for base types</td>
+<td>Square shouldn't extend Rectangle (breaks setWidth/setHeight)</td>
+</tr>
+<tr>
+<td><strong>I</strong>nterface Segregation</td>
+<td>Many small interfaces > one fat interface</td>
+<td>Printer, Scanner, Fax as separate interfaces, not one Machine</td>
+</tr>
+<tr>
+<td><strong>D</strong>ependency Inversion</td>
+<td>Depend on abstractions, not concretions</td>
+<td>Service depends on Repository interface, not MySQLRepository</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

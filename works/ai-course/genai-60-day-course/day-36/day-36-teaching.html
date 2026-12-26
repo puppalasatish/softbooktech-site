@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 36 — Introduction to Multi-Agent Systems | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+                font-size: 1.1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle dark/light mode">🌙</button>
+        <span class="badge">DAY 36 OF 60</span>
+        <h1>Introduction to Multi-Agent Systems</h1>
+        <p>Week 6: Multi-Agent Systems — Building teams of AI agents that collaborate</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Explain what multi-agent systems are and why they outperform single agents for complex tasks</li>
+                <li>Compare sequential, parallel, and hierarchical agent architectures</li>
+                <li>Implement a two-agent system with researcher and writer roles</li>
+                <li>Pass results between agents using structured communication</li>
+                <li>Share state across agents using context objects</li>
+                <li>Identify when a multi-agent approach is appropriate vs. overkill</li>
+                <li>Apply multi-agent patterns using Pydantic AI</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: What Are Multi-Agent Systems -->
+        <section>
+            <h2>🤝 What Are Multi-Agent Systems?</h2>
+            <p>A <strong>multi-agent system (MAS)</strong> is a system composed of multiple AI agents, each with a specific role, working together to accomplish a task that would be difficult or impossible for a single agent alone.</p>
+
+            <div class="callout">
+                <div class="callout-title">💡 The Team Analogy</div>
+                <p>Think of it like a <strong>team of specialists vs. one generalist</strong>. A hospital doesn't have one doctor who does surgery, radiology, pharmacy, and nursing. Instead, each specialist focuses on what they do best, and they coordinate to deliver patient care. Multi-agent systems work the same way — each agent is a specialist that excels at one thing.</p>
+            </div>
+
+            <h3>Real-World Examples</h3>
+            <ul>
+                <li><strong>Content Pipeline:</strong> Researcher → Writer → Editor → Publisher</li>
+                <li><strong>Code Review:</strong> Linter Agent → Security Agent → Style Agent → Summary Agent</li>
+                <li><strong>Customer Support:</strong> Router Agent → Domain Expert → Escalation Agent</li>
+                <li><strong>Data Processing:</strong> Collector → Cleaner → Analyzer → Reporter</li>
+            </ul>
+
+            <div class="ascii-art">
+┌─────────────────────────────────────────────────────┐
+│           SINGLE AGENT (Generalist)                 │
+│                                                     │
+│  ┌─────────────────────────────────────────────┐    │
+│  │  Research + Write + Edit + Format + Publish  │    │
+│  │  (One prompt tries to do everything)         │    │
+│  └─────────────────────────────────────────────┘    │
+└─────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────┐
+│           MULTI-AGENT (Specialists)                 │
+│                                                     │
+│  ┌──────────┐   ┌──────────┐   ┌──────────┐        │
+│  │Researcher│──▶│  Writer  │──▶│  Editor  │        │
+│  │  Agent   │   │  Agent   │   │  Agent   │        │
+│  └──────────┘   └──────────┘   └──────────┘        │
+│       │                              │              │
+│       └──────── Shared State ────────┘              │
+└─────────────────────────────────────────────────────┘</div>
+        </section>
+
+        <!-- Section 3: Why Multiple Agents -->
+        <section>
+            <h2>🧩 Why Multiple Agents?</h2>
+            <p>There are several compelling reasons to decompose a complex task into multiple agents rather than cramming everything into a single prompt:</p>
+
+            <h3>1. Specialization</h3>
+            <p>Each agent can have its own system prompt, tools, and model optimized for its specific job. A research agent might use web search tools with a large context model, while a coding agent uses a code-optimized model with file system access.</p>
+
+            <h3>2. Separation of Concerns</h3>
+            <p>Just like in software engineering, separating responsibilities makes the system easier to debug, test, and maintain. If the output quality drops, you can identify exactly which agent is underperforming.</p>
+
+            <h3>3. Scalability</h3>
+            <p>Agents can run in parallel when their tasks are independent. A system that checks code for bugs, security issues, and style violations can run three agents simultaneously instead of sequentially.</p>
+
+            <h3>4. Reliability</h3>
+            <p>Smaller, focused prompts are more reliable than large, complex ones. An agent with a clear single responsibility is less likely to hallucinate or go off-track.</p>
+
+            <h3>5. Composability</h3>
+            <p>Agents become reusable building blocks. Your "summarizer agent" can be plugged into any pipeline that needs summarization, without rewriting logic.</p>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Rule of Thumb</div>
+                <p>If your single-agent prompt exceeds ~2000 words of instructions, or if you find yourself using phrases like "first do X, then do Y, then do Z" — it's time to consider splitting into multiple agents.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Agent Architectures -->
+        <section>
+            <h2>🏗️ Agent Architectures</h2>
+            <p>Multi-agent systems can be organized in different topologies depending on the task requirements:</p>
+
+            <h3>Sequential (Pipeline)</h3>
+            <p>Agents execute one after another, each passing its output to the next. Best for linear workflows where each step depends on the previous one.</p>
+
+            <div class="ascii-art">
+Sequential Pipeline:
+
+  ┌─────────┐     ┌─────────┐     ┌─────────┐     ┌─────────┐
+  │ Agent A │────▶│ Agent B │────▶│ Agent C │────▶│ Agent D │
+  │Research │     │  Draft  │     │  Edit   │     │ Format  │
+  └─────────┘     └─────────┘     └─────────┘     └─────────┘
+      Input ──────────────────────────────────────────▶ Output</div>
+
+            <h3>Parallel (Fan-Out / Fan-In)</h3>
+            <p>Multiple agents work on the same input simultaneously. Results are aggregated by a coordinator. Best for independent analyses of the same data.</p>
+
+            <div class="ascii-art">
+Parallel Fan-Out / Fan-In:
+
+                    ┌───────────┐
+              ┌────▶│ Agent A   │────┐
+              │     │ (Security)│    │
+┌──────────┐  │     └───────────┘    │     ┌────────────┐
+│  Input   │──┼────▶┌───────────┐    ├────▶│ Aggregator │
+│          │  │     │ Agent B   │────┤     │   Agent    │
+└──────────┘  │     │ (Style)   │    │     └────────────┘
+              │     └───────────┘    │
+              └────▶┌───────────┐    │
+                    │ Agent C   │────┘
+                    │ (Perf)    │
+                    └───────────┘</div>
+
+            <h3>Hierarchical (Manager/Workers)</h3>
+            <p>A supervisor agent delegates tasks to worker agents, monitors progress, and combines results. Best for complex tasks requiring dynamic coordination.</p>
+
+            <div class="ascii-art">
+Hierarchical Manager/Workers:
+
+                ┌─────────────────┐
+                │   Supervisor    │
+                │     Agent       │
+                └───────┬─────────┘
+                        │
+          ┌─────────────┼─────────────┐
+          │             │             │
+    ┌─────▼────┐  ┌─────▼────┐  ┌─────▼────┐
+    │ Worker A │  │ Worker B │  │ Worker C │
+    │(Research)│  │ (Code)   │  │ (Test)   │
+    └──────────┘  └──────────┘  └──────────┘</div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Architecture Choice</div>
+                <p>Start with the simplest architecture (sequential) and only add complexity when needed. A hierarchical system with 10 agents is impressive but may be slower, more expensive, and harder to debug than a 3-agent pipeline.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: Single Agent vs Multi-Agent Comparison -->
+        <section>
+            <h2>📊 Single Agent vs. Multi-Agent Comparison</h2>
+            <p>Use this table to decide which approach fits your use case:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Dimension</th>
+                        <th>Single Agent</th>
+                        <th>Multi-Agent</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Task Complexity</strong></td>
+                        <td>Simple, well-defined tasks</td>
+                        <td>Complex, multi-step workflows</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prompt Length</strong></td>
+                        <td>&lt; 1000 words</td>
+                        <td>Would exceed 2000+ words if combined</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Latency</strong></td>
+                        <td>Single LLM call (fast)</td>
+                        <td>Multiple calls (higher latency)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Cost</strong></td>
+                        <td>Lower (fewer tokens)</td>
+                        <td>Higher (more total tokens)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Reliability</strong></td>
+                        <td>Degrades with complexity</td>
+                        <td>Each agent stays focused</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Debuggability</strong></td>
+                        <td>Hard to isolate failures</td>
+                        <td>Easy to identify which agent failed</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Reusability</strong></td>
+                        <td>Monolithic, hard to reuse</td>
+                        <td>Agents are composable modules</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Parallelism</strong></td>
+                        <td>Not possible</td>
+                        <td>Independent agents run concurrently</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 6: Simple Two-Agent System -->
+        <section>
+            <h2>👥 Simple Two-Agent System: Researcher + Writer</h2>
+            <p>Let's build the classic multi-agent pattern — a <strong>researcher</strong> that gathers information and a <strong>writer</strong> that transforms it into polished content:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from openai import OpenAI
+
+client = OpenAI()
+
+def researcher_agent(topic: str) -> str:
+    """Agent 1: Researches a topic and extracts key points."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    "You are a research specialist. Your job is to analyze "
+                    "a topic and produce a structured list of key facts, "
+                    "statistics, and insights. Be thorough and factual. "
+                    "Output as bullet points."
+                )
+            },
+            {
+                "role": "user",
+                "content": f"Research the following topic: {topic}"
+            }
+        ],
+        temperature=0.3  # Low temp for factual research
+    )
+    return response.choices[0].message.content
+
+def writer_agent(research: str, style: str = "blog post") -> str:
+    """Agent 2: Takes research and writes polished content."""
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {
+                "role": "system",
+                "content": (
+                    f"You are a professional writer. Transform the provided "
+                    f"research notes into a compelling {style}. Use clear "
+                    f"language, engaging transitions, and a logical flow. "
+                    f"Do NOT add information beyond what's provided."
+                )
+            },
+            {
+                "role": "user",
+                "content": f"Write a {style} based on this research:\n\n{research}"
+            }
+        ],
+        temperature=0.7  # Higher temp for creative writing
+    )
+    return response.choices[0].message.content
+
+# --- Run the pipeline ---
+topic = "The impact of multi-agent AI systems on software development in 2025"
+
+print("🔍 Researcher working...")
+research_output = researcher_agent(topic)
+print(f"Research complete: {len(research_output)} chars\n")
+
+print("✍️ Writer working...")
+article = writer_agent(research_output, style="technical blog post")
+print(f"Article complete: {len(article)} chars\n")
+
+print("=" * 60)
+print(article)</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Key Insight</div>
+                <p>Notice how each agent has a <strong>focused system prompt</strong> and <strong>appropriate temperature</strong>. The researcher uses low temperature for accuracy, while the writer uses higher temperature for creativity. This wouldn't be possible with a single agent.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: Agent Communication -->
+        <section>
+            <h2>📨 Agent Communication: Passing Results Between Agents</h2>
+            <p>In a multi-agent system, how agents communicate is just as important as what they do. Here are structured approaches to passing data between agents:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from dataclasses import dataclass, field
+from typing import Optional
+
+@dataclass
+class AgentMessage:
+    """Structured message passed between agents."""
+    sender: str
+    content: str
+    metadata: dict = field(default_factory=dict)
+    confidence: float = 1.0
+
+@dataclass
+class PipelineResult:
+    """Accumulates results as they flow through the pipeline."""
+    topic: str
+    messages: list[AgentMessage] = field(default_factory=list)
+    final_output: Optional[str] = None
+
+    def add_message(self, sender: str, content: str, **kwargs):
+        msg = AgentMessage(sender=sender, content=content, **kwargs)
+        self.messages.append(msg)
+        return self
+
+    def get_last_output(self) -> str:
+        return self.messages[-1].content if self.messages else ""
+
+
+def research_agent(pipeline: PipelineResult) -> PipelineResult:
+    """Research agent adds findings to the pipeline."""
+    # Simulate research (in production, this calls an LLM)
+    research = f"Key findings on '{pipeline.topic}':\n"
+    research += "1. Multi-agent systems improve task accuracy by 40%\n"
+    research += "2. Sequential pipelines are easiest to implement\n"
+    research += "3. Shared state reduces redundant LLM calls\n"
+
+    pipeline.add_message(
+        sender="researcher",
+        content=research,
+        metadata={"sources": 5, "search_queries": 3},
+        confidence=0.85
+    )
+    return pipeline
+
+
+def writer_agent(pipeline: PipelineResult) -> PipelineResult:
+    """Writer agent transforms research into final content."""
+    research = pipeline.get_last_output()
+
+    article = f"# {pipeline.topic}\n\n"
+    article += "Based on extensive research, here are the key insights...\n"
+    article += f"\n{research}\n"
+    article += "\nIn conclusion, multi-agent systems represent a paradigm shift."
+
+    pipeline.add_message(
+        sender="writer",
+        content=article,
+        metadata={"word_count": len(article.split())},
+        confidence=0.9
+    )
+    pipeline.final_output = article
+    return pipeline
+
+
+# --- Execute pipeline ---
+pipeline = PipelineResult(topic="Multi-Agent AI Systems")
+pipeline = research_agent(pipeline)
+pipeline = writer_agent(pipeline)
+
+# Inspect the full trace
+for msg in pipeline.messages:
+    print(f"[{msg.sender}] confidence={msg.confidence} meta={msg.metadata}")
+    print(f"  Output: {msg.content[:80]}...")
+    print()</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Best Practice</div>
+                <p>Always use structured messages (dataclasses or Pydantic models) between agents. Raw strings are fragile — structured data lets you track metadata, confidence scores, and provenance for debugging.</p>
+            </div>
+        </section>
+
+        <!-- Section 8: Shared State Between Agents -->
+        <section>
+            <h2>🔄 Shared State Between Agents</h2>
+            <p>Sometimes agents need to read and write to a shared context — for example, a "memory" that persists across the entire pipeline. Here's a pattern for thread-safe shared state:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from dataclasses import dataclass, field
+from typing import Any
+import json
+
+@dataclass
+class SharedState:
+    """Shared mutable state accessible by all agents in a pipeline."""
+    data: dict = field(default_factory=dict)
+    history: list[dict] = field(default_factory=list)
+
+    def set(self, key: str, value: Any, agent: str = "unknown"):
+        """Set a value and record who set it."""
+        self.data[key] = value
+        self.history.append({
+            "action": "set",
+            "key": key,
+            "agent": agent,
+            "value_preview": str(value)[:100]
+        })
+
+    def get(self, key: str, default: Any = None) -> Any:
+        """Get a value from shared state."""
+        return self.data.get(key, default)
+
+    def get_history_for(self, agent: str) -> list[dict]:
+        """Get all state changes made by a specific agent."""
+        return [h for h in self.history if h["agent"] == agent]
+
+
+def planning_agent(state: SharedState, task: str):
+    """Breaks down a task into subtasks."""
+    subtasks = [
+        "Gather requirements",
+        "Design architecture",
+        "Implement core logic",
+        "Write tests"
+    ]
+    state.set("task", task, agent="planner")
+    state.set("subtasks", subtasks, agent="planner")
+    state.set("status", "planned", agent="planner")
+    print(f"[Planner] Created {len(subtasks)} subtasks")
+
+
+def execution_agent(state: SharedState):
+    """Executes subtasks one by one."""
+    subtasks = state.get("subtasks", [])
+    results = []
+
+    for i, subtask in enumerate(subtasks):
+        # Simulate execution
+        result = f"Completed: {subtask}"
+        results.append(result)
+        print(f"[Executor] {result}")
+
+    state.set("results", results, agent="executor")
+    state.set("status", "executed", agent="executor")
+
+
+def review_agent(state: SharedState):
+    """Reviews execution results and provides feedback."""
+    results = state.get("results", [])
+    task = state.get("task", "unknown")
+
+    review = {
+        "task": task,
+        "steps_completed": len(results),
+        "quality_score": 0.87,
+        "feedback": "All subtasks completed. Consider adding error handling."
+    }
+
+    state.set("review", review, agent="reviewer")
+    state.set("status", "reviewed", agent="reviewer")
+    print(f"[Reviewer] Quality score: {review['quality_score']}")
+
+
+# --- Run with shared state ---
+state = SharedState()
+
+planning_agent(state, "Build a REST API for user management")
+execution_agent(state)
+review_agent(state)
+
+print(f"\nFinal status: {state.get('status')}")
+print(f"State history: {len(state.history)} operations")
+print(json.dumps(state.history, indent=2))</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Concurrency Warning</div>
+                <p>If running agents in parallel with shared state, use thread-safe mechanisms (locks, queues, or async-safe data structures). The example above is safe for sequential execution but needs synchronization for parallel agents.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: When to Use Multi-Agent -->
+        <section>
+            <h2>🎚️ When to Use Multi-Agent Systems</h2>
+            <p>Not every problem needs multiple agents. Here's a complexity threshold guide:</p>
+
+            <h3>Use a Single Agent When:</h3>
+            <ul>
+                <li>The task is straightforward (summarize, translate, classify)</li>
+                <li>The entire prompt fits in &lt; 500 words</li>
+                <li>Latency is critical (each additional agent adds ~1-3s)</li>
+                <li>The budget is tight (multi-agent = more tokens = more cost)</li>
+                <li>You're prototyping and need quick iteration</li>
+            </ul>
+
+            <h3>Use Multi-Agent When:</h3>
+            <ul>
+                <li>The task has clearly separable sub-tasks</li>
+                <li>Different steps need different tools or models</li>
+                <li>You need different temperature/creativity settings per step</li>
+                <li>Quality degrades when cramming everything into one prompt</li>
+                <li>You want to reuse agents across different pipelines</li>
+                <li>The system needs to scale (add more agents without rewriting)</li>
+            </ul>
+
+            <h3>Complexity Thresholds</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Complexity Level</th>
+                        <th>Recommendation</th>
+                        <th>Example</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Low</strong> (1 step)</td>
+                        <td>Single agent</td>
+                        <td>Summarize an article</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Medium</strong> (2-3 steps)</td>
+                        <td>Chain of prompts or 2 agents</td>
+                        <td>Research + write a report</td>
+                    </tr>
+                    <tr>
+                        <td><strong>High</strong> (4+ steps)</td>
+                        <td>Multi-agent pipeline</td>
+                        <td>Full content creation workflow</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Very High</strong> (dynamic)</td>
+                        <td>Hierarchical with supervisor</td>
+                        <td>Autonomous coding assistant</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout">
+                <div class="callout-title">💡 Start Simple, Scale Up</div>
+                <p>Begin with a single agent. When it starts failing or becoming unwieldy, extract one responsibility into a second agent. Repeat only as needed. Premature multi-agent architecture is a common antipattern.</p>
+            </div>
+        </section>
+
+        <!-- Section 10: Pydantic AI Multi-Agent Patterns -->
+        <section>
+            <h2>🧱 Pydantic AI Multi-Agent Patterns</h2>
+            <p>Pydantic AI provides elegant abstractions for building multi-agent systems with type safety and structured outputs:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic import BaseModel, Field
+from pydantic_ai import Agent
+
+# --- Define structured outputs for each agent ---
+
+class ResearchFindings(BaseModel):
+    """Structured output from the research agent."""
+    topic: str
+    key_points: list[str] = Field(description="3-5 key findings")
+    sources_consulted: int
+    confidence: float = Field(ge=0, le=1)
+
+class ArticleDraft(BaseModel):
+    """Structured output from the writer agent."""
+    title: str
+    body: str
+    word_count: int
+    tone: str
+
+# --- Create specialized agents ---
+
+research_agent = Agent(
+    "openai:gpt-4o-mini",
+    system_prompt=(
+        "You are a research specialist. Analyze topics thoroughly "
+        "and return structured findings with confidence scores."
+    ),
+    result_type=ResearchFindings,
+)
+
+writer_agent = Agent(
+    "openai:gpt-4o-mini",
+    system_prompt=(
+        "You are a professional technical writer. Transform research "
+        "findings into well-structured articles. Match the requested tone."
+    ),
+    result_type=ArticleDraft,
+)
+
+# --- Orchestrate the pipeline ---
+
+async def content_pipeline(topic: str) -> ArticleDraft:
+    """Run the multi-agent content creation pipeline."""
+
+    # Step 1: Research
+    research_result = await research_agent.run(
+        f"Research this topic: {topic}"
+    )
+    findings: ResearchFindings = research_result.data
+    print(f"Research complete: {findings.confidence:.0%} confidence")
+
+    # Step 2: Write (pass research as context)
+    writer_prompt = (
+        f"Write a technical blog post about: {findings.topic}\n\n"
+        f"Key points to cover:\n"
+        + "\n".join(f"- {p}" for p in findings.key_points)
+    )
+
+    write_result = await writer_agent.run(writer_prompt)
+    article: ArticleDraft = write_result.data
+    print(f"Article written: {article.word_count} words, tone: {article.tone}")
+
+    return article
+
+# --- Usage ---
+import asyncio
+
+article = asyncio.run(content_pipeline("Multi-agent AI architectures"))
+print(f"\n{article.title}\n{'='*40}\n{article.body[:200]}...")</code></pre>
+            </div>
+
+            <h3>Why Pydantic AI for Multi-Agent?</h3>
+            <ul>
+                <li><strong>Type Safety:</strong> Each agent's output is validated against a Pydantic model — no surprise formats</li>
+                <li><strong>Clear Contracts:</strong> The <code>result_type</code> defines exactly what data flows between agents</li>
+                <li><strong>Retry Logic:</strong> Built-in retries if the LLM output doesn't match the schema</li>
+                <li><strong>Dependency Injection:</strong> Agents can share dependencies (DB connections, API clients) cleanly</li>
+            </ul>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Production Tip</div>
+                <p>In production, add a <code>max_retries</code> parameter and logging to each agent call. If one agent fails, you want to know exactly where the pipeline broke and what the LLM actually returned.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔗</div>
+                    <h4>Over-Decomposition</h4>
+                    <p>Creating too many agents for a simple task</p>
+                    <div class="card-detail">
+                        Don't create 8 agents for a task that 2 can handle. Each agent adds latency, cost, and complexity. A "summarize and format" task doesn't need separate Summarizer, Formatter, Validator, and Publisher agents. Start with the minimum number and add agents only when a single agent's quality measurably degrades.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📝</div>
+                    <h4>Unstructured Communication</h4>
+                    <p>Passing raw text strings between agents</p>
+                    <div class="card-detail">
+                        When agents pass unstructured text to each other, downstream agents may misinterpret the format. Always use structured data (dataclasses, Pydantic models, or JSON schemas) for inter-agent communication. This makes the system predictable and debuggable — you can inspect exactly what each agent sent and received.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>No Error Handling Between Steps</h4>
+                    <p>Assuming every agent always succeeds</p>
+                    <div class="card-detail">
+                        LLM calls can fail (rate limits, malformed output, timeouts). If agent B depends on agent A's output, what happens when A returns garbage? Always validate outputs between steps, implement retries with backoff, and have fallback strategies. A pipeline without error handling will fail silently in production.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">💰</div>
+                    <h4>Ignoring Cost Multiplication</h4>
+                    <p>Not accounting for token usage across agents</p>
+                    <div class="card-detail">
+                        A 5-agent pipeline processes tokens at each step. If you pass the full context to every agent, costs multiply rapidly. Be strategic — only pass what each agent needs. Use summaries instead of full text when possible, and consider which agents need expensive models (GPT-4o) vs. cheap ones (GPT-4o-mini).
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>🔑 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🤝</div>
+                    <h4>Teams Beat Generalists</h4>
+                    <p>Specialized agents outperform single agents on complex tasks</p>
+                    <div class="card-detail">
+                        Just like human teams, AI agent teams leverage specialization. Each agent can have optimized prompts, appropriate temperature settings, specific tools, and even different models. The key is clear role boundaries — each agent should have exactly one responsibility.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏗️</div>
+                    <h4>Architecture Matters</h4>
+                    <p>Choose sequential, parallel, or hierarchical based on your needs</p>
+                    <div class="card-detail">
+                        Sequential is simplest and best for dependent steps. Parallel is fastest for independent analyses. Hierarchical gives the most control but is the most complex. Start with sequential and graduate to more complex architectures only when performance or quality demands it.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📋</div>
+                    <h4>Structure Your Communication</h4>
+                    <p>Use typed models for inter-agent messages</p>
+                    <div class="card-detail">
+                        Pydantic models or dataclasses between agents give you: validation (catch bad outputs early), documentation (the schema IS the contract), tooling (IDE autocomplete, type checking), and observability (log structured data for debugging). Never pass raw strings in production.
+                    </div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📈</div>
+                    <h4>Scale Incrementally</h4>
+                    <p>Start with one agent, split only when needed</p>
+                    <div class="card-detail">
+                        The best multi-agent system is one that evolved from a simpler design. Start with a single agent, measure its performance, identify where quality drops, and extract that responsibility into a new agent. This ensures every agent in your system earns its place and the added complexity is justified by measurable improvement.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build a <strong>3-agent content creation pipeline</strong> that demonstrates the concepts from today's lesson:</p>
+
+            <h3>Requirements</h3>
+            <ol>
+                <li><strong>Research Agent:</strong> Takes a topic and produces structured findings (use a Pydantic model or dataclass for output)</li>
+                <li><strong>Writer Agent:</strong> Takes the research findings and produces a draft article</li>
+                <li><strong>Editor Agent:</strong> Takes the draft, checks for issues, and produces a final version with improvements</li>
+            </ol>
+
+            <h3>Specifications</h3>
+            <ul>
+                <li>Use structured communication between agents (not raw strings)</li>
+                <li>Each agent must have a distinct system prompt and temperature</li>
+                <li>Include a shared state object that tracks what each agent did</li>
+                <li>Add at least basic error handling (what if an agent returns unexpected output?)</li>
+                <li>Print a trace showing the flow: which agent ran, what it produced, and timing</li>
+            </ul>
+
+            <h3>Bonus Challenges</h3>
+            <ul>
+                <li>Add a 4th "fact-checker" agent that validates the research before passing to the writer</li>
+                <li>Implement the pipeline using Pydantic AI with typed results</li>
+                <li>Add retry logic — if the editor finds major issues, send it back to the writer</li>
+                <li>Measure and report token usage and cost for the entire pipeline</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">💡 Hint</div>
+                <p>Start by defining your data models (what each agent inputs and outputs). Then implement the agents one at a time, testing each in isolation before connecting them. This mirrors real development — test components before integration.</p>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <nav class="nav-footer">
+            <a href="../day-35/day-35-teaching.html">← Day 35: Week 5 Mini-Project</a>
+            <a href="../day-37/day-37-teaching.html">Day 37: Agent Roles →</a>
+        </nav>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 36 of 60 | Week 6: Multi-Agent Systems</p>
+    </footer>
+
+    <script>
+        // Theme toggle with localStorage persistence
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            updateToggleIcon(next);
+        }
+
+        function updateToggleIcon(theme) {
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                updateToggleIcon(saved);
+            }
+        })();
+
+        // Copy code button
+        function copyCode(btn) {
+            const code = btn.nextElementSibling.querySelector('code');
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        // Expandable cards
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

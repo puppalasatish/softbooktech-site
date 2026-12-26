@@ -1,0 +1,300 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>hotel booking</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Hotel Booking System</h1>
+<h2>Problem Statement</h2>
+<p>Design a hotel room booking system:</p>
+<ul>
+<li>Multiple room types (Single, Double, Suite)</li>
+<li>Search available rooms by date range and type</li>
+<li>Book rooms with payment</li>
+<li>Handle cancellations and refunds</li>
+<li>Prevent double-booking (concurrency safe)</li>
+</ul>
+<h2>Class Design</h2>
+<pre><code>┌──────────┐     ┌──────────┐     ┌──────────────┐
+│  Hotel   │────▶│   Room   │     │  Reservation │
+│  rooms[] │     │  type    │◀────│  room        │
+│  search  │     │  number  │     │  guest       │
+└──────────┘     │  price   │     │  checkIn/Out │
+                 └──────────┘     │  status      │
+                                  └──────────────┘
+                                        │
+                                        ▼
+                                  ┌──────────────┐
+                                  │   Payment    │
+                                  │  amount      │
+                                  │  status      │
+                                  └──────────────┘</code></pre>
+<h2>Implementation</h2>
+<pre><code class="language-java">public enum RoomType { SINGLE, DOUBLE, DELUXE, SUITE }
+public enum ReservationStatus { CONFIRMED, CHECKED_IN, CHECKED_OUT, CANCELLED }
+
+public class Room {
+    private final String roomNumber;
+    private final RoomType type;
+    private final double pricePerNight;
+    private final int floor;
+    
+    public Room(String roomNumber, RoomType type, double pricePerNight, int floor) {
+        this.roomNumber = roomNumber;
+        this.type = type;
+        this.pricePerNight = pricePerNight;
+        this.floor = floor;
+    }
+}
+
+public class Guest {
+    private final String id;
+    private final String name;
+    private final String email;
+    private final String phone;
+    private final List&lt;Reservation&gt; reservations = new ArrayList&lt;&gt;();
+}
+
+public class Reservation {
+    private final String id;
+    private final Room room;
+    private final Guest guest;
+    private final LocalDate checkIn;
+    private final LocalDate checkOut;
+    private ReservationStatus status;
+    private Payment payment;
+    private final LocalDateTime createdAt;
+    
+    public Reservation(Room room, Guest guest, LocalDate checkIn, LocalDate checkOut) {
+        this.id = UUID.randomUUID().toString();
+        this.room = room;
+        this.guest = guest;
+        this.checkIn = checkIn;
+        this.checkOut = checkOut;
+        this.status = ReservationStatus.CONFIRMED;
+        this.createdAt = LocalDateTime.now();
+    }
+    
+    public double getTotalAmount() {
+        long nights = ChronoUnit.DAYS.between(checkIn, checkOut);
+        return nights * room.getPricePerNight();
+    }
+    
+    public boolean cancel() {
+        if (status == ReservationStatus.CONFIRMED) {
+            status = ReservationStatus.CANCELLED;
+            return true;
+        }
+        return false;
+    }
+}
+
+public class Hotel {
+    private final String name;
+    private final List&lt;Room&gt; rooms;
+    private final List&lt;Reservation&gt; reservations;
+    private final ReentrantLock bookingLock = new ReentrantLock();
+    
+    public Hotel(String name, List&lt;Room&gt; rooms) {
+        this.name = name;
+        this.rooms = rooms;
+        this.reservations = new CopyOnWriteArrayList&lt;&gt;();
+    }
+    
+    /**
+     * Search available rooms for given criteria
+     */
+    public List&lt;Room&gt; searchAvailableRooms(RoomType type, LocalDate checkIn, LocalDate checkOut) {
+        return rooms.stream()
+            .filter(room -&gt; room.getType() == type)
+            .filter(room -&gt; isRoomAvailable(room, checkIn, checkOut))
+            .collect(Collectors.toList());
+    }
+    
+    private boolean isRoomAvailable(Room room, LocalDate checkIn, LocalDate checkOut) {
+        return reservations.stream()
+            .filter(r -&gt; r.getRoom().equals(room))
+            .filter(r -&gt; r.getStatus() != ReservationStatus.CANCELLED)
+            .noneMatch(r -&gt; datesOverlap(r.getCheckIn(), r.getCheckOut(), checkIn, checkOut));
+    }
+    
+    private boolean datesOverlap(LocalDate s1, LocalDate e1, LocalDate s2, LocalDate e2) {
+        return s1.isBefore(e2) &amp;&amp; s2.isBefore(e1);
+    }
+    
+    /**
+     * Book a room — thread-safe to prevent double booking
+     */
+    public Reservation bookRoom(Room room, Guest guest, LocalDate checkIn, LocalDate checkOut) {
+        bookingLock.lock();
+        try {
+            if (!isRoomAvailable(room, checkIn, checkOut)) {
+                throw new RoomUnavailableException(&quot;Room &quot; + room.getRoomNumber() + &quot; not available&quot;);
+            }
+            Reservation reservation = new Reservation(room, guest, checkIn, checkOut);
+            reservations.add(reservation);
+            guest.getReservations().add(reservation);
+            return reservation;
+        } finally {
+            bookingLock.unlock();
+        }
+    }
+    
+    /**
+     * Cancel reservation with refund policy
+     */
+    public boolean cancelReservation(String reservationId) {
+        bookingLock.lock();
+        try {
+            Reservation reservation = findReservation(reservationId);
+            if (reservation == null) return false;
+            
+            if (reservation.cancel()) {
+                processRefund(reservation);
+                return true;
+            }
+            return false;
+        } finally {
+            bookingLock.unlock();
+        }
+    }
+    
+    private void processRefund(Reservation reservation) {
+        long daysUntilCheckIn = ChronoUnit.DAYS.between(LocalDate.now(), reservation.getCheckIn());
+        double refundPercent;
+        if (daysUntilCheckIn &gt;= 7) refundPercent = 1.0;
+        else if (daysUntilCheckIn &gt;= 3) refundPercent = 0.5;
+        else refundPercent = 0.0;
+        
+        if (reservation.getPayment() != null &amp;&amp; refundPercent &gt; 0) {
+            reservation.getPayment().refund(reservation.getTotalAmount() * refundPercent);
+        }
+    }
+}
+
+public class BookingService {
+    private final Map&lt;String, Hotel&gt; hotels;
+    private final PaymentService paymentService;
+    private final NotificationService notificationService;
+    
+    public Reservation makeBooking(String hotelId, String roomNumber, Guest guest,
+                                    LocalDate checkIn, LocalDate checkOut, PaymentMethod method) {
+        Hotel hotel = hotels.get(hotelId);
+        Room room = hotel.findRoom(roomNumber);
+        
+        // 1. Book the room
+        Reservation reservation = hotel.bookRoom(room, guest, checkIn, checkOut);
+        
+        // 2. Process payment
+        Payment payment = paymentService.charge(method, reservation.getTotalAmount());
+        reservation.setPayment(payment);
+        
+        // 3. Send confirmation
+        notificationService.sendConfirmation(guest, reservation);
+        
+        return reservation;
+    }
+}</code></pre>
+<h2>Concurrency Strategy</h2>
+<pre><code class="language-java">// Option 1: ReentrantLock per hotel (used above)
+// Option 2: Lock per room (finer granularity, more complex)
+// Option 3: Optimistic locking with version check
+
+public class OptimisticBooking {
+    // Use database row-level locking in production:
+    // UPDATE reservations SET status=&#39;CONFIRMED&#39; 
+    // WHERE room_id=? AND NOT EXISTS (
+    //   SELECT 1 FROM reservations WHERE room_id=? AND status=&#39;CONFIRMED&#39;
+    //   AND check_in &lt; ? AND check_out &gt; ?
+    // )
+    
+    // In-memory equivalent with CAS:
+    private final ConcurrentHashMap&lt;String, AtomicReference&lt;List&lt;DateRange&gt;&gt;&gt; roomBookings;
+    
+    public boolean tryBook(String roomId, LocalDate checkIn, LocalDate checkOut) {
+        AtomicReference&lt;List&lt;DateRange&gt;&gt; ref = roomBookings.get(roomId);
+        List&lt;DateRange&gt; current = ref.get();
+        
+        if (hasOverlap(current, checkIn, checkOut)) return false;
+        
+        List&lt;DateRange&gt; updated = new ArrayList&lt;&gt;(current);
+        updated.add(new DateRange(checkIn, checkOut));
+        return ref.compareAndSet(current, updated); // CAS — retry if contention
+    }
+}</code></pre>
+<h2>Key Interview Points</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Aspect</th>
+<th>Answer</th>
+</tr></thead><tbody>
+<tr>
+<td>Double-booking prevention</td>
+<td>Lock during availability check + insert (critical section)</td>
+</tr>
+<tr>
+<td>Date overlap formula</td>
+<td><code class="inline">start1 < end2 && start2 < end1</code></td>
+</tr>
+<tr>
+<td>Scalability</td>
+<td>Lock per room (not per hotel) for better throughput</td>
+</tr>
+<tr>
+<td>Refund policy</td>
+<td>Strategy pattern — different policies per room type or season</td>
+</tr>
+<tr>
+<td>Search optimization</td>
+<td>Index rooms by type; index reservations by room + date range</td>
+</tr>
+<tr>
+<td>Production</td>
+<td>Database row-level locks or <code class="inline">SELECT FOR UPDATE</code></td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

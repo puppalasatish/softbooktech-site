@@ -1,0 +1,383 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>message queue</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Distributed Message Queue (Kafka-like)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Publish messages to named topics</li>
+<li>Subscribe to topics and consume messages</li>
+<li>Partitioned topics for parallel consumption</li>
+<li>Consumer groups (each message consumed once per group)</li>
+<li>Message retention (time-based and size-based)</li>
+<li>Message replay (consume from any offset)</li>
+<li>Ordering guarantee within a partition</li>
+<li>At-least-once delivery semantics</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Ultra-high throughput (millions of messages/sec)</li>
+<li>Low latency (< 10ms P99 for produce, < 50ms for consume)</li>
+<li>Durability (no message loss after acknowledgment)</li>
+<li>Horizontal scalability</li>
+<li>Fault tolerance (survive broker failures)</li>
+<li>High availability (99.99%)</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Throughput: 2M messages/sec
+Average message size: 1 KB
+Data rate: 2 GB/sec write + 2 GB/sec read (at least) = 4+ GB/sec
+Retention: 7 days
+Storage: 2 GB/sec &#215; 86400 sec &#215; 7 days = 1.2 PB
+Replication factor: 3 → 3.6 PB total storage
+Brokers: 100+ (each handles 200K msg/sec)</code></pre>
+<h2>3. Core Concepts</h2>
+<pre><code>Topic: Logical channel for messages (e.g., &quot;orders&quot;, &quot;user-events&quot;)
+Partition: Ordered, immutable sequence of messages (shard of a topic)
+Offset: Sequential ID within a partition (consumer&#39;s position)
+Broker: Server that stores partition data
+Producer: Publishes messages to topics
+Consumer: Reads messages from partitions
+Consumer Group: Set of consumers that share partition load
+
+Topic &quot;orders&quot; with 4 partitions:
+┌──────────────────────────────────────────────┐
+│ Partition 0: [msg0, msg1, msg2, msg3, ...]  │ → Consumer A
+│ Partition 1: [msg0, msg1, msg2, ...]         │ → Consumer B
+│ Partition 2: [msg0, msg1, ...]               │ → Consumer C
+│ Partition 3: [msg0, msg1, msg2, msg3, ...]  │ → Consumer D
+└──────────────────────────────────────────────┘</code></pre>
+<h2>4. Architecture</h2>
+<pre><code>┌───────────┐         ┌─────────────────────────────────────────┐
+│ Producers │────────▶│              Broker Cluster              │
+└───────────┘         │                                         │
+                      │  ┌─────────┐ ┌─────────┐ ┌─────────┐  │
+                      │  │Broker 1 │ │Broker 2 │ │Broker 3 │  │
+                      │  │P0(L)    │ │P1(L)    │ │P2(L)    │  │
+                      │  │P1(F)    │ │P2(F)    │ │P0(F)    │  │
+                      │  │P2(F)    │ │P0(F)    │ │P1(F)    │  │
+                      │  └─────────┘ └─────────┘ └─────────┘  │
+                      │                                         │
+                      │  L = Leader, F = Follower               │
+                      └─────────────────────────────────────────┘
+                                       │
+┌───────────┐                          │
+│ Consumers │◀─────────────────────────┘
+└───────────┘
+
+┌───────────────────────────┐
+│ Metadata Service          │
+│ (ZooKeeper / KRaft)       │
+│ - Broker membership       │
+│ - Partition assignment    │
+│ - Consumer group offsets  │
+└───────────────────────────┘</code></pre>
+<h2>5. Storage Engine</h2>
+<h3>Log-Structured Storage</h3>
+<pre><code>Each partition = directory on disk:
+/data/topic-orders/partition-0/
+  ├── 00000000000000000000.log    (messages offset 0-999999)
+  ├── 00000000000000000000.index  (offset → file position)
+  ├── 00000000000001000000.log    (messages offset 1000000+)
+  ├── 00000000000001000000.index
+  └── ...
+
+Segment file structure:
+┌──────────────────────────────────────────┐
+│ [offset][size][crc][timestamp][key][value]│
+│ [offset][size][crc][timestamp][key][value]│
+│ ...                                       │
+└──────────────────────────────────────────┘
+
+Index (sparse, every 4KB):
+Offset 0    → Position 0
+Offset 100  → Position 4096
+Offset 200  → Position 8192</code></pre>
+<h3>Why Append-Only is Fast</h3>
+<pre><code>1. Sequential writes: 600 MB/sec (vs random: 100 KB/sec for HDD)
+2. OS page cache: Reads served from memory (no application-level cache)
+3. Zero-copy: sendfile() syscall (data goes kernel → NIC, bypasses userspace)
+4. Batching: Multiple messages written together
+5. Compression: Batch compression (better ratio than per-message)
+
+Write path: Producer → Network buffer → OS page cache → Disk (async)
+Read path: Consumer offset → Index lookup → Page cache (or disk) → sendfile() → Network</code></pre>
+<h2>6. Replication</h2>
+<h3>Leader-Follower Model</h3>
+<pre><code>Each partition has:
+- 1 Leader: Handles all reads and writes
+- N-1 Followers: Replicate from leader
+
+ISR (In-Sync Replicas):
+- Followers that are caught up with leader
+- Only ISR members can be elected leader
+- If follower falls behind → removed from ISR
+
+Write acknowledgment levels:
+- acks=0: Fire and forget (fastest, possible loss)
+- acks=1: Leader writes to log (leader failure = loss)
+- acks=all: All ISR members acknowledge (safest, slower)</code></pre>
+<h3>Replication Protocol</h3>
+<pre><code>1. Producer sends message to partition leader
+2. Leader appends to local log
+3. Followers fetch from leader (pull-based)
+4. Followers append to their local logs
+5. Followers send ACK to leader
+6. Leader advances &quot;high watermark&quot; (committed offset)
+7. Only messages below high watermark are visible to consumers
+
+High watermark ensures:
+- Consumer never reads uncommitted (potentially lost) data
+- On leader failure, new leader has all committed messages</code></pre>
+<h3>Leader Election</h3>
+<pre><code>When leader fails:
+1. Controller (broker with metadata role) detects failure
+2. Controller selects new leader from ISR
+3. Controller notifies all brokers of new leader
+4. Producers/consumers redirect to new leader
+
+Election criteria:
+- Must be in ISR (has all committed data)
+- Prefer replica that&#39;s most caught up
+- If no ISR available → either wait or allow &quot;unclean&quot; election (data loss)</code></pre>
+<h2>7. Consumer Groups</h2>
+<h3>Partition Assignment</h3>
+<pre><code>Consumer Group &quot;order-processors&quot; with 3 consumers:
+Topic &quot;orders&quot; with 6 partitions:
+
+Consumer A: Partitions [0, 1]
+Consumer B: Partitions [2, 3]
+Consumer C: Partitions [4, 5]
+
+Assignment strategies:
+- Range: Sequential assignment (consumer 1 gets partitions 0-1, etc.)
+- Round-robin: Distribute evenly
+- Sticky: Minimize reassignment during rebalance
+
+Constraint: One partition → at most one consumer per group
+(but one consumer can handle multiple partitions)</code></pre>
+<h3>Rebalancing</h3>
+<pre><code>Triggered when:
+- Consumer joins group
+- Consumer leaves/crashes
+- Partitions added to topic
+
+Cooperative rebalancing (incremental):
+1. Identify partitions that need to move
+2. Revoke only those specific partitions
+3. Assign revoked partitions to new consumer
+4. Other consumers keep processing (no stop-the-world)
+
+vs. Eager rebalancing (old):
+1. All consumers stop
+2. All partitions revoked
+3. Full reassignment
+4. All consumers restart (brief unavailability)</code></pre>
+<h3>Offset Management</h3>
+<pre><code>Consumer tracks position via offsets:
+- Committed offset: Last successfully processed message
+- Current offset: Next message to read
+
+Commit strategies:
+- Auto-commit: Every N seconds (possible duplicates on crash)
+- Manual commit: After processing (at-least-once guarantee)
+- Transactional: Exactly-once with producer transactions
+
+Storage: __consumer_offsets internal topic
+- Key: (group_id, topic, partition)
+- Value: committed_offset
+- Compacted topic (keeps latest value per key)</code></pre>
+<h2>8. Exactly-Once Semantics</h2>
+<h3>Idempotent Producer</h3>
+<pre><code>Problem: Network failure after broker ACK → producer retries → duplicate
+
+Solution:
+- Producer ID (PID) + sequence number per partition
+- Broker deduplicates: If sequence ≤ last seen → discard
+- Guaranteed exactly-once per partition
+
+Enabling: enable.idempotence=true</code></pre>
+<h3>Transactions</h3>
+<pre><code>Read-process-write pattern (stream processing):
+1. Begin transaction
+2. Read from input topic
+3. Process
+4. Write to output topic
+5. Commit consumer offset + output messages atomically
+6. Commit transaction
+
+If failure → abort → consumer offset not committed → reprocess
+
+Implementation:
+- Transaction coordinator (broker)
+- Two-phase commit protocol
+- Transaction log (__transaction_state topic)</code></pre>
+<h2>9. Performance Tuning</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Parameter</th>
+<th>Effect</th>
+<th>Typical Value</th>
+</tr></thead><tbody>
+<tr>
+<td>batch.size</td>
+<td>Messages batched before send</td>
+<td>16KB - 1MB</td>
+</tr>
+<tr>
+<td>linger.ms</td>
+<td>Wait time to accumulate batch</td>
+<td>5-100ms</td>
+</tr>
+<tr>
+<td>compression.type</td>
+<td>Reduce network/storage</td>
+<td>lz4 (speed) or zstd (ratio)</td>
+</tr>
+<tr>
+<td>fetch.min.bytes</td>
+<td>Min data for consumer fetch</td>
+<td>1KB - 1MB</td>
+</tr>
+<tr>
+<td>num.partitions</td>
+<td>Parallelism level</td>
+<td>3-100 per topic</td>
+</tr>
+<tr>
+<td>replication.factor</td>
+<td>Durability vs storage</td>
+<td>3</td>
+</tr>
+<tr>
+<td>min.insync.replicas</td>
+<td>Write durability</td>
+<td>2 (with acks=all)</td>
+</tr>
+</tbody></table></div>
+<h3>Throughput vs Latency</h3>
+<pre><code>High throughput config:
+- Large batches (1MB)
+- High linger (100ms)
+- LZ4 compression
+- Many partitions
+- acks=1
+→ 2M msg/sec, 100ms latency
+
+Low latency config:
+- Small batches (1KB)
+- No linger (0ms)
+- No compression
+- Fewer partitions
+- acks=1
+→ 200K msg/sec, 5ms latency</code></pre>
+<h2>10. Monitoring & Operations</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Metric</th>
+<th>Alert Threshold</th>
+</tr></thead><tbody>
+<tr>
+<td>Under-replicated partitions</td>
+<td>> 0 (data safety risk)</td>
+</tr>
+<tr>
+<td>Consumer lag</td>
+<td>> 10K messages (falling behind)</td>
+</tr>
+<tr>
+<td>Broker disk usage</td>
+<td>> 80%</td>
+</tr>
+<tr>
+<td>Request latency P99</td>
+<td>> 100ms (produce)</td>
+</tr>
+<tr>
+<td>ISR shrink rate</td>
+<td>Frequent shrinks = overloaded broker</td>
+</tr>
+<tr>
+<td>Network utilization</td>
+<td>> 70% per broker</td>
+</tr>
+</tbody></table></div>
+<h2>11. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Partition count</td>
+<td>Parallelism vs overhead (more partitions = more files, memory)</td>
+</tr>
+<tr>
+<td>Retention time</td>
+<td>Replay ability vs storage cost</td>
+</tr>
+<tr>
+<td>acks=all vs acks=1</td>
+<td>Durability vs latency</td>
+</tr>
+<tr>
+<td>Replication factor 3 vs 2</td>
+<td>Fault tolerance vs storage (3 = survive 1 failure safely)</td>
+</tr>
+<tr>
+<td>Pull vs push (consumers)</td>
+<td>Consumer controls pace vs lower latency</td>
+</tr>
+<tr>
+<td>Log compaction vs deletion</td>
+<td>Keep latest per key vs simpler cleanup</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

@@ -1,0 +1,1299 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 59 — AI Application Architecture Patterns | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .diagram {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            margin: 1.2rem 0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.85rem;
+            line-height: 1.8;
+            overflow-x: auto;
+            white-space: pre;
+            color: var(--text-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <div class="header-content">
+            <span class="badge">DAY 59 OF 60</span>
+            <h1>AI Application Architecture Patterns</h1>
+            <p>Design production-ready AI systems using proven architectural patterns for scalability and reliability</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <ul>
+                <li>Understand the 5 core architecture patterns used in production AI applications</li>
+                <li>Design simple agent architectures with single LLM calls and tool integration</li>
+                <li>Build RAG pipelines that combine retrieval and generation for grounded answers</li>
+                <li>Architect multi-agent systems where specialized agents collaborate on complex tasks</li>
+                <li>Implement human-in-the-loop workflows for critical decision-making scenarios</li>
+                <li>Design event-driven AI systems that react to triggers and process data asynchronously</li>
+                <li>Choose the right pattern based on latency, accuracy, and cost requirements</li>
+                <li>Combine multiple patterns into hybrid architectures for real-world applications</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Common AI App Architectures -->
+        <div class="section">
+            <h2>🏗️ Common AI App Architectures</h2>
+            <p>Production AI applications follow recurring architectural patterns. Each pattern addresses specific trade-offs between complexity, latency, accuracy, and human oversight. Understanding these patterns helps you make informed design decisions early.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Pattern</th>
+                        <th>Complexity</th>
+                        <th>Latency</th>
+                        <th>Best For</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Simple Agent</td>
+                        <td>Low</td>
+                        <td>Fast (1-3s)</td>
+                        <td>Single-task automation</td>
+                    </tr>
+                    <tr>
+                        <td>RAG Pipeline</td>
+                        <td>Medium</td>
+                        <td>Medium (2-5s)</td>
+                        <td>Knowledge-grounded Q&amp;A</td>
+                    </tr>
+                    <tr>
+                        <td>Multi-Agent</td>
+                        <td>High</td>
+                        <td>Slow (5-30s)</td>
+                        <td>Complex multi-step workflows</td>
+                    </tr>
+                    <tr>
+                        <td>Human-in-the-Loop</td>
+                        <td>Medium</td>
+                        <td>Variable</td>
+                        <td>High-stakes decisions</td>
+                    </tr>
+                    <tr>
+                        <td>Event-Driven</td>
+                        <td>Medium-High</td>
+                        <td>Async</td>
+                        <td>Reactive processing at scale</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content">Most production systems combine 2-3 patterns. Start with the simplest pattern that meets your requirements, then evolve as complexity grows.</div>
+            </div>
+        </div>
+
+        <!-- Section 3: Pattern 1 — Simple Agent -->
+        <div class="section">
+            <h2>🤖 Pattern 1: Simple Agent</h2>
+            <p>The simplest architecture: a single LLM call with optional tool access. The model receives a prompt, optionally uses tools, and returns a response. No memory between calls, no multi-step reasoning loops.</p>
+
+            <h3>Architecture Diagram</h3>
+            <div class="diagram">┌──────────────┐     ┌──────────────┐     ┌──────────────┐
+│   User Input │────▶│   LLM Call   │────▶│   Response   │
+└──────────────┘     └──────┬───────┘     └──────────────┘
+                            │
+                     ┌──────▼───────┐
+                     │  Tools (opt) │
+                     │  - Search    │
+                     │  - Calculate │
+                     │  - API call  │
+                     └──────────────┘</div>
+
+            <h3>When to Use</h3>
+            <ul>
+                <li>Classification, summarization, or translation tasks</li>
+                <li>Single-turn question answering without context</li>
+                <li>Simple tool calls (weather, calculator, lookups)</li>
+                <li>Low-latency requirements (&lt;2 seconds response time)</li>
+            </ul>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from openai import OpenAI
+
+client = OpenAI()
+
+def simple_agent(user_query: str, tools: list = None) -> str:
+    """Simple agent: one LLM call with optional tools."""
+    messages = [
+        {"role": "system", "content": "You are a helpful assistant."},
+        {"role": "user", "content": user_query}
+    ]
+
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=messages,
+        tools=tools,  # Optional tool definitions
+        temperature=0.3
+    )
+
+    # Handle tool calls if any
+    choice = response.choices[0]
+    if choice.finish_reason == "tool_calls":
+        tool_results = execute_tools(choice.message.tool_calls)
+        messages.append(choice.message)
+        messages.extend(tool_results)
+        # Second call with tool results
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=messages
+        )
+
+    return response.choices[0].message.content</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <div class="callout-content"><strong>Pro tip:</strong> Start here. Most AI features can be implemented as a simple agent. Only add complexity when you hit real limitations.</div>
+            </div>
+        </div>
+
+        <!-- Section 4: Pattern 2 — RAG Pipeline -->
+        <div class="section">
+            <h2>📚 Pattern 2: RAG Pipeline</h2>
+            <p>Retrieval-Augmented Generation grounds LLM responses in your own data. Instead of relying solely on training knowledge, the system retrieves relevant documents and includes them in the prompt context.</p>
+
+            <h3>Architecture Diagram</h3>
+            <div class="diagram">┌──────────┐   ┌───────────────┐   ┌──────────────┐   ┌──────────┐
+│  Query   │──▶│  Embed Query  │──▶│ Vector Search│──▶│ Top-K    │
+└──────────┘   └───────────────┘   └──────────────┘   │ Documents│
+                                                       └────┬─────┘
+                                                            │
+┌──────────┐   ┌───────────────┐   ┌──────────────┐        │
+│ Response │◀──│   LLM Call    │◀──│ Prompt +     │◀───────┘
+└──────────┘   └───────────────┘   │ Context Docs │
+                                   └──────────────┘</div>
+
+            <h3>Implementation</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import chromadb
+from openai import OpenAI
+
+client = OpenAI()
+chroma = chromadb.PersistentClient(path="./vector_db")
+collection = chroma.get_or_create_collection("docs")
+
+def rag_pipeline(query: str, top_k: int = 5) -> str:
+    """RAG: Retrieve relevant docs, then generate grounded answer."""
+
+    # Step 1: Embed the query
+    embed_response = client.embeddings.create(
+        model="text-embedding-3-small",
+        input=query
+    )
+    query_embedding = embed_response.data[0].embedding
+
+    # Step 2: Retrieve top-K relevant documents
+    results = collection.query(
+        query_embeddings=[query_embedding],
+        n_results=top_k
+    )
+
+    # Step 3: Build context from retrieved documents
+    context_docs = "\n\n---\n\n".join(results["documents"][0])
+
+    # Step 4: Generate answer grounded in context
+    messages = [
+        {"role": "system", "content": f"""Answer based ONLY on the provided context.
+If the context doesn't contain the answer, say "I don't have that information."
+
+Context:
+{context_docs}"""},
+        {"role": "user", "content": query}
+    ]
+
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=messages,
+        temperature=0.2
+    )
+
+    return response.choices[0].message.content</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content"><strong>Key consideration:</strong> RAG quality depends heavily on chunking strategy and embedding quality. Poor chunking = poor retrieval = poor answers, regardless of LLM quality.</div>
+            </div>
+        </div>
+
+        <!-- Section 5: Pattern 3 — Multi-Agent System -->
+        <div class="section">
+            <h2>👥 Pattern 3: Multi-Agent System</h2>
+            <p>Multiple specialized agents collaborate to solve complex tasks. An orchestrator routes work to specialist agents, each with focused expertise and tools. Agents can communicate, delegate, and build on each other's outputs.</p>
+
+            <h3>Architecture Diagram</h3>
+            <div class="diagram">┌──────────────┐
+│  User Query  │
+└──────┬───────┘
+       │
+┌──────▼───────────────────────────────────────┐
+│              ORCHESTRATOR AGENT               │
+│  (Routes tasks, manages workflow, merges)     │
+└──┬──────────┬──────────────┬─────────────┬───┘
+   │          │              │             │
+┌──▼───┐  ┌──▼───┐  ┌───────▼──┐  ┌───────▼──┐
+│Search│  │Writer│  │ Analyzer │  │ Reviewer │
+│Agent │  │Agent │  │  Agent   │  │  Agent   │
+└──────┘  └──────┘  └──────────┘  └──────────┘</div>
+
+            <h3>Implementation</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from dataclasses import dataclass
+from openai import OpenAI
+
+client = OpenAI()
+
+@dataclass
+class AgentConfig:
+    name: str
+    system_prompt: str
+    tools: list = None
+
+# Define specialist agents
+AGENTS = {
+    "researcher": AgentConfig(
+        name="Research Agent",
+        system_prompt="You research topics thoroughly and return factual summaries.",
+    ),
+    "writer": AgentConfig(
+        name="Writer Agent",
+        system_prompt="You write clear, engaging content based on research notes.",
+    ),
+    "reviewer": AgentConfig(
+        name="Reviewer Agent",
+        system_prompt="You review content for accuracy, clarity, and tone.",
+    ),
+}
+
+def run_agent(agent_key: str, task: str, context: str = "") -> str:
+    """Run a single specialist agent."""
+    agent = AGENTS[agent_key]
+    messages = [
+        {"role": "system", "content": agent.system_prompt},
+        {"role": "user", "content": f"Context:\n{context}\n\nTask:\n{task}"}
+    ]
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=messages,
+        temperature=0.4
+    )
+    return response.choices[0].message.content
+
+def multi_agent_workflow(topic: str) -> str:
+    """Orchestrate multiple agents for content creation."""
+
+    # Step 1: Research
+    research = run_agent("researcher", f"Research this topic: {topic}")
+
+    # Step 2: Write based on research
+    draft = run_agent("writer", "Write a blog post from this research.", research)
+
+    # Step 3: Review and provide feedback
+    review = run_agent("reviewer", "Review this draft for issues.", draft)
+
+    # Step 4: Final revision
+    final = run_agent("writer", f"Revise based on feedback:\n{review}", draft)
+
+    return final</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content"><strong>Design tip:</strong> Keep agents focused. A "research agent" should only research. A "writer agent" should only write. Clear boundaries prevent confusion and improve output quality.</div>
+            </div>
+        </div>
+
+        <!-- Section 6: Pattern 4 — Human-in-the-Loop -->
+        <div class="section">
+            <h2>🧑‍💼 Pattern 4: Human-in-the-Loop</h2>
+            <p>AI generates suggestions or drafts, but a human makes the final decision. Critical for high-stakes scenarios like medical advice, financial decisions, or content moderation where errors have real consequences.</p>
+
+            <h3>Architecture Diagram</h3>
+            <div class="diagram">┌──────────┐   ┌────────────┐   ┌────────────────┐
+│  Input   │──▶│  AI Draft  │──▶│ Human Review   │
+└──────────┘   └────────────┘   └───────┬────────┘
+                                        │
+                          ┌─────────────┼─────────────┐
+                          │             │             │
+                   ┌──────▼──┐  ┌───────▼───┐  ┌─────▼─────┐
+                   │ Approve │  │   Edit    │  │  Reject   │
+                   └────┬────┘  └─────┬─────┘  └─────┬─────┘
+                        │             │               │
+                   ┌────▼─────────────▼───┐    ┌──────▼─────┐
+                   │    Execute Action    │    │  AI Retry  │
+                   └─────────────────────┘    └────────────┘</div>
+
+            <h3>Implementation</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import uuid
+from dataclasses import dataclass, field
+from enum import Enum
+
+class ReviewStatus(Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EDITED = "edited"
+
+@dataclass
+class ReviewTask:
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    ai_output: str = ""
+    human_decision: ReviewStatus = ReviewStatus.PENDING
+    human_edits: str = ""
+    metadata: dict = field(default_factory=dict)
+
+class HumanInTheLoopPipeline:
+    def __init__(self):
+        self.pending_reviews: dict[str, ReviewTask] = {}
+
+    def generate_draft(self, user_input: str) -> ReviewTask:
+        """AI generates a draft for human review."""
+        response = client.chat.completions.create(
+            model="gpt-4o",
+            messages=[
+                {"role": "system", "content": "Generate a professional response."},
+                {"role": "user", "content": user_input}
+            ]
+        )
+        task = ReviewTask(
+            ai_output=response.choices[0].message.content,
+            metadata={"input": user_input}
+        )
+        self.pending_reviews[task.id] = task
+        return task
+
+    def submit_review(self, task_id: str, decision: str, edits: str = ""):
+        """Human submits their review decision."""
+        task = self.pending_reviews[task_id]
+        task.human_decision = ReviewStatus(decision)
+        task.human_edits = edits
+
+        if task.human_decision == ReviewStatus.APPROVED:
+            return self.execute_action(task.ai_output)
+        elif task.human_decision == ReviewStatus.EDITED:
+            return self.execute_action(edits)
+        else:
+            return self.retry_generation(task)
+
+    def execute_action(self, content: str):
+        """Execute the approved action."""
+        return {"status": "executed", "content": content}
+
+    def retry_generation(self, task: ReviewTask):
+        """Regenerate with feedback from rejection."""
+        return self.generate_draft(
+            f"Previous attempt was rejected. Original input: {task.metadata['input']}"
+        )</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 7: Pattern 5 — Event-Driven -->
+        <div class="section">
+            <h2>⚡ Pattern 5: Event-Driven AI</h2>
+            <p>AI processing is triggered by events (messages, file uploads, schedules, webhooks) rather than synchronous user requests. Processing happens asynchronously, and results are delivered via callbacks or notifications.</p>
+
+            <h3>Architecture Diagram</h3>
+            <div class="diagram">┌────────────────────────────────────────────────────────┐
+│                    EVENT SOURCES                        │
+│  [Webhook] [File Upload] [Schedule] [Message Queue]    │
+└───────────────────────┬────────────────────────────────┘
+                        │
+                ┌───────▼────────┐
+                │  Event Router  │
+                └───┬────┬───┬───┘
+                    │    │   │
+         ┌──────────▼┐ ┌▼────────┐ ┌▼──────────┐
+         │ Classify  │ │Summarize│ │  Extract  │
+         │ (AI)      │ │ (AI)    │ │  (AI)     │
+         └─────┬─────┘ └────┬────┘ └─────┬─────┘
+               │             │            │
+         ┌─────▼─────────────▼────────────▼─────┐
+         │           Result Store / DB           │
+         └───────────────────┬───────────────────┘
+                             │
+                    ┌────────▼────────┐
+                    │  Notify / Act   │
+                    └─────────────────┘</div>
+
+            <h3>Implementation</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+from dataclasses import dataclass
+from typing import Callable
+
+@dataclass
+class Event:
+    type: str
+    payload: dict
+    source: str
+
+class EventDrivenAI:
+    def __init__(self):
+        self.handlers: dict[str, Callable] = {}
+        self.queue: asyncio.Queue = asyncio.Queue()
+
+    def register_handler(self, event_type: str, handler: Callable):
+        """Register an AI handler for an event type."""
+        self.handlers[event_type] = handler
+
+    async def emit(self, event: Event):
+        """Push an event into the processing queue."""
+        await self.queue.put(event)
+
+    async def process_loop(self):
+        """Main event processing loop."""
+        while True:
+            event = await self.queue.get()
+            handler = self.handlers.get(event.type)
+            if handler:
+                result = await handler(event)
+                await self.deliver_result(event, result)
+            self.queue.task_done()
+
+    async def deliver_result(self, event: Event, result: str):
+        """Deliver processed result (webhook, DB, notification)."""
+        print(f"[{event.type}] Result: {result[:100]}...")
+
+# --- Handler definitions ---
+async def handle_document_upload(event: Event) -> str:
+    """AI summarizes uploaded documents."""
+    content = event.payload["content"]
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "Summarize this document concisely."},
+            {"role": "user", "content": content}
+        ]
+    )
+    return response.choices[0].message.content
+
+async def handle_support_ticket(event: Event) -> str:
+    """AI classifies and routes support tickets."""
+    ticket = event.payload["message"]
+    response = client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "Classify this ticket: billing, technical, general."},
+            {"role": "user", "content": ticket}
+        ]
+    )
+    return response.choices[0].message.content
+
+# --- Setup ---
+system = EventDrivenAI()
+system.register_handler("document_upload", handle_document_upload)
+system.register_handler("support_ticket", handle_support_ticket)</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <div class="callout-content"><strong>Best for:</strong> High-throughput scenarios where you process thousands of items (emails, tickets, documents) without blocking a user interface.</div>
+            </div>
+        </div>
+
+        <!-- Section 8: Choosing the Right Pattern -->
+        <div class="section">
+            <h2>🧭 Choosing the Right Pattern</h2>
+            <p>Use this decision tree to select the appropriate architecture pattern based on your application requirements.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Question</th>
+                        <th>If Yes →</th>
+                        <th>If No →</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Is it a single-turn task?</td>
+                        <td><strong>Simple Agent</strong></td>
+                        <td>Continue ↓</td>
+                    </tr>
+                    <tr>
+                        <td>Do you need private/recent data?</td>
+                        <td><strong>RAG Pipeline</strong></td>
+                        <td>Continue ↓</td>
+                    </tr>
+                    <tr>
+                        <td>Are there multiple specialized steps?</td>
+                        <td><strong>Multi-Agent</strong></td>
+                        <td>Continue ↓</td>
+                    </tr>
+                    <tr>
+                        <td>Must a human approve output?</td>
+                        <td><strong>Human-in-the-Loop</strong></td>
+                        <td>Continue ↓</td>
+                    </tr>
+                    <tr>
+                        <td>Is processing triggered by events?</td>
+                        <td><strong>Event-Driven</strong></td>
+                        <td>Combine patterns</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <div class="callout-content"><strong>Don't over-architect:</strong> If a simple agent solves 80% of your use cases, ship it. You can always evolve to a more complex pattern later when real usage data reveals limitations.</div>
+            </div>
+        </div>
+
+        <!-- Section 9: Combining Patterns -->
+        <div class="section">
+            <h2>🔗 Combining Patterns</h2>
+            <p>Real-world applications often combine multiple patterns. Here's a common hybrid: RAG for knowledge retrieval + Multi-Agent for complex reasoning + Human-in-the-Loop for final approval.</p>
+
+            <h3>Hybrid Architecture: RAG + Multi-Agent + HITL</h3>
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class HybridAISystem:
+    """Combines RAG + Multi-Agent + Human-in-the-Loop."""
+
+    def __init__(self):
+        self.rag = RAGPipeline(collection="company_docs")
+        self.agents = MultiAgentOrchestrator()
+        self.hitl = HumanReviewQueue()
+
+    async def process_request(self, query: str, require_approval: bool = False):
+        """Full pipeline: retrieve → reason → (optionally) approve."""
+
+        # Phase 1: RAG — Retrieve relevant context
+        context = self.rag.retrieve(query, top_k=10)
+
+        # Phase 2: Multi-Agent — Specialized processing
+        research = await self.agents.run("researcher", query, context)
+        analysis = await self.agents.run("analyst", query, research)
+        draft = await self.agents.run("writer", query, analysis)
+
+        # Phase 3: Human-in-the-Loop (if required)
+        if require_approval:
+            review_task = self.hitl.submit_for_review(
+                content=draft,
+                metadata={"query": query, "sources": context.sources}
+            )
+            return {"status": "pending_review", "task_id": review_task.id}
+
+        return {"status": "complete", "response": draft}
+
+    async def handle_review_callback(self, task_id: str, decision: str):
+        """Process human review decision."""
+        task = self.hitl.get_task(task_id)
+        if decision == "approved":
+            return await self.publish(task.content)
+        elif decision == "rejected":
+            # Re-run with feedback
+            return await self.process_request(
+                task.metadata["query"], require_approval=True
+            )</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <div class="callout-content"><strong>Pattern:</strong> Use feature flags to toggle human-in-the-loop on/off. Start with HITL enabled, measure AI accuracy, and gradually relax oversight as confidence grows.</div>
+            </div>
+        </div>
+
+        <!-- Section 10: Scalability Considerations -->
+        <div class="section">
+            <h2>📈 Scalability Considerations</h2>
+            <p>Each architecture pattern has different scaling characteristics. Plan for these constraints early to avoid costly rewrites later.</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Pattern</th>
+                        <th>Bottleneck</th>
+                        <th>Scaling Strategy</th>
+                        <th>Cost Driver</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Simple Agent</td>
+                        <td>LLM rate limits</td>
+                        <td>Request queuing, caching</td>
+                        <td>Token usage</td>
+                    </tr>
+                    <tr>
+                        <td>RAG Pipeline</td>
+                        <td>Vector DB latency</td>
+                        <td>Sharding, read replicas</td>
+                        <td>Embedding + storage</td>
+                    </tr>
+                    <tr>
+                        <td>Multi-Agent</td>
+                        <td>Sequential LLM calls</td>
+                        <td>Parallelize independent agents</td>
+                        <td>N × token usage</td>
+                    </tr>
+                    <tr>
+                        <td>Human-in-the-Loop</td>
+                        <td>Human review speed</td>
+                        <td>Batch reviews, smart routing</td>
+                        <td>Human time</td>
+                    </tr>
+                    <tr>
+                        <td>Event-Driven</td>
+                        <td>Queue throughput</td>
+                        <td>Horizontal workers, auto-scale</td>
+                        <td>Compute + tokens</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Key Scaling Principles</h3>
+            <ul>
+                <li><strong>Cache aggressively:</strong> Same query = same embedding = same retrieval. Cache at every layer.</li>
+                <li><strong>Parallelize where possible:</strong> Independent agent calls can run concurrently (asyncio.gather).</li>
+                <li><strong>Use tiered models:</strong> GPT-4o-mini for classification, GPT-4o for complex reasoning.</li>
+                <li><strong>Implement circuit breakers:</strong> If the LLM provider is down, gracefully degrade instead of failing hard.</li>
+            </ul>
+        </div>
+
+        <!-- Section 11: Full Architecture Example -->
+        <div class="section">
+            <h2>🏢 Full Architecture Example</h2>
+            <p>A complete customer support system combining all patterns into a production-ready design.</p>
+
+            <h3>System Design: AI Customer Support Platform</h3>
+            <div class="diagram">┌─────────────────────────────────────────────────────────────┐
+│                    CUSTOMER SUPPORT PLATFORM                 │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  ┌─────────────┐                                           │
+│  │ Chat Widget │──┐                                        │
+│  └─────────────┘  │    ┌──────────────────────────────┐    │
+│  ┌─────────────┐  ├───▶│      API Gateway / Router    │    │
+│  │   Email     │──┤    └──────────────┬───────────────┘    │
+│  └─────────────┘  │                   │                    │
+│  ┌─────────────┐  │    ┌──────────────▼───────────────┐    │
+│  │   Webhook   │──┘    │    Intent Classifier (AI)    │    │
+│  └─────────────┘       └──┬────────┬────────┬────────┘    │
+│                            │        │        │             │
+│              ┌─────────────▼┐  ┌────▼────┐  ┌▼──────────┐ │
+│              │  RAG Q&amp;A     │  │ Billing │  │ Escalate  │ │
+│              │  (Knowledge) │  │ Agent   │  │ to Human  │ │
+│              └──────┬───────┘  └────┬────┘  └─────┬─────┘ │
+│                     │               │             │        │
+│              ┌──────▼───────────────▼─────────────▼─────┐  │
+│              │         Response Quality Check            │  │
+│              └──────────────────┬────────────────────────┘  │
+│                                 │                           │
+│              ┌──────────────────▼────────────────────────┐  │
+│              │    Deliver Response (Chat/Email/Ticket)    │  │
+│              └───────────────────────────────────────────┘  │
+└─────────────────────────────────────────────────────────────┘</div>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>class CustomerSupportPlatform:
+    """Production AI support system using combined patterns."""
+
+    def __init__(self):
+        self.classifier = IntentClassifier()       # Simple Agent
+        self.knowledge = RAGPipeline("support_kb") # RAG
+        self.billing = BillingAgent()              # Specialist Agent
+        self.review_queue = HumanReviewQueue()     # HITL
+        self.events = EventBus()                   # Event-Driven
+
+    async def handle_message(self, message: str, channel: str):
+        """Main entry point for all customer messages."""
+
+        # Step 1: Classify intent (Simple Agent pattern)
+        intent = await self.classifier.classify(message)
+
+        # Step 2: Route to appropriate handler
+        if intent == "question":
+            response = await self.knowledge.answer(message)
+        elif intent == "billing":
+            response = await self.billing.process(message)
+        elif intent == "complaint":
+            # High-stakes → Human review required
+            task = self.review_queue.submit(message)
+            response = "I've escalated this to our team. You'll hear back shortly."
+        else:
+            response = await self.knowledge.answer(message)
+
+        # Step 3: Quality check before sending
+        quality = await self.check_quality(response, message)
+        if quality.score < 0.7:
+            self.review_queue.submit(response, reason="low_quality")
+            response = "Let me connect you with a specialist."
+
+        # Step 4: Emit event for analytics (Event-Driven pattern)
+        await self.events.emit("support_interaction", {
+            "intent": intent,
+            "channel": channel,
+            "quality_score": quality.score
+        })
+
+        return response</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 12: Common Mistakes -->
+        <div class="section">
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🚫 Over-Engineering from Day One</h4>
+                    <p>Building a multi-agent system when a simple prompt would suffice.</p>
+                    <div class="card-detail">Start with the simplest pattern that works. Ship a basic agent, measure where it fails, then add complexity only at those failure points. Premature architecture decisions waste months of development time and add maintenance burden for uncertain benefits.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🚫 No Fallback Strategy</h4>
+                    <p>Assuming the LLM will always respond correctly and on time.</p>
+                    <div class="card-detail">LLM APIs have downtime, rate limits, and hallucinations. Build graceful degradation at every layer: cached responses for common queries, rule-based fallbacks for critical paths, and timeout-with-retry for transient failures. Never let an LLM failure crash your entire application.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🚫 Tight Coupling Between Agents</h4>
+                    <p>Agents that directly depend on each other's internal formats.</p>
+                    <div class="card-detail">Define clear input/output contracts between agents using structured schemas (Pydantic models, JSON Schema). This lets you swap implementations, test agents in isolation, and evolve each agent independently without breaking the system.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🚫 Ignoring Cost at Scale</h4>
+                    <p>Not estimating token costs before choosing a multi-agent approach.</p>
+                    <div class="card-detail">A 4-agent pipeline with GPT-4o costs 4× a single call. At 10K requests/day, that's the difference between $300/month and $1,200/month. Always estimate: (avg_tokens × price_per_token × calls_per_request × daily_volume). Use cheaper models for simple sub-tasks like classification.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>📝 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🏗️ Five Core Patterns</h4>
+                    <p>Simple Agent, RAG, Multi-Agent, Human-in-the-Loop, and Event-Driven cover 95% of AI app architectures.</p>
+                    <div class="card-detail">These patterns are composable building blocks. Master each one individually, then learn to combine them. Most production systems use 2-3 patterns together — typically RAG + one other pattern as the foundation.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>🎯 Start Simple, Evolve</h4>
+                    <p>Begin with Simple Agent, add RAG for knowledge, add agents for complexity.</p>
+                    <div class="card-detail">The progression is almost always: Simple Agent → RAG Agent → Multi-Agent with RAG. Only add Human-in-the-Loop when errors have real consequences. Only add Event-Driven when you need async processing at scale. Each step should be driven by measured failures, not anticipated ones.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>📐 Design for Observability</h4>
+                    <p>Log every LLM call, track latency per agent, and measure output quality.</p>
+                    <div class="card-detail">AI systems are non-deterministic. Without observability, you can't debug failures, identify regressions, or optimize costs. Instrument every pattern with: request/response logging, latency metrics, quality scores, and cost tracking per call.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <h4>💰 Cost-Aware Architecture</h4>
+                    <p>Use tiered models, caching, and parallel execution to control costs at scale.</p>
+                    <div class="card-detail">Architecture decisions have direct cost implications. Cache embeddings and common queries. Use GPT-4o-mini for classification ($0.15/1M tokens) and GPT-4o for reasoning ($2.50/1M tokens). Parallelize independent agents with asyncio.gather() to reduce wall-clock time without increasing token cost.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📋 Assignment</h2>
+            <h3>Build: Multi-Pattern AI Application</h3>
+            <p>Design and implement an AI application that uses at least 3 architecture patterns together.</p>
+
+            <ol>
+                <li><strong>Choose a domain:</strong> Customer support, content creation, data analysis, or your own idea</li>
+                <li><strong>Design the architecture:</strong> Draw a diagram showing which patterns you'll use and why</li>
+                <li><strong>Implement the core:</strong>
+                    <ul>
+                        <li>A RAG pipeline with at least 10 documents indexed</li>
+                        <li>At least 2 specialist agents with different system prompts</li>
+                        <li>A human review queue for low-confidence outputs</li>
+                    </ul>
+                </li>
+                <li><strong>Add observability:</strong> Log every LLM call with latency, tokens used, and cost</li>
+                <li><strong>Test at scale:</strong> Simulate 100 concurrent requests and measure:
+                    <ul>
+                        <li>Average response time per pattern</li>
+                        <li>Total cost per request</li>
+                        <li>Error rate and fallback trigger frequency</li>
+                    </ul>
+                </li>
+                <li><strong>Write a design doc:</strong> Explain your architecture choices, trade-offs considered, and what you'd change for 10× scale</li>
+            </ol>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <div class="callout-content"><strong>Bonus challenge:</strong> Add a circuit breaker that detects when the LLM is returning low-quality responses and automatically switches to a fallback model or cached responses.</div>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-58/day-58-teaching.html">← Day 58: Multi-Modal AI</a>
+            <a href="../day-60/day-60-teaching.html">Day 60: Course Wrap-Up →</a>
+        </div>
+    </main>
+
+    <footer>
+        <p>GenAI 60-Day Course • Day 59 of 60 • AI Application Architecture Patterns</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+    </script>
+</body>
+</html>

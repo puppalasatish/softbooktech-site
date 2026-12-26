@@ -1,0 +1,292 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>parking lot</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Parking Lot System</h1>
+<h2>Problem Statement</h2>
+<p>Design an object-oriented parking lot system that can:</p>
+<ul>
+<li>Handle multiple floors and different spot sizes</li>
+<li>Assign optimal spots to vehicles</li>
+<li>Track occupancy and calculate charges</li>
+<li>Handle entry/exit with ticket generation</li>
+</ul>
+<h2>Key Design Decisions</h2>
+<ul>
+<li>Strategy Pattern for parking assignment</li>
+<li>Observer Pattern for availability notifications</li>
+<li>Factory Pattern for ticket generation</li>
+</ul>
+<h2>Class Diagram (UML)</h2>
+<pre><code>┌──────────────────────────┐         ┌──────────────────────┐
+│     ParkingLot           │         │     ParkingFloor     │
+├──────────────────────────┤         ├──────────────────────┤
+│ - name: String           │ 1    * │ - floorNumber: int   │
+│ - floors: List&lt;Floor&gt;    │────────▶│ - spots: List&lt;Spot&gt;  │
+│ - entryPanels: List      │         │ - displayBoard: Board│
+│ - exitPanels: List       │         ├──────────────────────┤
+├──────────────────────────┤         │ + getAvailableSpot() │
+│ + addFloor()             │         │ + isFull(): boolean  │
+│ + getAvailableSpot()     │         └──────────────────────┘
+│ + generateTicket()       │                    │
+└──────────────────────────┘                    │ 1..*
+                                                ▼
+┌──────────────────────────┐         ┌──────────────────────┐
+│     Vehicle              │         │     ParkingSpot      │
+├──────────────────────────┤         ├──────────────────────┤
+│ - licensePlate: String   │         │ - spotId: String     │
+│ - type: VehicleType      │         │ - type: SpotType     │
+│ - ticket: Ticket         │         │ - isOccupied: boolean│
+├──────────────────────────┤         │ - vehicle: Vehicle   │
+│ + getType(): VehicleType │         ├──────────────────────┤
+└──────────────────────────┘         │ + assignVehicle()    │
+                                     │ + removeVehicle()    │
+┌──────────────────────────┐         │ + canFit(Vehicle)    │
+│     ParkingTicket        │         └──────────────────────┘
+├──────────────────────────┤
+│ - ticketId: String       │         ┌──────────────────────┐
+│ - entryTime: DateTime    │         │  ParkingStrategy     │
+│ - exitTime: DateTime     │         │  &lt;&lt;interface&gt;&gt;       │
+│ - vehicle: Vehicle       │         ├──────────────────────┤
+│ - spot: ParkingSpot      │         │ + findSpot(Vehicle)  │
+│ - amount: double         │         └──────────────────────┘
+├──────────────────────────┤              ▲          ▲
+│ + calculateCharge()      │              │          │
+└──────────────────────────┘    ┌─────────┴──┐  ┌───┴───────────┐
+                                │NearestFirst│  │SpreadEvenly   │
+                                │Strategy    │  │Strategy       │
+                                └────────────┘  └───────────────┘</code></pre>
+<h2>Enums</h2>
+<pre><code class="language-java">enum VehicleType {
+    MOTORCYCLE, CAR, TRUCK, ELECTRIC
+}
+
+enum SpotType {
+    COMPACT,      // Motorcycle, small cars
+    REGULAR,      // Standard cars
+    LARGE,        // Trucks, SUVs
+    ELECTRIC      // Electric vehicles (with charger)
+}
+
+enum TicketStatus {
+    ACTIVE, PAID, EXPIRED
+}</code></pre>
+<h2>Core Implementation</h2>
+<pre><code class="language-java">public class ParkingLot {
+    private static ParkingLot instance; // Singleton
+    private String name;
+    private List&lt;ParkingFloor&gt; floors;
+    private ParkingStrategy strategy;
+    private Map&lt;String, ParkingTicket&gt; activeTickets;
+    
+    private ParkingLot(String name, ParkingStrategy strategy) {
+        this.name = name;
+        this.strategy = strategy;
+        this.floors = new ArrayList&lt;&gt;();
+        this.activeTickets = new ConcurrentHashMap&lt;&gt;();
+    }
+    
+    public static synchronized ParkingLot getInstance(String name, ParkingStrategy strategy) {
+        if (instance == null) {
+            instance = new ParkingLot(name, strategy);
+        }
+        return instance;
+    }
+    
+    public ParkingTicket enter(Vehicle vehicle) {
+        ParkingSpot spot = strategy.findSpot(vehicle, floors);
+        if (spot == null) {
+            throw new ParkingFullException(&quot;No available spot for &quot; + vehicle.getType());
+        }
+        
+        spot.assignVehicle(vehicle);
+        ParkingTicket ticket = new ParkingTicket(vehicle, spot);
+        activeTickets.put(ticket.getId(), ticket);
+        return ticket;
+    }
+    
+    public double exit(String ticketId) {
+        ParkingTicket ticket = activeTickets.get(ticketId);
+        if (ticket == null) throw new InvalidTicketException(ticketId);
+        
+        ticket.markExit();
+        double charge = ticket.calculateCharge();
+        ticket.getSpot().removeVehicle();
+        activeTickets.remove(ticketId);
+        return charge;
+    }
+    
+    public int getAvailableSpots(SpotType type) {
+        return floors.stream()
+            .mapToInt(f -&gt; f.getAvailableCount(type))
+            .sum();
+    }
+}</code></pre>
+<pre><code class="language-java">public class ParkingSpot {
+    private String spotId;
+    private SpotType type;
+    private Vehicle vehicle;
+    private boolean isOccupied;
+    private int floor;
+    private int distanceFromEntry; // for nearest-first strategy
+    
+    public synchronized boolean assignVehicle(Vehicle vehicle) {
+        if (isOccupied) return false;
+        if (!canFit(vehicle)) return false;
+        this.vehicle = vehicle;
+        this.isOccupied = true;
+        return true;
+    }
+    
+    public synchronized void removeVehicle() {
+        this.vehicle = null;
+        this.isOccupied = false;
+    }
+    
+    public boolean canFit(Vehicle vehicle) {
+        return switch (vehicle.getType()) {
+            case MOTORCYCLE -&gt; type == SpotType.COMPACT || type == SpotType.REGULAR;
+            case CAR -&gt; type == SpotType.REGULAR || type == SpotType.LARGE;
+            case TRUCK -&gt; type == SpotType.LARGE;
+            case ELECTRIC -&gt; type == SpotType.ELECTRIC || type == SpotType.REGULAR;
+        };
+    }
+}</code></pre>
+<pre><code class="language-java">public class ParkingTicket {
+    private String id;
+    private LocalDateTime entryTime;
+    private LocalDateTime exitTime;
+    private Vehicle vehicle;
+    private ParkingSpot spot;
+    private TicketStatus status;
+    
+    public ParkingTicket(Vehicle vehicle, ParkingSpot spot) {
+        this.id = UUID.randomUUID().toString();
+        this.entryTime = LocalDateTime.now();
+        this.vehicle = vehicle;
+        this.spot = spot;
+        this.status = TicketStatus.ACTIVE;
+    }
+    
+    public double calculateCharge() {
+        long hours = ChronoUnit.HOURS.between(entryTime, exitTime);
+        if (hours == 0) hours = 1; // minimum 1 hour
+        
+        return switch (vehicle.getType()) {
+            case MOTORCYCLE -&gt; hours * 10;
+            case CAR -&gt; hours * 20;
+            case TRUCK -&gt; hours * 30;
+            case ELECTRIC -&gt; hours * 25;
+        };
+    }
+    
+    public void markExit() {
+        this.exitTime = LocalDateTime.now();
+        this.status = TicketStatus.PAID;
+    }
+}</code></pre>
+<pre><code class="language-java">// Strategy Pattern
+public interface ParkingStrategy {
+    ParkingSpot findSpot(Vehicle vehicle, List&lt;ParkingFloor&gt; floors);
+}
+
+public class NearestFirstStrategy implements ParkingStrategy {
+    @Override
+    public ParkingSpot findSpot(Vehicle vehicle, List&lt;ParkingFloor&gt; floors) {
+        return floors.stream()
+            .flatMap(f -&gt; f.getSpots().stream())
+            .filter(spot -&gt; !spot.isOccupied() &amp;&amp; spot.canFit(vehicle))
+            .min(Comparator.comparingInt(ParkingSpot::getDistanceFromEntry))
+            .orElse(null);
+    }
+}
+
+public class SpreadEvenlyStrategy implements ParkingStrategy {
+    @Override
+    public ParkingSpot findSpot(Vehicle vehicle, List&lt;ParkingFloor&gt; floors) {
+        // Find floor with most available spots
+        return floors.stream()
+            .max(Comparator.comparingInt(f -&gt; f.getAvailableCount(vehicle.getSpotType())))
+            .flatMap(f -&gt; f.getFirstAvailable(vehicle))
+            .orElse(null);
+    }
+}</code></pre>
+<h2>Concurrency Handling</h2>
+<pre><code class="language-java">// Thread-safe spot assignment using CAS
+public class ConcurrentParkingSpot {
+    private final AtomicReference&lt;Vehicle&gt; vehicle = new AtomicReference&lt;&gt;(null);
+    
+    public boolean tryAssign(Vehicle v) {
+        return vehicle.compareAndSet(null, v); // atomic, thread-safe
+    }
+    
+    public void release() {
+        vehicle.set(null);
+    }
+    
+    public boolean isOccupied() {
+        return vehicle.get() != null;
+    }
+}</code></pre>
+<h2>Design Patterns Used</h2>
+<ul>
+<li><strong>Singleton</strong> - ParkingLot (one instance)</li>
+<li><strong>Strategy</strong> - ParkingStrategy (pluggable spot assignment)</li>
+<li><strong>Factory</strong> - TicketFactory (ticket creation)</li>
+<li><strong>Observer</strong> - Notify display boards on occupancy change</li>
+<li><strong>State</strong> - Ticket status transitions</li>
+</ul>
+<h2>Key Interview Points</h2>
+<ul>
+<li>Thread safety for concurrent entry/exit</li>
+<li>Strategy pattern makes assignment algorithm pluggable</li>
+<li>Separation of concerns (Vehicle doesn't know about billing)</li>
+<li>Can extend with: Payment strategies, subscription plans, EV charging</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

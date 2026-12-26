@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 51 - Kubernetes for LLM | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800}.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9)}.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px)}.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px)}.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}.theme-toggle:hover{background:var(--primary);color:#fff}.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700}h3{font-size:1.1rem;font-weight:600}h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;cursor:pointer}.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}.concept-card.expanded .chevron{transform:rotate(180deg)}.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem}.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}.concept-card .details p{margin-bottom:.8rem}.concept-card .details strong{color:var(--text)}.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}.key-box h3{color:var(--primary);margin-bottom:.8rem}.key-box p{line-height:1.8;color:var(--text-muted)}.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}.callout h4{margin-bottom:.5rem}.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}.callout ul{margin-top:.5rem;padding-left:1.5rem}.callout li{margin-bottom:.3rem}.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}.timeline-item:last-child{border-bottom:none}.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}.activity{font-weight:600;margin-top:.3rem;font-size:1rem}.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}.analogy-box h4{color:var(--success);margin-bottom:1rem}.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}.footer a{color:var(--primary);text-decoration:none}@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 51 of 60 — Week 8: Deployment & Operations</div>
+<h1>Kubernetes for LLM</h1>
+<div class="subtitle">GPU Scheduling, Pods, Services, HPA & LLM-Specific K8s Patterns</div>
+<div class="progress-bar"><div class="progress-fill" style="width:85%"></div></div>
+</div>
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Kubernetes (K8s) orchestrates your LLM containers at scale — but GPU workloads have unique scheduling requirements. Today: deploying LLM services on K8s with GPU node pools, pod scheduling with resource requests/limits, horizontal scaling for API gateways, and the patterns that make GPU-intensive workloads reliable in production (init containers for model download, PVCs for model storage, node affinity for GPU types).</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>GPU Scheduling in K8s</h3><span class="chevron">▼</span></div>
+<p class="summary">How Kubernetes manages GPU resources</p>
+<div class="details">
+<p><strong>NVIDIA Device Plugin:</strong></p>
+<p>• DaemonSet that advertises GPUs to K8s scheduler</p>
+<p>• Makes nvidia.com/gpu available as a resource</p>
+<p>• Each GPU is allocated exclusively to one pod (no sharing by default)</p>
+<p><strong>Resource requests:</strong></p>
+<p>• resources.limits: { nvidia.com/gpu: 1 } — request 1 GPU</p>
+<p>• GPU is binary: you get whole GPUs (no fractions natively)</p>
+<p>• For GPU sharing: use MIG (Multi-Instance GPU) on A100</p>
+<p><strong>Node pools:</strong></p>
+<p>• GPU nodes: expensive, limited (A100, H100 instances)</p>
+<p>• CPU nodes: cheap, abundant (for API gateway, Redis, etc.)</p>
+<p>• Separate pools: don't waste GPU nodes on non-GPU workloads</p>
+<p>• Node selectors / affinity rules route pods to correct pool</p>
+<p><strong>GPU types matter:</strong></p>
+<p>• A100 (80GB): production inference, large models</p>
+<p>• A10G (24GB): smaller models, cost-effective</p>
+<p>• T4 (16GB): budget option, 8B models only</p>
+<p>• Use node labels: gpu-type=a100 for scheduling</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Deployments & Pods</h3><span class="chevron">▼</span></div>
+<p class="summary">Running LLM inference as K8s deployments</p>
+<div class="details">
+<p><strong>LLM inference deployment:</strong></p>
+<p>• Deployment with 1-N replicas (each on separate GPU)</p>
+<p>• Each pod: one vLLM instance with one GPU</p>
+<p>• Rolling update: new version starts → old version drains → switch</p>
+<p><strong>Pod configuration for LLM:</strong></p>
+<p>• Resource requests: 1 GPU, 20GB RAM, 4 CPU</p>
+<p>• Resource limits: 1 GPU, 32GB RAM, 8 CPU</p>
+<p>• Shared memory: emptyDir medium=Memory mounted at /dev/shm</p>
+<p>• Init container: download/verify model weights</p>
+<p><strong>Readiness vs liveness probes:</strong></p>
+<p>• Liveness: /health (is process running?)</p>
+<p>• Readiness: /ready (is model loaded, can serve?)</p>
+<p>• Initial delay: 120s for readiness (model loading)</p>
+<p>• If readiness fails: pod removed from service (no traffic)</p>
+<p>• If liveness fails: pod restarted (something crashed)</p>
+<p><strong>Graceful shutdown:</strong></p>
+<p>• terminationGracePeriodSeconds: 60</p>
+<p>• preStop hook: drain in-flight requests</p>
+<p>• SIGTERM handler: stop accepting new, finish current</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Model Storage with PVCs</h3><span class="chevron">▼</span></div>
+<p class="summary">Persistent storage for model weights</p>
+<div class="details">
+<p><strong>The challenge:</strong></p>
+<p>• 16GB model per pod × 5 replicas = 80GB to download</p>
+<p>• If node dies and pod reschedules: another 16GB download</p>
+<p>• Solution: shared persistent storage</p>
+<p><strong>ReadWriteMany (RWX) PVC:</strong></p>
+<p>• One PVC with model weights</p>
+<p>• Multiple pods mount same PVC (read-only)</p>
+<p>• Download model once → all pods share it</p>
+<p>• Backed by: NFS, EFS (AWS), Filestore (GCP)</p>
+<p><strong>Init container pattern:</strong></p>
+<p>• Init container runs first: checks if model exists on PVC</p>
+<p>• If not: downloads model (huggingface-cli download)</p>
+<p>• If exists: skips download (fast startup)</p>
+<p>• Main container starts after init container completes</p>
+<p><strong>Alternative: node-local storage</strong></p>
+<p>• hostPath: /data/models on GPU nodes</p>
+<p>• Pre-download models to each GPU node (DaemonSet)</p>
+<p>• Fastest access (local SSD) but requires pre-provisioning</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Services & Load Balancing</h3><span class="chevron">▼</span></div>
+<p class="summary">Routing traffic across LLM pods</p>
+<div class="details">
+<p><strong>Service types:</strong></p>
+<p>• ClusterIP: internal access (vLLM pods, Redis)</p>
+<p>• LoadBalancer: external access (API gateway)</p>
+<p>• Ingress: HTTP routing, TLS termination, path-based routing</p>
+<p><strong>Load balancing for LLM:</strong></p>
+<p>• Round-robin: simple, doesn't account for request size</p>
+<p>• Least connections: better, routes to least busy pod</p>
+<p>• Custom: route by estimated tokens (best for fairness)</p>
+<p><strong>Sticky sessions (when needed):</strong></p>
+<p>• If using prefix caching: same user → same pod (cache hits)</p>
+<p>• Implement with: session affinity or consistent hashing</p>
+<p>• Trade-off: better cache hits vs uneven load distribution</p>
+<p><strong>Internal service mesh:</strong></p>
+<p>• API gateway (ClusterIP) → vLLM (ClusterIP)</p>
+<p>• Only API gateway exposed externally</p>
+<p>• vLLM service: round-robin across GPU pods</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Autoscaling for LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Scaling GPU and non-GPU workloads differently</p>
+<div class="details">
+<p><strong>API gateway (HPA — CPU/request based):</strong></p>
+<p>• Scale on: CPU > 70% or requests/second > threshold</p>
+<p>• Fast scaling: stateless, starts in seconds</p>
+<p>• Min: 2 replicas (availability), Max: 20</p>
+<p><strong>GPU inference (custom metrics):</strong></p>
+<p>• Can't scale on CPU (GPU is the bottleneck)</p>
+<p>• Custom metrics: GPU utilization, queue depth, latency P95</p>
+<p>• Scale on: queue depth > 10 OR latency P95 > 2 seconds</p>
+<p>• Slow scaling: model loading = 2 minutes cold start</p>
+<p><strong>Cluster Autoscaler:</strong></p>
+<p>• When scheduler can't place GPU pod → request new GPU node</p>
+<p>• Cloud provider spins up GPU instance (3-5 minutes)</p>
+<p>• Pod scheduled on new node once ready</p>
+<p>• Scale down: if GPU node idle for 10 minutes → terminate</p>
+<p><strong>KEDA (Kubernetes Event-Driven Autoscaling):</strong></p>
+<p>• Scale on Redis queue depth, Kafka lag, custom metrics</p>
+<p>• Good for batch processing workers</p>
+<p>• Scale to zero when no work (cost saving)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Multi-GPU & Distributed Inference</h3><span class="chevron">▼</span></div>
+<p class="summary">Running large models across multiple GPUs</p>
+<div class="details">
+<p><strong>When you need multi-GPU:</strong></p>
+<p>• Model doesn't fit on one GPU (70B model > 80GB VRAM)</p>
+<p>• Need tensor parallelism across 2-4 GPUs</p>
+<p>• Single pod with multiple GPUs</p>
+<p><strong>K8s multi-GPU pod:</strong></p>
+<p>• resources.limits: { nvidia.com/gpu: 4 }</p>
+<p>• Requires node with 4+ GPUs available</p>
+<p>• vLLM: --tensor-parallel-size 4</p>
+<p><strong>Topology awareness:</strong></p>
+<p>• GPUs on same node: fast NVLink communication</p>
+<p>• GPUs on different nodes: slow network (PCIe/Ethernet)</p>
+<p>• Always prefer co-located GPUs for tensor parallelism</p>
+<p>• Use topology constraints in K8s scheduling</p>
+<p><strong>Pipeline parallelism across nodes:</strong></p>
+<p>• Split model layers across nodes (rare for inference)</p>
+<p>• High inter-node latency makes this inefficient</p>
+<p>• Better: use quantization to fit model on one node</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: K8s Patterns for LLM</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Rolling Updates for LLM</h3><span class="chevron">▼</span></div>
+<p class="summary">Zero-downtime deployments with slow-starting pods</p>
+<div class="details">
+<p><strong>The challenge:</strong></p>
+<p>• New version pod: takes 2 minutes to load model</p>
+<p>• Old version pod: serving traffic currently</p>
+<p>• Can't afford to have 0 ready pods during transition</p>
+<p><strong>Configuration:</strong></p>
+<p>• maxUnavailable: 0 (never reduce ready pods below current)</p>
+<p>• maxSurge: 1 (start 1 new pod, wait for ready, then kill old)</p>
+<p>• Readiness probe: only passes after model loaded</p>
+<p>• Result: traffic always served, smooth transition</p>
+<p><strong>Blue-green deployment:</strong></p>
+<p>• Deploy entirely new set of pods (blue → green)</p>
+<p>• Test green pods internally</p>
+<p>• Switch service selector to green</p>
+<p>• Keep blue pods for quick rollback</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Cost Management</h3><span class="chevron">▼</span></div>
+<p class="summary">Not wasting expensive GPU resources</p>
+<div class="details">
+<p><strong>Spot/preemptible instances:</strong></p>
+<p>• 60-90% cheaper than on-demand GPU instances</p>
+<p>• Can be terminated with 30s-2min notice</p>
+<p>• Good for: batch processing, non-critical inference</p>
+<p>• Bad for: user-facing real-time chat (interruption = bad UX)</p>
+<p><strong>Scale-to-zero:</strong></p>
+<p>• During off-hours: scale GPU pods to 0</p>
+<p>• First request triggers scale-up (cold start: 2-5 minutes)</p>
+<p>• Acceptable for internal tools, dev environments</p>
+<p>• Not for production APIs (unacceptable cold start)</p>
+<p><strong>Right-sizing:</strong></p>
+<p>• Don't use A100 for a model that fits on T4</p>
+<p>• Monitor GPU memory usage: if < 50% utilized, downgrade</p>
+<p>• Monitor GPU compute: if inference < 30% utilization, batch more</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Namespace Organization</h3><span class="chevron">▼</span></div>
+<p class="summary">Organizing LLM workloads in K8s</p>
+<div class="details">
+<p><strong>Namespace strategy:</strong></p>
+<p>• llm-inference: GPU pods (vLLM, TGI)</p>
+<p>• llm-api: API gateways, middleware</p>
+<p>• llm-data: Redis, PostgreSQL, vector stores</p>
+<p>• llm-monitoring: Prometheus, Grafana</p>
+<p><strong>Resource quotas per namespace:</strong></p>
+<p>• llm-inference: max 8 GPUs (budget control)</p>
+<p>• llm-api: max 16 CPU, 32GB RAM</p>
+<p>• Prevents one team/service from consuming all resources</p>
+<p><strong>Network policies:</strong></p>
+<p>• llm-api can reach llm-inference (allow)</p>
+<p>• External can reach llm-api only (ingress)</p>
+<p>• llm-inference has no external access (isolation)</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World K8s for LLMs</h2>
+<div class="analogy-box">
+<h4>🏢 The Office Building Analogy</h4>
+<p><strong>Kubernetes is like managing an office building.</strong> Pods are workers at desks. Nodes are floors. GPU nodes are the expensive penthouse floors with special equipment. The scheduler (K8s) assigns workers to desks based on what equipment they need. If someone needs a GPU (special equipment), they go to the penthouse floor. If they just need a laptop (CPU), any floor works. Autoscaling = opening new floors when the building is full.</p>
+</div>
+<div class="callout callout-takeaway">
+<h4>🎯 K8s for LLM Summary</h4>
+<ul>
+<li>Separate GPU node pools from CPU node pools</li>
+<li>Use PVCs (ReadWriteMany) for shared model storage</li>
+<li>Init containers for model download/verification</li>
+<li>Readiness probes with long initial delay (model loading)</li>
+<li>Rolling updates: maxUnavailable=0, maxSurge=1</li>
+<li>Custom metrics autoscaling (GPU util, queue depth, not CPU)</li>
+<li>Spot instances for batch, on-demand for real-time</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">vLLM Deployment Manifest</h3>
+<div class="code-block">
+<pre><span class="comment"># vllm-deployment.yaml</span>
+<span class="keyword">apiVersion</span>: apps/v1
+<span class="keyword">kind</span>: Deployment
+<span class="keyword">metadata</span>:
+  name: vllm-llama
+  namespace: llm-inference
+<span class="keyword">spec</span>:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: vllm-llama
+  template:
+    metadata:
+      labels:
+        app: vllm-llama
+    spec:
+      nodeSelector:
+        gpu-type: a100
+      initContainers:
+      - name: model-downloader
+        image: python:3.11-slim
+        command: [<span class="string">"sh"</span>, <span class="string">"-c"</span>]
+        args:
+        - |
+          <span class="keyword">if</span> [ ! -f /models/Meta-Llama-3-8B-Instruct/config.json ]; then
+            pip install huggingface_hub && \
+            huggingface-cli download meta-llama/Meta-Llama-3-8B-Instruct --local-dir /models/Meta-Llama-3-8B-Instruct
+          fi
+        volumeMounts:
+        - name: model-storage
+          mountPath: /models
+      containers:
+      - name: vllm
+        image: vllm/vllm-openai:v0.4.0
+        args:
+        - <span class="string">"--model"</span>
+        - <span class="string">"/models/Meta-Llama-3-8B-Instruct"</span>
+        - <span class="string">"--gpu-memory-utilization"</span>
+        - <span class="string">"0.9"</span>
+        - <span class="string">"--max-model-len"</span>
+        - <span class="string">"8192"</span>
+        ports:
+        - containerPort: 8000
+        resources:
+          limits:
+            nvidia.com/gpu: 1
+            memory: <span class="string">"24Gi"</span>
+            cpu: <span class="string">"8"</span>
+          requests:
+            nvidia.com/gpu: 1
+            memory: <span class="string">"20Gi"</span>
+            cpu: <span class="string">"4"</span>
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 120
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: 8000
+          initialDelaySeconds: 180
+          periodSeconds: 30
+        volumeMounts:
+        - name: model-storage
+          mountPath: /models
+          readOnly: true
+        - name: shm
+          mountPath: /dev/shm
+      volumes:
+      - name: model-storage
+        persistentVolumeClaim:
+          claimName: llm-models-pvc
+      - name: shm
+        emptyDir:
+          medium: Memory
+          sizeLimit: <span class="string">"2Gi"</span></pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">K8s + GPU Fundamentals</span><p class="activity-desc">NVIDIA device plugin, GPU scheduling, node pools. Deploy vLLM pod with GPU. Verify nvidia-smi inside pod. "K8s treats GPUs as exclusive resources — one pod per GPU."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Model Storage & Init Containers</span><p class="activity-desc">PVC for model weights. Init container pattern for download. ReadWriteMany for shared access. "Download once, serve from many pods."</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Services & Traffic Routing</span><p class="activity-desc">ClusterIP for internal vLLM. LoadBalancer for API. Ingress with TLS. Health checks and readiness probes.</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Autoscaling Strategies</span><p class="activity-desc">HPA for API gateway (CPU-based). Custom metrics for GPU pods. Cluster autoscaler for new GPU nodes. KEDA for queue workers.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Production Patterns</span><p class="activity-desc">Rolling updates with zero downtime. Spot instances for batch. Cost optimization. "Tomorrow: monitoring and alerting for production LLMs."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: No readiness probe initial delay</h4><p>LLM pods take 1-3 minutes to load models. Without initialDelaySeconds on readiness probe, K8s marks pod as unhealthy during loading → restarts it → infinite restart loop. Set initial delay ≥ model load time.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: CPU-based autoscaling for GPU workloads</h4><p>GPU pods use minimal CPU. CPU HPA will never trigger scale-up even if GPUs are saturated. Use custom metrics: GPU utilization, inference queue depth, or request latency percentiles.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Downloading model on every pod start</h4><p>Without persistent storage, every pod restart downloads 16GB+ from Hugging Face. This is slow (minutes), expensive (bandwidth), and unreliable (rate limits). Use PVC or pre-baked node storage.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: GPU pods on spot instances for real-time API</h4><p>Spot instances get terminated with 30s notice. Your LLM pod dies mid-response. Fine for batch processing (retry later), terrible for user-facing chat. Use on-demand for real-time, spot for batch.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: No resource requests on non-GPU services</h4><p>Without resource requests, K8s might schedule your Redis and API pods on GPU nodes. Expensive GPU nodes running a Redis container is pure waste. Always set resource requests so scheduler places correctly.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Taint GPU Nodes</h4><p>Apply taint: nvidia.com/gpu=true:NoSchedule to GPU nodes. Only pods with matching toleration get scheduled there. Prevents non-GPU workloads from accidentally landing on expensive GPU nodes.</p></div>
+<div class="tip-card"><h4>⚡ Pre-warm Model Cache</h4><p>After deployment, send a few warm-up requests before routing production traffic. First inference is slower (GPU kernel compilation, cache warming). A readiness probe that requires successful inference ensures pods are truly ready.</p></div>
+<div class="tip-card"><h4>📊 Pod Disruption Budget</h4><p>Set PDB: minAvailable=1 for vLLM deployment. Prevents cluster autoscaler or upgrades from evicting ALL GPU pods simultaneously. Always have at least one pod serving traffic.</p></div>
+<div class="tip-card"><h4>🔄 Canary Deployments</h4><p>Route 5% of traffic to new model version. Monitor: latency, error rate, user feedback. If metrics degrade: roll back instantly. Only promote to 100% after validation period. Critical for model updates.</p></div>
+<div class="tip-card"><h4>🛡️ Priority Classes</h4><p>Give GPU inference pods high priority. If cluster is full and new GPU pod needs scheduling, K8s preempts lower-priority pods. Ensures production inference always gets resources over batch jobs.</p></div>
+<div class="tip-card"><h4>🚀 Multi-Cluster for Regions</h4><p>Deploy inference in multiple regions (us-east, eu-west). Route users to nearest cluster (latency reduction). Also provides disaster recovery: if one cluster fails, traffic shifts to another.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-50/day-50-teaching.html" class="nav-prev">&larr; Day 50: Docker for LLM Services</a>
+<a href="../day-52/day-52-teaching.html" class="nav-next">Day 52: Monitoring & Alerting &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 51: Kubernetes for LLM</p><p style="margin-top:.5rem;">Week 8 of 9 | <a href="../day-52/day-52-teaching.html">Next: Monitoring & Alerting →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,268 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>vending machine</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Vending Machine</h1>
+<h2>Problem Statement</h2>
+<p>Design a vending machine with:</p>
+<ul>
+<li>Multiple products with varying quantities and prices</li>
+<li>Accept coins and notes (multiple denominations)</li>
+<li>Dispense product and return change</li>
+<li>Handle edge cases (insufficient funds, out of stock, no change available)</li>
+</ul>
+<h2>Key Pattern: State Machine</h2>
+<pre><code>     ┌─────────┐   insert money   ┌──────────────┐   select product   ┌────────────┐
+     │  IDLE   │ ───────────────▶ │ HAS_MONEY    │ ─────────────────▶ │ DISPENSING │
+     └─────────┘                  └──────────────┘                    └────────────┘
+         ▲                              │                                   │
+         │         cancel/refund        │                                   │
+         └──────────────────────────────┘                                   │
+         │                                                                  │
+         └──────────────────────────────────────────────────────────────────┘
+                                     (dispense + change)</code></pre>
+<h2>Implementation</h2>
+<pre><code class="language-java">public enum Coin { PENNY(1), NICKEL(5), DIME(10), QUARTER(25), DOLLAR(100);
+    final int value; Coin(int v) { this.value = v; }
+}
+
+public class Product {
+    private final String id;
+    private final String name;
+    private final int price; // in cents
+    private int quantity;
+    
+    public Product(String id, String name, int price, int quantity) {
+        this.id = id; this.name = name; this.price = price; this.quantity = quantity;
+    }
+    
+    public boolean isAvailable() { return quantity &gt; 0; }
+    public void decrementQuantity() { quantity--; }
+}
+
+// ─── State Pattern ───
+
+public interface VendingMachineState {
+    void insertMoney(VendingMachine machine, Coin coin);
+    void selectProduct(VendingMachine machine, String productId);
+    void cancel(VendingMachine machine);
+}
+
+public class IdleState implements VendingMachineState {
+    @Override
+    public void insertMoney(VendingMachine machine, Coin coin) {
+        machine.addBalance(coin.value);
+        machine.setState(new HasMoneyState());
+    }
+    
+    @Override
+    public void selectProduct(VendingMachine machine, String productId) {
+        throw new IllegalStateException(&quot;Please insert money first&quot;);
+    }
+    
+    @Override
+    public void cancel(VendingMachine machine) {
+        throw new IllegalStateException(&quot;No transaction to cancel&quot;);
+    }
+}
+
+public class HasMoneyState implements VendingMachineState {
+    @Override
+    public void insertMoney(VendingMachine machine, Coin coin) {
+        machine.addBalance(coin.value);
+    }
+    
+    @Override
+    public void selectProduct(VendingMachine machine, String productId) {
+        Product product = machine.getProduct(productId);
+        
+        if (product == null) throw new ProductNotFoundException(productId);
+        if (!product.isAvailable()) throw new OutOfStockException(product.getName());
+        if (machine.getBalance() &lt; product.getPrice()) {
+            throw new InsufficientFundsException(
+                &quot;Need &quot; + (product.getPrice() - machine.getBalance()) + &quot; more cents&quot;);
+        }
+        
+        machine.setState(new DispensingState(product));
+    }
+    
+    @Override
+    public void cancel(VendingMachine machine) {
+        machine.refundBalance();
+        machine.setState(new IdleState());
+    }
+}
+
+public class DispensingState implements VendingMachineState {
+    private final Product product;
+    
+    public DispensingState(Product product) {
+        this.product = product;
+        // In real system, trigger hardware to dispense
+    }
+    
+    public void dispense(VendingMachine machine) {
+        product.decrementQuantity();
+        int change = machine.getBalance() - product.getPrice();
+        
+        if (change &gt; 0) {
+            List&lt;Coin&gt; changeCoins = machine.makeChange(change);
+            machine.returnChange(changeCoins);
+        }
+        
+        machine.resetBalance();
+        machine.setState(new IdleState());
+    }
+    
+    @Override
+    public void insertMoney(VendingMachine machine, Coin coin) {
+        throw new IllegalStateException(&quot;Dispensing in progress&quot;);
+    }
+    @Override public void selectProduct(VendingMachine machine, String id) { throw new IllegalStateException(&quot;Dispensing&quot;); }
+    @Override public void cancel(VendingMachine machine) { throw new IllegalStateException(&quot;Dispensing&quot;); }
+}
+
+// ─── Main Machine ───
+
+public class VendingMachine {
+    private VendingMachineState state;
+    private final Map&lt;String, Product&gt; inventory;
+    private final Map&lt;Coin, Integer&gt; coinInventory; // coins available for change
+    private int currentBalance = 0; // cents inserted by user
+    
+    public VendingMachine() {
+        this.state = new IdleState();
+        this.inventory = new HashMap&lt;&gt;();
+        this.coinInventory = new EnumMap&lt;&gt;(Coin.class);
+        for (Coin c : Coin.values()) coinInventory.put(c, 0);
+    }
+    
+    // ─── Public API ───
+    
+    public void insertMoney(Coin coin) {
+        state.insertMoney(this, coin);
+        coinInventory.merge(coin, 1, Integer::sum); // add to coin stock
+    }
+    
+    public Product selectProduct(String productId) {
+        state.selectProduct(this, productId);
+        // State transition to Dispensing handles the logic
+        if (state instanceof DispensingState ds) {
+            ds.dispense(this);
+            return inventory.get(productId);
+        }
+        return null;
+    }
+    
+    public void cancel() { state.cancel(this); }
+    
+    // ─── Change Making (Greedy) ───
+    
+    public List&lt;Coin&gt; makeChange(int amount) {
+        List&lt;Coin&gt; change = new ArrayList&lt;&gt;();
+        Coin[] denominations = {Coin.DOLLAR, Coin.QUARTER, Coin.DIME, Coin.NICKEL, Coin.PENNY};
+        
+        for (Coin coin : denominations) {
+            while (amount &gt;= coin.value &amp;&amp; coinInventory.get(coin) &gt; 0) {
+                amount -= coin.value;
+                coinInventory.merge(coin, -1, Integer::sum);
+                change.add(coin);
+            }
+        }
+        
+        if (amount &gt; 0) throw new InsufficientChangeException(&quot;Cannot make exact change&quot;);
+        return change;
+    }
+    
+    // ─── Admin Operations ───
+    
+    public void addProduct(Product product) { inventory.put(product.getId(), product); }
+    public void restockProduct(String id, int qty) { inventory.get(id).addQuantity(qty); }
+    public void addCoins(Coin coin, int count) { coinInventory.merge(coin, count, Integer::sum); }
+    
+    // ─── Internal ───
+    void addBalance(int cents) { currentBalance += cents; }
+    void resetBalance() { currentBalance = 0; }
+    void refundBalance() { /* return currentBalance to user */ resetBalance(); }
+    int getBalance() { return currentBalance; }
+    Product getProduct(String id) { return inventory.get(id); }
+    void setState(VendingMachineState state) { this.state = state; }
+}</code></pre>
+<h2>Key Design Patterns Used</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Pattern</th>
+<th>Where</th>
+<th>Why</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>State</strong></td>
+<td>VendingMachineState</td>
+<td>Clean transitions, no giant if-else</td>
+</tr>
+<tr>
+<td><strong>Strategy</strong></td>
+<td>Change-making algorithm</td>
+<td>Could swap greedy for DP approach</td>
+</tr>
+<tr>
+<td><strong>Singleton</strong></td>
+<td>VendingMachine (if physical)</td>
+<td>One machine instance</td>
+</tr>
+</tbody></table></div>
+<h2>Key Interview Points</h2>
+<ul>
+<li><strong>State pattern</strong> eliminates complex conditionals — each state knows valid operations</li>
+<li><strong>Change-making</strong>: Greedy works for standard US denominations; need DP for arbitrary denominations</li>
+<li><strong>Thread safety</strong>: If multiple users (rarely for vending), synchronize state transitions</li>
+<li><strong>Extensibility</strong>: Add new states (MaintenanceState) without modifying existing code</li>
+<li><strong>Error handling</strong>: Each invalid operation in wrong state throws clear exception</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

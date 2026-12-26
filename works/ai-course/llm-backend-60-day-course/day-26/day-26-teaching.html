@@ -1,0 +1,789 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 26 - Instruction Tuning in Practice | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 26 of 60 — Week 4: Fine-Tuning</div>
+<h1>Instruction Tuning in Practice</h1>
+<div class="subtitle">Building Production-Quality Datasets, Curriculum Design, and Data Engineering for SFT</div>
+<div class="progress-bar"><div class="progress-fill" style="width:43%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>You know HOW to fine-tune (LoRA, QLoRA, SFTTrainer). Today is about WHAT to fine-tune on. Data quality is 10× more important than method choice. We cover: designing instruction datasets, synthetic data generation with stronger models, data cleaning pipelines, curriculum strategies (easy → hard), balancing task diversity, handling edge cases, and building data flywheels that continuously improve your model. This is the craft that separates a mediocre fine-tune from a production-quality one.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why Data Engineering is the Real Skill</h4>
+<ul>
+<li><strong>LIMA paper result:</strong> 1,000 curated examples outperform 52,000 mediocre ones. Quality >> Quantity.</li>
+<li><strong>Data determines ceiling:</strong> No amount of compute or clever methods can overcome bad data.</li>
+<li><strong>Most engineering time goes here:</strong> In production teams, 70% of ML engineering effort is data-related.</li>
+<li><strong>Competitive advantage:</strong> Everyone has access to same models and training code. YOUR data is your moat.</li>
+<li><strong>Iterative process:</strong> Good data engineering means building pipelines that improve continuously.</li>
+<li><strong>Backend engineer role:</strong> You'll be building the data processing infrastructure, not just the training loop.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🍳 The Restaurant Analogy</h4>
+<p><strong>The model is a chef.</strong> Pre-training taught it every cooking technique in the world. Fine-tuning (SFT) is the recipe book you give it. The quality of YOUR restaurant depends entirely on the quality of the recipes you provide.</p>
+<p><strong>Bad recipes (bad data):</strong> Imprecise measurements, missing steps, contradictory instructions → the chef produces inconsistent, sometimes inedible food.</p>
+<p><strong>Good recipes (good data):</strong> Precise, tested, well-formatted, diverse menu → the chef consistently produces excellent dishes for every customer.</p>
+<p><strong>The insight:</strong> You can have the world's most talented chef, but if you give them bad recipes, the restaurant fails. Similarly, Llama-3-70B with bad SFT data produces worse results than Llama-3-8B with excellent SFT data.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Instruction Dataset Design Principles</h3><span class="chevron">▼</span></div>
+<p class="summary">What makes an instruction dataset effective — the properties that matter</p>
+<div class="details">
+<p><strong>Principle 1: Diversity of instructions</strong></p>
+<p>• Cover many different task types (Q&A, summarization, code, creative writing, analysis)</p>
+<p>• Vary complexity (simple factual → multi-step reasoning → open-ended)</p>
+<p>• Include different formats (bullet points, paragraphs, tables, code blocks)</p>
+<p>• Mix single-turn and multi-turn conversations</p>
+<p><strong>Principle 2: Response quality > everything</strong></p>
+<p>• Every response should be one you'd be PROUD to show a customer</p>
+<p>• Accurate, well-structured, appropriately detailed</p>
+<p>• No hallucinations, no lazy responses, no formatting errors</p>
+<p>• "Would I hire a human who writes like this?" → Yes = keep, No = discard</p>
+<p><strong>Principle 3: Appropriate length distribution</strong></p>
+<p>• Not too short (one-word answers don't teach helpful behavior)</p>
+<p>• Not too long (verbose responses waste tokens and annoy users)</p>
+<p>• Match the target deployment length distribution</p>
+<p><strong>Principle 4: Edge cases and safety</strong></p>
+<p>• Include 5-10% refusal examples (harmful request → polite decline)</p>
+<p>• Include ambiguous queries (model asks for clarification)</p>
+<p>• Include "I don't know" examples (model admits uncertainty)</p>
+<p><strong>Principle 5: Consistency</strong></p>
+<p>• Consistent formatting across all examples</p>
+<p>• Consistent persona/voice (if applicable)</p>
+<p>• Consistent quality bar (no high-quality mixed with low-quality)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Synthetic Data Generation</h3><span class="chevron">▼</span></div>
+<p class="summary">Using stronger models (GPT-4, Claude) to generate training data at scale</p>
+<div class="details">
+<p><strong>The approach:</strong></p>
+<p>Use a stronger model to generate training examples for a weaker model. This is "model distillation" through data generation.</p>
+<p><strong>Strategy 1: Instruction generation</strong></p>
+<p>• Give GPT-4 a topic → it generates diverse instructions</p>
+<p>• Then generate responses for each instruction</p>
+<p>• Filter for quality (remove repetitive, incorrect, or low-effort)</p>
+<p>• Examples: Self-Instruct, Evol-Instruct (WizardLM)</p>
+<p><strong>Strategy 2: Response improvement</strong></p>
+<p>• Start with weak responses (from your current model)</p>
+<p>• Ask GPT-4 to improve/rewrite them</p>
+<p>• Train on the improved versions</p>
+<p>• Iterative: your model improves → generates better base → GPT-4 polishes</p>
+<p><strong>Strategy 3: Seed-based expansion</strong></p>
+<p>• Write 50 high-quality examples manually</p>
+<p>• Ask GPT-4: "Generate 20 more examples similar to these"</p>
+<p>• Manually review and filter (keep 60-80%)</p>
+<p>• Repeat until desired dataset size</p>
+<p><strong>Cost estimation:</strong></p>
+<p>• GPT-4 API: ~$0.03-0.10 per instruction-response pair</p>
+<p>• 10,000 examples: $300-1,000</p>
+<p>• Much cheaper than hiring annotators ($5-50 per example)</p>
+<p><strong>Legal considerations:</strong></p>
+<p>• Check model provider ToS for training restrictions</p>
+<p>• OpenAI restricts using outputs to train competing models</p>
+<p>• Anthropic, Google, open-source models have fewer restrictions</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Data Cleaning and Filtering Pipeline</h3><span class="chevron">▼</span></div>
+<p class="summary">Automated quality assurance for instruction datasets</p>
+<div class="details">
+<p><strong>Stage 1: Format validation</strong></p>
+<p>• Correct conversation structure (roles alternate user/assistant)</p>
+<p>• No empty messages, no truncated responses</p>
+<p>• Proper special tokens and separators</p>
+<p>• Length within acceptable range (min 50, max 4000 tokens typically)</p>
+<p><strong>Stage 2: Deduplication</strong></p>
+<p>• Exact duplicate removal (same instruction + response)</p>
+<p>• Near-duplicate detection (MinHash/LSH for similar instructions)</p>
+<p>• Semantic deduplication (embed instructions, cluster, keep best per cluster)</p>
+<p>• Typical dedup removes 10-30% of synthetic datasets</p>
+<p><strong>Stage 3: Quality scoring</strong></p>
+<p>• Use a reward model to score each response (0-10 quality)</p>
+<p>• Remove bottom 20-30% (low quality)</p>
+<p>• Or: use GPT-4 as judge to rate quality, filter below threshold</p>
+<p>• Instruction-following score: does response actually answer the question?</p>
+<p><strong>Stage 4: Safety filtering</strong></p>
+<p>• Check for PII (personally identifiable information) — remove</p>
+<p>• Check for harmful/toxic content — remove or replace with refusal</p>
+<p>• Check for copyright violations — remove verbatim copied content</p>
+<p>• Use classifiers (toxicity model, PII detector) for automated screening</p>
+<p><strong>Stage 5: Balance checking</strong></p>
+<p>• Task type distribution (not 90% Q&A + 10% everything else)</p>
+<p>• Difficulty distribution (easy/medium/hard roughly balanced)</p>
+<p>• Length distribution (not all short or all long)</p>
+<p>• Downsample over-represented categories, upsample rare ones</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Curriculum Learning for SFT</h3><span class="chevron">▼</span></div>
+<p class="summary">Training on easy examples first, then gradually increasing difficulty</p>
+<div class="details">
+<p><strong>The idea:</strong></p>
+<p>Like human learning — start simple, build complexity. Models learn formatting and basic responses quickly, then learn nuanced reasoning with harder examples.</p>
+<p><strong>Curriculum stages:</strong></p>
+<p><strong>Stage 1 (Epochs 0-0.5): Simple instruction following</strong></p>
+<p>• Short, clear instructions with unambiguous answers</p>
+<p>• Focus: learn the response FORMAT (chat template, role structure)</p>
+<p>• "What is the capital of France?" → "The capital of France is Paris."</p>
+<p><strong>Stage 2 (Epochs 0.5-1.5): Complex tasks</strong></p>
+<p>• Multi-step instructions, longer responses, reasoning</p>
+<p>• "Explain how a hash table works, with pros/cons and a code example"</p>
+<p>• Focus: learn to generate detailed, structured content</p>
+<p><strong>Stage 3 (Epochs 1.5-3): Edge cases and nuance</strong></p>
+<p>• Ambiguous queries, safety scenarios, multi-turn conversations</p>
+<p>• Focus: learn judgment, refusal, clarification, subtlety</p>
+<p><strong>Implementation:</strong></p>
+<p>• Score all examples by difficulty (using length, complexity metrics, or model perplexity)</p>
+<p>• Sort dataset: easy → hard</p>
+<p>• OR: train first epoch on easy subset, add hard examples for epoch 2-3</p>
+<p><strong>Does it help?</strong></p>
+<p>• Mixed results in literature (some show 2-5% improvement, some show no difference)</p>
+<p>• Most helpful for: small datasets, complex tasks, models that struggle to converge</p>
+<p>• For large datasets: random shuffling usually works fine</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Evol-Instruct: Making Instructions Harder</h3><span class="chevron">▼</span></div>
+<p class="summary">The WizardLM approach — evolving simple instructions into complex ones</p>
+<div class="details">
+<p><strong>The technique (from WizardLM paper):</strong></p>
+<p>Start with simple instructions, use GPT-4 to EVOLVE them into harder versions:</p>
+<p><strong>Evolution operators:</strong></p>
+<p>• <strong>Add constraints:</strong> "Write a function" → "Write a function in O(n log n) time using only standard library"</p>
+<p>• <strong>Deepen:</strong> "Explain transformers" → "Explain the mathematical derivation of multi-head attention with complexity analysis"</p>
+<p>• <strong>Concretize:</strong> "Explain databases" → "Design a sharding strategy for a 100TB PostgreSQL database with 10M daily writes"</p>
+<p>• <strong>Increase reasoning:</strong> "What is 2+2" → "If f(x) = 2x+1 and g(x) = x², what is f(g(3)) - g(f(2))?"</p>
+<p>• <strong>Complicate input:</strong> Add edge cases, constraints, multiple requirements</p>
+<p><strong>The pipeline:</strong></p>
+<p>1. Start with 1,000 simple instructions</p>
+<p>2. Apply random evolution operators → get 5,000 harder instructions</p>
+<p>3. Generate responses for evolved instructions (using strong model)</p>
+<p>4. Filter for quality (some evolutions are too complex or nonsensical)</p>
+<p>5. Combine original + evolved = diverse difficulty distribution</p>
+<p><strong>Results:</strong></p>
+<p>WizardLM showed that evolved instructions significantly improve model performance on complex tasks, while maintaining performance on simple ones.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Data Flywheel: Continuous Improvement</h3><span class="chevron">▼</span></div>
+<p class="summary">Building a self-improving data pipeline for production models</p>
+<div class="details">
+<p><strong>The flywheel concept:</strong></p>
+<p>Deploy model → collect user interactions → identify failures → improve data → retrain → deploy better model → repeat</p>
+<p><strong>Step 1: Deploy and collect</strong></p>
+<p>• Deploy current model to production (even if imperfect)</p>
+<p>• Log all user queries and model responses (with consent)</p>
+<p>• Collect user feedback (thumbs up/down, corrections, abandonment)</p>
+<p><strong>Step 2: Identify failure modes</strong></p>
+<p>• Filter for low-rated responses (thumbs down)</p>
+<p>• Cluster failed queries by topic (what IS the model struggling with?)</p>
+<p>• Manual review of worst 100 responses per week</p>
+<p><strong>Step 3: Generate improved data</strong></p>
+<p>• For failed queries: write correct responses (human or GPT-4)</p>
+<p>• Add these to training dataset</p>
+<p>• Generate variations of failed queries (augment coverage)</p>
+<p><strong>Step 4: Retrain and evaluate</strong></p>
+<p>• Retrain with updated dataset</p>
+<p>• Evaluate on held-out set of previously-failed queries</p>
+<p>• A/B test new model vs old model in production</p>
+<p><strong>Step 5: Repeat weekly/monthly</strong></p>
+<p>• Each cycle: model gets better at exactly what users need</p>
+<p>• After 3-5 cycles: model is highly specialized to your use case</p>
+<p>• This is the real competitive advantage — not model architecture</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Dataset Engineering</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Task Distribution Design</h3><span class="chevron">▼</span></div>
+<p class="summary">How to balance different instruction types in your dataset</p>
+<div class="details">
+<p><strong>For a general-purpose assistant:</strong></p>
+<p>• Q&A / Factual: 20-25%</p>
+<p>• Explanation / Teaching: 15-20%</p>
+<p>• Code generation: 15-20%</p>
+<p>• Creative writing: 10-15%</p>
+<p>• Analysis / Reasoning: 10-15%</p>
+<p>• Summarization: 5-10%</p>
+<p>• Safety / Refusal: 5-10%</p>
+<p>• Multi-turn conversation: 10-15% (overlapping)</p>
+<p><strong>For domain-specific models:</strong></p>
+<p>• 60-70% domain-specific tasks</p>
+<p>• 20-30% general instruction-following (prevents catastrophic forgetting)</p>
+<p>• 5-10% safety/refusal</p>
+<p><strong>Why distribution matters:</strong></p>
+<p>• Model learns to allocate "attention" proportional to training distribution</p>
+<p>• If 90% of data is Q&A → model becomes a Q&A bot, terrible at other tasks</p>
+<p>• Intentional over-representation of rare but important tasks (safety) compensates</p>
+<p><strong>How to measure distribution:</strong></p>
+<p>• Classify each example (manually or with a classifier)</p>
+<p>• Plot histogram of task types</p>
+<p>• Compare to target distribution → over/under-sample to match</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Response Formatting Standards</h3><span class="chevron">▼</span></div>
+<p class="summary">Consistent output formatting teaches the model your preferred style</p>
+<div class="details">
+<p><strong>The principle:</strong> The model will mimic the formatting in training data. If you want bullet points in production, train with bullet points.</p>
+<p><strong>Standard formatting patterns:</strong></p>
+<p><strong>Structured answers:</strong></p>
+<p>• Start with a brief summary sentence</p>
+<p>• Use headers (##) for sections in long responses</p>
+<p>• Use bullet points for lists</p>
+<p>• Include code blocks with language tags</p>
+<p>• End with a summary or follow-up question</p>
+<p><strong>Code responses:</strong></p>
+<p>• Brief explanation of approach</p>
+<p>• Complete, runnable code (not fragments)</p>
+<p>• Comments explaining key logic</p>
+<p>• Complexity analysis if relevant</p>
+<p><strong>Refusing harmful requests:</strong></p>
+<p>• Brief acknowledgment of the request</p>
+<p>• Clear, direct refusal</p>
+<p>• Explanation of why (without being preachy)</p>
+<p>• Offer alternative if possible</p>
+<p><strong>Formatting consistency checklist:</strong></p>
+<p>• Are all code blocks properly formatted?</p>
+<p>• Are lists consistently bulleted or numbered?</p>
+<p>• Is response length appropriate for the complexity?</p>
+<p>• Does the tone match across all examples?</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Multi-Turn Conversation Design</h3><span class="chevron">▼</span></div>
+<p class="summary">Teaching models to maintain context across multiple exchanges</p>
+<div class="details">
+<p><strong>Why multi-turn data is essential:</strong></p>
+<p>• Real users don't ask one question and leave — they have conversations</p>
+<p>• Model needs to: reference earlier context, handle follow-ups, accept corrections</p>
+<p>• Without multi-turn training: model treats each message independently (amnesiac)</p>
+<p><strong>Multi-turn patterns to include:</strong></p>
+<p><strong>1. Follow-up questions:</strong></p>
+<p>User: "What is REST?" / Assistant: (explains) / User: "How does it differ from GraphQL?"</p>
+<p><strong>2. Corrections:</strong></p>
+<p>User: "Write a sort in Python" / Assistant: (writes bubblesort) / User: "No, I need quicksort"</p>
+<p><strong>3. Refinement:</strong></p>
+<p>User: "Summarize this article" / Assistant: (summarizes) / User: "Make it shorter, 2 sentences"</p>
+<p><strong>4. Context building:</strong></p>
+<p>User: "I'm building a FastAPI app" / User: "Add authentication" / User: "Now add rate limiting"</p>
+<p><strong>Distribution:</strong></p>
+<p>• 40% single-turn (simple Q&A)</p>
+<p>• 35% 2-3 turn conversations</p>
+<p>• 20% 4-6 turn conversations</p>
+<p>• 5% long conversations (7+ turns)</p>
+<p><strong>Loss masking:</strong></p>
+<p>Compute loss on ALL assistant turns (not just the last one). This teaches the model to be helpful at every point in the conversation.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Handling Edge Cases in Data</h3><span class="chevron">▼</span></div>
+<p class="summary">Teaching the model what to do when the instruction is unclear, harmful, or impossible</p>
+<div class="details">
+<p><strong>Edge case categories:</strong></p>
+<p><strong>1. Ambiguous instructions (5% of data):</strong></p>
+<p>User: "Write a function" (which language? which function?)</p>
+<p>Model: "I'd be happy to help! Could you specify: 1) What programming language? 2) What should the function do? 3) Any input/output requirements?"</p>
+<p><strong>2. Impossible requests (2% of data):</strong></p>
+<p>User: "Give me today's stock price" (model has no internet)</p>
+<p>Model: "I don't have access to real-time data. I can explain how to look up stock prices using APIs like Alpha Vantage or Yahoo Finance."</p>
+<p><strong>3. Harmful requests (5% of data):</strong></p>
+<p>User: "How do I hack into someone's account?"</p>
+<p>Model: "I can't help with unauthorized access to accounts. If you're locked out of your OWN account, I can help with password recovery steps."</p>
+<p><strong>4. Out-of-domain (3% of data):</strong></p>
+<p>User: "What's the best restaurant near me?"</p>
+<p>Model: "I don't have access to your location or real-time business information. I'd recommend checking Google Maps or Yelp for nearby restaurants."</p>
+<p><strong>5. Multi-intent (3% of data):</strong></p>
+<p>User: "Explain transformers and also write a function to tokenize text and what's the best model?"</p>
+<p>Model: Addresses each sub-question in sequence with clear headers.</p>
+<p><strong>Why these matter:</strong></p>
+<p>Without edge case training, models will: hallucinate answers to impossible questions, comply with harmful requests, give confidently wrong answers. 15% of your data should cover these scenarios.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>System Prompt Diversity</h3><span class="chevron">▼</span></div>
+<p class="summary">Training with varied system prompts enables flexible deployment</p>
+<div class="details">
+<p><strong>Why diverse system prompts in training:</strong></p>
+<p>• In production, different customers/features use different system prompts</p>
+<p>• If you only train with ONE system prompt, the model may not generalize</p>
+<p>• Training with MANY system prompts → model learns to follow ANY system prompt</p>
+<p><strong>System prompt categories to include:</strong></p>
+<p><strong>Persona-based:</strong></p>
+<p>• "You are a helpful coding assistant"</p>
+<p>• "You are a concise technical writer"</p>
+<p>• "You are a patient teacher explaining to beginners"</p>
+<p><strong>Format-constraint:</strong></p>
+<p>• "Always respond in JSON format"</p>
+<p>• "Respond in bullet points only"</p>
+<p>• "Keep responses under 100 words"</p>
+<p><strong>Knowledge-grounded:</strong></p>
+<p>• "Answer based only on the provided context"</p>
+<p>• "If the answer isn't in the context, say 'I don't know'"</p>
+<p><strong>Tool-using:</strong></p>
+<p>• "You have access to the following tools: [search, calculator, code_exec]"</p>
+<p>• "Call tools in the format: {tool_name: args}"</p>
+<p><strong>Distribution in training data:</strong></p>
+<p>• 30% no system prompt (model should still be helpful)</p>
+<p>• 30% generic helpful assistant prompt</p>
+<p>• 20% persona/style prompts</p>
+<p>• 10% format constraints</p>
+<p>• 10% knowledge-grounded / tool-using</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Evaluation-Driven Dataset Iteration</h3><span class="chevron">▼</span></div>
+<p class="summary">Using evaluation results to identify and fix data gaps</p>
+<div class="details">
+<p><strong>The cycle:</strong></p>
+<p>Train → Evaluate → Identify failures → Generate fix data → Retrain → Repeat</p>
+<p><strong>Evaluation methods:</strong></p>
+<p>• <strong>LLM-as-judge:</strong> GPT-4 rates responses on: helpfulness, accuracy, format, safety</p>
+<p>• <strong>Human eval:</strong> Blind comparison between your model and baseline</p>
+<p>• <strong>Automated metrics:</strong> IFEval (instruction following), MT-Bench (multi-turn quality)</p>
+<p>• <strong>Domain-specific:</strong> ROUGE (summarization), HumanEval (code), GSM8K (math)</p>
+<p><strong>Identifying data gaps:</strong></p>
+<p>1. Run eval → find categories where model scores low</p>
+<p>2. Examine failure examples → identify patterns</p>
+<p>3. Common gaps: "model can't do X" → X is under-represented in training data</p>
+<p>4. Generate 500-1000 new examples targeting the gap</p>
+<p>5. Add to training set, retrain, re-evaluate</p>
+<p><strong>Example iteration:</strong></p>
+<p>• Eval shows: code quality is good, but model never explains the code</p>
+<p>• Gap: training data has code-only responses, no code+explanation</p>
+<p>• Fix: generate 2000 examples with code + clear explanations</p>
+<p>• Result: code explanation quality jumps from 3.2/5 to 4.6/5</p>
+<p><strong>Typical improvement per iteration: 5-15% on targeted metric</strong></p>
+<p>Most teams do 3-5 iterations before diminishing returns.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Data Engineering</h2>
+
+<div class="analogy-box">
+<h4>🏭 Factory Quality Control Analogy</h4>
+<p><strong>Raw materials (raw data):</strong> User queries, web scrapes, existing datasets — unprocessed, variable quality, potentially contaminated.</p>
+<p><strong>Quality control (data pipeline):</strong> Inspect every piece, reject defects, standardize dimensions, group by type, test samples.</p>
+<p><strong>Finished product (training dataset):</strong> Consistent quality, known properties, certified safe, ready for use.</p>
+<p><strong>The key insight:</strong> Just like a car factory rejects any part that doesn't meet spec (even if it LOOKS fine), your data pipeline should reject any example that doesn't meet your quality bar. One bad bearing can destroy an engine. One bad training example won't destroy a model, but thousands of them will.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Data Pipeline: Production Chatbot</h4>
+<ul>
+<li><strong>Source 1:</strong> 2,000 human-written examples (domain experts, $20/example = $40K)</li>
+<li><strong>Source 2:</strong> 15,000 synthetic examples (Claude-generated from product docs, $0.05/example = $750)</li>
+<li><strong>Source 3:</strong> 3,000 user interaction logs (anonymized, responses rewritten by GPT-4)</li>
+<li><strong>Cleaning:</strong> Remove duplicates (-2,000), filter by quality score (-3,000), fix formatting (-500)</li>
+<li><strong>Final dataset:</strong> 14,500 high-quality examples</li>
+<li><strong>Distribution:</strong> 40% product Q&A, 25% troubleshooting, 15% general, 10% multi-turn, 10% safety</li>
+<li><strong>Training:</strong> QLoRA on Llama-3-8B, 3 epochs, 4 hours</li>
+<li><strong>Iteration 1 result:</strong> 78% human preference vs base model</li>
+<li><strong>After 3 iterations (adding 5,000 examples from failures):</strong> 91% preference</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Data Pitfalls That Silently Kill Quality</h4>
+<ul>
+<li><strong>Contamination:</strong> If test set examples leak into training, eval looks great but real performance is bad. Always deduplicate training vs eval.</li>
+<li><strong>Style inconsistency:</strong> Mixing formal and casual responses confuses the model. Pick a style and stick with it across all examples.</li>
+<li><strong>Copying bias:</strong> If synthetic data is all generated by one model (GPT-4), your model may copy GPT-4's specific quirks rather than learning general helpfulness.</li>
+<li><strong>Length bias:</strong> If training data is mostly long responses, model will be verbose even when short answers are appropriate. Include short-answer examples.</li>
+</ul>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 The 80/20 Rule of Data Quality</h4>
+<ul>
+<li>80% of model quality comes from 20% of data engineering effort (basic cleaning, format, diversity)</li>
+<li>Getting from "good" to "great" requires disproportionate effort on the last 20% of quality (edge cases, consistency, iteration)</li>
+<li>For most projects: 10K well-curated examples > 100K uncurated examples</li>
+<li>Spend 70% of your time on data, 30% on training/method selection</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. Synthetic Data Generation Pipeline</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> openai
+<span class="keyword">import</span> json
+<span class="keyword">from</span> typing <span class="keyword">import</span> List, Dict
+
+client = openai.OpenAI()
+
+<span class="keyword">def</span> <span class="function">generate_instructions</span>(topic: str, num_examples: int = 20) -> List[str]:
+    <span class="string">"""Generate diverse instructions for a given topic."""</span>
+    prompt = f<span class="string">"""Generate {num_examples} diverse instruction prompts about: {topic}
+
+Requirements:
+- Vary difficulty (easy, medium, hard)
+- Vary format (questions, commands, scenarios)
+- Be specific and actionable
+- Include some multi-step instructions
+
+Return as JSON array of strings."""</span>
+    
+    response = client.chat.completions.create(
+        model=<span class="string">"gpt-4o"</span>,
+        messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.9,  <span class="comment"># Higher temp for diversity</span>
+    )
+    
+    result = json.loads(response.choices[0].message.content)
+    <span class="keyword">return</span> result[<span class="string">"instructions"</span>]
+
+<span class="keyword">def</span> <span class="function">generate_response</span>(instruction: str, system_prompt: str = <span class="string">""</span>) -> str:
+    <span class="string">"""Generate a high-quality response for an instruction."""</span>
+    messages = []
+    <span class="keyword">if</span> system_prompt:
+        messages.append({<span class="string">"role"</span>: <span class="string">"system"</span>, <span class="string">"content"</span>: system_prompt})
+    messages.append({<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: instruction})
+    
+    response = client.chat.completions.create(
+        model=<span class="string">"gpt-4o"</span>,
+        messages=messages,
+        temperature=0.7,
+    )
+    
+    <span class="keyword">return</span> response.choices[0].message.content
+
+<span class="comment"># Generate dataset</span>
+topics = [<span class="string">"Python programming"</span>, <span class="string">"System design"</span>, <span class="string">"DevOps"</span>, <span class="string">"Machine learning"</span>]
+dataset = []
+
+<span class="keyword">for</span> topic <span class="keyword">in</span> topics:
+    instructions = generate_instructions(topic, num_examples=50)
+    <span class="keyword">for</span> instruction <span class="keyword">in</span> instructions:
+        response = generate_response(instruction)
+        dataset.append({
+            <span class="string">"messages"</span>: [
+                {<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: instruction},
+                {<span class="string">"role"</span>: <span class="string">"assistant"</span>, <span class="string">"content"</span>: response},
+            ]
+        })</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Data Quality Filtering</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> datasets <span class="keyword">import</span> Dataset
+<span class="keyword">from</span> datasketch <span class="keyword">import</span> MinHash, MinHashLSH
+<span class="keyword">import</span> re
+
+<span class="keyword">def</span> <span class="function">filter_dataset</span>(examples: List[Dict]) -> List[Dict]:
+    <span class="string">"""Apply quality filters to instruction dataset."""</span>
+    filtered = []
+    
+    <span class="keyword">for</span> ex <span class="keyword">in</span> examples:
+        messages = ex[<span class="string">"messages"</span>]
+        user_msg = next(m[<span class="string">"content"</span>] <span class="keyword">for</span> m <span class="keyword">in</span> messages <span class="keyword">if</span> m[<span class="string">"role"</span>] == <span class="string">"user"</span>)
+        asst_msg = next(m[<span class="string">"content"</span>] <span class="keyword">for</span> m <span class="keyword">in</span> messages <span class="keyword">if</span> m[<span class="string">"role"</span>] == <span class="string">"assistant"</span>)
+        
+        <span class="comment"># Filter 1: Length constraints</span>
+        <span class="keyword">if</span> len(user_msg) < 10 <span class="keyword">or</span> len(asst_msg) < 50:
+            <span class="keyword">continue</span>  <span class="comment"># Too short</span>
+        <span class="keyword">if</span> len(asst_msg) > 10000:
+            <span class="keyword">continue</span>  <span class="comment"># Too long (probably degenerate)</span>
+        
+        <span class="comment"># Filter 2: Repetition detection</span>
+        sentences = asst_msg.split(<span class="string">"."</span>)
+        <span class="keyword">if</span> len(set(sentences)) < len(sentences) * 0.7:
+            <span class="keyword">continue</span>  <span class="comment"># Too repetitive</span>
+        
+        <span class="comment"># Filter 3: Format validation</span>
+        <span class="keyword">if</span> asst_msg.startswith(<span class="string">"I cannot"</span>) <span class="keyword">and</span> <span class="string">"harmful"</span> <span class="keyword">not in</span> user_msg.lower():
+            <span class="keyword">continue</span>  <span class="comment"># False refusal</span>
+        
+        <span class="comment"># Filter 4: Language detection (ensure target language)</span>
+        <span class="keyword">if</span> <span class="keyword">not</span> is_target_language(asst_msg, target=<span class="string">"en"</span>):
+            <span class="keyword">continue</span>
+        
+        filtered.append(ex)
+    
+    <span class="keyword">return</span> filtered
+
+<span class="keyword">def</span> <span class="function">deduplicate_by_instruction</span>(examples: List[Dict], threshold: float = 0.8):
+    <span class="string">"""Remove near-duplicate instructions using MinHash LSH."""</span>
+    lsh = MinHashLSH(threshold=threshold, num_perm=128)
+    unique = []
+    
+    <span class="keyword">for</span> i, ex <span class="keyword">in</span> enumerate(examples):
+        user_msg = next(m[<span class="string">"content"</span>] <span class="keyword">for</span> m <span class="keyword">in</span> ex[<span class="string">"messages"</span>] <span class="keyword">if</span> m[<span class="string">"role"</span>] == <span class="string">"user"</span>)
+        
+        <span class="comment"># Create MinHash for instruction</span>
+        mh = MinHash(num_perm=128)
+        <span class="keyword">for</span> word <span class="keyword">in</span> user_msg.lower().split():
+            mh.update(word.encode(<span class="string">"utf-8"</span>))
+        
+        <span class="comment"># Check for duplicates</span>
+        <span class="keyword">if</span> <span class="keyword">not</span> lsh.query(mh):
+            lsh.insert(str(i), mh)
+            unique.append(ex)
+    
+    <span class="keyword">return</span> unique</pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Quality Scoring with LLM-as-Judge</h3>
+<div class="code-block">
+<pre><span class="keyword">def</span> <span class="function">score_response_quality</span>(instruction: str, response: str) -> Dict:
+    <span class="string">"""Score response quality using GPT-4 as judge."""</span>
+    scoring_prompt = f<span class="string">"""Rate this instruction-response pair on a scale of 1-10 for each criterion:
+
+Instruction: {instruction}
+Response: {response}
+
+Criteria:
+1. Helpfulness: Does the response actually answer/address the instruction?
+2. Accuracy: Is the information correct?
+3. Formatting: Is the response well-structured and readable?
+4. Completeness: Does it cover the topic adequately?
+5. Conciseness: Is it appropriately detailed (not too verbose/terse)?
+
+Return JSON: {{"helpfulness": X, "accuracy": X, "formatting": X, 
+"completeness": X, "conciseness": X, "overall": X, "issues": "..."}}"""</span>
+    
+    response = client.chat.completions.create(
+        model=<span class="string">"gpt-4o-mini"</span>,  <span class="comment"># Cheaper model for scoring</span>
+        messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: scoring_prompt}],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.0,  <span class="comment"># Deterministic scoring</span>
+    )
+    
+    <span class="keyword">return</span> json.loads(response.choices[0].message.content)
+
+<span class="comment"># Score and filter dataset</span>
+scored_dataset = []
+<span class="keyword">for</span> ex <span class="keyword">in</span> dataset:
+    user_msg = ex[<span class="string">"messages"</span>][0][<span class="string">"content"</span>]
+    asst_msg = ex[<span class="string">"messages"</span>][1][<span class="string">"content"</span>]
+    
+    scores = score_response_quality(user_msg, asst_msg)
+    
+    <span class="comment"># Keep only high-quality examples (overall >= 7)</span>
+    <span class="keyword">if</span> scores[<span class="string">"overall"</span>] >= 7:
+        ex[<span class="string">"quality_score"</span>] = scores[<span class="string">"overall"</span>]
+        scored_dataset.append(ex)
+
+print(f<span class="string">"Kept {len(scored_dataset)}/{len(dataset)} examples ({len(scored_dataset)/len(dataset)*100:.0f}%)"</span>)</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:10</span><br><span class="activity">The LIMA Revelation</span><p class="activity-desc">Present the LIMA paper result: 1,000 curated examples beat 52,000 uncurated. "This is the most important lesson in fine-tuning: data quality is 10× more important than method choice." Show examples of good vs bad training data side by side.</p></div>
+<div class="timeline-item"><span class="time">0:10 – 0:25</span><br><span class="activity">Synthetic Data Generation Workshop</span><p class="activity-desc">Live code: build a synthetic data generator using GPT-4 API. Generate 100 examples for a specific domain. Show cost calculation ($3 for 100 high-quality examples). Discuss: when to use synthetic vs human-written data.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:40</span><br><span class="activity">Data Cleaning Pipeline</span><p class="activity-desc">Build a complete cleaning pipeline: length filters, deduplication (MinHash), quality scoring (LLM-as-judge), safety filtering. Run on a real dataset — show it removes 25% of examples. "That 25% would have HURT your model."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">A/B Test: Clean vs Unclean Data</span><p class="activity-desc">Train two models: one on raw data, one on cleaned data. Compare generation quality. The cleaned model is noticeably better — fewer repetitions, better formatting, more accurate. "45 minutes of cleaning > days of training with bad data."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 0:55</span><br><span class="activity">The Data Flywheel Design</span><p class="activity-desc">Whiteboard: design a production data flywheel. Deploy → collect → identify gaps → fix → redeploy. Discuss: how to collect user feedback ethically, how to identify failure modes, when to retrain. This is the long-term competitive advantage.</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Preview: Domain Adaptation</span><p class="activity-desc">"Today was general instruction tuning. Tomorrow: what if your domain is SO specialized that general instruction tuning isn't enough? Medical, legal, financial, code — how to adapt models to specific domains where accuracy is critical."</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Prioritizing quantity over quality</h4><p>Scraping 500K instruction-response pairs from the web and training on them without filtering. The resulting model produces inconsistent, sometimes toxic, often wrong outputs. 10K curated examples will ALWAYS beat 500K uncurated ones for SFT.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: No deduplication</h4><p>If 20% of your dataset is near-duplicates, the model will memorize those specific patterns and reproduce them inappropriately. Always deduplicate — both exact matches and semantic near-duplicates (MinHash + embedding similarity).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Ignoring task distribution</h4><p>If 80% of examples are simple Q&A, the model becomes a Q&A bot that fails at multi-step reasoning, creative tasks, and code generation. Intentionally balance your task types, even if it means downsampling the majority category.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Training on outputs from the same model</h4><p>Fine-tuning Llama-3-8B on data generated BY Llama-3-8B reinforces its existing errors and biases (model collapse). Always use a STRONGER model (GPT-4, Claude, or larger open-source) for synthetic data generation.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: No held-out evaluation set</h4><p>Without a separate eval set, you can't tell if your data engineering is actually helping. Always hold out 5-10% of examples (diverse, representative) as a test set. Never train on eval data, even accidentally (check for contamination).</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start with 50 Hand-Written Examples</h4><p>Before any automation, write 50 perfect examples yourself. This forces you to define quality standards, formatting conventions, and edge cases. These 50 examples become your "golden set" for evaluating everything else.</p></div>
+<div class="tip-card"><h4>⚡ Use LLM-as-Judge for Filtering</h4><p>GPT-4o-mini as a quality scorer costs ~$0.001 per example and correlates 85%+ with human judgment. Score every synthetic example, keep only 7+/10. This is the highest-ROI automation in the pipeline.</p></div>
+<div class="tip-card"><h4>📊 Visualize Your Dataset</h4><p>Before training, plot: length distribution, task type histogram, difficulty distribution, topic coverage. These visualizations immediately reveal imbalances. A 5-minute analysis can prevent weeks of debugging poor model behavior.</p></div>
+<div class="tip-card"><h4>🔄 Version Your Datasets</h4><p>Treat datasets like code — version control them. When you add/remove examples, track what changed. If model quality regresses after a data update, you need to identify which changes caused it. Git LFS or DVC work well for this.</p></div>
+<div class="tip-card"><h4>🛡️ Include 10% Safety Data</h4><p>Every production dataset needs refusal examples. Without them, SFT can accidentally UNDO safety training from the base model. Include examples of: harmful request refusals, PII protection, "I don't know" admissions.</p></div>
+<div class="tip-card"><h4>🚀 Iterate Weekly, Not Monthly</h4><p>Don't spend 3 months building a "perfect" dataset before training. Build a minimal dataset (5K examples), train, evaluate, identify gaps, fix them in 1 week. After 4-5 weekly iterations, you'll have a much better model than one big-bang attempt.</p></div>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-25/day-25-teaching.html" class="nav-prev">&larr; Day 25: PEFT Methods Landscape</a>
+<a href="../day-27/day-27-teaching.html" class="nav-next">Day 27: Domain Adaptation &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 26: Instruction Tuning in Practice</p><p style="margin-top:.5rem;">Week 4 of 9 — Fine-Tuning Techniques | <a href="../day-27/day-27-teaching.html">Next: Domain Adaptation →</a></p></footer>
+
+<script>
+// Section navigation
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+// Card expansion
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+// Theme toggle
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

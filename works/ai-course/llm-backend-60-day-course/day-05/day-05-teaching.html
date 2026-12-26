@@ -1,0 +1,755 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 5 - Encoder-Decoder vs Decoder-Only | LLM Backend Engineering</title>
+<meta name="description" content="Day 5: Three transformer architectures, why decoder-only won, and what this means for production serving">
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text);white-space:pre}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 5 of 60 — Week 1: Transformer Architecture</div>
+<h1>Encoder-Decoder vs Decoder-Only</h1>
+<div class="subtitle">Three Architectures, One Winner — And Why Decoder-Only Dominates</div>
+<div class="progress-bar"><div class="progress-fill" style="width:8%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>The transformer came in three flavors: encoder-only (BERT), encoder-decoder (T5), and decoder-only (GPT). By 2023, decoder-only won decisively — powering GPT-4, Claude, LLaMA, and every major LLM. Today we understand WHY each architecture exists, what makes them different at the attention level, and the scaling/simplicity arguments that made decoder-only the undisputed champion for generation tasks.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters for Backend Engineers</h4>
+<p>Your architecture choice determines your entire serving stack:</p>
+<ul>
+<li><strong>Decoder-only (GPT/LLaMA):</strong> Autoregressive generation, KV-cache required, prefill+decode phases, vLLM/TGI optimized for this</li>
+<li><strong>Encoder-only (BERT):</strong> Embeddings/classification only, no generation, much simpler serving (just a forward pass)</li>
+<li><strong>Encoder-decoder (T5/BART):</strong> Two-phase serving, separate prefill for encoder and decoder, less optimized by modern frameworks</li>
+</ul>
+<p>Understanding this determines which framework to use, how to batch requests, how to estimate latency, and how to architect your API. 99% of new LLM backends serve decoder-only models.</p>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Explain the three architecture families and their attention mask differences</li>
+<li>Understand WHY encoder-only excels at understanding but can't generate</li>
+<li>Understand WHY decoder-only excels at generation and now dominates</li>
+<li>Explain cross-attention and why encoder-decoder uses it</li>
+<li>Know the scaling arguments that killed encoder-decoder for large models</li>
+<li>Configure serving infrastructure appropriate for each architecture type</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 The Three Architectures as Communication Styles</h4>
+<p><strong>Encoder-Only (BERT) = A speed-reader who can't write.</strong> They can read an entire document at once, seeing all words simultaneously. They deeply understand meaning, can answer "Is this sentence positive or negative?" instantly. But ask them to WRITE something and they freeze — they have no mechanism for generating text word by word.</p>
+<p><strong>Encoder-Decoder (T5) = A translator with a notebook.</strong> First they read the entire input and take comprehensive notes (encoding). Then they write the output word by word, constantly consulting their notes (cross-attention to encoder). Great for translation, summarization — tasks with clear input→output structure.</p>
+<p><strong>Decoder-Only (GPT) = A creative writer who reads left-to-right.</strong> They see everything up to the current point and predict the next word. They can't "peek ahead" (causal mask). But they're incredibly flexible: you can make them do ANYTHING by framing it as "continue this text." Translation? "Translate this: X → " Summarization? "Summarize: X → "</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Encoder-Only (BERT, RoBERTa)</h3><span class="chevron">▼</span></div>
+<p class="summary">Bidirectional understanding — sees ALL tokens, but can't generate</p>
+<div class="details">
+<p><strong>The attention mask:</strong> FULLY visible. Every token attends to EVERY other token — both forward and backward. Token 3 can attend to token 7 (future) and token 1 (past). This is "bidirectional" attention.</p>
+<p><strong>Why bidirectional is powerful for understanding:</strong> To classify "The bank by the river was flooded," you need to know "river" (later in sentence) to resolve "bank" (financial vs. riverbank). Encoder-only sees the full context immediately.</p>
+<p><strong>Training objective — Masked Language Modeling (MLM):</strong> Randomly mask 15% of tokens. Predict the masked tokens using all surrounding context. This forces the model to deeply understand each token's role in context.</p>
+<p><strong>Why it CAN'T generate:</strong> It's trained to fill in MISSING tokens, not to produce NEXT tokens sequentially. There's no natural "write the next word" mechanism. You could in theory unmask one token at a time, but this is extremely slow and produces poor results.</p>
+<p><strong>What it's great for:</strong></p>
+<p>• Text classification (sentiment, spam detection)</p>
+<p>• Named entity recognition</p>
+<p>• Sentence embeddings (for semantic search)</p>
+<p>• Question answering (extractive — highlighting answers in text)</p>
+<p><strong>Models:</strong> BERT (110M/340M), RoBERTa, DeBERTa, DistilBERT</p>
+<p><strong>Still used today?</strong> YES — for embeddings and classification. Smaller, faster, cheaper than decoder-only for these tasks. You don't need GPT-4 to classify spam.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Encoder-Decoder (T5, BART, Flan-T5)</h3><span class="chevron">▼</span></div>
+<p class="summary">Read fully (encode), then write (decode) — best for structured transformations</p>
+<div class="details">
+<p><strong>Two separate stacks:</strong></p>
+<p>• <strong>Encoder:</strong> Bidirectional attention on input (like BERT). Sees everything.</p>
+<p>• <strong>Decoder:</strong> Causal attention on output (like GPT) + cross-attention to encoder output.</p>
+<p><strong>Cross-attention — the key difference:</strong> In the decoder, after self-attention, there's an extra attention layer where decoder tokens attend to ALL encoder tokens. This is how the decoder "reads" the input while generating output.</p>
+<p><strong>Training objective — Span Corruption:</strong> Randomly replace spans of text with sentinel tokens. The model must generate the missing spans. This learns both understanding AND generation.</p>
+<p><strong>Why it excels at transformations:</strong> Translation: encode "Hello world" → decode "Bonjour le monde". Summarization: encode full article → decode summary. The two-phase design naturally fits input→output problems.</p>
+<p><strong>Why it lost to decoder-only:</strong></p>
+<p>• <strong>Complexity:</strong> Two separate model halves = harder to scale, harder to optimize, more framework code</p>
+<p>• <strong>Scaling:</strong> With the same parameter budget, a single decoder-only model outperforms because all parameters contribute to generation</p>
+<p>• <strong>Versatility:</strong> Decoder-only handles all tasks equally well via prompting; enc-dec needs task-specific input formatting</p>
+<p><strong>Models:</strong> T5 (60M-11B), BART, Flan-T5, mT5, UL2</p>
+<p><strong>Still used?</strong> Yes for specialized tasks (translation, ASR with Whisper-style models). But not for general-purpose LLMs.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Decoder-Only (GPT, LLaMA, Claude)</h3><span class="chevron">▼</span></div>
+<p class="summary">Causal, autoregressive — the architecture that powers ALL modern LLMs</p>
+<div class="details">
+<p><strong>The attention mask:</strong> CAUSAL (lower-triangular). Token i can only attend to tokens 0..i. Cannot see the future. This is also called "autoregressive" attention.</p>
+<p><strong>Training objective — Next Token Prediction (NTP):</strong> Given tokens [0..i], predict token [i+1]. Simple, scalable, and surprisingly powerful. With enough data and parameters, this objective captures essentially all linguistic knowledge.</p>
+<p><strong>Why causal masking ENABLES generation:</strong> Because the model is trained to predict the next token without seeing future tokens, it can generate one token at a time at inference. Each generated token is then used as input for the next prediction. This IS the generation process.</p>
+<p><strong>Why "prompt engineering" works:</strong> The model just continues text. If you write "Translate English to French: cat → ", it continues with "chat" because that's what next-token prediction learned. ALL tasks become "continue this text" — classification, translation, reasoning, coding.</p>
+<p><strong>The scaling insight (Kaplan et al., 2020):</strong> Next-token prediction loss improves as a smooth power law with model size, data size, and compute. This predictability made it safe to invest billions in scaling. No other objective showed such clean scaling.</p>
+<p><strong>Models:</strong> GPT-2/3/4, Claude, LLaMA 1/2/3, Mistral, Qwen, DeepSeek, Phi, Gemma, Falcon — literally every major LLM.</p>
+<p><strong>The dominance is complete:</strong> As of 2024, no new large-scale encoder-decoder LLM has been released. The industry has unanimously chosen decoder-only.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Cross-Attention Explained</h3><span class="chevron">▼</span></div>
+<p class="summary">How the decoder "reads" the encoder's output — the bridge between two stacks</p>
+<div class="details">
+<p><strong>Standard self-attention:</strong> Q, K, V all come from the SAME sequence. Tokens attend to themselves.</p>
+<p><strong>Cross-attention:</strong> Q comes from the DECODER, K and V come from the ENCODER. Decoder tokens ask questions (Q), and encoder tokens provide answers (K,V).</p>
+<p><strong>Analogy — student and textbook:</strong></p>
+<p>• Self-attention = the student re-reading their own notes (Q=K=V from decoder)</p>
+<p>• Cross-attention = the student looking up answers in the textbook (Q from student, K/V from textbook)</p>
+<p><strong>The computation:</strong></p>
+<p>1. Decoder produces Q from its hidden state: Q = decoder_hidden × W_Q</p>
+<p>2. Encoder output provides K, V: K = encoder_output × W_K, V = encoder_output × W_V</p>
+<p>3. Normal attention: softmax(QK^T/√d) × V</p>
+<p>4. Result: each decoder token gets a weighted summary of the encoder output</p>
+<p><strong>Why decoder-only doesn't need it:</strong> In decoder-only, the input IS the output — there's no separate "source" and "target." Everything is one continuous sequence. The model attends to the prompt the same way it attends to its own generated tokens.</p>
+<p><strong>Where cross-attention survives:</strong> Multimodal models (vision→text like Flamingo), speech models (audio encoder → text decoder), and retrieval-augmented architectures.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Why Decoder-Only Won — The Three Arguments</h3><span class="chevron">▼</span></div>
+<p class="summary">Scaling laws, simplicity, and emergent capabilities tipped the balance</p>
+<div class="details">
+<p><strong>Argument 1 — Scaling Efficiency:</strong></p>
+<p>In encoder-decoder, you split parameters between two stacks. A 7B enc-dec model has ~3.5B encoder + ~3.5B decoder. But a 7B decoder-only model uses ALL 7B parameters for generation. Research showed decoder-only achieves the same quality at ~60-70% the parameters of enc-dec for generation tasks.</p>
+<p><strong>Argument 2 — Simplicity:</strong></p>
+<p>One architecture, one codebase, one set of optimizations. No cross-attention layers to manage. No separate encoder caching. KV-cache is straightforward. Serving frameworks (vLLM, TGI) can be optimized for ONE pattern instead of two. Engineering effort compounds.</p>
+<p><strong>Argument 3 — Emergent Capabilities:</strong></p>
+<p>Large decoder-only models exhibit "emergent" abilities at scale: chain-of-thought reasoning, few-shot learning, instruction following. These emerged naturally from next-token prediction on diverse text. Encoder-decoder models showed fewer such emergent abilities at equivalent scale.</p>
+<p><strong>The decisive paper — "What Language Model Architecture and Pretraining Objective Works Best?" (2022):</strong> At matched compute and data, decoder-only with NTP outperforms encoder-decoder on nearly ALL generation tasks. The only enc-dec advantage was on tasks with very short outputs (classification) — but those can be solved more cheaply with encoder-only models.</p>
+<p><strong>Result:</strong> Decoder-only for generation, encoder-only for embeddings. Encoder-decoder occupies a vanishing niche.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>The Attention Mask — The Core Difference</h3><span class="chevron">▼</span></div>
+<p class="summary">Everything boils down to which tokens can "see" which other tokens</p>
+<div class="details">
+<p><strong>Encoder-Only (Bidirectional):</strong></p>
+<p>[1 1 1 1 1]</p>
+<p>[1 1 1 1 1]</p>
+<p>[1 1 1 1 1]</p>
+<p>[1 1 1 1 1]</p>
+<p>[1 1 1 1 1]</p>
+<p>Every token sees every token. Full matrix of 1s.</p>
+<p><strong>Decoder-Only (Causal):</strong></p>
+<p>[1 0 0 0 0]</p>
+<p>[1 1 0 0 0]</p>
+<p>[1 1 1 0 0]</p>
+<p>[1 1 1 1 0]</p>
+<p>[1 1 1 1 1]</p>
+<p>Lower triangular. Each token sees only itself and everything before it.</p>
+<p><strong>Encoder-Decoder:</strong></p>
+<p>Encoder: full matrix (bidirectional)</p>
+<p>Decoder self-attention: lower triangular (causal)</p>
+<p>Decoder cross-attention: full access to all encoder positions</p>
+<p><strong>Why causal = generation:</strong> If token 5 could see token 6 during training, it would "cheat" — just copy the answer instead of learning to predict it. The causal mask forces genuine next-token prediction, which then naturally enables autoregressive generation.</p>
+<p><strong>Prefix-LM variant:</strong> Some models (PaLM, UL2) use bidirectional attention on the input prefix and causal on the generation part. This is a "decoder-only with prefix caching" approach — getting bidirectional encoding benefits without a separate encoder.</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>Decoder-only won because of scaling efficiency, engineering simplicity, and emergent capabilities.</strong> For backend engineers: 99% of your work will be serving decoder-only models (GPT, LLaMA, Claude). Know the autoregressive generation loop, understand KV-cache, and use vLLM/TGI. Encoder-only (BERT) still matters for embeddings and classification — but those are simple forward-pass serving with no generation complexity.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 Serving Implications of Architecture Choice</h3>
+<p>Each architecture creates fundamentally different serving patterns. Understanding these differences is essential for designing your inference infrastructure.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Decoder-Only Serving: Prefill vs Decode</h3><span class="chevron">▼</span></div>
+<p class="summary">Two phases with vastly different computational profiles</p>
+<div class="details">
+<p><strong>Phase 1 — Prefill (processing the prompt):</strong></p>
+<p>• All prompt tokens processed in parallel (like an encoder!)</p>
+<p>• Compute-bound: lots of matrix multiplications</p>
+<p>• Populates the KV-cache for all prompt tokens</p>
+<p>• Latency = "time to first token" (TTFT)</p>
+<p>• Example: 1000-token prompt → process all 1000 in one forward pass</p>
+<p><strong>Phase 2 — Decode (generating tokens one by one):</strong></p>
+<p>• One token generated per forward pass</p>
+<p>• Memory-bandwidth-bound: small computation, large KV-cache reads</p>
+<p>• Each new token's K,V appended to cache</p>
+<p>• Latency = "inter-token latency" (ITL), typically 20-50ms per token</p>
+<p>• Example: generating 500 tokens → 500 forward passes, each producing 1 token</p>
+<p><strong>Why this matters for serving:</strong></p>
+<p>• Prefill is GPU-compute-efficient (high utilization, like training)</p>
+<p>• Decode is GPU-compute-inefficient (single token → low utilization)</p>
+<p>• vLLM solves this by batching many decode requests together (continuous batching)</p>
+<p>• Splitting prefill and decode across different GPU pools is an advanced optimization</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Encoder-Only Serving: Simple Forward Pass</h3><span class="chevron">▼</span></div>
+<p class="summary">No generation loop, no KV-cache — just one forward pass</p>
+<div class="details">
+<p><strong>Serving BERT is trivial compared to GPT:</strong></p>
+<p>1. Receive input text</p>
+<p>2. Tokenize</p>
+<p>3. Single forward pass through model</p>
+<p>4. Extract [CLS] embedding or per-token logits</p>
+<p>5. Return result</p>
+<p><strong>No generation loop:</strong> BERT doesn't produce text token by token. One forward pass gives you everything you need.</p>
+<p><strong>No KV-cache:</strong> Nothing to cache because there's no iterative generation.</p>
+<p><strong>Batching is simple:</strong> Just pad sequences to the same length and batch them. No continuous batching complexity.</p>
+<p><strong>Typical latency:</strong> 5-20ms for a BERT-base inference (vs 500-5000ms for LLM generation). Orders of magnitude faster because there's no generation loop.</p>
+<p><strong>Serving tools:</strong> ONNX Runtime, TensorRT, Triton Inference Server, or even basic Flask/FastAPI with PyTorch. No need for vLLM.</p>
+<p><strong>When to use:</strong> Semantic search (embed queries and documents), spam detection, sentiment analysis, NER, and any classification task. Use BERT-class models, not GPT, for these — it's 100x cheaper.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Encoder-Decoder Serving: Double Complexity</h3><span class="chevron">▼</span></div>
+<p class="summary">Encoder prefill + decoder generation with cross-attention overhead</p>
+<div class="details">
+<p><strong>The serving challenge:</strong> You need to manage TWO models:</p>
+<p>1. <strong>Encoder phase:</strong> Process full input (bidirectional, parallelized). Cache the encoder output.</p>
+<p>2. <strong>Decoder phase:</strong> Generate tokens one by one, but each step also does cross-attention to the cached encoder output.</p>
+<p><strong>Memory requirements:</strong></p>
+<p>• Encoder output cache: n_layers × seq_len × d_model (large for long inputs)</p>
+<p>• Decoder KV-cache: grows with generated output length</p>
+<p>• Cross-attention keys/values: stored from encoder, accessed each decode step</p>
+<p>• Total memory = encoder_cache + decoder_kv_cache + model_weights</p>
+<p><strong>Why frameworks are less optimized:</strong> vLLM was designed for decoder-only. PagedAttention, continuous batching — all optimized for the decoder-only pattern. Encoder-decoder models get less love from the community because they're less popular.</p>
+<p><strong>When you still see enc-dec:</strong></p>
+<p>• Whisper (audio→text): audio encoder + text decoder</p>
+<p>• Machine translation services</p>
+<p>• Some specialized summarization systems</p>
+<p>• Multimodal models where "encoding" the image/audio is naturally separate from generating text</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>The Historical Progression — How We Got Here</h3><span class="chevron">▼</span></div>
+<p class="summary">From "Attention Is All You Need" (2017) to decoder-only dominance (2023)</p>
+<div class="details">
+<p><strong>2017 — The Original Transformer:</strong> Encoder-decoder for machine translation. The paper proposed this specific architecture for sequence-to-sequence tasks.</p>
+<p><strong>2018 — BERT (encoder-only):</strong> Google showed that just the encoder with bidirectional masking was phenomenally good at understanding. Dominated NLP benchmarks. Everyone fine-tuned BERT.</p>
+<p><strong>2018 — GPT (decoder-only):</strong> OpenAI showed that just the decoder with causal masking could learn general language understanding through next-token prediction. Seemed weaker than BERT initially.</p>
+<p><strong>2019 — GPT-2 (decoder-only, 1.5B):</strong> Scaled up, showed surprising zero-shot abilities. "The unreasonable effectiveness of next-token prediction." Started to challenge BERT on understanding tasks too.</p>
+<p><strong>2020 — T5 (encoder-decoder):</strong> Google unified all NLP as text-to-text. Powerful but complex. Scaling was expensive because of the dual-stack design.</p>
+<p><strong>2020 — GPT-3 (decoder-only, 175B):</strong> GAME OVER. In-context learning. Few-shot learning. One model for everything. The scaling laws paper proved NTP scales predictably. Investment poured in.</p>
+<p><strong>2022-2024 — Decoder-only everywhere:</strong> LLaMA, Mistral, Claude, GPT-4, Gemini, Qwen — all decoder-only. No new large enc-dec model in this era. The architecture war was won.</p>
+<p><strong>The lesson:</strong> Simplicity + scaling beats complexity. A simple architecture (decoder-only, NTP) that scales well always wins given enough compute.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD SECTION ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>📚 Encoder-Only = Speed Reader / Comprehension Expert</h4>
+<p><strong>BERT is like a person who can read an entire page at once</strong> — taking in all words simultaneously, understanding context from both left AND right. Ask them "What's the sentiment?" or "Is this spam?" and they answer instantly. Their superpower is UNDERSTANDING.</p>
+<p>But ask them to WRITE a new paragraph? They're stuck. Their brain was trained to fill in blanks (masked language modeling), not to create new content from scratch. They're a brilliant analyst, but not a creator.</p>
+<p><strong>In production:</strong> Your search engine uses BERT to embed documents. Your spam filter uses BERT to classify emails. Fast (5ms), cheap (CPU is fine), and accurate for understanding tasks.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🌐 Encoder-Decoder = Professional Translator</h4>
+<p><strong>T5 is like a United Nations translator.</strong> They listen to the entire speech in French (encoder — full bidirectional understanding). Then they translate it to English word by word (decoder — sequential generation), constantly referencing their mental notes of the original speech (cross-attention).</p>
+<p>This two-phase process is PERFECT for translation — you need to understand the full source before you can produce accurate target text. You can't translate mid-sentence without knowing how it ends.</p>
+<p><strong>But it's overengineered for open-ended conversation.</strong> If someone just says "Tell me a joke," you don't need to encode their request with full bidirectional attention — the request is simple, the generation is the hard part. The encoder is wasted compute for open-ended tasks.</p>
+</div>
+
+<div class="analogy-box">
+<h4>✍️ Decoder-Only = Autocomplete That Learned Everything</h4>
+<p><strong>GPT is like the world's best autocomplete.</strong> You start typing "To make a good risotto, first..." and it continues: "heat olive oil in a heavy-bottomed pan, add finely diced onion..." It predicts what comes NEXT based on everything that came BEFORE.</p>
+<p>The genius is that EVERY task can be framed as autocomplete:</p>
+<p>• Translation: "English: Hello → French: " ... autocomplete → "Bonjour"</p>
+<p>• Summarization: "Article: [long text]. Summary: " ... autocomplete → summary</p>
+<p>• Coding: "def fibonacci(n):" ... autocomplete → implementation</p>
+<p>• Reasoning: "Q: If A then B. B then C. A is true. What about C?" ... autocomplete → "C is true"</p>
+<p><strong>One architecture, infinite applications.</strong> That's why it won.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Production Architecture Decision Tree</h4>
+<ul>
+<li><strong>Need text generation (chat, code, writing)?</strong> → Decoder-only (LLaMA, GPT, Mistral)</li>
+<li><strong>Need embeddings for search/similarity?</strong> → Encoder-only (BERT, E5, BGE) — 100x cheaper than LLM embeddings</li>
+<li><strong>Need classification (spam, sentiment, NER)?</strong> → Encoder-only (fine-tuned BERT) — 5ms vs 500ms</li>
+<li><strong>Need translation with known source/target?</strong> → Encoder-decoder (NLLB, mBART) OR decoder-only prompted</li>
+<li><strong>Need speech-to-text?</strong> → Encoder-decoder (Whisper) — audio encoder is still best for this</li>
+<li><strong>Not sure / general-purpose?</strong> → Decoder-only. Always the safe default in 2024+.</li>
+</ul>
+</div>
+
+<div class="callout callout-example">
+<h4>💰 Cost Comparison: Real Production Numbers</h4>
+<ul>
+<li><strong>Spam classification (BERT-base, CPU):</strong> ~$0.001 per 1000 requests. Latency: 5ms.</li>
+<li><strong>Same task with GPT-4:</strong> ~$0.50 per 1000 requests. Latency: 800ms. 500x more expensive for the same result!</li>
+<li><strong>Chat/generation (LLaMA 70B, GPU):</strong> ~$0.10 per 1000 tokens. Latency: 30ms/token. Only option — BERT can't do this.</li>
+<li><strong>Embeddings (E5-large, GPU):</strong> ~$0.005 per 1000 passages. Latency: 10ms. Use this for RAG, not GPT embeddings.</li>
+</ul>
+<p><strong>Lesson:</strong> Match architecture to task. Using decoder-only for classification is like using a Ferrari to go to the grocery store — technically works, but absurdly expensive.</p>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation Code</h2>
+
+<div class="key-box">
+<h3>💻 Architecture Comparisons in Code</h3>
+<p>Minimal implementations showing the core difference between each architecture at the attention mask level. Plus a practical comparison of serving them.</p>
+</div>
+
+<h3>1. The Three Attention Masks</h3>
+<div class="code-block"><span class="keyword">import</span> torch
+
+<span class="keyword">def</span> <span class="function">create_attention_masks</span>(seq_len: int) -> dict:
+    <span class="string">"""The CORE difference between architectures — just the mask!"""</span>
+    
+    <span class="comment"># Encoder-Only (BERT): FULL visibility — every token sees every token</span>
+    encoder_mask = torch.ones(seq_len, seq_len)
+    <span class="comment"># [1 1 1 1 1]
+    # [1 1 1 1 1]
+    # [1 1 1 1 1]  ← Token 3 can see tokens 1,2,4,5 (bidirectional!)
+    # [1 1 1 1 1]
+    # [1 1 1 1 1]</span>
+    
+    <span class="comment"># Decoder-Only (GPT): CAUSAL — only sees past and present</span>
+    decoder_mask = torch.tril(torch.ones(seq_len, seq_len))
+    <span class="comment"># [1 0 0 0 0]
+    # [1 1 0 0 0]
+    # [1 1 1 0 0]  ← Token 3 can ONLY see tokens 1,2,3 (not 4,5!)
+    # [1 1 1 1 0]
+    # [1 1 1 1 1]</span>
+    
+    <span class="comment"># Prefix-LM (PaLM variant): Bidirectional on prefix, causal on rest</span>
+    prefix_len = seq_len // 2
+    prefix_mask = torch.zeros(seq_len, seq_len)
+    prefix_mask[:prefix_len, :prefix_len] = 1  <span class="comment"># Prefix sees all of prefix</span>
+    prefix_mask[prefix_len:] = torch.tril(torch.ones(seq_len, seq_len))[prefix_len:]
+    prefix_mask[:, :prefix_len] = 1  <span class="comment"># Everyone can see the prefix</span>
+    
+    <span class="keyword">return</span> {<span class="string">"encoder"</span>: encoder_mask, <span class="string">"decoder"</span>: decoder_mask, <span class="string">"prefix"</span>: prefix_mask}
+
+masks = create_attention_masks(5)
+print(<span class="string">"Encoder (BERT):"</span>)
+print(masks[<span class="string">"encoder"</span>])
+print(<span class="string">"\nDecoder (GPT):"</span>)
+print(masks[<span class="string">"decoder"</span>])</div>
+
+<h3>2. Minimal Encoder-Decoder with Cross-Attention</h3>
+<div class="code-block"><span class="keyword">import</span> torch.nn <span class="keyword">as</span> nn
+<span class="keyword">import</span> math
+
+<span class="keyword">class</span> <span class="function">CrossAttention</span>(nn.Module):
+    <span class="string">"""The bridge between encoder and decoder.
+    Q comes from decoder, K/V come from encoder output."""</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_model=512, n_heads=8):
+        <span class="keyword">super</span>().__init__()
+        self.n_heads = n_heads
+        self.d_head = d_model // n_heads
+        <span class="comment"># Q from decoder, K/V from encoder</span>
+        self.W_q = nn.Linear(d_model, d_model)  <span class="comment"># Applied to decoder hidden</span>
+        self.W_k = nn.Linear(d_model, d_model)  <span class="comment"># Applied to encoder output</span>
+        self.W_v = nn.Linear(d_model, d_model)  <span class="comment"># Applied to encoder output</span>
+        self.W_o = nn.Linear(d_model, d_model)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, decoder_hidden, encoder_output):
+        <span class="comment"># decoder_hidden: [batch, tgt_len, d_model] — what decoder is generating</span>
+        <span class="comment"># encoder_output: [batch, src_len, d_model] — encoded input</span>
+        batch = decoder_hidden.size(0)
+        
+        <span class="comment"># Q from decoder (the "questions"), K/V from encoder (the "answers")</span>
+        Q = self.W_q(decoder_hidden).view(batch, -1, self.n_heads, self.d_head).transpose(1, 2)
+        K = self.W_k(encoder_output).view(batch, -1, self.n_heads, self.d_head).transpose(1, 2)
+        V = self.W_v(encoder_output).view(batch, -1, self.n_heads, self.d_head).transpose(1, 2)
+        
+        <span class="comment"># Standard attention — but Q and K/V come from DIFFERENT sequences!</span>
+        scores = torch.matmul(Q, K.transpose(-2, -1)) / math.sqrt(self.d_head)
+        weights = torch.softmax(scores, dim=-1)  <span class="comment"># [batch, heads, tgt_len, src_len]</span>
+        output = torch.matmul(weights, V)
+        
+        output = output.transpose(1, 2).contiguous().view(batch, -1, self.n_heads * self.d_head)
+        <span class="keyword">return</span> self.W_o(output)
+
+<span class="comment"># Each decoder step "looks at" the full encoder output via cross-attention
+# This is how the decoder knows what to generate based on the input</span></div>
+
+<h3>3. Decoder-Only Generation Loop</h3>
+<div class="code-block"><span class="keyword">def</span> <span class="function">generate_decoder_only</span>(model, tokenizer, prompt, max_tokens=100):
+    <span class="string">"""The autoregressive generation loop — heart of LLM serving.
+    This is what vLLM/TGI optimize at massive scale."""</span>
+    
+    <span class="comment"># Tokenize prompt</span>
+    input_ids = tokenizer.encode(prompt)
+    generated = list(input_ids)
+    
+    <span class="comment"># Phase 1: PREFILL — process entire prompt at once</span>
+    <span class="comment"># All prompt tokens processed in parallel (fast, compute-bound)</span>
+    logits, kv_cache = model.forward(
+        torch.tensor([input_ids]),
+        use_cache=True  <span class="comment"># Save K,V for all prompt tokens</span>
+    )
+    
+    <span class="comment"># Phase 2: DECODE — generate one token at a time</span>
+    <span class="keyword">for</span> _ <span class="keyword">in</span> range(max_tokens):
+        <span class="comment"># Only process the LAST token (previous tokens are in KV-cache)</span>
+        next_token_logits = logits[:, -1, :]  <span class="comment"># Logits for next position</span>
+        next_token = torch.argmax(next_token_logits, dim=-1)  <span class="comment"># Greedy decoding</span>
+        
+        <span class="keyword">if</span> next_token == tokenizer.eos_token_id:
+            <span class="keyword">break</span>
+        
+        generated.append(next_token.item())
+        
+        <span class="comment"># Forward pass with ONLY the new token + cached K,V</span>
+        logits, kv_cache = model.forward(
+            next_token.unsqueeze(0).unsqueeze(0),  <span class="comment"># Just 1 token!</span>
+            past_key_values=kv_cache,  <span class="comment"># Reuse cached K,V</span>
+            use_cache=True
+        )
+    
+    <span class="keyword">return</span> tokenizer.decode(generated)
+
+<span class="comment"># Key insight: Prefill processes N tokens in parallel (fast)
+# Decode processes 1 token per step (slow, repeated N times)
+# This is why "time to first token" and "tokens/sec" are separate metrics</span></div>
+
+<h3>4. Architecture Selection Helper</h3>
+<div class="code-block"><span class="keyword">def</span> <span class="function">recommend_architecture</span>(task: str) -> dict:
+    <span class="string">"""Decision framework for architecture selection."""</span>
+    
+    recommendations = {
+        <span class="string">"text_generation"</span>: {
+            <span class="string">"architecture"</span>: <span class="string">"decoder-only"</span>,
+            <span class="string">"models"</span>: [<span class="string">"LLaMA-3"</span>, <span class="string">"Mistral"</span>, <span class="string">"GPT-4"</span>],
+            <span class="string">"serving"</span>: <span class="string">"vLLM or TGI"</span>,
+            <span class="string">"kv_cache"</span>: True,
+            <span class="string">"latency_profile"</span>: <span class="string">"TTFT + ITL × n_tokens"</span>
+        },
+        <span class="string">"classification"</span>: {
+            <span class="string">"architecture"</span>: <span class="string">"encoder-only"</span>,
+            <span class="string">"models"</span>: [<span class="string">"DeBERTa-v3"</span>, <span class="string">"RoBERTa"</span>],
+            <span class="string">"serving"</span>: <span class="string">"ONNX Runtime or Triton"</span>,
+            <span class="string">"kv_cache"</span>: False,
+            <span class="string">"latency_profile"</span>: <span class="string">"Single forward pass (5-20ms)"</span>
+        },
+        <span class="string">"embeddings"</span>: {
+            <span class="string">"architecture"</span>: <span class="string">"encoder-only"</span>,
+            <span class="string">"models"</span>: [<span class="string">"E5-large"</span>, <span class="string">"BGE-large"</span>, <span class="string">"GTE"</span>],
+            <span class="string">"serving"</span>: <span class="string">"Sentence-Transformers + FastAPI"</span>,
+            <span class="string">"kv_cache"</span>: False,
+            <span class="string">"latency_profile"</span>: <span class="string">"Single forward pass (5-15ms)"</span>
+        },
+        <span class="string">"translation"</span>: {
+            <span class="string">"architecture"</span>: <span class="string">"encoder-decoder OR decoder-only"</span>,
+            <span class="string">"models"</span>: [<span class="string">"NLLB-200"</span>, <span class="string">"LLaMA-3 (prompted)"</span>],
+            <span class="string">"serving"</span>: <span class="string">"CTranslate2 or vLLM"</span>,
+            <span class="string">"kv_cache"</span>: True,
+            <span class="string">"latency_profile"</span>: <span class="string">"Enc prefill + dec generation"</span>
+        },
+        <span class="string">"speech_to_text"</span>: {
+            <span class="string">"architecture"</span>: <span class="string">"encoder-decoder"</span>,
+            <span class="string">"models"</span>: [<span class="string">"Whisper-large-v3"</span>],
+            <span class="string">"serving"</span>: <span class="string">"faster-whisper (CTranslate2)"</span>,
+            <span class="string">"kv_cache"</span>: True,
+            <span class="string">"latency_profile"</span>: <span class="string">"Audio encoding + text decode"</span>
+        },
+    }
+    <span class="keyword">return</span> recommendations.get(task, recommendations[<span class="string">"text_generation"</span>])</div>
+</section>
+
+<!-- ============ TIMELINE ============ -->
+<section id="timeline" class="section">
+<h2>Study Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 - 0:10</span>
+<div class="activity">The Three Architecture Families</div>
+<div class="activity-desc">Draw the three architectures. Show the attention masks. Explain bidirectional vs causal attention with concrete examples. Build intuition for why masks matter.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:10 - 0:20</span>
+<div class="activity">Encoder-Only Deep Dive (BERT)</div>
+<div class="activity-desc">Implement MLM training. Show why bidirectional attention helps understanding. Demonstrate that BERT can't generate — try and watch it fail. Discuss real use cases.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:20 - 0:30</span>
+<div class="activity">Encoder-Decoder (T5) & Cross-Attention</div>
+<div class="activity-desc">Implement cross-attention from scratch. Show how the decoder "reads" encoder output. Demonstrate translation as the canonical enc-dec task. Discuss why it's complex to serve.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:30 - 0:45</span>
+<div class="activity">Decoder-Only (GPT) & Why It Won</div>
+<div class="activity-desc">Implement the generation loop. Show how every task becomes next-token prediction. Present the scaling laws arguments. Demonstrate in-context learning emergence at scale.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:45 - 0:55</span>
+<div class="activity">Serving Implications</div>
+<div class="activity-desc">Compare serving each architecture: latency profiles, memory requirements, batching strategies. Show why vLLM was built for decoder-only. When to use each architecture in production.</div>
+</div>
+<div class="timeline-item">
+<span class="time">0:55 - 1:00</span>
+<div class="activity">Decision Framework</div>
+<div class="activity-desc">Build the architecture selection decision tree. Match tasks to architectures. Cost comparison for same task with different architectures. When NOT to use a decoder-only LLM.</div>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: Using GPT-4 for classification when BERT is 100x cheaper</h4>
+<p><strong>The error:</strong> Sending every email through GPT-4 to classify as spam/not-spam because "GPT is better at everything."</p>
+<p><strong>The reality:</strong> For binary classification, a fine-tuned BERT-base (110M params) achieves 99%+ accuracy in 5ms on CPU. GPT-4 achieves 99% accuracy in 800ms on GPU at 500x the cost. Same result, insanely different economics.</p>
+<p><strong>The fix:</strong> Use the smallest model that solves your task. Classification → BERT. Embeddings → E5/BGE. Only use decoder-only LLMs when you need GENERATION.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: Thinking encoder-decoder is "the best of both worlds"</h4>
+<p><strong>The error:</strong> "Encoder-decoder has bidirectional understanding AND generation — surely that's better than decoder-only which only sees left-to-right?"</p>
+<p><strong>The reality:</strong> At equal parameter count, decoder-only matches or beats encoder-decoder on generation tasks. The "bidirectional encoding" advantage is real but small — and decoder-only models learn to extract the same information from left context during prefill.</p>
+<p><strong>Why decoder-only still "understands" well:</strong> During the prefill phase, all prompt tokens attend to each other in practice (Q at position 10 attends to K at positions 0-9). While not technically bidirectional, with enough layers the representation becomes comparably rich.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: Not separating prefill and decode in latency estimates</h4>
+<p><strong>The error:</strong> "Our LLM endpoint has 200ms latency" — without specifying what this means.</p>
+<p><strong>The reality:</strong> Decoder-only generation has TWO distinct latency components:</p>
+<ul>
+<li>TTFT (Time to First Token): Depends on prompt length. A 10K token prompt takes 2-5 seconds to prefill.</li>
+<li>ITL (Inter-Token Latency): Time between generated tokens. Typically 20-50ms regardless of prompt length.</li>
+<li>Total latency = TTFT + ITL × output_tokens. A 2K prompt with 500 output tokens = 2s + 50ms × 500 = 27 seconds total.</li>
+</ul>
+<p><strong>The fix:</strong> Always report TTFT and ITL separately. They have different optimization strategies and different bottlenecks (compute vs memory bandwidth).</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: Assuming decoder-only can't do "understanding" tasks</h4>
+<p><strong>The error:</strong> "We need BERT for understanding and GPT for generation — two separate models."</p>
+<p><strong>The reality:</strong> Large decoder-only models are excellent at understanding too! GPT-4 beats BERT on most NLU benchmarks. The question isn't capability — it's COST. Use GPT-4 for understanding only if BERT isn't good enough AND you're willing to pay 500x more.</p>
+<p><strong>When GPT beats BERT for understanding:</strong> Complex multi-step reasoning, nuanced intent detection, tasks requiring world knowledge, zero-shot classification with no training data available.</p>
+</div>
+</section>
+
+<!-- ============ TIPS ============ -->
+<section id="tips" class="section">
+<h2>Pro Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎯 The "Smallest Model" Principle</h4>
+<p>Always ask: "What's the smallest/cheapest model that solves this task at acceptable quality?" BERT for classification. E5 for embeddings. LLaMA-8B for simple generation. LLaMA-70B only when smaller models measurably fail. GPT-4 only for the hardest tasks.</p>
+</div>
+
+<div class="tip-card">
+<h4>📏 Benchmark Before Committing Architecture</h4>
+<p>Before building your entire system around GPT-4, test whether a fine-tuned BERT solves the task. Create a small evaluation set (100-500 examples). If BERT gets 95%+ accuracy, you just saved thousands per month.</p>
+</div>
+
+<div class="tip-card">
+<h4>⚡ The Hybrid Architecture Pattern</h4>
+<p>Best production systems use MULTIPLE architectures: BERT for embedding/classification (fast, cheap) → Decoder-only for generation (when needed). Route requests to the appropriate model. Don't use a cannon to kill a fly.</p>
+</div>
+
+<div class="tip-card">
+<h4>🧮 Architecture = Serving Stack Decision</h4>
+<p>Decoder-only → vLLM/TGI (KV-cache, continuous batching, PagedAttention). Encoder-only → ONNX/TensorRT/Triton (simple, high-throughput batching). Encoder-decoder → CTranslate2 or custom solution. Choose framework AFTER choosing architecture.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 When Encoder-Decoder Still Makes Sense</h4>
+<p>Multimodal tasks where the "encoder" is a different modality (vision, audio) genuinely benefit from enc-dec. Whisper (speech), Florence (vision) — the encoder is specialized for the input modality. This is the surviving niche for enc-dec in 2024+.</p>
+</div>
+
+<div class="tip-card">
+<h4>📈 Watch the Prefix-LM Trend</h4>
+<p>Some models (PaLM, UL2 mode) use bidirectional attention on the input and causal on generation — getting "encoder benefits" within a decoder-only framework. This may become more common: single architecture with configurable attention masks.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Session Summary</h4>
+<p><strong>Decoder-only won because simplicity + scaling beats complexity.</strong> One architecture, one training objective (NTP), predictable scaling laws. For backend engineers: build your serving infrastructure around decoder-only (vLLM/TGI), but keep BERT-class models for classification and embeddings (100x cheaper). The architecture war is over — but understanding WHY helps you make better model selection decisions every day.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-04/day-04-teaching.html" class="nav-prev">&larr; Day 4: Multi-Head Attention & KV Efficiency</a>
+<a href="../day-06/day-06-teaching.html" class="nav-next">Day 6: KV-Cache & Inference Basics &rarr;</a>
+</div>
+<footer class="footer">
+<p>Day 5 of 60 — Encoder-Decoder vs Decoder-Only</p>
+<p style="margin-top:.5rem;opacity:.7">Week 1: Transformer Architecture • LLM Backend Engineering Course</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

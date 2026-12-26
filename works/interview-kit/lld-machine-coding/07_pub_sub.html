@@ -1,0 +1,206 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>pub sub</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Pub/Sub Messaging System (In-Memory)</h1>
+<h2>Problem Statement</h2>
+<p>Design an in-memory publish-subscribe messaging system:</p>
+<ul>
+<li>Topics with multiple subscribers</li>
+<li>Publish messages to topics</li>
+<li>Subscribers receive messages asynchronously</li>
+<li>Support message filtering</li>
+<li>Handle slow consumers</li>
+</ul>
+<h2>Implementation</h2>
+<pre><code class="language-java">public class PubSubSystem {
+    private final Map&lt;String, Topic&gt; topics;
+    
+    public PubSubSystem() {
+        this.topics = new ConcurrentHashMap&lt;&gt;();
+    }
+    
+    public Topic createTopic(String name) {
+        return topics.computeIfAbsent(name, Topic::new);
+    }
+    
+    public void publish(String topicName, Message message) {
+        Topic topic = topics.get(topicName);
+        if (topic == null) throw new TopicNotFoundException(topicName);
+        topic.publish(message);
+    }
+    
+    public void subscribe(String topicName, Subscriber subscriber) {
+        Topic topic = topics.computeIfAbsent(topicName, Topic::new);
+        topic.addSubscriber(subscriber);
+    }
+    
+    public void unsubscribe(String topicName, Subscriber subscriber) {
+        Topic topic = topics.get(topicName);
+        if (topic != null) topic.removeSubscriber(subscriber);
+    }
+}
+
+public class Topic {
+    private final String name;
+    private final List&lt;Subscriber&gt; subscribers;
+    private final ExecutorService executor;
+    
+    public Topic(String name) {
+        this.name = name;
+        this.subscribers = new CopyOnWriteArrayList&lt;&gt;();
+        this.executor = Executors.newFixedThreadPool(
+            Runtime.getRuntime().availableProcessors());
+    }
+    
+    public void addSubscriber(Subscriber subscriber) {
+        subscribers.add(subscriber);
+    }
+    
+    public void removeSubscriber(Subscriber subscriber) {
+        subscribers.remove(subscriber);
+    }
+    
+    public void publish(Message message) {
+        for (Subscriber subscriber : subscribers) {
+            executor.submit(() -&gt; {
+                try {
+                    if (subscriber.getFilter() == null || 
+                        subscriber.getFilter().matches(message)) {
+                        subscriber.onMessage(message);
+                    }
+                } catch (Exception e) {
+                    subscriber.onError(e);
+                }
+            });
+        }
+    }
+}
+
+public class Message {
+    private final String id;
+    private final String body;
+    private final Map&lt;String, String&gt; headers;
+    private final long timestamp;
+    
+    public Message(String body, Map&lt;String, String&gt; headers) {
+        this.id = UUID.randomUUID().toString();
+        this.body = body;
+        this.headers = headers != null ? Map.copyOf(headers) : Map.of();
+        this.timestamp = System.currentTimeMillis();
+    }
+}
+
+public interface Subscriber {
+    void onMessage(Message message);
+    void onError(Exception e);
+    MessageFilter getFilter();
+    String getId();
+}
+
+public interface MessageFilter {
+    boolean matches(Message message);
+}
+
+// Example subscriber with bounded queue (handles slow consumer)
+public class QueuedSubscriber implements Subscriber {
+    private final String id;
+    private final BlockingQueue&lt;Message&gt; queue;
+    private final Consumer&lt;Message&gt; handler;
+    private final MessageFilter filter;
+    
+    public QueuedSubscriber(String id, int queueSize, 
+                           Consumer&lt;Message&gt; handler, MessageFilter filter) {
+        this.id = id;
+        this.queue = new ArrayBlockingQueue&lt;&gt;(queueSize);
+        this.handler = handler;
+        this.filter = filter;
+        startConsumer();
+    }
+    
+    @Override
+    public void onMessage(Message message) {
+        if (!queue.offer(message)) {
+            // Queue full — drop message or handle backpressure
+            System.err.println(&quot;Subscriber &quot; + id + &quot; queue full, dropping message&quot;);
+        }
+    }
+    
+    private void startConsumer() {
+        Thread consumer = new Thread(() -&gt; {
+            while (!Thread.currentThread().isInterrupted()) {
+                try {
+                    Message msg = queue.take();
+                    handler.accept(msg);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    break;
+                }
+            }
+        });
+        consumer.setDaemon(true);
+        consumer.start();
+    }
+}</code></pre>
+<h2>Key Design Patterns</h2>
+<ul>
+<li><strong>Observer</strong> - Core pub/sub pattern</li>
+<li><strong>Strategy</strong> - MessageFilter (pluggable filtering logic)</li>
+<li><strong>Producer-Consumer</strong> - QueuedSubscriber with bounded buffer</li>
+<li><strong>Thread Pool</strong> - Async message delivery per topic</li>
+</ul>
+<h2>Key Interview Points</h2>
+<ul>
+<li>CopyOnWriteArrayList for concurrent subscriber modification during iteration</li>
+<li>Bounded queue prevents slow consumers from causing OOM</li>
+<li>Executor per topic for isolation (one slow topic doesn't block others)</li>
+<li>Message immutability (safe to share across threads)</li>
+<li>Filter at subscriber level (not topic level) for flexibility</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

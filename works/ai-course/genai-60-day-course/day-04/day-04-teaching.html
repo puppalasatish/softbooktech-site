@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 4 — LLM API Landscape & Provider Setup | 60-Day GenAI Course</title>
+<meta name="description" content="Day 4: Navigate the LLM provider ecosystem, understand API architecture, and set up your first API connections to OpenAI, Anthropic, and more">
+<style>
+:root,
+[data-theme="light"] {
+    --bg: #f8fafc;
+    --bg-card: #ffffff;
+    --text: #1e293b;
+    --text-light: #64748b;
+    --border: #e2e8f0;
+    --code-bg: #1e293b;
+    --code-text: #e2e8f0;
+    --primary: #7c3aed;
+    --primary-dark: #6d28d9;
+    --secondary: #ec4899;
+    --accent: #06b6d4;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --danger: #ef4444;
+    --info: #3b82f6;
+    --shadow: rgba(0, 0, 0, 0.05);
+    --radius: 12px;
+    --gradient-start: #7c3aed;
+    --gradient-end: #ec4899;
+}
+
+[data-theme="dark"] {
+    --bg: #0f172a;
+    --bg-card: #1e293b;
+    --text: #e2e8f0;
+    --text-light: #94a3b8;
+    --border: #334155;
+    --code-bg: #0f172a;
+    --code-text: #e2e8f0;
+    --primary: #a78bfa;
+    --primary-dark: #8b5cf6;
+    --secondary: #f472b6;
+    --accent: #22d3ee;
+    --success: #34d399;
+    --warning: #fbbf24;
+    --danger: #f87171;
+    --info: #60a5fa;
+    --shadow: rgba(0, 0, 0, 0.3);
+    --gradient-start: #8b5cf6;
+    --gradient-end: #f472b6;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.8;
+    transition: background 0.3s, color 0.3s;
+}
+
+.header {
+    background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+    color: white;
+    padding: 2.5rem 2rem 3.5rem;
+    position: relative;
+    overflow: hidden;
+}
+
+.header::before {
+    content: '';
+    position: absolute;
+    top: -50%;
+    left: -50%;
+    width: 200%;
+    height: 200%;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.06) 0%, transparent 70%);
+    animation: pulse 5s ease-in-out infinite;
+}
+
+.header::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 35px;
+    background: var(--bg);
+    border-radius: 35px 35px 0 0;
+}
+
+@keyframes pulse {
+    0%, 100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.03);
+    }
+}
+
+.header-content {
+    max-width: 1100px;
+    margin: 0 auto;
+    position: relative;
+    z-index: 1;
+}
+
+.badge {
+    display: inline-block;
+    background: rgba(255, 255, 255, 0.2);
+    backdrop-filter: blur(10px);
+    padding: 0.3rem 0.9rem;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    margin-bottom: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.header h1 {
+    font-size: 2.4rem;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    margin-bottom: 0.3rem;
+}
+
+.header p {
+    opacity: 0.9;
+    margin-top: 0.5rem;
+    font-size: 1.05rem;
+}
+
+.meta-row {
+    display: flex;
+    gap: 1.5rem;
+    margin-top: 1.2rem;
+    flex-wrap: wrap;
+    font-size: 0.88rem;
+    opacity: 0.85;
+}
+
+.theme-toggle {
+    position: fixed;
+    top: 20px;
+    right: 20px;
+    z-index: 1000;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 0.5rem 1rem;
+    cursor: pointer;
+    font-size: 1.2rem;
+    box-shadow: 0 2px 8px var(--shadow);
+    transition: all 0.2s;
+}
+
+.theme-toggle:hover {
+    transform: scale(1.1);
+}
+
+.container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 2.5rem 2rem;
+}
+
+.section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 2rem;
+    margin-bottom: 2rem;
+    box-shadow: 0 1px 4px var(--shadow);
+    transition: all 0.3s;
+}
+
+.section:hover {
+    box-shadow: 0 4px 12px var(--shadow);
+    transform: translateY(-1px);
+}
+
+.section h2 {
+    font-size: 1.5rem;
+    margin-bottom: 1.2rem;
+    color: var(--primary);
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.section h3 {
+    font-size: 1.15rem;
+    margin: 1.5rem 0 0.6rem;
+    font-weight: 600;
+    color: var(--text);
+}
+
+.section h4 {
+    font-size: 1rem;
+    margin: 1rem 0 0.4rem;
+    font-weight: 600;
+    color: var(--text-light);
+}
+
+.section p {
+    margin-bottom: 0.8rem;
+    color: var(--text-light);
+    line-height: 1.8;
+}
+
+.section ul,
+.section ol {
+    padding-left: 1.5rem;
+    margin: 0.8rem 0;
+    color: var(--text-light);
+}
+
+.section li {
+    margin-bottom: 0.5rem;
+    line-height: 1.7;
+}
+
+.code-block {
+    background: var(--code-bg);
+    border-radius: 10px;
+    margin: 1.5rem 0;
+    overflow: hidden;
+    border: 1px solid var(--border);
+}
+
+.code-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.7rem 1.2rem;
+    background: rgba(255, 255, 255, 0.05);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.code-filename {
+    color: var(--accent);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.copy-btn {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: white;
+    padding: 0.3rem 0.75rem;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.75rem;
+    transition: all 0.2s;
+}
+
+.copy-btn:hover {
+    background: rgba(255, 255, 255, 0.25);
+}
+
+.code-body {
+    padding: 1.25rem;
+    overflow-x: auto;
+}
+
+.code-body pre {
+    color: var(--code-text);
+    font-family: 'Cascadia Code', 'Fira Code', monospace;
+    font-size: 0.85rem;
+    line-height: 1.8;
+    white-space: pre;
+}
+
+.callout {
+    padding: 1.2rem 1.5rem;
+    border-radius: 10px;
+    margin: 1.5rem 0;
+    border-left: 4px solid;
+}
+
+.callout.tip {
+    background: color-mix(in srgb, var(--success) 8%, var(--bg-card));
+    border-color: var(--success);
+}
+
+.callout.info {
+    background: color-mix(in srgb, var(--info) 8%, var(--bg-card));
+    border-color: var(--info);
+}
+
+.callout.warning {
+    background: color-mix(in srgb, var(--warning) 8%, var(--bg-card));
+    border-color: var(--warning);
+}
+
+.callout.danger {
+    background: color-mix(in srgb, var(--danger) 8%, var(--bg-card));
+    border-color: var(--danger);
+}
+
+.callout-title {
+    font-weight: 700;
+    font-size: 0.9rem;
+    margin-bottom: 0.3rem;
+}
+
+.card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.5rem;
+    margin: 1.5rem 0;
+}
+
+.concept-card {
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    transition: all 0.3s;
+    cursor: pointer;
+}
+
+.concept-card:hover {
+    border-color: var(--primary);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px var(--shadow);
+}
+
+.concept-card h3 {
+    font-size: 1rem;
+    margin-bottom: 0.5rem;
+    color: var(--primary-dark);
+}
+
+.concept-card p {
+    font-size: 0.9rem;
+    color: var(--text-light);
+    line-height: 1.6;
+}
+
+.concept-card .detail {
+    display: none;
+    margin-top: 0.8rem;
+    padding-top: 0.8rem;
+    border-top: 1px solid var(--border);
+    font-size: 0.85rem;
+    color: var(--text-light);
+    line-height: 1.7;
+}
+
+.concept-card.expanded .detail {
+    display: block;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+}
+
+th,
+td {
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--border);
+    text-align: left;
+}
+
+th {
+    background: var(--bg);
+    font-weight: 600;
+    color: var(--primary);
+}
+
+tr:hover td {
+    background: color-mix(in srgb, var(--primary) 3%, var(--bg-card));
+}
+
+.comparison {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.2rem;
+    margin: 1.2rem 0;
+}
+
+.comparison > div {
+    padding: 1.25rem;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+}
+
+.comparison h4 {
+    margin-bottom: 0.5rem;
+    color: var(--primary);
+}
+
+.nav-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 2.5rem;
+    padding: 1.5rem 0;
+    border-top: 2px solid var(--border);
+}
+
+.nav-footer a {
+    color: var(--primary);
+    text-decoration: none;
+    font-weight: 600;
+    padding: 0.5rem 1rem;
+    border-radius: 8px;
+    transition: all 0.2s;
+}
+
+.nav-footer a:hover {
+    background: color-mix(in srgb, var(--primary) 10%, var(--bg));
+}
+
+.footer {
+    text-align: center;
+    padding: 2rem;
+    color: var(--text-light);
+    font-size: 0.85rem;
+    border-top: 1px solid var(--border);
+    margin-top: 2rem;
+}
+
+@media (max-width: 768px) {
+    .header h1 {
+        font-size: 1.8rem;
+    }
+
+    .container {
+        padding: 1.5rem 1rem;
+    }
+
+    .card-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .comparison {
+        grid-template-columns: 1fr;
+    }
+
+    .meta-row {
+        gap: 0.8rem;
+    }
+
+    table {
+        font-size: 0.8rem;
+    }
+
+    th,
+    td {
+        padding: 0.5rem;
+    }
+}
+</style>
+</head>
+<body>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌓</button>
+
+<header class="header">
+<div class="header-content">
+<span class="badge">📅 DAY 4 OF 60</span>
+<h1>LLM API Landscape & Provider Setup</h1>
+<p>Navigate the ecosystem of LLM providers, understand how their APIs work under the hood, and set up your first connections</p>
+<div class="meta-row">
+<span>⏱️ 90 minutes</span>
+<span>📚 Week 1: Foundations</span>
+<span>🎯 Beginner → Practitioner</span>
+<span>🔌 API Setup Day</span>
+</div>
+</div>
+</header>
+
+<div class="container">
+
+<!-- SECTION 1: Learning Objectives -->
+<div class="section">
+<h2>🎯 What You'll Learn Today</h2>
+<p>Today you move from theory to practice. By the end of this session, you'll have working API connections to multiple LLM providers and understand the architecture that powers every AI application:</p>
+<ul>
+<li><strong>Map the provider landscape</strong> — Know who offers what: OpenAI, Anthropic, Google, Meta, Mistral, Groq and their strengths</li>
+<li><strong>Understand API architecture</strong> — REST endpoints, authentication, request/response lifecycle</li>
+<li><strong>Set up secure credentials</strong> — Use environment variables and .env files (never hardcode keys)</li>
+<li><strong>Make your first API calls</strong> — Working code for OpenAI and Anthropic SDKs</li>
+<li><strong>Compare providers</strong> — Evaluate speed, cost, and quality across models</li>
+<li><strong>Handle errors gracefully</strong> — Rate limits, timeouts, and retry strategies</li>
+</ul>
+</div>
+
+<!-- SECTION 2: The LLM Provider Landscape -->
+<div class="section">
+<h2>🌐 The LLM Provider Landscape</h2>
+<p>The AI industry has exploded with providers. Each has different strengths, pricing models, and ideal use cases. Here's your comprehensive map:</p>
+
+<table>
+<thead>
+<tr>
+<th>Provider</th>
+<th>Top Models</th>
+<th>Strengths</th>
+<th>Best For</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>OpenAI</strong></td>
+<td>GPT-4o, GPT-4-turbo, o1</td>
+<td>Best all-rounder, largest ecosystem</td>
+<td>General tasks, coding, multimodal</td>
+</tr>
+<tr>
+<td><strong>Anthropic</strong></td>
+<td>Claude 3.5 Sonnet, Claude 3 Opus</td>
+<td>Longest context, safety-focused</td>
+<td>Long documents, analysis, coding</td>
+</tr>
+<tr>
+<td><strong>Google</strong></td>
+<td>Gemini 1.5 Pro, Gemini Flash</td>
+<td>Massive context (1M+), multimodal</td>
+<td>Video/audio analysis, large docs</td>
+</tr>
+<tr>
+<td><strong>Meta</strong></td>
+<td>Llama 3.1 (8B, 70B, 405B)</td>
+<td>Open-source, self-hostable</td>
+<td>Custom fine-tuning, privacy needs</td>
+</tr>
+<tr>
+<td><strong>Mistral</strong></td>
+<td>Mistral Large, Mixtral 8x22B</td>
+<td>Efficient, multilingual, EU-based</td>
+<td>European compliance, efficiency</td>
+</tr>
+<tr>
+<td><strong>Groq</strong></td>
+<td>Runs Llama, Mixtral on LPUs</td>
+<td>Insanely fast inference</td>
+<td>Real-time apps, low-latency needs</td>
+</tr>
+</tbody>
+</table>
+
+<div class="callout info">
+<div class="callout-title">💡 Key Insight</div>
+<p>You don't have to pick ONE provider. Production apps often use multiple: a fast model for simple tasks, a powerful model for complex reasoning, and a cheap model for classification. This is called <strong>model routing</strong>.</p>
+</div>
+
+<h3>Open vs Closed Models</h3>
+<div class="comparison">
+<div>
+<h4>🔒 Closed/Proprietary</h4>
+<ul>
+<li>OpenAI (GPT-4), Anthropic (Claude)</li>
+<li>Best performance on benchmarks</li>
+<li>API-only access, pay per token</li>
+<li>Provider handles infrastructure</li>
+<li>Cannot fine-tune weights directly</li>
+</ul>
+</div>
+<div>
+<h4>🔓 Open-Weight Models</h4>
+<ul>
+<li>Meta (Llama), Mistral, Falcon</li>
+<li>Download and run anywhere</li>
+<li>Full control over deployment</li>
+<li>Can fine-tune for your domain</li>
+<li>You manage the infrastructure</li>
+</ul>
+</div>
+</div>
+</div>
+
+<!-- SECTION 3: API Architecture -->
+<div class="section">
+<h2>🏗️ API Architecture — How LLM APIs Work</h2>
+<p>Every LLM API follows the same fundamental pattern. Understanding this architecture helps you work with ANY provider:</p>
+
+<h3>The Request/Response Cycle</h3>
+<ol>
+<li><strong>Authentication</strong> — Your API key proves who you are (like a membership card)</li>
+<li><strong>Request</strong> — You send a JSON payload with your messages and parameters</li>
+<li><strong>Processing</strong> — The provider runs your prompt through the model</li>
+<li><strong>Response</strong> — You get back generated text, usage stats, and metadata</li>
+</ol>
+
+<div class="code-block">
+<div class="code-header">
+<span class="code-filename">HTTP Request Structure</span>
+<button class="copy-btn" onclick="copyCode(this)">📋 Copy</button>
+</div>
+<div class="code-body">
+<pre>POST https://api.openai.com/v1/chat/completions
+Headers:
+  Authorization: Bearer sk-...your-key...
+  Content-Type: application/json
+
+Body:
+{
+  "model": "gpt-4o",
+  "messages": [
+    {"role": "system", "content": "You are a helpful assistant."},
+    {"role": "user", "content": "Explain APIs in one sentence."}
+  ],
+  "temperature": 0.7,
+  "max_tokens": 150
+}</pre>
+</div>
+</div>
+
+<h3>Key Concepts</h3>
+<ul>
+<li><strong>Endpoint</strong> — The URL you send requests to (each provider has their own)</li>
+<li><strong>API Key</strong> — A secret string that authenticates you and tracks your usage</li>
+<li><strong>Model ID</strong> — Which specific model to use (e.g., "gpt-4o", "claude-3-5-sonnet-20241022")</li>
+<li><strong>Messages Array</strong> — The conversation history in role/content pairs</li>
+<li><strong>Parameters</strong> — Temperature, max_tokens, top_p control the output behavior</li>
+<li><strong>Streaming</strong> — Get tokens back one-by-one (for real-time UX) instead of waiting for full response</li>
+</ul>
+</div>
+
+<!-- SECTION 4: Real-World Analogy -->
+<div class="section">
+<h2>🍽️ Real-World Analogy: Ordering at a Restaurant</h2>
+<p>LLM APIs work exactly like ordering food at a restaurant. This analogy maps perfectly:</p>
+
+<div class="card-grid">
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>🏪 The Restaurant = The Provider</h3>
+<p>OpenAI, Anthropic, Google — each is a different restaurant with its own menu, prices, and specialties.</p>
+<div class="detail">Just like how an Italian restaurant excels at pasta and a sushi bar excels at raw fish, OpenAI excels at general tasks while Anthropic excels at long-form analysis. You pick the restaurant based on what you're craving (your use case).</div>
+</div>
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>📋 The Menu = Available Models</h3>
+<p>GPT-4o, Claude Sonnet, Gemini Pro — these are dishes on the menu. Bigger models = fancier dishes = higher prices.</p>
+<div class="detail">A restaurant might offer a $12 lunch special (GPT-4o-mini) and a $95 tasting menu (GPT-4-turbo). Both feed you, but the quality and price differ significantly. The menu changes as new models are released.</div>
+</div>
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>🌶️ Parameters = Customization</h3>
+<p>Temperature is "how spicy" — 0 is plain/deterministic, 1 is creative/spicy. max_tokens is portion size.</p>
+<div class="detail">When you tell the waiter "medium spice" and "large portion", that's like setting temperature=0.5 and max_tokens=2000. You're customizing the output to your taste without changing what dish you ordered.</div>
+</div>
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>📝 Your Prompt = Your Order</h3>
+<p>The system message is the restaurant's style. Your user message is what you actually order from the waiter.</p>
+<div class="detail">The system prompt is like the restaurant's identity — "We're a fine dining establishment, speak formally." Your user message is your actual order: "I'll have the explanation of transformers with a side of code examples, please."</div>
+</div>
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>🍕 The Response = Your Food</h3>
+<p>The generated text comes back with metadata: how many tokens used (the bill), finish reason (plate cleared or cut off).</p>
+<div class="detail">When your food arrives, the receipt shows the itemized costs. Similarly, the API response includes usage data: prompt_tokens (reading the menu took effort), completion_tokens (preparing the dish), and total cost. If finish_reason is "length", your portion was cut short.</div>
+</div>
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>🔑 API Key = Your Reservation/Tab</h3>
+<p>Without an API key, you can't get in. It tracks who you are and what you owe.</p>
+<div class="detail">Your API key is like having a restaurant membership card. It lets you in the door, tracks your spending, and can be revoked if you abuse it. Never share it (someone could run up your bill), and rotate it periodically for security.</div>
+</div>
+</div>
+</div>
+
+<!-- SECTION 5: Setting Up OpenAI Client -->
+<div class="section">
+<h2>🔧 Code: Setting Up the OpenAI Client</h2>
+<p>Let's set up a proper, secure connection to OpenAI. This pattern works for any provider:</p>
+
+<div class="code-block">
+<div class="code-header">
+<span class="code-filename">.env (NEVER commit this file)</span>
+<button class="copy-btn" onclick="copyCode(this)">📋 Copy</button>
+</div>
+<div class="code-body">
+<pre># Create a .env file in your project root
+# Add .env to your .gitignore FIRST!
+
+OPENAI_API_KEY=sk-proj-your-actual-key-here
+ANTHROPIC_API_KEY=sk-ant-your-anthropic-key-here
+GOOGLE_API_KEY=your-google-key-here</pre>
+</div>
+</div>
+
+<div class="code-block">
+<div class="code-header">
+<span class="code-filename">setup_openai.py</span>
+<button class="copy-btn" onclick="copyCode(this)">📋 Copy</button>
+</div>
+<div class="code-body">
+<pre>"""Day 4: Setting up the OpenAI client securely."""
+import os
+from dotenv import load_dotenv
+from openai import OpenAI
+
+# Load environment variables from .env file
+load_dotenv()
+
+# Create the client — it automatically reads OPENAI_API_KEY
+client = OpenAI()
+
+# Or explicitly pass the key (useful for multiple keys)
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+
+# Make your first call!
+response = client.chat.completions.create(
+    model="gpt-4o-mini",          # Start cheap for testing
+    messages=[
+        {"role": "system", "content": "You are a helpful coding assistant."},
+        {"role": "user", "content": "What is an API in one sentence?"}
+    ],
+    temperature=0.7,
+    max_tokens=100
+)
+
+# Extract the response
+answer = response.choices[0].message.content
+print(f"Response: {answer}")
+
+# Check usage (your bill!)
+usage = response.usage
+print(f"Tokens used — Prompt: {usage.prompt_tokens}, "
+      f"Completion: {usage.completion_tokens}, "
+      f"Total: {usage.total_tokens}")</pre>
+</div>
+</div>
+
+<div class="callout warning">
+<div class="callout-title">⚠️ Security Rule #1</div>
+<p>NEVER hardcode API keys in your source code. Always use environment variables or a secrets manager. If you accidentally commit a key to Git, <strong>revoke it immediately</strong> — bots scrape GitHub for exposed keys within minutes.</p>
+</div>
+</div>
+
+<!-- SECTION 6: Multi-Provider Calls -->
+<div class="section">
+<h2>🔀 Code: Calling Different Providers</h2>
+<p>Each provider has slightly different SDK patterns, but the concepts are identical. Here's how to call OpenAI vs Anthropic:</p>
+
+<div class="code-block">
+<div class="code-header">
+<span class="code-filename">multi_provider.py</span>
+<button class="copy-btn" onclick="copyCode(this)">📋 Copy</button>
+</div>
+<div class="code-body">
+<pre>"""Calling multiple LLM providers with the same prompt."""
+import os
+from dotenv import load_dotenv
+from openai import OpenAI
+import anthropic
+
+load_dotenv()
+
+# --- OpenAI ---
+openai_client = OpenAI()
+
+openai_response = openai_client.chat.completions.create(
+    model="gpt-4o-mini",
+    messages=[
+        {"role": "system", "content": "Reply concisely in 2-3 sentences."},
+        {"role": "user", "content": "What makes Python popular for AI?"}
+    ],
+    temperature=0.7,
+    max_tokens=200
+)
+print("OpenAI:", openai_response.choices[0].message.content)
+
+# --- Anthropic ---
+anthropic_client = anthropic.Anthropic()
+
+anthropic_response = anthropic_client.messages.create(
+    model="claude-3-5-sonnet-20241022",
+    max_tokens=200,
+    system="Reply concisely in 2-3 sentences.",  # system is separate!
+    messages=[
+        {"role": "user", "content": "What makes Python popular for AI?"}
+    ]
+)
+print("Anthropic:", anthropic_response.content[0].text)
+
+# --- Key Differences ---
+# OpenAI:    system message goes IN the messages array
+# Anthropic: system message is a SEPARATE parameter
+# OpenAI:    response.choices[0].message.content
+# Anthropic: response.content[0].text</pre>
+</div>
+</div>
+
+<div class="callout tip">
+<div class="callout-title">✅ Pro Tip: Use a Wrapper</div>
+<p>Libraries like <strong>LiteLLM</strong> provide a unified interface to 100+ models. You write one function call and switch providers by changing the model string. Great for production apps that need provider flexibility.</p>
+</div>
+</div>
+
+<!-- SECTION 7: Comparing Models -->
+<div class="section">
+<h2>⚡ Code: Comparing Response Quality, Speed & Cost</h2>
+<p>In practice, you'll want to benchmark models for your specific use case. Here's a comparison framework:</p>
+
+<div class="code-block">
+<div class="code-header">
+<span class="code-filename">compare_models.py</span>
+<button class="copy-btn" onclick="copyCode(this)">📋 Copy</button>
+</div>
+<div class="code-body">
+<pre>"""Compare LLM responses: quality, speed, and cost."""
+import time
+import os
+from dotenv import load_dotenv
+from openai import OpenAI
+
+load_dotenv()
+client = OpenAI()
+
+MODELS = ["gpt-4o-mini", "gpt-4o", "gpt-4-turbo"]
+PROMPT = "Explain the difference between an API and an SDK in 3 sentences."
+
+results = []
+
+for model in MODELS:
+    start = time.time()
+
+    response = client.chat.completions.create(
+        model=model,
+        messages=[{"role": "user", "content": PROMPT}],
+        temperature=0.7,
+        max_tokens=200
+    )
+
+    elapsed = time.time() - start
+    usage = response.usage
+
+    results.append({
+        "model": model,
+        "response": response.choices[0].message.content,
+        "time_seconds": round(elapsed, 2),
+        "prompt_tokens": usage.prompt_tokens,
+        "completion_tokens": usage.completion_tokens,
+        "total_tokens": usage.total_tokens
+    })
+
+# Display results
+for r in results:
+    print(f"\n{'='*50}")
+    print(f"Model: {r['model']}")
+    print(f"Time: {r['time_seconds']}s")
+    print(f"Tokens: {r['total_tokens']} (in:{r['prompt_tokens']}, out:{r['completion_tokens']})")
+    print(f"Response: {r['response'][:150]}...")</pre>
+</div>
+</div>
+
+<div class="callout info">
+<div class="callout-title">📊 What You'll Typically See</div>
+<p><strong>gpt-4o-mini</strong>: Fastest, cheapest, good enough for 80% of tasks. <strong>gpt-4o</strong>: Best balance of speed and quality. <strong>gpt-4-turbo</strong>: Highest quality for complex reasoning but slower and more expensive. Always start with the smallest model that meets your quality bar.</p>
+</div>
+</div>
+
+<!-- SECTION 8: Pricing Table -->
+<div class="section">
+<h2>💰 Pricing Comparison (per 1M tokens)</h2>
+<p>Understanding pricing is crucial for building sustainable AI applications. Costs can vary 100x between models:</p>
+
+<table>
+<thead>
+<tr>
+<th>Provider / Model</th>
+<th>Input Cost</th>
+<th>Output Cost</th>
+<th>Context Window</th>
+<th>Speed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>GPT-4o-mini</strong></td>
+<td>$0.15</td>
+<td>$0.60</td>
+<td>128K</td>
+<td>⚡ Fast</td>
+</tr>
+<tr>
+<td><strong>GPT-4o</strong></td>
+<td>$2.50</td>
+<td>$10.00</td>
+<td>128K</td>
+<td>⚡ Fast</td>
+</tr>
+<tr>
+<td><strong>GPT-4-turbo</strong></td>
+<td>$10.00</td>
+<td>$30.00</td>
+<td>128K</td>
+<td>🐢 Slower</td>
+</tr>
+<tr>
+<td><strong>Claude 3.5 Sonnet</strong></td>
+<td>$3.00</td>
+<td>$15.00</td>
+<td>200K</td>
+<td>⚡ Fast</td>
+</tr>
+<tr>
+<td><strong>Claude 3 Opus</strong></td>
+<td>$15.00</td>
+<td>$75.00</td>
+<td>200K</td>
+<td>🐢 Slower</td>
+</tr>
+<tr>
+<td><strong>Gemini 1.5 Pro</strong></td>
+<td>$1.25</td>
+<td>$5.00</td>
+<td>1M+</td>
+<td>⚡ Fast</td>
+</tr>
+<tr>
+<td><strong>Gemini 1.5 Flash</strong></td>
+<td>$0.075</td>
+<td>$0.30</td>
+<td>1M+</td>
+<td>⚡⚡ Fastest</td>
+</tr>
+<tr>
+<td><strong>Llama 3.1 70B (Groq)</strong></td>
+<td>$0.59</td>
+<td>$0.79</td>
+<td>128K</td>
+<td>⚡⚡ Fastest</td>
+</tr>
+<tr>
+<td><strong>Mixtral 8x22B (Mistral)</strong></td>
+<td>$2.00</td>
+<td>$6.00</td>
+<td>64K</td>
+<td>⚡ Fast</td>
+</tr>
+</tbody>
+</table>
+
+<div class="callout tip">
+<div class="callout-title">💡 Cost Optimization Strategy</div>
+<p><strong>Use a tiered approach:</strong> Route simple questions (classification, extraction) to cheap models like GPT-4o-mini ($0.15/1M input). Reserve expensive models (GPT-4-turbo, Claude Opus) for complex reasoning tasks. This can reduce costs by 90%+ while maintaining quality where it matters.</p>
+</div>
+
+<h3>Quick Cost Calculator</h3>
+<p>A typical chatbot interaction uses ~500 input tokens and ~300 output tokens. At GPT-4o-mini rates:</p>
+<ul>
+<li>Per message: ~$0.0003 (less than a tenth of a cent)</li>
+<li>1,000 messages/day: ~$0.30/day = ~$9/month</li>
+<li>At GPT-4o rates: ~$0.004/message = $4/day = $120/month</li>
+<li>At GPT-4-turbo rates: ~$0.014/message = $14/day = $420/month</li>
+</ul>
+</div>
+
+<!-- SECTION 9: Common Mistakes -->
+<div class="section">
+<h2>🚫 Common Mistakes & How to Avoid Them</h2>
+
+<h3>Mistake 1: Hardcoding API Keys</h3>
+<div class="comparison">
+<div>
+<h4>❌ Wrong</h4>
+<div class="code-block">
+<div class="code-body">
+<pre>client = OpenAI(
+    api_key="sk-proj-abc123..."
+)
+# This WILL end up on GitHub
+# Bots WILL steal your key
+# You WILL get a surprise bill</pre>
+</div>
+</div>
+</div>
+<div>
+<h4>✅ Correct</h4>
+<div class="code-block">
+<div class="code-body">
+<pre>from dotenv import load_dotenv
+load_dotenv()
+
+client = OpenAI()
+# Reads OPENAI_API_KEY from .env
+# .env is in .gitignore
+# Key stays local and safe</pre>
+</div>
+</div>
+</div>
+</div>
+
+<h3>Mistake 2: Not Handling Rate Limits</h3>
+<p>Every API has rate limits. If you blast 1000 requests at once, you'll get 429 errors. Use exponential backoff:</p>
+<div class="code-block">
+<div class="code-header">
+<span class="code-filename">retry_pattern.py</span>
+<button class="copy-btn" onclick="copyCode(this)">📋 Copy</button>
+</div>
+<div class="code-body">
+<pre>import time
+from openai import OpenAI, RateLimitError
+
+client = OpenAI()
+
+def call_with_retry(messages, max_retries=3):
+    """Call OpenAI with exponential backoff on rate limits."""
+    for attempt in range(max_retries):
+        try:
+            return client.chat.completions.create(
+                model="gpt-4o-mini",
+                messages=messages
+            )
+        except RateLimitError:
+            wait = 2 ** attempt  # 1s, 2s, 4s
+            print(f"Rate limited. Waiting {wait}s...")
+            time.sleep(wait)
+    raise Exception("Max retries exceeded")</pre>
+</div>
+</div>
+
+<h3>Mistake 3: Picking the Wrong Model Size</h3>
+<ul>
+<li><strong>Over-engineering:</strong> Using GPT-4-turbo for a simple yes/no classification (100x more expensive than needed)</li>
+<li><strong>Under-engineering:</strong> Using GPT-4o-mini for complex multi-step reasoning (poor quality, more retries)</li>
+<li><strong>Rule of thumb:</strong> Start with the cheapest model. Only upgrade if quality is insufficient for your use case.</li>
+</ul>
+
+<h3>Mistake 4: Ignoring Token Usage</h3>
+<p>Every token in your prompt costs money. Long system prompts that repeat for every request add up fast:</p>
+<ul>
+<li>A 2000-token system prompt × 10,000 daily requests = 20M tokens/day = $50+/day on GPT-4o</li>
+<li><strong>Fix:</strong> Keep system prompts concise. Cache repeated context. Use shorter instructions.</li>
+</ul>
+
+<h3>Mistake 5: No Error Handling for Timeouts</h3>
+<p>LLM APIs can be slow (5-30 seconds for complex prompts). Always set timeouts and handle failures gracefully rather than hanging indefinitely.</p>
+</div>
+
+<!-- SECTION 10: Key Takeaways -->
+<div class="section">
+<h2>📝 Key Takeaways</h2>
+<div class="card-grid">
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>🗺️ Know Your Providers</h3>
+<p>OpenAI, Anthropic, Google, Meta, Mistral, and Groq each have distinct strengths. Match the provider to your use case.</p>
+<div class="detail">OpenAI is the default choice for general tasks. Anthropic excels at long-context analysis and coding. Google offers massive context windows. Meta provides open-source flexibility. Mistral is strong for European/multilingual needs. Groq delivers unmatched speed.</div>
+</div>
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>🔐 Security First</h3>
+<p>API keys in .env files, never in source code. Add .env to .gitignore before writing any keys.</p>
+<div class="detail">A leaked API key can cost you thousands in minutes. Use environment variables for local dev, secrets managers (AWS Secrets Manager, HashiCorp Vault) for production. Rotate keys periodically and set spending limits on your provider dashboards.</div>
+</div>
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>💸 Cost-Aware Development</h3>
+<p>Use the cheapest model that meets quality requirements. Token costs vary 100x between models.</p>
+<div class="detail">GPT-4o-mini at $0.15/1M input tokens vs GPT-4-turbo at $10/1M is a 67x difference. Always prototype with cheap models, benchmark quality, and only upgrade where necessary. Model routing (cheap model for easy tasks, expensive for hard tasks) is the production best practice.</div>
+</div>
+<div class="concept-card" onclick="this.classList.toggle('expanded')">
+<h3>🔄 Build Resilient Code</h3>
+<p>Always handle rate limits, timeouts, and errors. Use retry logic with exponential backoff.</p>
+<div class="detail">Production AI apps must handle: rate limit errors (429), server errors (500), timeouts, malformed responses, and content filter blocks. Implement retries with exponential backoff, set request timeouts, and have fallback models. Never let one API failure crash your entire application.</div>
+</div>
+</div>
+</div>
+
+<!-- SECTION 11: Assignment -->
+<div class="section">
+<h2>📋 Assignment</h2>
+<p>Complete these tasks to solidify your understanding. Each builds on the previous:</p>
+<ol>
+<li><strong>Get API keys:</strong> Sign up for free tiers at <a href="https://platform.openai.com" target="_blank">OpenAI</a> and <a href="https://console.anthropic.com" target="_blank">Anthropic</a>. Create a .env file with your keys. Verify .env is in your .gitignore.</li>
+<li><strong>First successful call:</strong> Write a Python script that sends a prompt to OpenAI and prints the response along with token usage. Try different temperature values (0, 0.5, 1.0) and observe how outputs change.</li>
+<li><strong>Multi-provider comparison:</strong> Send the exact same prompt to both OpenAI (GPT-4o-mini) and Anthropic (Claude 3.5 Sonnet). Compare the responses side by side. Note differences in style, length, and accuracy.</li>
+<li><strong>Build a cost calculator:</strong> Create a function that takes a prompt string, estimates tokens (rule of thumb: 1 token ≈ 4 characters in English), and calculates the cost for 3 different models. Print a comparison table.</li>
+<li><strong>Error handling:</strong> Intentionally trigger a rate limit (if possible on free tier) or use an invalid API key. Implement retry logic with exponential backoff and graceful error messages.</li>
+</ol>
+
+<div class="callout tip">
+<div class="callout-title">💡 Bonus Challenge</div>
+<p>Install <strong>LiteLLM</strong> (<code>pip install litellm</code>) and rewrite your comparison script to use its unified interface. Switch between providers by changing just the model string.</p>
+</div>
+</div>
+
+<!-- Navigation Footer -->
+<div class="nav-footer">
+<a href="../day-03/day-03-teaching.html">← Day 3: Tokens & Context Windows</a>
+<a href="../day-05/day-05-teaching.html">Day 5: Python Environment & Async Tooling →</a>
+</div>
+
+</div>
+
+<footer class="footer">
+<p>60-Day GenAI Mastery Course — Day 4 of 60</p>
+<p>Building the future, one API call at a time 🚀</p>
+</footer>
+
+<script>
+function toggleTheme() {
+    const html = document.documentElement;
+    const current = html.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    html.setAttribute('data-theme', next);
+    localStorage.setItem('genai-theme', next);
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('genai-theme');
+    if (saved) {
+        document.documentElement.setAttribute('data-theme', saved);
+    }
+})();
+
+function copyCode(btn) {
+    const codeBlock = btn.closest('.code-block');
+    const code = codeBlock.querySelector('pre').textContent;
+    navigator.clipboard.writeText(code).then(() => {
+        btn.textContent = '✓ Copied!';
+        setTimeout(() => { btn.textContent = '📋 Copy'; }, 2000);
+    });
+}
+</script>
+</body>
+</html>

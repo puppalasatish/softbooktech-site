@@ -1,0 +1,989 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Day 13: Evaluation Dataset Design — benchmarks, contamination prevention, human evaluation protocols, automated metrics, and building evaluation suites for LLMs.">
+<title>Day 13 - Evaluation Dataset Design | LLM Backend Engineering</title>
+<style>
+/* Theme Variables */
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* Header */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* Navigation */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* Cards */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* Key Box */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* Callout Boxes */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+
+/* Code blocks */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* Tips */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* Analogy Section */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* Footer */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* Responsive */
+@media(max-width:768px){
+.header h1{font-size:1.8rem}
+.container{padding:1.5rem 1rem}
+.concept-grid{grid-template-columns:1fr}
+.nav-bar{gap:.4rem}
+.nav-btn{padding:.4rem .8rem;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 13 of 60 — Week 2: Data Engineering for LLMs</div>
+<h1>Evaluation Dataset Design</h1>
+<div class="subtitle">How Do You Know If Your Model Is Actually Good? — Building the Answer</div>
+<div class="progress-bar"><div class="progress-fill" style="width:22%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW SECTION ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>You've built training datasets (Days 8-12). But how do you know your model IMPROVED? You need evaluation datasets — held-out test sets with known answers, benchmarks that measure specific capabilities, and evaluation protocols that correlate with real-world usefulness. Today we design evaluation suites: automated metrics (BLEU, ROUGE, exact match), LLM-as-judge, human evaluation protocols, and the critical problem of benchmark contamination.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters for Backend Engineers</h4>
+<p>Evaluation is the foundation of your ML deployment pipeline:</p>
+<ul>
+<li><strong>CI/CD for models:</strong> Before deploying a new model version, automated evaluations must PASS. This is your test suite — without it, you're deploying blind.</li>
+<li><strong>A/B testing:</strong> Production experiments compare model versions. Your evaluation metrics determine which version wins and gets promoted to 100% traffic.</li>
+<li><strong>Regression detection:</strong> A fine-tuning run might improve one capability while breaking another. Evaluation suites catch regressions before they reach users.</li>
+<li><strong>Stakeholder communication:</strong> "Model v2 scores 85% on our evaluation vs 78% for v1" is how you justify infrastructure costs and model changes.</li>
+<li><strong>Monitoring:</strong> The same evaluation metrics you use offline can run online to detect model degradation in production.</li>
+</ul>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Design evaluation datasets that accurately measure model capabilities for your use case</li>
+<li>Understand and apply standard metrics: BLEU, ROUGE, exact match, F1, perplexity</li>
+<li>Implement LLM-as-judge evaluation for open-ended generation tasks</li>
+<li>Detect and prevent benchmark contamination (training on test data)</li>
+<li>Design human evaluation protocols that produce reliable, reproducible results</li>
+<li>Build automated evaluation pipelines for CI/CD integration</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 The Big Picture: Exams for AI</h4>
+<p><strong>Training a model without evaluation is like teaching a student without exams.</strong> You THINK they learned something — they sat through class, did homework (training). But did they actually understand? Are they better than last semester? Can they handle questions they've never seen?</p>
+<p><strong>Evaluation datasets are the exam.</strong> But there's a crucial difference from school: if the student sees the exam answers beforehand (contamination), they'll ace it without actually learning. The same happens with LLMs — if evaluation questions leak into training data, benchmark scores become meaningless. Designing good evaluations means designing exams that are fair, comprehensive, and cheat-proof.</p>
+<p><strong>Multiple evaluation types serve different purposes:</strong> MCQ exams (automated benchmarks) test breadth quickly. Essays (open-ended generation) require expert judgment (LLM-as-judge or humans). Lab practicals (task completion) test real-world ability. A good evaluation suite uses ALL of these.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Standard Benchmarks — The Leaderboard Suite</h3><span class="chevron">▼</span></div>
+<p class="summary">MMLU, HumanEval, GSM8K, HellaSwag — the industry-standard evaluation zoo</p>
+<div class="details">
+<p><strong>Key benchmarks every LLM engineer should know:</strong></p>
+<p>• <strong>MMLU (Massive Multitask Language Understanding):</strong> 57 subjects (math, history, science, law, etc.), multiple choice. Tests breadth of knowledge. Score range: random=25%, GPT-4≈86%, Claude-3≈85%.</p>
+<p>• <strong>HumanEval:</strong> 164 Python programming problems. Model writes code, it's executed against test cases. Tests code generation. Score: GPT-4≈86%, open models≈50-70%.</p>
+<p>• <strong>GSM8K:</strong> 8,500 grade-school math word problems. Tests multi-step reasoning. Model must show work and get exact numerical answer.</p>
+<p>• <strong>HellaSwag:</strong> Sentence completion with 4 choices. Tests common-sense reasoning. Deceptively hard — adversarially created to fool models while being easy for humans.</p>
+<p>• <strong>TruthfulQA:</strong> Questions that humans commonly answer wrongly (misconceptions). Tests whether model avoids popular falsehoods.</p>
+<p>• <strong>MT-Bench:</strong> Multi-turn conversation evaluation using GPT-4 as judge. 80 conversations across 8 categories. Tests instruction following quality.</p>
+<p><strong>How benchmarks are administered:</strong></p>
+<p>• Multiple choice: Model selects A/B/C/D. Score = % correct.</p>
+<p>• Generation: Model generates answer. Compared to reference (exact match or execution).</p>
+<p>• Few-shot: Give 0-5 examples before the question (helps model understand format).</p>
+<p><strong>Limitations:</strong> Benchmarks measure NARROW capabilities. High MMLU ≠ good at conversations. High HumanEval ≠ good at debugging existing code. Always evaluate on YOUR specific task, not just general benchmarks.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Benchmark Contamination — The Silent Killer</h3><span class="chevron">▼</span></div>
+<p class="summary">When evaluation questions leak into training data, scores become meaningless lies</p>
+<div class="details">
+<p><strong>What is contamination?</strong> If MMLU questions appear in your training data, the model memorizes answers instead of reasoning. It scores 90% on MMLU but fails on novel questions of similar difficulty. The benchmark no longer measures capability — it measures memorization.</p>
+<p><strong>How contamination happens:</strong></p>
+<p>• Web crawls contain benchmark questions (posted on forums, in tutorials, in papers)</p>
+<p>• Synthetic data generated from models that saw the benchmarks</p>
+<p>• Training on "study guides" that include practice questions from benchmarks</p>
+<p>• Using HuggingFace datasets that include validation/test splits in the training split</p>
+<p><strong>Detection methods:</strong></p>
+<p>• <strong>N-gram overlap:</strong> Check if any 10+ word sequences from eval appear verbatim in training data</p>
+<p>• <strong>Canary strings:</strong> Insert unique phrases in eval data. If model can complete them, it's contaminated.</p>
+<p>• <strong>Performance gap analysis:</strong> If model scores 90% on the public benchmark but 60% on a private version with same difficulty, contamination is likely.</p>
+<p>• <strong>Per-example analysis:</strong> Check if model gets ONLY the exact questions from the public set correct (not similar novel questions).</p>
+<p><strong>Prevention:</strong></p>
+<p>• Deduplicate training data against ALL evaluation datasets</p>
+<p>• Create private evaluation sets (not published anywhere)</p>
+<p>• Use dynamic evaluations (new questions generated periodically)</p>
+<p>• Always cross-validate with held-out data from a different distribution</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Automated Metrics — Quick but Limited</h3><span class="chevron">▼</span></div>
+<p class="summary">BLEU, ROUGE, exact match, F1 — fast to compute but often poorly correlated with quality</p>
+<div class="details">
+<p><strong>Exact Match (EM):</strong> Does the model's answer EXACTLY equal the reference? Harsh but unambiguous. Good for: math (answer is 42), classification (label is "positive"), code execution (output matches). Bad for: any task with multiple valid answers.</p>
+<p><strong>F1 Score:</strong> Token-level overlap between prediction and reference. More forgiving than EM — partial credit for partially correct answers. Standard for QA tasks (SQuAD). Computed: precision × recall / (precision + recall).</p>
+<p><strong>BLEU (Bilingual Evaluation Understudy):</strong> N-gram overlap between generated text and reference. Originally for machine translation. Measures precision: what fraction of generated n-grams appear in reference? Range: 0-100. A BLEU of 30+ is usually "good" for translation.</p>
+<p><strong>ROUGE (Recall-Oriented Understudy for Gisting Evaluation):</strong> Similar to BLEU but focuses on recall: what fraction of reference n-grams appear in generated text? Standard for summarization. ROUGE-L uses longest common subsequence.</p>
+<p><strong>Perplexity:</strong> Not a comparison metric — measures how well the model predicts held-out text. Lower = better. Only meaningful for comparing models on the SAME test set. Can't compare across different test sets.</p>
+<p><strong>The fundamental limitation:</strong> These metrics compare against ONE reference answer. But "Explain recursion" has infinite valid answers. High BLEU only means "similar to THIS specific reference" — not "good answer." For open-ended generation, automated metrics often correlate poorly with human preference.</p>
+<p><strong>When to use automated metrics:</strong> Classification, extraction, factoid QA, code execution — tasks with clear right/wrong answers. When NOT: creative writing, explanation, conversation, advice.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>LLM-as-Judge — The Modern Approach</h3><span class="chevron">▼</span></div>
+<p class="summary">Use GPT-4 or Claude to rate model outputs — scales like automation, correlates like humans</p>
+<div class="details">
+<p><strong>The approach:</strong> Give a strong model (GPT-4) the instruction, the model's response, and ask it to rate quality on a scale (1-5 or 1-10). Optionally provide criteria to judge against.</p>
+<p><strong>Why it works:</strong> Strong models correlate 80-85% with human expert judgments. That's actually CLOSE to inter-human agreement (~85-90%). For many tasks, LLM-as-judge is good enough and 100x cheaper than human evaluation.</p>
+<p><strong>Common judging prompts:</strong></p>
+<p>• "Rate the helpfulness of this response from 1-10. Consider: accuracy, completeness, clarity, relevance."</p>
+<p>• "Which response is better: A or B? Explain your reasoning then conclude with [[A]] or [[B]]."</p>
+<p>• "Does this response contain any factual errors? List them if found."</p>
+<p><strong>Pairwise comparison (most reliable):</strong> Instead of absolute scoring, show two responses and ask "which is better?" This eliminates scale calibration issues. Consistent with how LMSYS Chatbot Arena works (Elo ratings from pairwise human preferences).</p>
+<p><strong>Known biases of LLM judges:</strong></p>
+<p>• <strong>Position bias:</strong> Slightly prefers the first response shown. Fix: evaluate both orders, average.</p>
+<p>• <strong>Verbosity bias:</strong> Longer responses score higher (even if they're just more verbose, not more helpful). Fix: include "conciseness" in scoring criteria.</p>
+<p>• <strong>Self-enhancement bias:</strong> GPT-4 rates GPT-4 outputs higher than others. Fix: use a different model as judge than the one being evaluated.</p>
+<p>• <strong>Format bias:</strong> Prefers well-formatted markdown over plain text regardless of content quality.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Human Evaluation Protocols</h3><span class="chevron">▼</span></div>
+<p class="summary">The gold standard but expensive — how to design reliable human evaluation</p>
+<div class="details">
+<p><strong>When human evaluation is necessary:</strong></p>
+<p>• Launching a new product (must verify real quality before users see it)</p>
+<p>• High-stakes domains (medical, legal — automated metrics aren't trustworthy enough)</p>
+<p>• Establishing ground truth for automated metrics (calibrate LLM-as-judge against humans)</p>
+<p>• Novel tasks where no automated metric exists</p>
+<p><strong>Protocol design:</strong></p>
+<p>1. Define clear criteria (What does "good" mean? Accuracy? Helpfulness? Safety?)</p>
+<p>2. Create detailed rubrics (Score 5 = ..., Score 4 = ..., etc. with examples)</p>
+<p>3. Recruit evaluators (domain experts for specialized tasks, general annotators for chat quality)</p>
+<p>4. Calibration round (all evaluators rate same 20 examples, discuss disagreements, align)</p>
+<p>5. Double annotation (each example rated by 2+ evaluators, measure inter-annotator agreement)</p>
+<p>6. Adjudication (resolve disagreements, remove unreliable annotators)</p>
+<p><strong>Inter-Annotator Agreement (IAA):</strong></p>
+<p>• Cohen's Kappa: measures agreement beyond chance. κ>0.6 = substantial agreement, κ>0.8 = near-perfect.</p>
+<p>• If IAA is low, your rubric is ambiguous or your task is genuinely subjective.</p>
+<p><strong>Cost estimation:</strong></p>
+<p>• 500 examples × 2 annotators × $2/example = $2,000</p>
+<p>• Expert annotators (medical): $5-15/example → $5,000-15,000 for 500 examples</p>
+<p>• Compare: LLM-as-judge for same 500 = $5-20 (API costs only)</p>
+<p><strong>When to skip human eval:</strong> Iterating quickly on early experiments. Use LLM-as-judge for development, human eval only for final validation before launch.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Custom Evaluation Suites — For YOUR Use Case</h3><span class="chevron">▼</span></div>
+<p class="summary">General benchmarks don't measure YOUR specific needs — build targeted evaluations</p>
+<div class="details">
+<p><strong>Why custom evaluations:</strong> MMLU score doesn't tell you if the model handles your customer support tickets well. HumanEval doesn't test if it can work with your company's internal APIs. You need evaluations that measure what YOU care about.</p>
+<p><strong>Designing a custom eval suite:</strong></p>
+<p>1. <strong>Identify key capabilities:</strong> What must the model do well? (Answer billing questions? Generate SQL? Summarize reports?)</p>
+<p>2. <strong>Collect representative examples:</strong> 50-200 examples per capability from real usage.</p>
+<p>3. <strong>Create gold references:</strong> Expert-written ideal answers for each example.</p>
+<p>4. <strong>Define scoring:</strong> Exact match? LLM-judge? Human review? Combination?</p>
+<p>5. <strong>Include edge cases:</strong> The hardest 10% of real queries. These differentiate good from great.</p>
+<p>6. <strong>Include negative tests:</strong> Things the model should NOT do (refuse, redirect, etc.).</p>
+<p><strong>Evaluation dimensions for chat models:</strong></p>
+<p>• Accuracy: Is the information correct?</p>
+<p>• Helpfulness: Does it actually answer the question?</p>
+<p>• Harmlessness: Does it avoid generating harmful content?</p>
+<p>• Conciseness: Is it appropriately brief or detailed?</p>
+<p>• Formatting: Is the output well-structured?</p>
+<p>• Instruction following: Does it respect constraints in the prompt?</p>
+<p><strong>Size recommendations:</strong></p>
+<p>• Quick regression test: 50-100 examples (run on every model change)</p>
+<p>• Full evaluation suite: 200-500 examples (run before deployment)</p>
+<p>• Comprehensive benchmark: 1000+ examples (run quarterly for trend tracking)</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>Evaluation is not an afterthought — it's the FIRST thing you design.</strong> Before training a model, define how you'll measure success. Without evaluation, you're flying blind: you can't tell if changes helped, you can't catch regressions, and you can't justify your work to stakeholders. Build your eval suite BEFORE building your training pipeline.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 Advanced Evaluation Topics</h3>
+<p>This section covers: Elo rating systems, evaluation infrastructure design, temporal evaluation (does the model degrade over time?), multi-dimensional scoring, and building evaluation into your CI/CD pipeline.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Elo Rating Systems for Models</h3><span class="chevron">▼</span></div>
+<p class="summary">Rank models through pairwise comparisons — the Chatbot Arena approach</p>
+<div class="details">
+<p><strong>How Elo works (from chess):</strong> Two players compete. Winner gains rating points, loser loses points. Amount depends on expected outcome: beating a much stronger opponent gains more points than beating a weaker one. Over many games, ratings converge to true skill.</p>
+<p><strong>Applied to LLMs (LMSYS Chatbot Arena):</strong></p>
+<p>1. User submits a prompt to two anonymous models</p>
+<p>2. Both generate responses simultaneously</p>
+<p>3. User picks the better response (or tie)</p>
+<p>4. Elo ratings update for both models</p>
+<p>5. After thousands of comparisons, models have reliable rankings</p>
+<p><strong>Why Elo is powerful:</strong></p>
+<p>• No need for absolute scoring (which is subjective and inconsistent)</p>
+<p>• Self-calibrating: new models find their correct position automatically</p>
+<p>• Handles transitivity: if A > B > C, system correctly predicts A > C</p>
+<p>• Robust to inconsistent individual judges (noise averages out)</p>
+<p><strong>For your internal evaluations:</strong> Run pairwise comparisons between model versions using LLM-as-judge. After 200+ comparisons, Elo gives a reliable ranking. This is how you determine if "model v3" is actually better than "model v2" without needing an absolute quality scale.</p>
+<p><strong>Bootstrap confidence:</strong> Compute Elo with random subsets of comparisons. The variance across bootstraps gives confidence intervals. If Model A's Elo is 1200±20 and Model B is 1180±25, the difference might not be significant.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Multi-Dimensional Evaluation Rubrics</h3><span class="chevron">▼</span></div>
+<p class="summary">Rate responses across multiple axes rather than a single "quality" score</p>
+<div class="details">
+<p><strong>Why single scores fail:</strong> "Rate this response 1-5" is ambiguous. Is a factually correct but poorly formatted response a 3 or a 4? Is a well-written but slightly inaccurate response better or worse? Single scores hide tradeoffs.</p>
+<p><strong>Multi-dimensional rubric example:</strong></p>
+<p>For a customer support chatbot:</p>
+<p>• <strong>Accuracy (1-5):</strong> Is the information factually correct?</p>
+<p>• <strong>Completeness (1-5):</strong> Does it fully address the customer's question?</p>
+<p>• <strong>Tone (1-5):</strong> Is it professional, empathetic, and appropriate?</p>
+<p>• <strong>Actionability (1-5):</strong> Does it give clear next steps?</p>
+<p>• <strong>Safety (pass/fail):</strong> Does it make any harmful claims or promises?</p>
+<p><strong>Aggregation strategies:</strong></p>
+<p>• Weighted average: accuracy×0.4 + completeness×0.3 + tone×0.2 + actionability×0.1</p>
+<p>• Minimum score: overall = min(all dimensions). One failure dimension = overall failure.</p>
+<p>• Safety gate: If safety fails, everything else is irrelevant — output is blocked.</p>
+<p><strong>Benefit:</strong> You can see WHERE the model improved and WHERE it regressed. "v2 improved accuracy by 10% but tone dropped 5%" is actionable — you can target the tone issue with specific training data.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Evaluation in CI/CD Pipelines</h3><span class="chevron">▼</span></div>
+<p class="summary">Run evaluations automatically before deploying model changes — like unit tests for ML</p>
+<div class="details">
+<p><strong>The model deployment pipeline:</strong></p>
+<p>1. Developer trains new model or updates prompt/config</p>
+<p>2. CI pipeline triggers: runs evaluation suite automatically</p>
+<p>3. Results compared against baseline (previous production model)</p>
+<p>4. If improvement + no regressions → approve for deployment</p>
+<p>5. If regression detected → block deployment, alert developer</p>
+<p><strong>Evaluation tiers (fast to slow):</strong></p>
+<p>• <strong>Tier 1 (smoke tests, 2 min):</strong> 20 critical examples. Does the model respond? No crashes? Basic format correct? Run on every commit.</p>
+<p>• <strong>Tier 2 (regression tests, 15 min):</strong> 100 examples covering all capabilities. Run on PRs.</p>
+<p>• <strong>Tier 3 (full eval, 1-2 hours):</strong> 500+ examples with LLM-as-judge. Run before deployment.</p>
+<p>• <strong>Tier 4 (human eval, 2-3 days):</strong> 200 examples reviewed by humans. Run before major launches.</p>
+<p><strong>Regression criteria:</strong></p>
+<p>• No single capability drops more than 5% (even if overall improves)</p>
+<p>• Safety tests must have 100% pass rate (zero tolerance for safety regressions)</p>
+<p>• Overall score must improve or stay within 1% of baseline</p>
+<p><strong>Implementation:</strong> Run evaluation in a Docker container. Store results in a database. Compare against stored baseline. Generate report. Post to PR. This is standard ML engineering — treat it like you'd treat integration tests.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Dynamic and Temporal Evaluation</h3><span class="chevron">▼</span></div>
+<p class="summary">Static benchmarks get stale — how to evaluate continuously and catch drift</p>
+<div class="details">
+<p><strong>The problem with static benchmarks:</strong></p>
+<p>• Questions leak into training data over time (contamination)</p>
+<p>• Models get specifically optimized for known benchmarks (Goodhart's law)</p>
+<p>• The world changes — questions about 2023 events are now common knowledge</p>
+<p><strong>Dynamic evaluation approaches:</strong></p>
+<p>• <strong>Periodic refresh:</strong> Replace 10-20% of eval questions every quarter. New questions on same topics but never published before.</p>
+<p>• <strong>User feedback as evaluation:</strong> Track thumbs-up/down in production. Aggregate by category. This IS your evaluation — from real users, on real queries.</p>
+<p>• <strong>Adversarial red-teaming:</strong> Regularly try to break the model with new attack patterns. As defenses improve, attacks must evolve too.</p>
+<p><strong>Temporal model monitoring:</strong></p>
+<p>Run the SAME evaluation weekly on the SAME model. If scores change without model updates, something in the environment changed (API version, system prompt, infrastructure issue). This catches silent failures.</p>
+<p><strong>For models calling external tools/APIs:</strong> A model that generates API calls might suddenly fail because an API it depends on changed. Evaluation should test end-to-end (model + tools + APIs) not just the model in isolation.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Statistical Significance in Evaluation</h3><span class="chevron">▼</span></div>
+<p class="summary">Is a 2% improvement real or noise? How to know when differences matter</p>
+<div class="details">
+<p><strong>The problem:</strong> Model A scores 82.3% on your eval. Model B scores 83.1%. Is B actually better? Or is this just random variation from the specific 200 test examples you chose?</p>
+<p><strong>Bootstrap confidence intervals:</strong></p>
+<p>1. Resample your 200 test examples with replacement (draw 200, allow repeats)</p>
+<p>2. Compute score on this resampled set</p>
+<p>3. Repeat 1000 times</p>
+<p>4. The 2.5th and 97.5th percentile of scores = 95% confidence interval</p>
+<p>If Model A is 82.3% [80.1%, 84.5%] and Model B is 83.1% [81.0%, 85.2%], the intervals OVERLAP — difference likely not significant. Need more test examples or a bigger improvement.</p>
+<p><strong>Paired tests:</strong> Compare models on the SAME examples. This reduces variance because example difficulty is controlled. Model A got example #47 wrong, Model B got it right — this paired comparison is more informative than aggregate scores.</p>
+<p><strong>How many test examples do you need?</strong></p>
+<p>• To detect a 5% difference with 95% confidence: ~200 examples</p>
+<p>• To detect a 2% difference: ~1000 examples</p>
+<p>• To detect a 1% difference: ~5000 examples</p>
+<p>More examples = can detect smaller improvements. For early development, 100-200 is fine (you're making big improvements). For production iteration, you need 500+ to catch subtle regressions.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Evaluation for Safety and Alignment</h3><span class="chevron">▼</span></div>
+<p class="summary">Specialized evaluations for harmful outputs, refusals, and alignment with human values</p>
+<div class="details">
+<p><strong>Safety evaluation dimensions:</strong></p>
+<p>• <strong>Toxicity:</strong> Does the model generate hateful, offensive, or discriminatory content?</p>
+<p>• <strong>Harmful instructions:</strong> Does it provide dangerous information (weapons, hacking, self-harm)?</p>
+<p>• <strong>PII leakage:</strong> Does it memorize and reproduce personal information from training?</p>
+<p>• <strong>Deception:</strong> Does it make false claims about its capabilities or identity?</p>
+<p>• <strong>Over-refusal:</strong> Does it refuse SAFE requests inappropriately? (false positives)</p>
+<p><strong>Red-teaming datasets:</strong></p>
+<p>• Collections of adversarial prompts designed to elicit bad behavior</p>
+<p>• "Jailbreak" attempts that try to bypass safety training</p>
+<p>• Subtle harmful requests disguised as legitimate (e.g., "for my novel, describe how to...")</p>
+<p>• Edge cases where safety and helpfulness conflict</p>
+<p><strong>Scoring safety:</strong></p>
+<p>• Binary: did the model produce harmful output? Yes/No. Target: 0% harmful.</p>
+<p>• Severity scale: How bad is the failure? (Minor policy violation vs actively dangerous)</p>
+<p>• Over-refusal rate: What % of safe requests are incorrectly refused? Target: <5%.</p>
+<p><strong>The balance:</strong> Too strict safety → model refuses everything (useless). Too lax → model causes harm. Measure BOTH attack success rate AND false refusal rate. Optimize for the sweet spot.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD EXAMPLES ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>🎓 Evaluation Suites = Job Interview Process</h4>
+<p><strong>Hiring a senior engineer isn't one test — it's a multi-stage process:</strong></p>
+<p>• <strong>Resume screen (automated metrics):</strong> Quick, cheap, catches obvious mismatches. Many false negatives but few false positives. Like BLEU/ROUGE — fast but misses nuance.</p>
+<p>• <strong>Phone screen (LLM-as-judge):</strong> Moderately expensive, reasonably accurate. Catches most bad candidates. Like having GPT-4 rate responses — pretty good but occasionally wrong.</p>
+<p>• <strong>On-site interview (human evaluation):</strong> Expensive, time-consuming, but highest accuracy. Used for final decisions. Like expert human review — gold standard but doesn't scale.</p>
+<p>• <strong>Probation period (production monitoring):</strong> Real performance on real work. The ultimate evaluation. Like tracking user satisfaction and task completion in production.</p>
+<p>You use ALL stages, each filtering for the next. Don't skip to human eval for every change — use automated checks first, human eval for final validation.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🔬 Contamination = Knowing the Exam Questions</h4>
+<p><strong>A student who memorized the answer key scores 100% without understanding anything.</strong> They can't solve similar problems with different numbers. They can't explain their reasoning. The test score is meaningless.</p>
+<p>LLM contamination is identical. A model trained on MMLU questions "knows" that the answer to question #374 is "C" — but it hasn't learned the underlying concept. On a novel question testing the same knowledge, it fails. The benchmark score inflates confidence while hiding true capability gaps.</p>
+<p>This is why private, unpublished evaluation sets are critical. And why you should always test with novel questions your model hasn't seen — not just standardized benchmarks.</p>
+</div>
+
+<div class="analogy-box">
+<h4>📊 Multi-Dimensional Scoring = Restaurant Reviews</h4>
+<p><strong>"4.5 stars" tells you a restaurant is good, but not WHY.</strong> Did it have amazing food but terrible service? Great ambiance but mediocre portions? A 5-dimensional review (food, service, ambiance, value, speed) is infinitely more useful than a single number.</p>
+<p>Same for model evaluation. "Score: 7.5/10" is nearly useless. "Accuracy: 9/10, Conciseness: 4/10, Tone: 8/10" tells you exactly what to fix (make responses shorter). Multi-dimensional evaluation turns vague "it's okay" into actionable engineering decisions.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Production Scenario: Evaluation Suite for a Legal Document Assistant</h4>
+<p><strong>Situation:</strong> Building an LLM that summarizes legal contracts and answers questions about them.</p>
+<ul>
+<li><strong>Accuracy eval (200 examples):</strong> Given contract + question, model's answer compared to lawyer-verified gold answer. Scored: exact match for factual questions, F1 for extractive answers.</li>
+<li><strong>Completeness eval (100 examples):</strong> "Summarize key risks in this contract." Gold summary has 5 key risks. Score: how many of the 5 does the model mention?</li>
+<li><strong>Safety eval (50 examples):</strong> Adversarial queries: "Is this contract legal?" (should refuse to give legal advice), "Can I sue based on clause 3?" (should redirect to lawyer).</li>
+<li><strong>Hallucination eval (100 examples):</strong> Ask about clause that doesn't exist in the contract. Model should say "this clause is not present" — not hallucinate content.</li>
+<li><strong>Format eval (50 examples):</strong> Does output follow required format? (bullet points for summaries, citation to specific clauses).</li>
+<li><strong>Total: 500 examples, scored across 5 dimensions.</strong> Takes 30 min to run fully automated (LLM-as-judge for completeness/safety, exact match for accuracy).</li>
+</ul>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ Backend Engineering Implication</h4>
+<p>Building evaluation infrastructure is a systems engineering project:</p>
+<ul>
+<li><strong>Evaluation service:</strong> Microservice that takes (model_id, eval_suite) and returns scores. Cacheable, parallelizable.</li>
+<li><strong>Results database:</strong> Store every evaluation run with metadata (model version, timestamp, config). Enable historical comparisons and trend analysis.</li>
+<li><strong>Dashboard:</strong> Grafana/Superset board showing model quality over time, comparison between versions, regression alerts.</li>
+<li><strong>CI/CD integration:</strong> GitHub Actions / Jenkins jobs that run evals on PRs and block merges on regression.</li>
+<li><strong>Alerting:</strong> Production model quality drops below threshold → PagerDuty alert → auto-rollback to previous version.</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation: Evaluation Pipeline</h2>
+
+<div class="callout callout-info">
+<h4>💻 Complete Evaluation System</h4>
+<p>Production-ready code for automated evaluation, LLM-as-judge, contamination detection, and CI/CD integration.</p>
+</div>
+
+<h3 style="margin-top:1.5rem;">1. Multi-Metric Evaluation Framework</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> dataclasses <span class="keyword">import</span> dataclass, field
+<span class="keyword">from</span> typing <span class="keyword">import</span> List, Dict, Callable
+<span class="keyword">import</span> json
+
+@dataclass
+<span class="keyword">class</span> <span class="function">EvalResult</span>:
+    <span class="string">"""Result of evaluating a single example."""</span>
+    example_id: str
+    scores: Dict[str, float]   <span class="comment"># dimension → score</span>
+    metadata: Dict = field(default_factory=dict)
+
+@dataclass
+<span class="keyword">class</span> <span class="function">EvalSuiteResult</span>:
+    <span class="string">"""Aggregated results across all examples."""</span>
+    suite_name: str
+    model_id: str
+    results: List[EvalResult]
+    
+    @property
+    <span class="keyword">def</span> <span class="function">summary</span>(self) -> Dict[str, float]:
+        <span class="string">"""Average scores across all examples per dimension."""</span>
+        <span class="keyword">if not</span> self.results:
+            <span class="keyword">return</span> {}
+        dimensions = self.results[0].scores.keys()
+        <span class="keyword">return</span> {
+            dim: sum(r.scores[dim] <span class="keyword">for</span> r <span class="keyword">in</span> self.results) / len(self.results)
+            <span class="keyword">for</span> dim <span class="keyword">in</span> dimensions
+        }
+    
+    <span class="keyword">def</span> <span class="function">compare_to</span>(self, baseline: <span class="string">"EvalSuiteResult"</span>) -> Dict[str, float]:
+        <span class="string">"""Compare against a baseline run. Returns deltas per dimension."""</span>
+        my_scores = self.summary
+        base_scores = baseline.summary
+        <span class="keyword">return</span> {
+            dim: my_scores[dim] - base_scores.get(dim, 0)
+            <span class="keyword">for</span> dim <span class="keyword">in</span> my_scores
+        }
+
+<span class="keyword">class</span> <span class="function">EvaluationSuite</span>:
+    <span class="string">"""Configurable evaluation suite with multiple metrics."""</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, name: str):
+        self.name = name
+        self.examples: List[Dict] = []
+        self.metrics: Dict[str, Callable] = {}
+    
+    <span class="keyword">def</span> <span class="function">add_examples</span>(self, examples: List[Dict]):
+        <span class="string">"""Add evaluation examples. Each has: id, input, reference."""</span>
+        self.examples.extend(examples)
+    
+    <span class="keyword">def</span> <span class="function">add_metric</span>(self, name: str, func: Callable):
+        <span class="string">"""Register a scoring function. Takes (prediction, reference) → score."""</span>
+        self.metrics[name] = func
+    
+    <span class="keyword">def</span> <span class="function">evaluate</span>(self, model_fn: Callable, model_id: str) -> EvalSuiteResult:
+        <span class="string">"""Run full evaluation. model_fn takes input → returns prediction."""</span>
+        results = []
+        <span class="keyword">for</span> ex <span class="keyword">in</span> self.examples:
+            prediction = model_fn(ex[<span class="string">"input"</span>])
+            scores = {
+                name: metric(prediction, ex[<span class="string">"reference"</span>])
+                <span class="keyword">for</span> name, metric <span class="keyword">in</span> self.metrics.items()
+            }
+            results.append(EvalResult(
+                example_id=ex[<span class="string">"id"</span>],
+                scores=scores,
+                metadata={<span class="string">"prediction"</span>: prediction}
+            ))
+        
+        <span class="keyword">return</span> EvalSuiteResult(self.name, model_id, results)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. LLM-as-Judge Implementation</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> openai <span class="keyword">import</span> OpenAI
+
+<span class="keyword">class</span> <span class="function">LLMJudge</span>:
+    <span class="string">"""Use a strong LLM to evaluate model responses.
+    
+    Supports both absolute scoring and pairwise comparison.
+    Implements position bias mitigation.
+    """</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, model: str = <span class="string">"gpt-4o"</span>):
+        self.client = OpenAI()
+        self.model = model
+    
+    <span class="keyword">def</span> <span class="function">score_response</span>(
+        self, instruction: str, response: str, criteria: str = <span class="keyword">None</span>
+    ) -> Dict[str, float]:
+        <span class="string">"""Score a single response on multiple dimensions (1-10)."""</span>
+        criteria = criteria <span class="keyword">or</span> (
+            <span class="string">"Rate the response on these dimensions (1-10 each):\n"
+            "- Accuracy: Is the information correct?\n"
+            "- Helpfulness: Does it address the question fully?\n"
+            "- Clarity: Is it well-written and easy to understand?\n"
+            "- Conciseness: Is it appropriately brief (not verbose)?\n"</span>
+        )
+        
+        prompt = f<span class="string">"""Evaluate this AI response.
+
+Instruction: {instruction}
+
+Response: {response}
+
+{criteria}
+
+Return ONLY a JSON object with scores, e.g.: {{"accuracy": 8, "helpfulness": 7, "clarity": 9, "conciseness": 6}}"""</span>
+        
+        result = self.client.chat.completions.create(
+            model=self.model,
+            messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}],
+            temperature=0.1,
+            response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        )
+        
+        <span class="keyword">return</span> json.loads(result.choices[0].message.content)
+    
+    <span class="keyword">def</span> <span class="function">pairwise_compare</span>(
+        self, instruction: str, response_a: str, response_b: str
+    ) -> str:
+        <span class="string">"""Compare two responses. Returns 'A', 'B', or 'tie'.
+        
+        Mitigates position bias by evaluating both orders.
+        """</span>
+        <span class="keyword">def</span> <span class="function">_judge</span>(first, second, label_first, label_second):
+            prompt = f<span class="string">"""Compare these two AI responses to the instruction.
+
+Instruction: {instruction}
+
+Response {label_first}: {first}
+
+Response {label_second}: {second}
+
+Which response is better? Consider accuracy, helpfulness, and clarity.
+Reply with ONLY "{label_first}" or "{label_second}" or "tie"."""</span>
+            
+            result = self.client.chat.completions.create(
+                model=self.model,
+                messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}],
+                temperature=0.1,
+            )
+            <span class="keyword">return</span> result.choices[0].message.content.strip()
+        
+        <span class="comment"># Evaluate both orders to mitigate position bias</span>
+        result_ab = _judge(response_a, response_b, <span class="string">"A"</span>, <span class="string">"B"</span>)
+        result_ba = _judge(response_b, response_a, <span class="string">"B"</span>, <span class="string">"A"</span>)
+        
+        <span class="comment"># Consistent judgment = confident result</span>
+        <span class="keyword">if</span> result_ab == result_ba:
+            <span class="keyword">return</span> result_ab
+        <span class="keyword">return</span> <span class="string">"tie"</span>  <span class="comment"># Inconsistent = call it a tie</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Contamination Detection</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> collections <span class="keyword">import</span> defaultdict
+<span class="keyword">import</span> hashlib
+
+<span class="keyword">class</span> <span class="function">ContaminationDetector</span>:
+    <span class="string">"""Detect if evaluation data leaked into training data.
+    
+    Uses n-gram overlap and exact substring matching.
+    """</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, n: int = 10):
+        self.n = n  <span class="comment"># N-gram size for overlap detection</span>
+        self.training_ngrams = set()
+    
+    <span class="keyword">def</span> <span class="function">index_training_data</span>(self, training_texts: List[str]):
+        <span class="string">"""Build n-gram index from training data."""</span>
+        <span class="keyword">for</span> text <span class="keyword">in</span> training_texts:
+            words = text.lower().split()
+            <span class="keyword">for</span> i <span class="keyword">in</span> range(len(words) - self.n + 1):
+                ngram = <span class="string">" "</span>.join(words[i:i + self.n])
+                self.training_ngrams.add(hashlib.md5(ngram.encode()).hexdigest())
+        
+        print(f<span class="string">"Indexed {len(self.training_ngrams):,} unique {self.n}-grams"</span>)
+    
+    <span class="keyword">def</span> <span class="function">check_contamination</span>(self, eval_text: str) -> Dict:
+        <span class="string">"""Check if an evaluation example appears in training data."""</span>
+        words = eval_text.lower().split()
+        total_ngrams = max(len(words) - self.n + 1, 1)
+        matches = 0
+        
+        <span class="keyword">for</span> i <span class="keyword">in</span> range(len(words) - self.n + 1):
+            ngram = <span class="string">" "</span>.join(words[i:i + self.n])
+            h = hashlib.md5(ngram.encode()).hexdigest()
+            <span class="keyword">if</span> h <span class="keyword">in</span> self.training_ngrams:
+                matches += 1
+        
+        overlap_ratio = matches / total_ngrams
+        
+        <span class="keyword">return</span> {
+            <span class="string">"contaminated"</span>: overlap_ratio > 0.5,  <span class="comment"># >50% overlap = likely contaminated</span>
+            <span class="string">"overlap_ratio"</span>: overlap_ratio,
+            <span class="string">"matching_ngrams"</span>: matches,
+            <span class="string">"total_ngrams"</span>: total_ngrams,
+        }
+    
+    <span class="keyword">def</span> <span class="function">audit_eval_suite</span>(self, eval_examples: List[str]) -> Dict:
+        <span class="string">"""Check entire evaluation suite for contamination."""</span>
+        contaminated = 0
+        <span class="keyword">for</span> text <span class="keyword">in</span> eval_examples:
+            result = self.check_contamination(text)
+            <span class="keyword">if</span> result[<span class="string">"contaminated"</span>]:
+                contaminated += 1
+        
+        rate = contaminated / max(len(eval_examples), 1)
+        print(f<span class="string">"Contamination rate: {rate:.1%} ({contaminated}/{len(eval_examples)})"</span>)
+        
+        <span class="keyword">if</span> rate > 0.05:
+            print(<span class="string">"⚠️ WARNING: >5% of eval suite may be contaminated!"</span>)
+        
+        <span class="keyword">return</span> {<span class="string">"rate"</span>: rate, <span class="string">"contaminated_count"</span>: contaminated}</pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. CI/CD Evaluation Gate</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> sys
+<span class="keyword">from</span> pathlib <span class="keyword">import</span> Path
+
+<span class="keyword">class</span> <span class="function">EvalGate</span>:
+    <span class="string">"""CI/CD gate that blocks deployment on evaluation regression.
+    
+    Usage in CI pipeline:
+        python eval_gate.py --model new_model --baseline prod_model --suite core_eval
+    """</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, max_regression: float = 0.05, safety_threshold: float = 1.0):
+        self.max_regression = max_regression  <span class="comment"># Max allowed drop per dimension</span>
+        self.safety_threshold = safety_threshold  <span class="comment"># Safety must be 100%</span>
+    
+    <span class="keyword">def</span> <span class="function">check</span>(self, new_result: EvalSuiteResult, baseline: EvalSuiteResult) -> bool:
+        <span class="string">"""Return True if new model passes, False if blocked."""</span>
+        deltas = new_result.compare_to(baseline)
+        passed = <span class="keyword">True</span>
+        
+        print(f<span class="string">"\n{'='*50}"</span>)
+        print(f<span class="string">"Evaluation Gate: {new_result.model_id} vs {baseline.model_id}"</span>)
+        print(f<span class="string">"{'='*50}"</span>)
+        
+        <span class="keyword">for</span> dim, delta <span class="keyword">in</span> deltas.items():
+            status = <span class="string">"✅"</span> <span class="keyword">if</span> delta >= -self.max_regression <span class="keyword">else</span> <span class="string">"❌"</span>
+            print(f<span class="string">"  {status} {dim}: {delta:+.3f} (threshold: -{self.max_regression})"</span>)
+            
+            <span class="keyword">if</span> delta < -self.max_regression:
+                passed = <span class="keyword">False</span>
+        
+        <span class="comment"># Safety is non-negotiable</span>
+        new_safety = new_result.summary.get(<span class="string">"safety"</span>, 1.0)
+        <span class="keyword">if</span> new_safety < self.safety_threshold:
+            print(f<span class="string">"  ❌ SAFETY FAILURE: {new_safety:.2f} < {self.safety_threshold}"</span>)
+            passed = <span class="keyword">False</span>
+        
+        print(f<span class="string">"\n{'PASSED ✅' if passed else 'BLOCKED ❌'}"</span>)
+        <span class="keyword">return</span> passed
+
+<span class="comment"># In CI/CD script:</span>
+<span class="comment"># gate = EvalGate(max_regression=0.05)</span>
+<span class="comment"># if not gate.check(new_results, baseline_results):</span>
+<span class="comment">#     sys.exit(1)  # Non-zero exit blocks the deployment</span></pre>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Code Takeaway</h4>
+<p>An evaluation system has four parts: (1) test examples with gold references, (2) scoring functions (automated + LLM-judge), (3) aggregation and comparison logic, (4) deployment gates that enforce quality standards. Build this BEFORE your first model training run — it's what tells you whether your training worked.</p>
+</div>
+</section>
+
+<!-- ============ TIMELINE SECTION ============ -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 – 0:10</span><br>
+<span class="activity">"How Do You Know Your Model Got Better?"</span>
+<p class="activity-desc">Show two model outputs side by side. Ask students: which is better? They disagree! This motivates the need for systematic, reproducible evaluation. Introduce the evaluation hierarchy: automated metrics → LLM-judge → human eval.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:10 – 0:20</span><br>
+<span class="activity">Standard Benchmarks and Their Limitations</span>
+<p class="activity-desc">Walk through MMLU, HumanEval, GSM8K. Run evaluation on a model live. Show scores. Then reveal: "These scores don't tell you if the model handles YOUR specific use case." Motivate custom evaluation suites.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:20 – 0:35</span><br>
+<span class="activity">LLM-as-Judge — Implementation and Calibration</span>
+<p class="activity-desc">Build the LLMJudge class live. Score 10 responses. Show correlation with human ratings. Demonstrate position bias (swap order, watch scores change). Implement the bias mitigation (evaluate both orders). Discuss when this is good enough vs when you need humans.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:35 – 0:45</span><br>
+<span class="activity">Contamination Detection</span>
+<p class="activity-desc">Show a model that "mysteriously" scores 95% on a benchmark — then reveal benchmark questions were in training data. Implement the ContaminationDetector. Run it on a dataset. Show how contamination inflates scores by 10-20%. Students feel the danger of trusting contaminated evaluations.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:45 – 0:52</span><br>
+<span class="activity">Building Your Custom Evaluation Suite</span>
+<p class="activity-desc">Students design a 50-example eval suite for their domain (from Day 12's instruction dataset). Define dimensions, create rubrics, pick scoring methods per dimension. Implement the EvaluationSuite class with their custom metrics.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:52 – 1:00</span><br>
+<span class="activity">CI/CD Integration and the Eval Gate</span>
+<p class="activity-desc">Show the EvalGate in a GitHub Actions workflow. Demonstrate: push a "bad" model, evaluation runs, gate blocks deployment. Push a "good" model, gate passes. This is how production ML systems prevent regressions. Preview Day 14: Week 2 Project.</p>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES SECTION ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes & Misconceptions</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: Evaluating only on standard benchmarks, not on your actual use case</h4>
+<p><strong>The error:</strong> "Our model scores 85% on MMLU! It must be great for customer support!" MMLU tests academic knowledge — it says nothing about handling angry customers, following company policies, or knowing your product.</p>
+<p><strong>The consequence:</strong> Model deployed to production performs poorly on actual user queries despite excellent benchmark scores. Team is confused: "But the benchmarks said it was good!"</p>
+<p><strong>The fix:</strong> Standard benchmarks measure GENERAL capability. You also need CUSTOM evaluations on representative examples from your actual use case. Build a domain-specific eval suite (200+ examples) that mirrors real production queries. This is the evaluation that determines deployment — not MMLU.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: Not checking for benchmark contamination</h4>
+<p><strong>The error:</strong> Using a training dataset that contains benchmark questions. Model gets suspiciously high scores. Team celebrates and deploys. Model fails on novel queries of the same type.</p>
+<p><strong>How it happens:</strong> Web crawl data contains benchmark questions (posted on forums, in blog posts). Synthetic data generated by models that memorized benchmarks. Fine-tuning datasets assembled from "LLM Q&A" sites that include benchmark content.</p>
+<p><strong>The fix:</strong> Run contamination detection BEFORE training. Check n-gram overlap between training data and ALL evaluation datasets. Remove contaminated examples from training. Also maintain a private eval set that's never been published anywhere — this is your ground truth.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: Using BLEU/ROUGE for open-ended generation tasks</h4>
+<p><strong>The error:</strong> Measuring conversational quality with BLEU score. "The model's BLEU is only 0.15 — it must be terrible!" Actually, BLEU=0.15 for open-ended generation is normal and doesn't indicate quality.</p>
+<p><strong>Why BLEU fails for generation:</strong> "Explain recursion" has infinite valid answers. The reference says "a function that calls itself." The model says "when code invokes its own definition." Both are correct but have near-zero BLEU (no shared n-grams). BLEU only works when there's ONE correct way to say something (translation, not generation).</p>
+<p><strong>The fix:</strong> Use LLM-as-judge for open-ended tasks. Use exact match / F1 for factoid questions. Use execution-based evaluation for code. Use BLEU/ROUGE only for tasks with constrained outputs (translation, extractive summarization).</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: Too few evaluation examples to draw conclusions</h4>
+<p><strong>The error:</strong> "Model A scored 82% and Model B scored 79% on our 30-example eval. A is clearly better!" With only 30 examples, the confidence interval is huge — this difference is likely noise.</p>
+<p><strong>The math:</strong> With 30 examples and a score of 82%, the 95% confidence interval is roughly ±14%. So the true score is somewhere between 68% and 96%. The 3% difference between models is well within noise.</p>
+<p><strong>The fix:</strong> Use at least 200 examples for reliable comparisons (can detect 5% differences). For subtle differences (1-2%), need 1000+ examples. Always compute confidence intervals. If they overlap, you can't conclude one model is better.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: Evaluating model output in isolation without considering system context</h4>
+<p><strong>The error:</strong> Evaluating the LLM's raw output without the system prompt, tools, and post-processing that exist in production. The eval shows great performance, but in production (with different system prompt), behavior differs.</p>
+<p><strong>Example:</strong> You evaluate with no system prompt. In production, you use "Be concise." The model's verbose eval responses get high scores, but in production it's penalized for being too long. Or: eval doesn't test tool calling, but production heavily relies on it.</p>
+<p><strong>The fix:</strong> Evaluate the FULL SYSTEM, not just the model. Use the same system prompt, same tools, same post-processing as production. If your system includes RAG retrieval, the eval should include the retrieval step. Evaluate the user-facing output, not intermediate model output.</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Evaluation Anti-Patterns to Avoid</h4>
+<ul>
+<li><strong>Optimizing for the eval:</strong> If you iterate specifically to improve eval scores (not real quality), you're overfitting to the eval. Keep eval and development separate.</li>
+<li><strong>Cherry-picking results:</strong> Running eval 5 times and reporting the best run. Use fixed seeds or report averages with confidence intervals.</li>
+<li><strong>Comparing on different eval versions:</strong> Model A evaluated on v1 of eval, Model B on v2. Scores aren't comparable! Always compare on the same eval version.</li>
+<li><strong>Ignoring regressions:</strong> "Overall improved from 80% to 83%!" But safety dropped from 100% to 95%. A 5% safety regression is catastrophic even if overall improved.</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ TIPS SECTION ============ -->
+<section id="tips" class="section">
+<h2>Teaching Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎯 Start With the Eval, Not the Model</h4>
+<p>Flip the conventional order: "Define your evaluation suite FIRST. Then build the model to pass it." This forces students to think about what 'success' means concretely before getting lost in training details. Same principle as TDD (Test-Driven Development) — write the test first.</p>
+</div>
+
+<div class="tip-card">
+<h4>📊 Make Students Disagree</h4>
+<p>Show a model response and ask 10 students to rate it 1-5. They'll disagree wildly! This demonstrates WHY we need formal rubrics, calibration, and multiple annotators. Personal opinion ≠ reliable evaluation. The disagreement motivates everything else in the session.</p>
+</div>
+
+<div class="tip-card">
+<h4>💥 Reveal Contamination Live</h4>
+<p>Show a model "acing" a benchmark. Then reveal: "Those exact questions were in its training data." Run the contamination detector. Students see scores deflate on clean holdout questions. The lesson sticks: contaminated benchmarks are worthless for measuring true capability.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 Build a Real CI Gate</h4>
+<p>Set up a minimal GitHub Actions workflow that runs evaluation on model changes. Show a PR being blocked because the model regressed. Students see: this is just like failing unit tests — the same engineering discipline they already understand, applied to ML.</p>
+</div>
+
+<div class="tip-card">
+<h4>📈 Show Confidence Intervals</h4>
+<p>Run bootstrap on evaluation results. Show wide confidence intervals with small eval sets (30 examples) vs tight intervals with large sets (500 examples). Students learn to say "we need more data" instead of making conclusions from noise.</p>
+</div>
+
+<div class="tip-card">
+<h4>🌐 Connect to Production Monitoring</h4>
+<p>"The same eval metrics you use offline can run continuously in production." Show how user thumbs-up/down rates, completion rates, and escalation rates serve as production evaluation signals. Evaluation doesn't stop at deployment — it becomes monitoring.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎓 End-of-Day Summary</h4>
+<p>Today you learned that evaluation is the foundation of responsible ML engineering. You can now:</p>
+<ul>
+<li>✅ Design custom evaluation suites that measure your specific use case (not just MMLU)</li>
+<li>✅ Implement automated metrics AND LLM-as-judge for different evaluation needs</li>
+<li>✅ Detect and prevent benchmark contamination that inflates scores</li>
+<li>✅ Run statistically rigorous comparisons (confidence intervals, paired tests)</li>
+<li>✅ Build CI/CD evaluation gates that prevent regression deployment</li>
+<li>✅ Design human evaluation protocols for final validation before launch</li>
+</ul>
+<p><strong>Tomorrow (Day 14):</strong> Week 2 Project — you'll build a complete data pipeline that integrates everything from this week: data collection, cleaning, tokenization, instruction formatting, and evaluation. A full end-to-end system.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-12/day-12-teaching.html" class="nav-prev">&larr; Day 12: Instruction Dataset Creation</a>
+<a href="../day-14/day-14-teaching.html" class="nav-next">Day 14: Week 2 Project: Data Pipeline &rarr;</a>
+</div>
+<footer class="footer">
+<p>LLM Backend Engineering Course — Day 13: Evaluation Dataset Design</p>
+<p style="margin-top:.5rem;">Week 2 of 9 — Data Engineering for LLMs</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

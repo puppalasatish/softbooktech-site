@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 29 — What is RAG (Retrieval-Augmented Generation) | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        .pipeline-step {
+            display: flex;
+            align-items: flex-start;
+            gap: 1rem;
+            padding: 1rem;
+            margin: 0.75rem 0;
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .pipeline-step .step-number {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            color: #ffffff;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+        }
+
+        .pipeline-step .step-content h4 {
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--text-primary);
+            margin-bottom: 0.25rem;
+        }
+
+        .pipeline-step .step-content p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 29 OF 60</span>
+        <h1>What is RAG (Retrieval-Augmented Generation)</h1>
+        <p>Week 5: RAG & Knowledge Systems — Teaching LLMs to answer from your own documents</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of today's lesson, you will be able to:</p>
+            <ul>
+                <li>Explain what RAG is and why it solves the "knowledge gap" problem in LLMs</li>
+                <li>Describe the three core steps: Retrieve → Augment → Generate</li>
+                <li>Compare RAG vs fine-tuning and know when to use each approach</li>
+                <li>Identify the key components of a RAG pipeline</li>
+                <li>Build a simple RAG system with hardcoded documents and keyword search</li>
+                <li>Recognize common pitfalls and real-world use cases for RAG</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: The Problem -->
+        <section>
+            <h2>🧩 The Problem: LLMs Don't Know Your Data</h2>
+            <p>Large Language Models like GPT-4, Claude, and Gemini are trained on vast amounts of public internet data. They know about history, science, programming, and general knowledge. But they have a fundamental limitation:</p>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ The Knowledge Gap</div>
+                <p>LLMs have <strong>no knowledge</strong> of your private company documents, recent events after their training cutoff, internal wikis, proprietary databases, or customer-specific information.</p>
+            </div>
+
+            <h3>The Student Analogy</h3>
+            <p>Think of an LLM as a <strong>brilliant student who has read every textbook ever published</strong> — but has never seen your company's internal documents. If you ask them:</p>
+            <ul>
+                <li>"What's our refund policy?" → They'll guess or hallucinate</li>
+                <li>"Summarize last week's board meeting" → They have no idea</li>
+                <li>"What did customer #4521 order?" → Complete fabrication</li>
+            </ul>
+            <p>The student is smart enough to <em>understand</em> your documents — they just don't have <em>access</em> to them. RAG solves this by giving the student a "cheat sheet" of relevant documents at the moment they need to answer.</p>
+
+            <h3>Why Not Just Put Everything in the Prompt?</h3>
+            <ul>
+                <li><strong>Context window limits</strong> — Even 128K token models can't hold millions of documents</li>
+                <li><strong>Cost</strong> — Sending 100K tokens per query is expensive</li>
+                <li><strong>Noise</strong> — Irrelevant information actually degrades response quality</li>
+                <li><strong>Freshness</strong> — Documents change; you need the latest version each time</li>
+            </ul>
+        </section>
+
+        <!-- Section 3: What is RAG -->
+        <section>
+            <h2>📚 What is RAG (Retrieval-Augmented Generation)?</h2>
+            <p><strong>RAG</strong> is a technique that enhances LLM responses by fetching relevant information from an external knowledge base <em>before</em> generating an answer. It combines the power of information retrieval with the language generation capabilities of LLMs.</p>
+
+            <h3>The Three Steps of RAG</h3>
+            <div class="pipeline-step">
+                <div class="step-number">1</div>
+                <div class="step-content">
+                    <h4>Retrieve</h4>
+                    <p>Search your knowledge base (documents, databases, wikis) for information relevant to the user's question. Return the top-K most relevant chunks.</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">2</div>
+                <div class="step-content">
+                    <h4>Augment</h4>
+                    <p>Insert the retrieved documents into the prompt as context. The LLM now has access to specific, relevant information it didn't have during training.</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">3</div>
+                <div class="step-content">
+                    <h4>Generate</h4>
+                    <p>The LLM generates an answer grounded in the retrieved context, reducing hallucination and providing accurate, source-backed responses.</p>
+                </div>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Key Insight</div>
+                <p>RAG doesn't change the model's weights. It changes what information is available in the prompt at inference time. Think of it as giving the model an "open-book exam" instead of a "closed-book exam."</p>
+            </div>
+        </section>
+
+        <!-- Section 4: RAG Architecture Diagram -->
+        <section>
+            <h2>🏗️ RAG Architecture Diagram</h2>
+            <p>Here's how a typical RAG system works end-to-end:</p>
+
+            <div class="ascii-art">
+┌─────────────────────────────────────────────────────────────────┐
+│                     RAG PIPELINE OVERVIEW                         │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                   │
+│  ┌─────────┐     ┌──────────────┐     ┌──────────────────┐      │
+│  │  User   │────▶│   Question   │────▶│  Embedding Model │      │
+│  │  Query  │     │  "What is    │     │  (text → vector) │      │
+│  └─────────┘     │   our SLA?"  │     └────────┬─────────┘      │
+│                   └──────────────┘              │                 │
+│                                                 ▼                 │
+│                                    ┌────────────────────┐        │
+│                                    │   Vector Database   │        │
+│                                    │  ┌──┐ ┌──┐ ┌──┐   │        │
+│                                    │  │v1│ │v2│ │v3│...│        │
+│                                    │  └──┘ └──┘ └──┘   │        │
+│                                    └────────┬───────────┘        │
+│                                             │ Top-K matches      │
+│                                             ▼                    │
+│  ┌──────────────────────────────────────────────────────┐       │
+│  │              AUGMENTED PROMPT                          │       │
+│  │  ┌─────────────────────────────────────────────┐     │       │
+│  │  │ System: Answer using ONLY this context:      │     │       │
+│  │  │ [Doc 1: "Our SLA guarantees 99.9% uptime"] │     │       │
+│  │  │ [Doc 2: "Response time within 4 hours..."]  │     │       │
+│  │  │                                              │     │       │
+│  │  │ User: What is our SLA?                       │     │       │
+│  │  └─────────────────────────────────────────────┘     │       │
+│  └──────────────────────────┬───────────────────────────┘       │
+│                              │                                    │
+│                              ▼                                    │
+│                   ┌────────────────────┐                         │
+│                   │    LLM (GPT/Claude) │                         │
+│                   │    Generates answer  │                         │
+│                   └─────────┬──────────┘                         │
+│                             │                                     │
+│                             ▼                                     │
+│                   ┌────────────────────┐                         │
+│                   │  "Our SLA guarantees│                         │
+│                   │  99.9% uptime with  │                         │
+│                   │  4-hour response..." │                         │
+│                   └────────────────────┘                         │
+│                                                                   │
+└─────────────────────────────────────────────────────────────────┘</div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Two Phases</div>
+                <p><strong>Indexing Phase</strong> (offline, done once): Documents are chunked, embedded, and stored in a vector database. <strong>Query Phase</strong> (online, per request): User query is embedded, similar chunks are retrieved, and the LLM generates an answer with context.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: RAG vs Fine-Tuning -->
+        <section>
+            <h2>⚖️ RAG vs Fine-Tuning</h2>
+            <p>Both RAG and fine-tuning help LLMs work with custom data, but they solve different problems:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>RAG</th>
+                        <th>Fine-Tuning</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>How it works</strong></td>
+                        <td>Retrieves external docs at query time</td>
+                        <td>Trains model weights on custom data</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Data freshness</strong></td>
+                        <td>Always up-to-date (docs can change)</td>
+                        <td>Frozen at training time</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Cost</strong></td>
+                        <td>Low (no GPU training needed)</td>
+                        <td>High (requires GPU, training data prep)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Setup time</strong></td>
+                        <td>Hours to days</td>
+                        <td>Days to weeks</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Citations</strong></td>
+                        <td>Can point to source documents</td>
+                        <td>No source attribution</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Best for</strong></td>
+                        <td>Factual Q&A, knowledge bases, search</td>
+                        <td>Style, tone, format, behavior changes</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Hallucination risk</strong></td>
+                        <td>Lower (grounded in retrieved docs)</td>
+                        <td>Higher (model may still fabricate)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Scale</strong></td>
+                        <td>Handles millions of documents</td>
+                        <td>Limited by training data size</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Rule of Thumb</div>
+                <p>Use <strong>RAG</strong> when you need the model to <em>know specific facts</em>. Use <strong>fine-tuning</strong> when you need the model to <em>behave a certain way</em>. Many production systems use both together.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Simple RAG Example -->
+        <section>
+            <h2>💻 Simple RAG Example</h2>
+            <p>Let's build a minimal RAG system with hardcoded documents and keyword-based retrieval. No vector database needed — just pure Python to understand the concept:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>"""
+Day 29: Simple RAG Implementation
+Retrieval-Augmented Generation with keyword search
+"""
+import os
+from openai import OpenAI
+
+client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
+
+# ─── STEP 1: Our Knowledge Base (normally loaded from files/DB) ───
+knowledge_base = [
+    {
+        "id": "doc1",
+        "title": "Refund Policy",
+        "content": "Customers can request a full refund within 30 days of purchase. "
+                   "After 30 days, only store credit is available. Refunds are processed "
+                   "within 5-7 business days. Digital products are non-refundable after download."
+    },
+    {
+        "id": "doc2",
+        "title": "SLA Agreement",
+        "content": "We guarantee 99.9% uptime for all paid plans. Planned maintenance "
+                   "windows are scheduled on Sundays 2-4 AM UTC. Response time for critical "
+                   "issues is under 1 hour. Non-critical issues are addressed within 24 hours."
+    },
+    {
+        "id": "doc3",
+        "title": "Employee Benefits",
+        "content": "Full-time employees receive 20 days PTO, health insurance covering "
+                   "dental and vision, 401k matching up to 4%, and annual learning budget "
+                   "of $2000. Remote work is available 3 days per week."
+    },
+    {
+        "id": "doc4",
+        "title": "Product Pricing",
+        "content": "Starter plan: $9/month (1 user, 10GB storage). Pro plan: $29/month "
+                   "(5 users, 100GB storage, priority support). Enterprise: custom pricing "
+                   "with unlimited users, dedicated account manager, and SLA guarantee."
+    }
+]
+
+
+# ─── STEP 2: Simple Keyword Retriever ───
+def retrieve(query: str, top_k: int = 2) -&gt; list[dict]:
+    """Find the most relevant documents using keyword matching."""
+    scores = []
+    query_words = set(query.lower().split())
+
+    for doc in knowledge_base:
+        # Count how many query words appear in the document
+        doc_text = (doc["title"] + " " + doc["content"]).lower()
+        score = sum(1 for word in query_words if word in doc_text)
+        scores.append((score, doc))
+
+    # Sort by score (highest first) and return top_k
+    scores.sort(key=lambda x: x[0], reverse=True)
+    return [doc for score, doc in scores[:top_k] if score &gt; 0]
+
+
+# ─── STEP 3: Augment Prompt with Retrieved Context ───
+def build_augmented_prompt(query: str, retrieved_docs: list[dict]) -&gt; str:
+    """Combine retrieved documents with the user query."""
+    context = "\n\n".join(
+        f"[Source: {doc['title']}]\n{doc['content']}"
+        for doc in retrieved_docs
+    )
+
+    return f"""Answer the user's question using ONLY the context provided below.
+If the context doesn't contain the answer, say "I don't have information about that."
+Always cite which document you used.
+
+CONTEXT:
+{context}
+
+USER QUESTION: {query}"""
+
+
+# ─── STEP 4: Generate Answer with LLM ───
+def rag_query(question: str) -&gt; str:
+    """Complete RAG pipeline: Retrieve → Augment → Generate."""
+    # Step 1: Retrieve relevant documents
+    retrieved = retrieve(question, top_k=2)
+
+    if not retrieved:
+        return "I couldn't find any relevant documents to answer your question."
+
+    print(f"📄 Retrieved {len(retrieved)} documents:")
+    for doc in retrieved:
+        print(f"   - {doc['title']}")
+    print()
+
+    # Step 2: Build augmented prompt
+    augmented_prompt = build_augmented_prompt(question, retrieved)
+
+    # Step 3: Generate answer
+    response = client.chat.completions.create(
+        model="gpt-4o-mini",
+        messages=[
+            {"role": "system", "content": "You are a helpful assistant that answers "
+                                          "questions based only on provided context."},
+            {"role": "user", "content": augmented_prompt}
+        ],
+        temperature=0.2  # Low temperature for factual answers
+    )
+
+    return response.choices[0].message.content
+
+
+# ─── MAIN: Test the RAG System ───
+if __name__ == "__main__":
+    questions = [
+        "What is the refund policy for digital products?",
+        "How much PTO do employees get?",
+        "What's the uptime guarantee?",
+        "What is the price of the Pro plan?",
+    ]
+
+    for q in questions:
+        print(f"❓ Question: {q}")
+        answer = rag_query(q)
+        print(f"💬 Answer: {answer}")
+        print("-" * 60)</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 What's Happening</div>
+                <p>This simple example uses keyword matching for retrieval. In production, you'd use <strong>embeddings + vector search</strong> (which we'll cover on Day 30) for much better semantic understanding. But the RAG pattern — Retrieve → Augment → Generate — stays exactly the same.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: RAG Pipeline Components -->
+        <section>
+            <h2>🔧 RAG Pipeline Components</h2>
+            <p>A production RAG system consists of five core components that work together:</p>
+
+            <div class="pipeline-step">
+                <div class="step-number">1</div>
+                <div class="step-content">
+                    <h4>Document Loader</h4>
+                    <p>Ingests raw data from various sources: PDFs, web pages, databases, APIs, Markdown files, Slack messages, emails, etc. Converts them to plain text for processing.</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">2</div>
+                <div class="step-content">
+                    <h4>Text Splitter (Chunker)</h4>
+                    <p>Breaks large documents into smaller chunks (typically 200-1000 tokens). Strategies include: fixed-size, sentence-based, paragraph-based, or recursive splitting. Overlap between chunks preserves context.</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">3</div>
+                <div class="step-content">
+                    <h4>Embedding Model</h4>
+                    <p>Converts text chunks into dense vector representations (e.g., 1536 dimensions). Similar text produces similar vectors. Models: OpenAI text-embedding-3-small, Cohere embed, sentence-transformers.</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">4</div>
+                <div class="step-content">
+                    <h4>Vector Store / Retriever</h4>
+                    <p>Stores embeddings and performs similarity search. When a query comes in, it finds the K most similar chunks. Tools: Pinecone, Weaviate, ChromaDB, FAISS, pgvector.</p>
+                </div>
+            </div>
+            <div class="pipeline-step">
+                <div class="step-number">5</div>
+                <div class="step-content">
+                    <h4>Generator (LLM)</h4>
+                    <p>Takes the retrieved context + user question and produces a natural language answer. The prompt template controls how the model uses the context and whether it cites sources.</p>
+                </div>
+            </div>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Conceptual pipeline in pseudocode
+from rag_framework import Loader, Splitter, Embedder, VectorStore, LLM
+
+# Indexing (offline, run once)
+docs = Loader.load("./company_docs/")           # Step 1
+chunks = Splitter.split(docs, chunk_size=500)    # Step 2
+vectors = Embedder.embed(chunks)                 # Step 3
+store = VectorStore.index(vectors)               # Step 4 (store)
+
+# Querying (online, per request)
+query = "What is our refund policy?"
+query_vector = Embedder.embed(query)             # Step 3
+relevant_chunks = store.search(query_vector, k=3)# Step 4 (retrieve)
+answer = LLM.generate(query, relevant_chunks)    # Step 5</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 8: Benefits of RAG -->
+        <section>
+            <h2>✨ Benefits of RAG</h2>
+            <p>RAG has become the dominant pattern for building knowledge-powered AI applications. Here's why:</p>
+
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>Always Up-to-Date</h4>
+                    <p>No retraining needed when data changes</p>
+                    <div class="card-detail">Unlike fine-tuning which freezes knowledge at training time, RAG systems reflect document updates immediately. Add, modify, or delete documents and the system instantly uses the latest information. Perfect for fast-moving domains like news, legal regulations, or product catalogs.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📎</div>
+                    <h4>Source Citations</h4>
+                    <p>Every answer traceable to specific documents</p>
+                    <div class="card-detail">RAG naturally supports source attribution because you know exactly which documents were retrieved. Users can verify answers against original sources, building trust. This is critical for legal, medical, and compliance applications where accountability matters.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">💰</div>
+                    <h4>Cost Effective</h4>
+                    <p>No expensive GPU training required</p>
+                    <div class="card-detail">RAG requires only an embedding model and vector database — no expensive fine-tuning runs on GPU clusters. You pay per-query (embedding + LLM call) rather than upfront training costs. A basic RAG system can be built in a day with open-source tools for near-zero infrastructure cost.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏢</div>
+                    <h4>Domain-Specific</h4>
+                    <p>Works with any proprietary knowledge</p>
+                    <div class="card-detail">RAG bridges the gap between general-purpose LLMs and domain expertise. Whether it's medical records, legal contracts, internal policies, or engineering documentation — RAG lets any LLM become an expert in your specific domain without exposing training data to third parties.</div>
+                </div>
+            </div>
+
+            <h3>Additional Advantages</h3>
+            <ul>
+                <li><strong>Access control</strong> — Different users can search different document sets</li>
+                <li><strong>Reduced hallucination</strong> — Model is grounded in real documents rather than guessing</li>
+                <li><strong>Scalability</strong> — Handle millions of documents with proper vector infrastructure</li>
+                <li><strong>Debuggability</strong> — You can inspect what was retrieved to diagnose issues</li>
+            </ul>
+        </section>
+
+        <!-- Section 9: RAG Limitations & Challenges -->
+        <section>
+            <h2>⚠️ RAG Limitations & Challenges</h2>
+            <p>RAG is powerful but not perfect. Understanding its limitations helps you build better systems:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Challenge</th>
+                        <th>Description</th>
+                        <th>Mitigation</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Retrieval Quality</strong></td>
+                        <td>If wrong documents are retrieved, the answer will be wrong too. Garbage in → garbage out.</td>
+                        <td>Better embeddings, hybrid search, reranking</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Context Window Limits</strong></td>
+                        <td>Can only fit a limited number of chunks in the prompt. May miss important info.</td>
+                        <td>Smart chunking, summarization, multi-step retrieval</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Latency</strong></td>
+                        <td>Additional retrieval step adds 100-500ms per query compared to direct LLM calls.</td>
+                        <td>Caching, faster vector DBs, async retrieval</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Chunking Strategy</strong></td>
+                        <td>Splitting documents incorrectly loses context. A sentence alone may be meaningless.</td>
+                        <td>Overlapping chunks, semantic chunking, parent-child</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Multi-hop Questions</strong></td>
+                        <td>"Compare policy A and B" requires retrieving from multiple unrelated documents.</td>
+                        <td>Query decomposition, iterative retrieval, agents</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Stale Indexes</strong></td>
+                        <td>If documents change but embeddings aren't re-indexed, answers become outdated.</td>
+                        <td>Incremental indexing, change detection pipelines</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout danger">
+                <div class="callout-title">🚨 Critical Warning</div>
+                <p>RAG does NOT eliminate hallucination entirely. The LLM can still misinterpret retrieved context, combine information incorrectly, or "read between the lines" in ways the source documents don't support. Always include guardrails and evaluation metrics.</p>
+            </div>
+        </section>
+
+        <!-- Section 10: Real-World Use Cases -->
+        <section>
+            <h2>🌍 Real-World RAG Use Cases</h2>
+            <p>RAG is used across virtually every industry where organizations need AI to answer questions from their own data:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Industry</th>
+                        <th>Use Case</th>
+                        <th>Knowledge Source</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Customer Support</td>
+                        <td>Auto-answer tickets from help docs</td>
+                        <td>FAQ pages, help center articles, past tickets</td>
+                    </tr>
+                    <tr>
+                        <td>Legal</td>
+                        <td>Contract analysis and clause search</td>
+                        <td>Legal documents, case law, regulations</td>
+                    </tr>
+                    <tr>
+                        <td>Healthcare</td>
+                        <td>Clinical decision support</td>
+                        <td>Medical literature, drug databases, guidelines</td>
+                    </tr>
+                    <tr>
+                        <td>Finance</td>
+                        <td>Research report Q&A</td>
+                        <td>Earnings reports, SEC filings, analyst notes</td>
+                    </tr>
+                    <tr>
+                        <td>Engineering</td>
+                        <td>Codebase Q&A and documentation search</td>
+                        <td>Source code, README files, design docs</td>
+                    </tr>
+                    <tr>
+                        <td>HR</td>
+                        <td>Policy chatbot for employees</td>
+                        <td>Employee handbook, benefits docs, org charts</td>
+                    </tr>
+                    <tr>
+                        <td>Education</td>
+                        <td>Tutoring from course materials</td>
+                        <td>Textbooks, lecture notes, problem sets</td>
+                    </tr>
+                    <tr>
+                        <td>E-commerce</td>
+                        <td>Product recommendation & comparison</td>
+                        <td>Product catalogs, reviews, spec sheets</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Industry Adoption</div>
+                <p>According to industry surveys, RAG is used in <strong>over 80% of enterprise LLM deployments</strong> as of 2024. It's the most practical path from "cool demo" to "production AI system."</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Common Mistakes -->
+        <section>
+            <h2>🚫 Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📏</div>
+                    <h4>Wrong Chunk Size</h4>
+                    <p>Chunks too large or too small</p>
+                    <div class="card-detail">Chunks that are too small (50 tokens) lose context and meaning. Chunks that are too large (5000 tokens) reduce retrieval precision — you retrieve a huge block when only one sentence was relevant. Start with 300-500 tokens with 50-100 token overlap, then experiment based on your use case.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔍</div>
+                    <h4>Ignoring Retrieval Quality</h4>
+                    <p>Focusing only on the LLM, not the retriever</p>
+                    <div class="card-detail">Most RAG failures are retrieval failures, not generation failures. If you retrieve the wrong documents, even GPT-4 can't save you. Invest in retrieval evaluation: measure recall@K, precision@K, and MRR (Mean Reciprocal Rank) on a test set of questions with known relevant documents.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📝</div>
+                    <h4>Poor Prompt Design</h4>
+                    <p>Not telling the LLM how to use context</p>
+                    <div class="card-detail">Simply dumping context into a prompt without clear instructions leads to poor answers. Always explicitly tell the model: (1) answer ONLY from context, (2) say "I don't know" if context is insufficient, (3) cite which source document was used. A good RAG prompt template is worth more than a better model.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🧪</div>
+                    <h4>No Evaluation Pipeline</h4>
+                    <p>Deploying without measuring answer quality</p>
+                    <div class="card-detail">Without systematic evaluation, you can't know if your RAG system is actually helping users. Build a test set of 50-100 question-answer pairs. Measure: (1) retrieval accuracy — are correct docs being found? (2) answer faithfulness — is the answer supported by retrieved docs? (3) answer relevance — does it actually address the question?</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 12: Key Takeaways -->
+        <section>
+            <h2>🎯 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🧠</div>
+                    <h4>RAG = Retrieve + Augment + Generate</h4>
+                    <p>The core pattern that powers knowledge-aware AI</p>
+                    <div class="card-detail">RAG bridges the gap between what an LLM knows (its training data) and what it needs to know (your specific data). By retrieving relevant documents and including them in the prompt, you get accurate, grounded, and up-to-date answers without retraining the model.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📊</div>
+                    <h4>Retrieval Quality is King</h4>
+                    <p>Your RAG system is only as good as your retriever</p>
+                    <div class="card-detail">The most impactful improvements to a RAG system come from better retrieval, not a better LLM. Invest in: quality embeddings, proper chunking, hybrid search (keyword + semantic), reranking, and retrieval evaluation metrics. If wrong docs go in, wrong answers come out.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">⚡</div>
+                    <h4>RAG Before Fine-Tuning</h4>
+                    <p>Start with RAG — it's faster, cheaper, and often sufficient</p>
+                    <div class="card-detail">For most enterprise use cases, RAG is the right first step. It's quick to prototype (hours vs weeks), handles dynamic data, provides source citations, and doesn't require ML expertise. Only consider fine-tuning if you need to change the model's behavior, style, or reasoning patterns — not just its knowledge.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔮</div>
+                    <h4>This Week: RAG Deep Dive</h4>
+                    <p>We'll build a complete RAG system from scratch</p>
+                    <div class="card-detail">This week covers the full RAG stack: Day 29 (today) — concepts and simple RAG. Day 30 — embeddings and vector search. Day 31 — chunking strategies. Day 32 — advanced retrieval (hybrid, reranking). Day 33 — evaluation and optimization. Day 34-35 — production RAG project.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <h3>Task: Extend the Simple RAG System</h3>
+            <p>Take the keyword-based RAG example from this lesson and improve it:</p>
+
+            <ol>
+                <li><strong>Add more documents</strong> — Create at least 8 documents covering different topics (shipping, returns, account management, technical specs, etc.)</li>
+                <li><strong>Improve retrieval</strong> — Implement TF-IDF scoring instead of simple keyword counting. Use Python's <code>collections.Counter</code> to weight rare words higher than common ones.</li>
+                <li><strong>Add source citations</strong> — Modify the prompt template so the LLM always indicates which document(s) it used to answer.</li>
+                <li><strong>Handle "I don't know"</strong> — Test with questions that have no relevant documents. Ensure the system says "I don't have information about that" instead of hallucinating.</li>
+                <li><strong>Bonus</strong> — Add a function that loads documents from .txt files in a folder instead of hardcoding them.</li>
+            </ol>
+
+            <div class="callout">
+                <div class="callout-title">💡 Evaluation Criteria</div>
+                <p>Test your system with at least 5 questions: 3 that should return answers and 2 that should return "I don't know." Verify that retrieved documents are actually relevant to each question.</p>
+            </div>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code># Starter: TF-IDF style scoring
+from collections import Counter
+import math
+
+def compute_tfidf_scores(query: str, documents: list[dict]) -&gt; list[tuple]:
+    """Score documents using TF-IDF-like relevance."""
+    query_words = query.lower().split()
+
+    # Document frequency: how many docs contain each word
+    doc_freq = Counter()
+    for doc in documents:
+        doc_text = (doc["title"] + " " + doc["content"]).lower()
+        unique_words = set(doc_text.split())
+        for word in unique_words:
+            doc_freq[word] += 1
+
+    n_docs = len(documents)
+    scores = []
+
+    for doc in documents:
+        doc_text = (doc["title"] + " " + doc["content"]).lower()
+        word_counts = Counter(doc_text.split())
+        doc_len = sum(word_counts.values())
+
+        score = 0.0
+        for word in query_words:
+            tf = word_counts.get(word, 0) / doc_len
+            idf = math.log((n_docs + 1) / (doc_freq.get(word, 0) + 1))
+            score += tf * idf
+
+        scores.append((score, doc))
+
+    scores.sort(key=lambda x: x[0], reverse=True)
+    return scores</code></pre>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-28/day-28-teaching.html">← Day 28: Week 4 Mini-Project</a>
+            <a href="../day-30/day-30-teaching.html">Day 30: Understanding Embeddings →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 29 of 60 | Week 5: RAG & Knowledge Systems</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.nextElementSibling.querySelector('code');
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

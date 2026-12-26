@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 36 - Quantization for Deployment | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 36 of 60 — Week 6: Inference Optimization</div>
+<h1>Quantization for Deployment</h1>
+<div class="subtitle">INT8, INT4, GPTQ, AWQ, GGUF — Shrinking Models Without Losing Quality</div>
+<div class="progress-bar"><div class="progress-fill" style="width:60%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>A 70B parameter model in FP16 needs 140GB of GPU memory — that's 2× A100 80GB GPUs just for the weights. Quantization compresses models by reducing numerical precision (FP16 → INT8 → INT4), cutting memory by 2-4× with minimal quality loss. Today: how quantization works mathematically, practical methods (GPTQ, AWQ, GGUF), when to use each, and how to deploy quantized models.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Why Quantization Matters</h3><span class="chevron">▼</span></div>
+<p class="summary">The economics of fitting large models on smaller hardware</p>
+<div class="details">
+<p><strong>Memory per parameter by precision:</strong></p>
+<p>• FP32: 4 bytes/param → 70B model = 280GB</p>
+<p>• FP16/BF16: 2 bytes/param → 70B model = 140GB</p>
+<p>• INT8: 1 byte/param → 70B model = 70GB (1× A100 80GB!)</p>
+<p>• INT4: 0.5 bytes/param → 70B model = 35GB (1× A100 40GB or consumer GPU)</p>
+<p><strong>The business case:</strong></p>
+<p>• A100 80GB: $2/hour. Need 2 for FP16 70B = $4/hour</p>
+<p>• INT4: fits on 1 GPU = $2/hour (50% cost reduction)</p>
+<p>• Or: serve on consumer RTX 4090 (24GB) → 10× cheaper hardware</p>
+<p><strong>Speed benefits:</strong></p>
+<p>• Less memory bandwidth needed → faster inference</p>
+<p>• INT8: ~1.5× speedup vs FP16</p>
+<p>• INT4: ~2× speedup vs FP16 (memory-bandwidth bound tasks)</p>
+<p><strong>Quality impact:</strong></p>
+<p>• INT8: < 1% quality loss on most benchmarks</p>
+<p>• INT4: 1-3% quality loss (acceptable for most applications)</p>
+<p>• INT3/INT2: significant degradation (research only)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>How Quantization Works</h3><span class="chevron">▼</span></div>
+<p class="summary">Mapping continuous values to discrete integers</p>
+<div class="details">
+<p><strong>Basic principle:</strong></p>
+<p>• FP16 weight: can represent 65,536 different values</p>
+<p>• INT8: can only represent 256 values (-128 to 127)</p>
+<p>• Map: find scale and zero_point such that: int_val = round(fp_val / scale) + zero_point</p>
+<p><strong>Symmetric quantization:</strong></p>
+<p>• int_val = round(fp_val / scale)</p>
+<p>• scale = max(|fp_vals|) / 127</p>
+<p>• Simple, fast. Used for activations.</p>
+<p><strong>Asymmetric quantization:</strong></p>
+<p>• int_val = round(fp_val / scale) + zero_point</p>
+<p>• Handles non-zero-centered distributions better</p>
+<p>• Used when weight distributions are skewed</p>
+<p><strong>Per-tensor vs per-channel vs per-group:</strong></p>
+<p>• Per-tensor: one scale for entire weight matrix (fastest, least accurate)</p>
+<p>• Per-channel: one scale per output channel (good balance)</p>
+<p>• Per-group (group size 128): one scale per 128 weights (most accurate, AWQ/GPTQ use this)</p>
+<p><strong>The key insight:</strong> Weight distributions in transformers have outliers. A few extreme values make uniform quantization waste most of the range. Modern methods handle this.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>GPTQ — Post-Training Quantization</h3><span class="chevron">▼</span></div>
+<p class="summary">The most popular method for 4-bit model quantization</p>
+<div class="details">
+<p><strong>How GPTQ works:</strong></p>
+<p>• Based on Optimal Brain Quantization (OBQ) algorithm</p>
+<p>• Quantize weights one-by-one, compensating errors in remaining weights</p>
+<p>• Uses calibration data (128 samples) to measure quantization error</p>
+<p>• Minimizes: ||W·X - Q(W)·X||² (output error, not weight error)</p>
+<p><strong>Key properties:</strong></p>
+<p>• One-shot: quantize once, use forever (no retraining needed)</p>
+<p>• Typically 4-bit with group_size=128</p>
+<p>• Calibration takes 10-30 minutes depending on model size</p>
+<p>• Requires GPU for quantization (uses Hessian information)</p>
+<p><strong>Quality:</strong></p>
+<p>• 4-bit GPTQ on Llama 2 70B: < 1 perplexity increase</p>
+<p>• Maintains > 95% of original model quality on most tasks</p>
+<p>• Better than naive round-to-nearest quantization</p>
+<p><strong>Libraries:</strong></p>
+<p>• AutoGPTQ: most popular implementation</p>
+<p>• ExLlama/ExLlamaV2: optimized inference for GPTQ models</p>
+<p>• Hugging Face transformers: native GPTQ support via quantization_config</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>AWQ — Activation-Aware Quantization</h3><span class="chevron">▼</span></div>
+<p class="summary">Protecting important weights based on activation magnitudes</p>
+<div class="details">
+<p><strong>Key insight:</strong> Not all weights are equally important. Weights corresponding to large activations matter more.</p>
+<p><strong>How AWQ works:</strong></p>
+<p>1. Run calibration data through model, measure activation magnitudes</p>
+<p>2. Identify "salient" weight channels (those multiplied by large activations)</p>
+<p>3. Scale salient channels UP before quantization (preserves precision)</p>
+<p>4. Scale activations DOWN correspondingly (mathematically equivalent)</p>
+<p>5. Quantize: important weights get more effective precision</p>
+<p><strong>AWQ vs GPTQ:</strong></p>
+<p>• AWQ: slightly better quality at same bit-width</p>
+<p>• AWQ: faster to quantize (minutes vs GPTQ hours for large models)</p>
+<p>• AWQ: better for smaller models (7B-13B) where every bit matters</p>
+<p>• GPTQ: more mature ecosystem, more available pre-quantized models</p>
+<p><strong>Libraries:</strong></p>
+<p>• AutoAWQ: primary implementation</p>
+<p>• vLLM: native AWQ kernel support (fast inference)</p>
+<p>• Hugging Face: supported via quantization_config</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>GGUF — CPU & Mixed Inference</h3><span class="chevron">▼</span></div>
+<p class="summary">The format that enables LLM inference on laptops and CPUs</p>
+<div class="details">
+<p><strong>What is GGUF:</strong></p>
+<p>• File format by llama.cpp project (Georgi Gerganov)</p>
+<p>• Supports mixed quantization (different layers get different precision)</p>
+<p>• Optimized for CPU inference (no GPU required!)</p>
+<p>• Can split computation between CPU + GPU (partial offloading)</p>
+<p><strong>Quantization levels (common):</strong></p>
+<p>• Q8_0: 8-bit, highest quality GGUF (~same as original)</p>
+<p>• Q5_K_M: 5-bit mixed, excellent quality/size tradeoff</p>
+<p>• Q4_K_M: 4-bit mixed, most popular for consumer use</p>
+<p>• Q3_K_M: 3-bit mixed, aggressive compression</p>
+<p>• Q2_K: 2-bit, significant quality loss but very small</p>
+<p><strong>Why GGUF matters for backend engineers:</strong></p>
+<p>• Run 7B-13B models on standard servers (no GPU needed)</p>
+<p>• Development/testing without GPU infrastructure</p>
+<p>• Edge deployment (laptops, phones, IoT)</p>
+<p>• Cost: $0 for inference hardware (existing CPU servers)</p>
+<p><strong>Performance (Llama 3 8B, M2 MacBook):</strong></p>
+<p>• Q4_K_M: ~20 tokens/second (CPU only)</p>
+<p>• With Metal GPU: ~40 tokens/second</p>
+<p>• Perfectly usable for development and testing</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Choosing the Right Quantization</h3><span class="chevron">▼</span></div>
+<p class="summary">Decision framework for production deployment</p>
+<div class="details">
+<p><strong>Decision tree:</strong></p>
+<p>• Have GPUs? → GPTQ or AWQ (4-bit, GPU-optimized kernels)</p>
+<p>• CPU only? → GGUF Q4_K_M (llama.cpp)</p>
+<p>• Maximum quality? → INT8 (bitsandbytes or GPTQ 8-bit)</p>
+<p>• Minimum cost? → INT4 AWQ/GPTQ on smallest viable model</p>
+<p>• Edge/mobile? → GGUF Q4 or smaller</p>
+<p><strong>Quality requirements guide choice:</strong></p>
+<p>• Critical accuracy (medical/legal): INT8 or FP16 (don't quantize below 8-bit)</p>
+<p>• Standard quality (chatbots, support): INT4 GPTQ/AWQ (sweet spot)</p>
+<p>• Draft/preview: INT4 or INT3 (speed over quality)</p>
+<p><strong>Pre-quantized models (skip the work):</strong></p>
+<p>• TheBloke (HuggingFace): GPTQ + GGUF for most popular models</p>
+<p>• Official releases: many models now ship with official quant versions</p>
+<p>• Always verify quality on YOUR eval set before deploying pre-made quants</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Advanced Quantization</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Quantization-Aware Training (QAT)</h3><span class="chevron">▼</span></div>
+<p class="summary">Training with quantization in the loop for better quality</p>
+<div class="details">
+<p><strong>Post-training quantization (PTQ):</strong> Quantize after training. Fast but less optimal.</p>
+<p><strong>QAT:</strong> Simulate quantization during training. Model learns to be robust to low precision.</p>
+<p><strong>How QAT works:</strong></p>
+<p>• Forward pass: quantize weights, compute with low precision</p>
+<p>• Backward pass: use full precision gradients (straight-through estimator)</p>
+<p>• Model learns weights that are "quantization-friendly"</p>
+<p><strong>When to use QAT:</strong></p>
+<p>• When PTQ quality loss is unacceptable</p>
+<p>• When you're already fine-tuning (add quant simulation for free)</p>
+<p>• For very aggressive quantization (INT3, INT2)</p>
+<p><strong>Cost:</strong> Requires full training run. Not practical for most teams. Use PTQ (GPTQ/AWQ) first, only QAT if quality is insufficient.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>bitsandbytes INT8/INT4</h3><span class="chevron">▼</span></div>
+<p class="summary">HuggingFace's zero-shot quantization — no calibration needed</p>
+<div class="details">
+<p><strong>How it works:</strong></p>
+<p>• LLM.int8(): Identifies outlier features (those with magnitude > 6σ)</p>
+<p>• Outliers computed in FP16, rest in INT8</p>
+<p>• Mixed-precision decomposition: preserves quality of critical features</p>
+<p><strong>4-bit NormalFloat (NF4):</strong></p>
+<p>• Optimal data type for normally-distributed weights</p>
+<p>• Information-theoretically optimal 4-bit quantization for Gaussians</p>
+<p>• Used in QLoRA for efficient fine-tuning</p>
+<p><strong>Usage (simplest possible):</strong></p>
+<p>• model = AutoModelForCausalLM.from_pretrained(name, load_in_8bit=True)</p>
+<p>• model = AutoModelForCausalLM.from_pretrained(name, load_in_4bit=True)</p>
+<p>• No calibration data needed. Instant. Works for any model.</p>
+<p><strong>Trade-off vs GPTQ/AWQ:</strong></p>
+<p>• bitsandbytes: zero-shot, no calibration, slightly lower quality</p>
+<p>• GPTQ/AWQ: need calibration data, better quality, faster inference kernels</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>FP8 — The New Standard</h3><span class="chevron">▼</span></div>
+<p class="summary">Hardware-native 8-bit floating point on H100 and newer GPUs</p>
+<div class="details">
+<p><strong>What is FP8:</strong></p>
+<p>• 8-bit floating point (not integer!)</p>
+<p>• Two formats: E4M3 (more precision) and E5M2 (more range)</p>
+<p>• Native hardware support on H100, MI300, and newer GPUs</p>
+<p><strong>Advantage over INT8:</strong></p>
+<p>• Floating point handles outliers better (no clipping needed)</p>
+<p>• Hardware tensor cores natively compute in FP8</p>
+<p>• Near-zero quality loss (< 0.1% on most benchmarks)</p>
+<p>• 2× throughput vs FP16 on supported hardware</p>
+<p><strong>Current state:</strong></p>
+<p>• H100: full FP8 support (preferred over INT8)</p>
+<p>• A100: no FP8 (use INT8 or FP16)</p>
+<p>• Most inference frameworks now support FP8 on H100</p>
+<p>• Will become the default precision for inference in next 1-2 years</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Calibration Data Selection</h3><span class="chevron">▼</span></div>
+<p class="summary">What data to use for GPTQ/AWQ calibration</p>
+<div class="details">
+<p><strong>What calibration does:</strong></p>
+<p>• Runs sample data through model to observe weight/activation distributions</p>
+<p>• Uses distributions to set optimal quantization parameters (scales, zero-points)</p>
+<p>• Only needs 128-512 samples (very few!)</p>
+<p><strong>Best practices:</strong></p>
+<p>• Use data similar to your deployment task (domain-representative)</p>
+<p>• Mix of short and long sequences</p>
+<p>• Include diverse topics (not all the same domain)</p>
+<p>• Default: C4 dataset works well for general-purpose quantization</p>
+<p><strong>Common mistake:</strong></p>
+<p>• Using English-only calibration data → poor quantization for multilingual tasks</p>
+<p>• Using only short prompts → poor quality on long-context tasks</p>
+<p>• Solution: match calibration data to deployment distribution</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Mixed Precision Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">Different precision for different parts of the model</p>
+<div class="details">
+<p><strong>Not all layers are equal:</strong></p>
+<p>• First and last layers: most sensitive to quantization (keep FP16)</p>
+<p>• Middle layers: most tolerant (can go to INT4)</p>
+<p>• Attention weights: slightly more sensitive than MLP weights</p>
+<p><strong>GGUF approach:</strong></p>
+<p>• Q4_K_M = "4-bit, K-quant, Medium" mix</p>
+<p>• Important layers get more bits, less important get fewer</p>
+<p>• Automatically determined during quantization</p>
+<p><strong>Manual mixed precision:</strong></p>
+<p>• Keep embedding layer in FP16 (first/last)</p>
+<p>• Keep lm_head in FP16 (output layer)</p>
+<p>• Quantize all transformer blocks to INT4</p>
+<p>• Result: 99% of weights quantized, critical parts preserved</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Evaluating Quantization Quality</h3><span class="chevron">▼</span></div>
+<p class="summary">How to verify your quantized model is still good enough</p>
+<div class="details">
+<p><strong>Quick check: perplexity</strong></p>
+<p>• Run perplexity on WikiText-2 (standard benchmark)</p>
+<p>• FP16 vs INT4: if perplexity increase < 0.5 → excellent</p>
+<p>• If increase > 1.0 → something went wrong</p>
+<p><strong>Proper evaluation:</strong></p>
+<p>• Run your full eval suite (Day 35) on quantized model</p>
+<p>• Compare all metrics vs FP16 baseline</p>
+<p>• Accept if: quality drop < 2% on your tasks</p>
+<p><strong>What to watch for:</strong></p>
+<p>• Math/reasoning degrades more than language tasks</p>
+<p>• Long outputs degrade more than short ones</p>
+<p>• Rare knowledge (specific facts) degrades faster than common knowledge</p>
+<p>• Safety alignment usually preserved (patterns are robust)</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Quantization</h2>
+<div class="analogy-box">
+<h4>🎵 The Audio Compression Analogy</h4>
+<p><strong>Quantization is like MP3 compression for neural networks:</strong> WAV files (FP16) are lossless but huge. MP3 at 320kbps (INT8) is nearly indistinguishable. MP3 at 128kbps (INT4) is clearly smaller but still good for most listening. At 64kbps (INT2) you notice artifacts.</p>
+<p>Like audio, the "acceptable quality" depends on the use case. Background music can be highly compressed. A recording studio needs lossless. Similarly: chatbots tolerate INT4; medical AI may need FP16.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Production Quantization at Scale</h4>
+<ul>
+<li><strong>Meta (Llama):</strong> Ships official GGUF quantizations for local use</li>
+<li><strong>Mistral:</strong> Releases FP8 versions optimized for H100 deployment</li>
+<li><strong>Most startups:</strong> Use pre-quantized models from HuggingFace (TheBloke)</li>
+<li><strong>Enterprise:</strong> INT8 via TensorRT-LLM or vLLM for balanced quality/speed</li>
+<li><strong>Edge/mobile:</strong> GGUF Q4_K_M via llama.cpp, runs on phones</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">1. GPTQ Quantization with AutoGPTQ</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> transformers <span class="keyword">import</span> AutoTokenizer
+<span class="keyword">from</span> auto_gptq <span class="keyword">import</span> AutoGPTQForCausalLM, BaseQuantizeConfig
+
+<span class="comment"># 1. Configure quantization</span>
+quantize_config = BaseQuantizeConfig(
+    bits=4,              <span class="comment"># 4-bit quantization</span>
+    group_size=128,      <span class="comment"># quantize in groups of 128 weights</span>
+    desc_act=<span class="keyword">False</span>,      <span class="comment"># faster inference, slightly lower quality</span>
+)
+
+model_name = <span class="string">"meta-llama/Llama-3-8B"</span>
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+
+<span class="comment"># 2. Load model and prepare calibration data</span>
+model = AutoGPTQForCausalLM.from_pretrained(
+    model_name, quantize_config=quantize_config
+)
+
+<span class="comment"># Calibration examples (128 samples recommended)</span>
+calibration_data = [
+    tokenizer(text, return_tensors=<span class="string">"pt"</span>, max_length=512, truncation=<span class="keyword">True</span>)
+    <span class="keyword">for</span> text <span class="keyword">in</span> load_calibration_texts()  <span class="comment"># your calibration dataset</span>
+]
+
+<span class="comment"># 3. Quantize (takes 10-30 minutes for 8B model)</span>
+model.quantize(calibration_data)
+
+<span class="comment"># 4. Save quantized model</span>
+model.save_quantized(<span class="string">"./llama3-8b-gptq-4bit"</span>)
+tokenizer.save_pretrained(<span class="string">"./llama3-8b-gptq-4bit"</span>)
+
+<span class="comment"># 5. Load for inference (much smaller!)</span>
+model = AutoGPTQForCausalLM.from_quantized(
+    <span class="string">"./llama3-8b-gptq-4bit"</span>,
+    device=<span class="string">"cuda:0"</span>,
+    use_safetensors=<span class="keyword">True</span>,
+)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. AWQ Quantization</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> awq <span class="keyword">import</span> AutoAWQForCausalLM
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoTokenizer
+
+model_name = <span class="string">"meta-llama/Llama-3-8B"</span>
+
+<span class="comment"># Load model</span>
+model = AutoAWQForCausalLM.from_pretrained(model_name)
+tokenizer = AutoTokenizer.from_pretrained(model_name)
+
+<span class="comment"># Quantize (faster than GPTQ)</span>
+quant_config = {
+    <span class="string">"zero_point"</span>: <span class="keyword">True</span>,
+    <span class="string">"q_group_size"</span>: 128,
+    <span class="string">"w_bit"</span>: 4,
+    <span class="string">"version"</span>: <span class="string">"GEMM"</span>,   <span class="comment"># GEMM for batch inference, GEMV for single</span>
+}
+
+model.quantize(tokenizer, quant_config=quant_config)
+model.save_quantized(<span class="string">"./llama3-8b-awq"</span>)
+
+<span class="comment"># Deploy with vLLM (optimized inference)</span>
+<span class="comment"># vllm serve ./llama3-8b-awq --quantization awq</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. bitsandbytes (Zero-Config)</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+
+<span class="comment"># INT4 with NF4 (used in QLoRA)</span>
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=<span class="keyword">True</span>,
+    bnb_4bit_quant_type=<span class="string">"nf4"</span>,         <span class="comment"># NormalFloat4 — optimal for Gaussian weights</span>
+    bnb_4bit_compute_dtype=<span class="string">"bfloat16"</span>, <span class="comment"># compute in bf16 for speed</span>
+    bnb_4bit_use_double_quant=<span class="keyword">True</span>,   <span class="comment"># quantize the quantization constants too</span>
+)
+
+model = AutoModelForCausalLM.from_pretrained(
+    <span class="string">"meta-llama/Llama-3-8B"</span>,
+    quantization_config=bnb_config,
+    device_map=<span class="string">"auto"</span>,
+)
+
+<span class="comment"># That's it! Model loaded in ~5GB instead of ~16GB</span>
+<span class="comment"># No calibration data needed</span>
+tokenizer = AutoTokenizer.from_pretrained(<span class="string">"meta-llama/Llama-3-8B"</span>)
+inputs = tokenizer(<span class="string">"Hello, how are you?"</span>, return_tensors=<span class="string">"pt"</span>).to(<span class="string">"cuda"</span>)
+output = model.generate(**inputs, max_new_tokens=100)</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">Quantization Fundamentals</span><p class="activity-desc">Explain: what is quantization, why it works, the math of mapping FP16 → INT4. Show memory savings calculation. "This is how a 70B model fits on a $1000 consumer GPU."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">GPTQ and AWQ Deep Dive</span><p class="activity-desc">Walk through algorithms. Live-code: quantize a 7B model with AutoGPTQ. Measure: memory before/after, speed difference. Compare GPTQ vs AWQ quality on same model.</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">GGUF and CPU Inference</span><p class="activity-desc">Demo: run Llama 3 8B on a laptop with llama.cpp. Show GGUF quantization levels. Measure tokens/second at each precision. "For development and testing: no GPU needed."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Quality Evaluation</span><p class="activity-desc">Run evaluation suite (from Day 35) on FP16 vs INT8 vs INT4 of same model. Compare scores. "Less than 2% quality loss for 4× memory reduction — almost always worth it."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Production Decision Framework</span><p class="activity-desc">When to use what: decision tree for precision selection. Cost analysis. "Tomorrow: KV cache optimization — the OTHER memory bottleneck that quantization doesn't solve."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Skipping evaluation after quantization</h4><p>Assuming "4-bit is fine" without measuring. Different models quantize differently — some degrade significantly at 4-bit. Always run your eval suite on the quantized model and compare to FP16 baseline.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Wrong calibration data</h4><p>Using English-only calibration for a multilingual deployment, or short texts for long-context tasks. Calibration data should match your deployment distribution. Mismatch causes unexpected quality drops on specific input types.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Quantizing everything to the same precision</h4><p>The embedding layer and output head are most sensitive. Keep them at higher precision (FP16). Middle transformer layers are most tolerant. Mixed precision (GGUF K-quants) handles this automatically.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Using bitsandbytes for production inference</h4><p>bitsandbytes is great for loading models (development, fine-tuning). For production inference, use GPTQ/AWQ with optimized kernels (vLLM, TGI). The inference speed difference is 2-3× due to kernel optimization.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Over-quantizing for the use case</h4><p>Using INT2 quantization to save money when your application requires high accuracy. The $20/month savings isn't worth it if accuracy drops cause user churn. Match quantization level to quality requirements.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start with Pre-Quantized</h4><p>Before quantizing yourself, check HuggingFace for pre-made GPTQ/AWQ/GGUF versions. TheBloke and official repos have most popular models already quantized. Test quality on your eval set — if good enough, you're done.</p></div>
+<div class="tip-card"><h4>⚡ INT4 is the Sweet Spot</h4><p>For 99% of production deployments, 4-bit quantization (GPTQ or AWQ) gives the best tradeoff: 4× memory reduction, 1.5-2× speed improvement, < 2% quality loss. Start here and only go higher precision if quality is insufficient.</p></div>
+<div class="tip-card"><h4>📊 Profile Memory Breakdown</h4><p>Model weights are only part of GPU memory. KV cache can be 30-50% at high batch sizes. Quantizing weights to INT4 won't help if KV cache is your bottleneck. Profile first, optimize the right thing.</p></div>
+<div class="tip-card"><h4>🔄 Quantize → Evaluate → Deploy</h4><p>Never deploy a quantized model without evaluation. Process: quantize with calibration data → run full eval suite → compare to FP16 baseline → deploy only if quality acceptable. This is a 30-minute check that prevents production issues.</p></div>
+<div class="tip-card"><h4>🛡️ Keep FP16 as Fallback</h4><p>Always keep the full FP16 model weights available. If quantized version shows unexpected issues in production, you can quickly switch back. Don't delete the original.</p></div>
+<div class="tip-card"><h4>🚀 Match Format to Framework</h4><p>GPTQ/AWQ → vLLM, TGI (GPU inference). GGUF → llama.cpp (CPU/mixed inference). Using the wrong format means you miss optimized kernels and get 2-3× slower inference.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-35/day-35-teaching.html" class="nav-prev">&larr; Day 35: Week 5 Project: Evaluation Suite</a>
+<a href="../day-37/day-37-teaching.html" class="nav-next">Day 37: KV Cache & Memory Optimization &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 36: Quantization for Deployment</p><p style="margin-top:.5rem;">Week 6 of 9 | <a href="../day-37/day-37-teaching.html">Next: KV Cache & Memory Optimization →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

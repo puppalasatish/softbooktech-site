@@ -1,0 +1,261 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>splitwise</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Splitwise (Expense Sharing)</h1>
+<h2>Problem Statement</h2>
+<p>Design a system to split expenses among a group:</p>
+<ul>
+<li>Users can add expenses (equal split, exact amounts, percentages)</li>
+<li>Track who owes whom</li>
+<li>Simplify debts (minimize transactions)</li>
+<li>Group expenses</li>
+</ul>
+<h2>Class Diagram</h2>
+<pre><code>┌────────────────────────┐        ┌────────────────────────┐
+│   User                 │        │   Group                │
+├────────────────────────┤        ├────────────────────────┤
+│ - id: String           │  *  * │ - id: String           │
+│ - name: String         │◀─────▶│ - name: String         │
+│ - email: String        │        │ - members: List&lt;User&gt;  │
+│ - balances: Map        │        │ - expenses: List       │
+├────────────────────────┤        ├────────────────────────┤
+│ + getBalance(User)     │        │ + addExpense()         │
+│ + getNetBalance()      │        │ + getGroupBalances()   │
+└────────────────────────┘        │ + simplifyDebts()      │
+                                  └────────────────────────┘
+
+┌────────────────────────┐        ┌────────────────────────┐
+│   Expense              │        │   Split                │
+├────────────────────────┤        │   &lt;&lt;interface&gt;&gt;        │
+│ - id: String           │        ├────────────────────────┤
+│ - amount: double       │        │ + validate(amount,     │
+│ - paidBy: User         │        │   splits): boolean     │
+│ - splits: List&lt;Split&gt;  │        │ + calculateShare():    │
+│ - description: String  │        │   Map&lt;User, Double&gt;    │
+│ - group: Group         │        └────────────────────────┘
+│ - createdAt: DateTime  │            ▲       ▲       ▲
+├────────────────────────┤            │       │       │
+│ + calculateSplits()    │      ┌─────┴─┐ ┌──┴──┐ ┌──┴────────┐
+└────────────────────────┘      │ Equal │ │Exact│ │Percentage │
+                                │ Split │ │Split│ │Split      │
+                                └───────┘ └─────┘ └───────────┘</code></pre>
+<h2>Core Implementation</h2>
+<pre><code class="language-java">public class ExpenseManager {
+    private Map&lt;String, User&gt; users;
+    private Map&lt;String, Group&gt; groups;
+    // balanceSheet[A][B] = amount A owes B (positive = A owes B)
+    private Map&lt;String, Map&lt;String, Double&gt;&gt; balanceSheet;
+    
+    public ExpenseManager() {
+        this.users = new HashMap&lt;&gt;();
+        this.groups = new HashMap&lt;&gt;();
+        this.balanceSheet = new HashMap&lt;&gt;();
+    }
+    
+    public void addExpense(String paidById, double amount, 
+                          List&lt;Split&gt; splits, String description) {
+        User paidBy = users.get(paidById);
+        
+        // Validate splits sum to total amount
+        double splitSum = splits.stream().mapToDouble(Split::getAmount).sum();
+        if (Math.abs(splitSum - amount) &gt; 0.01) {
+            throw new InvalidSplitException(&quot;Splits don&#39;t sum to amount&quot;);
+        }
+        
+        // Update balances
+        for (Split split : splits) {
+            User owes = split.getUser();
+            if (owes.equals(paidBy)) continue; // Don&#39;t owe yourself
+            
+            updateBalance(owes.getId(), paidBy.getId(), split.getAmount());
+        }
+    }
+    
+    private void updateBalance(String owerId, String lenderId, double amount) {
+        // owerId owes lenderId this amount
+        balanceSheet
+            .computeIfAbsent(owerId, k -&gt; new HashMap&lt;&gt;())
+            .merge(lenderId, amount, Double::sum);
+        
+        // Opposite direction: reduce if lenderId also owes owerId
+        balanceSheet
+            .computeIfAbsent(lenderId, k -&gt; new HashMap&lt;&gt;())
+            .merge(owerId, -amount, Double::sum);
+    }
+    
+    public Map&lt;String, Double&gt; getBalance(String userId) {
+        Map&lt;String, Double&gt; balances = balanceSheet.getOrDefault(userId, Map.of());
+        // Return only non-zero balances
+        return balances.entrySet().stream()
+            .filter(e -&gt; Math.abs(e.getValue()) &gt; 0.01)
+            .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+    }
+    
+    // Simplify: If A owes B $10 and B owes C $10, then A owes C $10 directly
+    public List&lt;Transaction&gt; simplifyDebts(List&lt;String&gt; userIds) {
+        // Calculate net balance for each user
+        Map&lt;String, Double&gt; netBalances = new HashMap&lt;&gt;();
+        for (String userId : userIds) {
+            double net = 0;
+            Map&lt;String, Double&gt; userBalance = balanceSheet.getOrDefault(userId, Map.of());
+            for (double val : userBalance.values()) {
+                net += val;
+            }
+            netBalances.put(userId, net);
+        }
+        
+        // Separate into creditors (positive) and debtors (negative)
+        PriorityQueue&lt;double[]&gt; creditors = new PriorityQueue&lt;&gt;((a, b) -&gt; Double.compare(b[1], a[1]));
+        PriorityQueue&lt;double[]&gt; debtors = new PriorityQueue&lt;&gt;((a, b) -&gt; Double.compare(a[1], b[1]));
+        
+        for (Map.Entry&lt;String, Double&gt; entry : netBalances.entrySet()) {
+            if (entry.getValue() &gt; 0.01) {
+                creditors.add(new double[]{userIds.indexOf(entry.getKey()), entry.getValue()});
+            } else if (entry.getValue() &lt; -0.01) {
+                debtors.add(new double[]{userIds.indexOf(entry.getKey()), entry.getValue()});
+            }
+        }
+        
+        // Match largest creditor with largest debtor
+        List&lt;Transaction&gt; transactions = new ArrayList&lt;&gt;();
+        while (!creditors.isEmpty() &amp;&amp; !debtors.isEmpty()) {
+            double[] creditor = creditors.poll();
+            double[] debtor = debtors.poll();
+            
+            double settleAmount = Math.min(creditor[1], -debtor[1]);
+            transactions.add(new Transaction(
+                userIds.get((int) debtor[0]),
+                userIds.get((int) creditor[0]),
+                settleAmount
+            ));
+            
+            creditor[1] -= settleAmount;
+            debtor[1] += settleAmount;
+            
+            if (creditor[1] &gt; 0.01) creditors.add(creditor);
+            if (debtor[1] &lt; -0.01) debtors.add(debtor);
+        }
+        
+        return transactions;
+    }
+}</code></pre>
+<h2>Split Types</h2>
+<pre><code class="language-java">public interface Split {
+    User getUser();
+    double getAmount();
+}
+
+public class EqualSplit implements Split {
+    private User user;
+    private double amount; // calculated
+    
+    public static List&lt;Split&gt; create(double totalAmount, List&lt;User&gt; participants) {
+        double perPerson = totalAmount / participants.size();
+        return participants.stream()
+            .map(u -&gt; new EqualSplit(u, perPerson))
+            .collect(Collectors.toList());
+    }
+}
+
+public class ExactSplit implements Split {
+    private User user;
+    private double amount; // specified by creator
+    
+    public static boolean validate(double totalAmount, List&lt;ExactSplit&gt; splits) {
+        double sum = splits.stream().mapToDouble(ExactSplit::getAmount).sum();
+        return Math.abs(sum - totalAmount) &lt; 0.01;
+    }
+}
+
+public class PercentageSplit implements Split {
+    private User user;
+    private double percentage;
+    private double amount; // calculated from percentage
+    
+    public static List&lt;Split&gt; create(double totalAmount, Map&lt;User, Double&gt; percentages) {
+        // Validate percentages sum to 100
+        double sum = percentages.values().stream().mapToDouble(d -&gt; d).sum();
+        if (Math.abs(sum - 100.0) &gt; 0.01) throw new InvalidSplitException(&quot;Percentages must sum to 100&quot;);
+        
+        return percentages.entrySet().stream()
+            .map(e -&gt; new PercentageSplit(e.getKey(), e.getValue(), totalAmount * e.getValue() / 100))
+            .collect(Collectors.toList());
+    }
+}</code></pre>
+<h2>Debt Simplification Algorithm</h2>
+<pre><code>Example:
+- A owes B: $20
+- B owes C: $30
+- C owes A: $10
+
+Net balances:
+- A: -20 + 10 = -10 (owes $10 net)
+- B: +20 - 30 = -10 (owes $10 net)
+- C: +30 - 10 = +20 (is owed $20 net)
+
+Simplified transactions:
+- A pays C: $10
+- B pays C: $10
+
+Reduced from 3 transactions to 2!
+
+Algorithm: Greedy matching of largest creditor/debtor
+Time: O(N log N) with priority queue
+Optimal? Not always, but good approximation. 
+Optimal (minimum transactions) is NP-hard in general.</code></pre>
+<h2>Key Interview Points</h2>
+<ul>
+<li><strong>Split strategy pattern:</strong> Easy to add new split types (weighted, shares)</li>
+<li><strong>Debt simplification:</strong> Greedy approach with net balances</li>
+<li><strong>Floating point:</strong> Use BigDecimal for real money, double for coding rounds</li>
+<li><strong>Concurrency:</strong> Thread-safe balance updates needed for concurrent expense addition</li>
+<li><strong>Edge cases:</strong> Self-payment, zero splits, currency conversion</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

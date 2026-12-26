@@ -1,0 +1,217 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>file storage</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Distributed File Storage (Google Drive / Dropbox)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Upload/download files (up to 10 GB)</li>
+<li>Sync files across devices</li>
+<li>File versioning (history, rollback)</li>
+<li>Sharing (links, permissions)</li>
+<li>Real-time collaboration (edit same file)</li>
+<li>Folder structure</li>
+<li>Conflict resolution</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Strong consistency for file metadata</li>
+<li>Eventual consistency for sync (< 5 seconds)</li>
+<li>Durability: 99.999999999% (11 nines)</li>
+<li>Availability: 99.9%</li>
+<li>Efficient bandwidth (delta sync, not full file)</li>
+<li>Scale: 500M users, 1B files total</li>
+</ul>
+<h2>2. Architecture</h2>
+<pre><code>┌──────────────┐        ┌──────────────┐
+│ Desktop App  │───────▶│ API Gateway  │
+│ (sync agent) │◀───────│              │
+└──────────────┘        └──────────────┘
+                               │
+               ┌───────────────┼───────────────┐
+               ▼               ▼               ▼
+       ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+       │ Metadata     │ │ Block        │ │ Sync         │
+       │ Service      │ │ Service      │ │ Service      │
+       │ (file tree)  │ │ (chunk store)│ │ (notifications)│
+       └──────────────┘ └──────────────┘ └──────────────┘
+               │               │               │
+               ▼               ▼               ▼
+       ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+       │ PostgreSQL   │ │ Object Store │ │ WebSocket /  │
+       │ (metadata)   │ │ (S3/GCS)     │ │ Long Poll    │
+       └──────────────┘ └──────────────┘ └──────────────┘</code></pre>
+<h2>3. Key Design: Chunked Storage</h2>
+<pre><code>Why chunking?
+- Large files (10 GB) → can&#39;t upload/download atomically
+- Only changed portions need syncing (delta sync)
+- Deduplication across files/users
+
+Chunking strategy:
+- Fixed size: 4 MB chunks (simple, good enough)
+- Content-defined: Rabin fingerprint (better dedup, variable size)
+
+File → Chunks:
+file.pdf (100 MB) → [chunk_1 (4MB), chunk_2 (4MB), ..., chunk_25 (4MB)]
+
+Each chunk:
+- SHA-256 hash as ID (content-addressable)
+- Compressed before storage
+- Encrypted (per-user key)
+- Stored in object storage (S3)
+
+Metadata:
+file → [ordered list of chunk hashes]</code></pre>
+<h2>4. Key Design: Delta Sync</h2>
+<pre><code>Scenario: User edits middle of a 100 MB file
+
+Without delta sync: Upload entire 100 MB again
+With delta sync: Only upload changed chunks (4 MB)
+
+Flow:
+1. Client detects file change
+2. Re-chunk the file
+3. Compute hashes for each chunk
+4. Compare with server&#39;s chunk list
+5. Upload only NEW chunks (not on server)
+6. Update metadata with new chunk list
+
+Rolling hash (Rabin fingerprint):
+- Efficiently detect chunk boundaries even when content shifts
+- Same content → same chunk boundaries → same hashes
+- Insert in middle → only 1-2 chunks change</code></pre>
+<h2>5. Key Design: Sync & Conflict Resolution</h2>
+<pre><code>Sync notification flow:
+1. User A modifies file on device 1
+2. Upload changes → Metadata Service updates version
+3. Sync Service notifies all connected devices of User A
+4. Notifies shared users (User B, C)
+5. Devices pull updated chunk list and download new chunks
+
+Conflict detection:
+- Each file has a version number
+- Client sends expected_version with update
+- If server_version != expected_version → CONFLICT
+
+Conflict resolution strategies:
+1. Last-write-wins (simple, lossy)
+2. Fork: Create &quot;file (conflicted copy)&quot; (Dropbox approach)
+3. Operational Transform: Merge changes (Google Docs approach)
+4. CRDT: Conflict-free data types (complex, automatic merge)
+
+For file storage: Fork approach (safest, no data loss)
+For real-time docs: OT or CRDT</code></pre>
+<h2>6. Deduplication</h2>
+<pre><code>Cross-user dedup:
+- Same file uploaded by 1000 users → stored once
+- Content-addressable: hash(content) = storage key
+- Reference counting: track how many files reference each chunk
+- Delete chunk only when reference count = 0
+
+Space savings: Typically 30-50% reduction
+Privacy consideration: Use convergent encryption
+- Encrypt with key derived from content hash
+- Same content → same ciphertext → can dedup
+- But can&#39;t read without original content</code></pre>
+<h2>7. Scaling</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Component</th>
+<th>Strategy</th>
+</tr></thead><tbody>
+<tr>
+<td>Metadata</td>
+<td>Sharded PostgreSQL (by user_id)</td>
+</tr>
+<tr>
+<td>Chunks</td>
+<td>Object storage (infinite scale)</td>
+</tr>
+<tr>
+<td>Sync</td>
+<td>WebSocket servers (stateful, sharded by user)</td>
+</tr>
+<tr>
+<td>Upload/Download</td>
+<td>Horizontal API servers + CDN</td>
+</tr>
+<tr>
+<td>Search</td>
+<td>Elasticsearch (filename, content extraction)</td>
+</tr>
+</tbody></table></div>
+<h2>8. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Fixed vs content-defined chunks</td>
+<td>Simplicity vs dedup efficiency</td>
+</tr>
+<tr>
+<td>Full sync vs delta</td>
+<td>Bandwidth vs client complexity</td>
+</tr>
+<tr>
+<td>Immediate vs batched sync</td>
+<td>Freshness vs efficiency</td>
+</tr>
+<tr>
+<td>Server-side vs client-side dedup</td>
+<td>Security vs bandwidth</td>
+</tr>
+<tr>
+<td>Strong vs eventual consistency</td>
+<td>Correctness vs availability</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

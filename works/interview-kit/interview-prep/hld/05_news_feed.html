@@ -1,0 +1,295 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>news feed</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: News Feed / Timeline (Twitter/Facebook)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Users create posts (text, images, videos)</li>
+<li>Follow/unfollow other users</li>
+<li>News feed: aggregated posts from followed users, reverse chronological + ranked</li>
+<li>Like, comment, share posts</li>
+<li>Real-time feed updates for new posts</li>
+<li>Trending topics/hashtags</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Feed generation latency < 200ms</li>
+<li>Post publishing < 1 second to appear in followers' feeds</li>
+<li>Scale: 500M DAU, 1B total users</li>
+<li>Average user follows 200 people</li>
+<li>Read-heavy: 100:1 read/write ratio</li>
+<li>Availability > consistency (eventual consistency acceptable)</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Posts: 500M users &#215; 2 posts/day = 1B posts/day ≈ 12K posts/sec
+Feed reads: 500M users &#215; 10 feed loads/day = 5B reads/day ≈ 58K reads/sec
+
+Storage:
+- Post metadata: 1B/day &#215; 1 KB = 1 TB/day
+- Media: 20% have images = 200M &#215; 200KB = 40 TB/day
+- Feed cache: 500M users &#215; 500 posts &#215; 100 bytes = 25 TB
+
+Fan-out:
+- Average followers: 200
+- Celebrity accounts: 50M+ followers
+- Average post → 200 fan-outs
+- Celebrity post → special handling needed</code></pre>
+<h2>3. API Design</h2>
+<pre><code>POST /api/v1/posts
+Body: { &quot;content&quot;: &quot;Hello world&quot;, &quot;media_ids&quot;: [&quot;...&quot;] }
+Response: { &quot;post_id&quot;: &quot;...&quot;, &quot;created_at&quot;: &quot;...&quot; }
+
+GET /api/v1/feed?cursor={last_post_id}&amp;limit=20
+Response: { &quot;posts&quot;: [...], &quot;next_cursor&quot;: &quot;...&quot; }
+
+POST /api/v1/follow/{user_id}
+DELETE /api/v1/follow/{user_id}
+
+POST /api/v1/posts/{id}/like
+POST /api/v1/posts/{id}/comments
+Body: { &quot;content&quot;: &quot;Great post!&quot; }
+
+GET /api/v1/trending
+Response: { &quot;topics&quot;: [{ &quot;name&quot;: &quot;#AI&quot;, &quot;post_count&quot;: 50000 }] }</code></pre>
+<h2>4. Data Model</h2>
+<pre><code class="language-sql">posts:
+  id: snowflake_id (PK)
+  user_id: bigint (INDEX)
+  content: text
+  media_urls: text[]
+  like_count: int (denormalized)
+  comment_count: int (denormalized)
+  share_count: int (denormalized)
+  created_at: timestamp
+
+follows:
+  follower_id: bigint (PK)
+  followee_id: bigint (PK)
+  created_at: timestamp
+  -- INDEX on followee_id (who follows me?)
+
+feed_cache (Redis):
+  key: feed:{user_id}
+  value: sorted set (score = timestamp, member = post_id)
+  -- Store top 500 post IDs per user
+
+likes:
+  user_id: bigint (PK)
+  post_id: snowflake_id (PK)
+  created_at: timestamp</code></pre>
+<h2>5. High-Level Architecture</h2>
+<pre><code>┌──────────┐     ┌──────────────┐     ┌────────────────┐
+│ Client   │────▶│ API Gateway  │────▶│ Post Service   │
+└──────────┘     └──────────────┘     └────────────────┘
+                        │                      │
+                        │                      ▼
+                        │              ┌────────────────┐
+                        │              │ Fan-out Service │
+                        │              └────────────────┘
+                        │                      │
+                        ▼                      ▼
+                 ┌──────────────┐     ┌────────────────┐
+                 │ Feed Service │────▶│ Feed Cache     │
+                 │ (read path)  │     │ (Redis)        │
+                 └──────────────┘     └────────────────┘
+                        │
+                        ▼
+                 ┌──────────────┐
+                 │ Ranking      │
+                 │ Service      │
+                 └──────────────┘</code></pre>
+<h2>6. Feed Generation: Fan-out Strategies</h2>
+<h3>Fan-out on Write (Push Model)</h3>
+<pre><code>User publishes post →
+  For each follower:
+    Append post_id to follower&#39;s feed cache (Redis sorted set)
+
+Pros: Feed reads are instant (pre-computed)
+Cons: Celebrity problem (50M writes for 1 post)
+Best for: Normal users (&lt; 10K followers)</code></pre>
+<h3>Fan-out on Read (Pull Model)</h3>
+<pre><code>User requests feed →
+  Get list of followed users
+  Fetch recent posts from each (parallel queries)
+  Merge and rank
+  Return top N
+
+Pros: No write amplification
+Cons: Slow reads (many queries, merge)
+Best for: Celebrity accounts</code></pre>
+<h3>Hybrid Approach (Production Choice)</h3>
+<pre><code>Post published →
+  If author has &lt; 10K followers:
+    Fan-out on write (push to all followers&#39; caches)
+  If author has ≥ 10K followers:
+    Don&#39;t fan out (too expensive)
+
+User reads feed →
+  Get pre-computed feed from cache
+  + Merge with recent posts from followed celebrities (pull)
+  + Rank combined results</code></pre>
+<h2>7. Feed Ranking</h2>
+<h3>Ranking Signals</h3>
+<pre><code class="language-python">score = (
+    recency_weight &#215; time_decay(post_age) +
+    engagement_weight &#215; (likes + comments &#215; 2 + shares &#215; 3) +
+    affinity_weight &#215; user_affinity(reader, author) +
+    content_weight &#215; content_quality_score +
+    diversity_penalty &#215; similar_content_penalty
+)
+
+# User affinity: How often does reader interact with author&#39;s posts?
+# Content quality: ML model predicting engagement
+# Diversity: Don&#39;t show 10 posts from same person in a row</code></pre>
+<h3>Ranking Pipeline</h3>
+<pre><code>1. Candidate generation: Get 500 posts from cache + pull
+2. Filtering: Remove seen, blocked, muted
+3. Feature extraction: Post features + user features + context
+4. ML scoring: Predict engagement probability
+5. Re-ranking: Apply diversity rules, dedup, freshness boost
+6. Return top 20 for current page</code></pre>
+<h2>8. Scaling</h2>
+<h3>Feed Cache (Redis)</h3>
+<ul>
+<li>500M users × ~4KB per feed = 2 TB in Redis</li>
+<li>Redis Cluster with 200+ nodes</li>
+<li>Only cache active users (DAU)</li>
+<li>LRU eviction for inactive users (regenerate on return)</li>
+</ul>
+<h3>Post Storage</h3>
+<ul>
+<li>Write path: Cassandra (high write throughput, partitioned by user_id)</li>
+<li>Read path: Redis cache for hot posts, Cassandra for cold</li>
+<li>Media: S3 + CDN (CloudFront)</li>
+</ul>
+<h3>Fan-out Service</h3>
+<ul>
+<li>Kafka for async fan-out (topic: post_events)</li>
+<li>Multiple consumer groups (fan-out workers)</li>
+<li>Partition by author_id (same author's posts processed in order)</li>
+<li>Auto-scale workers based on queue depth</li>
+</ul>
+<h2>9. Real-time Updates</h2>
+<h3>New Post Notification</h3>
+<pre><code>Option A: WebSocket push (for users with feed open)
+- Maintain WebSocket connections for active users
+- Push new post notification
+- Client fetches and prepends to feed
+
+Option B: Short polling (simpler)
+- Client polls every 30 seconds for new post count
+- &quot;5 new posts&quot; banner → user clicks to refresh</code></pre>
+<h3>Trending Topics</h3>
+<pre><code>Streaming pipeline:
+- Posts → Kafka → Flink/Spark Streaming
+- Count hashtag frequency in sliding windows (1h, 6h, 24h)
+- Detect velocity spikes (not just volume)
+- Store in Redis sorted set: trending:{region}
+- Refresh every 5 minutes</code></pre>
+<h2>10. Bottlenecks & Solutions</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Bottleneck</th>
+<th>Solution</th>
+</tr></thead><tbody>
+<tr>
+<td>Celebrity post fan-out</td>
+<td>Hybrid approach (pull for celebrities)</td>
+</tr>
+<tr>
+<td>Hot post engagement counts</td>
+<td>Approximate counters (Redis INCR, batch persist)</td>
+</tr>
+<tr>
+<td>Feed cache memory</td>
+<td>Only cache DAU, LRU eviction</td>
+</tr>
+<tr>
+<td>Cold start (new user)</td>
+<td>Pre-compute from "suggested follows"</td>
+</tr>
+<tr>
+<td>Media upload spikes</td>
+<td>Direct-to-S3 upload, async processing</td>
+</tr>
+<tr>
+<td>Global latency</td>
+<td>Multi-region deployment, edge caching</td>
+</tr>
+</tbody></table></div>
+<h2>11. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>Push vs Pull model</td>
+<td>Write cost vs read latency</td>
+</tr>
+<tr>
+<td>Chronological vs Ranked</td>
+<td>Simplicity vs engagement</td>
+</tr>
+<tr>
+<td>Exact vs approximate counts</td>
+<td>Consistency vs performance</td>
+</tr>
+<tr>
+<td>Cache all vs active only</td>
+<td>Memory cost vs cold-start latency</td>
+</tr>
+<tr>
+<td>Real-time vs polling</td>
+<td>Infrastructure cost vs freshness</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 17 - GPU Computing Fundamentals | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 17 of 60 — Week 3: Training Fundamentals</div>
+<h1>GPU Computing Fundamentals</h1>
+<div class="subtitle">CUDA Cores, Memory Hierarchy, and Why Hardware Architecture Determines LLM Performance</div>
+<div class="progress-bar"><div class="progress-fill" style="width:28%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>LLM training and inference are GPU-bound. Understanding GPU architecture tells you WHY certain operations are fast (matrix multiplication) and others are slow (memory-bound ops), WHY batch size matters, WHY mixed precision helps, and HOW to choose between GPU types (A100 vs H100 vs H200). Today: CUDA programming model, memory hierarchy (HBM → L2 → SRAM), compute vs memory bandwidth bottlenecks, Tensor Cores, and practical GPU utilization metrics.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why Backend Engineers Need GPU Knowledge</h4>
+<ul>
+<li><strong>Infrastructure decisions:</strong> A100-40GB vs A100-80GB vs H100? The answer depends on your model size, batch requirements, and whether you're memory or compute bound.</li>
+<li><strong>Performance debugging:</strong> "Why is inference slow?" — often memory bandwidth, not compute. Understanding the bottleneck = knowing the fix.</li>
+<li><strong>Cost optimization:</strong> GPU hours cost $2-4/hr. If your code uses only 30% of GPU compute (common!), you're wasting 70% of your budget.</li>
+<li><strong>Batch size tuning:</strong> Why does doubling batch size not double throughput? Memory bandwidth saturation. GPU knowledge explains the curve.</li>
+<li><strong>Model architecture impact:</strong> Why is GQA faster than MHA at inference? Because it reduces KV cache memory (bandwidth-bound operation). Hardware knowledge connects architecture to speed.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🏭 GPU = Factory with Thousands of Simple Workers</h4>
+<p><strong>CPU = Small team of brilliant engineers.</strong> Few workers (8-64 cores), but each is incredibly capable — handles complex logic, branching, irregular patterns. Great for: sequential tasks, OS operations, control flow.</p>
+<p><strong>GPU = Massive army of assembly line workers.</strong> Thousands of workers (16,384 CUDA cores on H100), each doing the SAME simple operation on different data simultaneously. Great for: matrix multiplication (same operation × millions of elements), convolutions, attention computation.</p>
+<p><strong>The bottleneck isn't the workers — it's the supply chain.</strong> Even with 16,000 workers, if materials (data) can't reach them fast enough, they sit idle. This is the memory bandwidth bottleneck: GPU compute can process data faster than memory can deliver it. Most LLM operations are bandwidth-limited, not compute-limited.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>CUDA Programming Model</h3><span class="chevron">▼</span></div>
+<p class="summary">Threads, blocks, grids — how GPUs organize parallel computation</p>
+<div class="details">
+<p><strong>The hierarchy:</strong></p>
+<p>• <strong>Thread:</strong> Single execution unit. One thread does one element of the computation.</p>
+<p>• <strong>Warp (32 threads):</strong> The actual execution unit. 32 threads execute the SAME instruction simultaneously (SIMT). If threads within a warp diverge (different if-branches), performance drops.</p>
+<p>• <strong>Block (up to 1024 threads):</strong> Threads in a block can share memory (shared memory / SRAM) and synchronize. Useful for tile-based algorithms.</p>
+<p>• <strong>Grid (many blocks):</strong> The full computation. Blocks are scheduled onto Streaming Multiprocessors (SMs) independently.</p>
+<p><strong>Streaming Multiprocessors (SMs):</strong></p>
+<p>• H100 has 132 SMs, each with 128 CUDA cores + 4 Tensor Cores</p>
+<p>• Each SM can run multiple blocks concurrently (limited by resources)</p>
+<p>• Blocks are assigned to SMs by the hardware scheduler — you don't control placement</p>
+<p><strong>Why this matters for LLMs:</strong> Matrix multiplication maps perfectly to this model — each output element is computed by one thread (or a group of threads collaborating via shared memory). This is why GPUs excel at the linear algebra that dominates neural networks.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>GPU Memory Hierarchy</h3><span class="chevron">▼</span></div>
+<p class="summary">HBM → L2 → SRAM — the speed-vs-capacity tradeoff that determines LLM performance</p>
+<div class="details">
+<p><strong>Memory layers (H100 SXM):</strong></p>
+<p>• <strong>HBM3 (High Bandwidth Memory):</strong> 80 GB capacity, 3.35 TB/s bandwidth. The "main memory" of the GPU. Stores model weights, activations, optimizer states. Large but "slow" (relative to compute).</p>
+<p>• <strong>L2 Cache:</strong> 50 MB capacity, ~12 TB/s bandwidth. Automatically caches frequently accessed HBM data. 4× faster than HBM but 1600× smaller.</p>
+<p>• <strong>Shared Memory / SRAM (per SM):</strong> 228 KB per SM, ~30+ TB/s bandwidth. Programmer-controlled fast storage within each SM. Used for tile-based matrix multiplication. Blazing fast but tiny.</p>
+<p>• <strong>Registers:</strong> 256 KB per SM. Fastest possible storage. Each thread has its own registers.</p>
+<p><strong>The fundamental insight:</strong> H100 has 990 TFLOPS of BF16 compute. To keep that busy, you need to feed it 990 × 10¹² numbers per second. HBM delivers 3.35 TB/s = 1.675 × 10¹² BF16 numbers/s. That's 600× less than compute demands! Every operation that reads from memory = memory bandwidth is the bottleneck.</p>
+<p><strong>Arithmetic intensity:</strong> FLOPs per byte of memory access. High arithmetic intensity (like large matrix multiply) = compute-bound (GPU is fully utilized). Low arithmetic intensity (like element-wise operations, softmax, layer norm) = memory-bound (GPU compute is idle, waiting for data).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Tensor Cores — The Matrix Multiplication Accelerators</h3><span class="chevron">▼</span></div>
+<p class="summary">Special hardware units that multiply matrices 8-16× faster than regular CUDA cores</p>
+<div class="details">
+<p><strong>What Tensor Cores do:</strong> Compute D = A × B + C where A, B, C, D are small matrices (e.g., 4×4 or 16×16). One Tensor Core instruction does 256+ multiply-accumulate operations in one clock cycle. Regular CUDA cores do ONE operation per clock per core.</p>
+<p><strong>H100 Tensor Core specs:</strong></p>
+<p>• FP16/BF16: 990 TFLOPS (with Tensor Cores)</p>
+<p>• FP32 (without Tensor Cores): 67 TFLOPS — that's 15× slower!</p>
+<p>• FP8 (Tensor Cores): 1,979 TFLOPS — 2× faster than BF16</p>
+<p>• INT8: 1,979 TOPS</p>
+<p><strong>Why mixed precision works:</strong> Tensor Cores are ONLY available for specific data types (FP16, BF16, FP8, INT8). If you use FP32 for everything, you're using 15× less compute power! This is why BF16 training is standard — it unlocks Tensor Cores.</p>
+<p><strong>Requirements for Tensor Core utilization:</strong></p>
+<p>• Matrix dimensions must be multiples of 8 (for FP16) or 16 (for FP8)</p>
+<p>• Data must be in the correct format (BF16/FP16, not FP32)</p>
+<p>• Matrices must be large enough to saturate the cores (small matmuls don't benefit)</p>
+<p><strong>For LLMs:</strong> Attention and FFN layers are large matrix multiplications → Tensor Cores handle these at peak speed. Layer norm, activations, and softmax are element-wise → use regular CUDA cores (memory-bound anyway).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Compute-Bound vs Memory-Bound Operations</h3><span class="chevron">▼</span></div>
+<p class="summary">The critical distinction that explains why some operations are fast and others slow</p>
+<div class="details">
+<p><strong>Compute-bound (GPU is the bottleneck):</strong></p>
+<p>• Large matrix multiplications (weight × activation in transformers)</p>
+<p>• Large batch sizes (more computation per memory access)</p>
+<p>• These benefit from faster GPU compute (H100 > A100)</p>
+<p><strong>Memory-bound (bandwidth is the bottleneck):</strong></p>
+<p>• Attention computation (especially during inference with KV cache reads)</p>
+<p>• Element-wise operations (activations, layer norm, dropout)</p>
+<p>• Small batch inference (reading all weights to process few tokens)</p>
+<p>• These benefit from more bandwidth (HBM3 > HBM2e) or memory optimizations</p>
+<p><strong>How to tell which you are:</strong></p>
+<p>Compute utilization (MFU — Model FLOP Utilization): If <50% during training → memory-bound. If >50% → compute-bound (good!).</p>
+<p><strong>LLM inference is almost always memory-bound:</strong></p>
+<p>• Generating one token requires reading ALL model weights from memory</p>
+<p>• For a 70B model in BF16: read 140 GB of weights to generate ONE token</p>
+<p>• At 3.35 TB/s bandwidth: minimum 42ms per token = max 24 tokens/second</p>
+<p>• The GPU compute is barely touched — all time is spent waiting for memory reads</p>
+<p>• This is why quantization (smaller weights = less to read) speeds up inference so much</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>GPU Comparison: A100 vs H100 vs H200</h3><span class="chevron">▼</span></div>
+<p class="summary">Which GPU for which workload — making informed infrastructure decisions</p>
+<div class="details">
+<p><strong>NVIDIA A100 (2020 — still widely used):</strong></p>
+<p>• Memory: 40GB or 80GB HBM2e</p>
+<p>• Bandwidth: 2.0 TB/s</p>
+<p>• BF16 Tensor Core: 312 TFLOPS</p>
+<p>• Best for: Fine-tuning, inference of models ≤70B (at 80GB), cost-effective training</p>
+<p>• Cloud cost: ~$2-3/hr</p>
+<p><strong>NVIDIA H100 SXM (2023 — current flagship):</strong></p>
+<p>• Memory: 80GB HBM3</p>
+<p>• Bandwidth: 3.35 TB/s (1.7× A100)</p>
+<p>• BF16 Tensor Core: 990 TFLOPS (3.2× A100)</p>
+<p>• FP8 Tensor Core: 1,979 TFLOPS</p>
+<p>• NVLink: 900 GB/s (for multi-GPU communication)</p>
+<p>• Best for: Pre-training, large-scale fine-tuning, high-throughput inference</p>
+<p>• Cloud cost: ~$3-5/hr</p>
+<p><strong>NVIDIA H200 (2024):</strong></p>
+<p>• Memory: 141GB HBM3e (1.8× H100!)</p>
+<p>• Bandwidth: 4.8 TB/s (1.4× H100)</p>
+<p>• Compute: Same as H100</p>
+<p>• Best for: Large model inference (70B+ fits in single GPU!), memory-bound workloads</p>
+<p><strong>Decision framework:</strong></p>
+<p>• Model fits in 40GB? → A100-40GB (cheapest)</p>
+<p>• Need more memory? → A100-80GB or H100</p>
+<p>• Training speed priority? → H100 (3× faster compute)</p>
+<p>• Inference for 70B+? → H200 (fits model without quantization)</p>
+<p>• Budget constrained? → A100s are 30-50% cheaper per hour</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>GPU Utilization and Profiling</h3><span class="chevron">▼</span></div>
+<p class="summary">Measuring how efficiently you're using expensive GPU hardware</p>
+<div class="details">
+<p><strong>Key metrics:</strong></p>
+<p>• <strong>GPU Utilization (nvidia-smi):</strong> Percent of time at least one kernel is running. Misleading — can show 100% even if only using 5% of compute capacity.</p>
+<p>• <strong>SM Occupancy:</strong> What fraction of the SM's resources are active. Higher = better parallelism utilization.</p>
+<p>• <strong>Memory Utilization:</strong> How much of GPU memory is allocated. If under 70% → you might be able to increase batch size.</p>
+<p>• <strong>MFU (Model FLOP Utilization):</strong> Actual FLOPs / Theoretical peak FLOPs. THE metric that matters for training efficiency. Good training: MFU > 40%. Excellent: >50%.</p>
+<p><strong>Common causes of low utilization:</strong></p>
+<p>• Data loading bottleneck (GPU waits for CPU to prepare batches)</p>
+<p>• Small batch size (not enough work to saturate GPU)</p>
+<p>• CPU-GPU data transfer overhead</p>
+<p>• Python GIL blocking GPU kernel launches</p>
+<p>• Synchronization barriers (in distributed training)</p>
+<p><strong>Profiling tools:</strong></p>
+<p>• nvidia-smi: Quick check (memory usage, GPU temperature, utilization %)</p>
+<p>• NVIDIA Nsight Systems: Detailed timeline of GPU operations</p>
+<p>• PyTorch Profiler: Python-level profiling integrated with PyTorch</p>
+<p>• torch.cuda.memory_summary(): Memory allocation breakdown</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p>GPUs are not just "fast processors" — they're massively parallel machines optimized for matrix multiplication. LLM performance is usually limited by memory bandwidth (data delivery), not compute capacity. Understanding this bottleneck is the key to: choosing the right GPU, optimizing batch sizes, understanding why quantization helps inference, and why mixed precision helps training.</p>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: GPU Architecture for LLMs</h2>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>NVLink and Multi-GPU Communication</h3><span class="chevron">▼</span></div>
+<p class="summary">How GPUs talk to each other — the backbone of distributed training</p>
+<div class="details">
+<p><strong>Why multi-GPU is necessary:</strong> A single H100 has 80GB memory. A 70B model in BF16 needs 140GB just for weights. You MUST use multiple GPUs for large models.</p>
+<p><strong>NVLink (GPU-to-GPU direct connection):</strong></p>
+<p>• H100 NVLink: 900 GB/s bidirectional (per GPU, with 8-way connections)</p>
+<p>• A100 NVLink: 600 GB/s</p>
+<p>• Much faster than PCIe (64 GB/s) or network (100-400 Gbps = 12.5-50 GB/s)</p>
+<p><strong>NVSwitch (connects ALL GPUs at full speed):</strong></p>
+<p>• In DGX H100: 8 GPUs all connected via NVSwitch at full 900 GB/s EACH</p>
+<p>• Any GPU can access any other GPU's memory at near-local speed</p>
+<p><strong>Multi-node communication (across servers):</strong></p>
+<p>• InfiniBand (400 Gbps = 50 GB/s per link)</p>
+<p>• 10-18× slower than NVLink → distributed training must minimize cross-node communication</p>
+<p>• This is why tensor parallelism stays within a node and pipeline/data parallelism goes across nodes</p>
+<p><strong>Topology matters:</strong> Operations that require all-to-all communication (like all-reduce in data parallelism) are fast within a node (NVLink) but slow across nodes (InfiniBand). Training frameworks (FSDP, DeepSpeed) are designed around this topology.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Flash Attention — Memory-Aware Algorithm</h3><span class="chevron">▼</span></div>
+<p class="summary">Rewriting attention to respect GPU memory hierarchy — 2-4× speedup from smarter data movement</p>
+<div class="details">
+<p><strong>Standard attention problem:</strong></p>
+<p>1. Compute Q×K^T → N×N attention matrix (stored in HBM)</p>
+<p>2. Apply softmax → N×N matrix (stored in HBM)</p>
+<p>3. Multiply by V → output (read from HBM)</p>
+<p>For N=4096 (context length): attention matrix is 4096×4096×2 bytes = 32MB PER HEAD PER LAYER. Memory read/write dominates, GPU compute sits idle.</p>
+<p><strong>Flash Attention solution:</strong></p>
+<p>• Never materialize the full N×N attention matrix in HBM</p>
+<p>• Process attention in TILES that fit in SRAM (fast on-chip memory)</p>
+<p>• Compute softmax incrementally (online softmax algorithm)</p>
+<p>• Fuse all operations into one kernel (avoid HBM round-trips)</p>
+<p><strong>Result:</strong></p>
+<p>• 2-4× speedup for attention (less memory traffic)</p>
+<p>• Enables longer contexts (no N² memory requirement)</p>
+<p>• Memory usage goes from O(N²) to O(N) — crucial for 128K+ contexts</p>
+<p>• Now the DEFAULT in all major frameworks (PyTorch 2.0+, HuggingFace)</p>
+<p><strong>Lesson:</strong> The fastest algorithm isn't always the one with fewer FLOPs — it's the one that respects the memory hierarchy. Flash Attention does MORE computation (recomputes in backward pass) but is FASTER because it avoids slow HBM accesses.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>CUDA Graphs and Kernel Launch Overhead</h3><span class="chevron">▼</span></div>
+<p class="summary">Eliminating CPU-GPU synchronization overhead for inference speedups</p>
+<div class="details">
+<p><strong>The overhead problem:</strong> Each GPU operation (kernel) is LAUNCHED by the CPU. For small operations (layer norm, activation), the kernel takes microseconds to execute but launching takes 5-20 microseconds. With hundreds of operations per forward pass, launch overhead becomes significant.</p>
+<p><strong>CUDA Graphs solution:</strong></p>
+<p>1. Record a sequence of GPU operations (the "graph")</p>
+<p>2. Optimize the graph (fuse operations, remove redundancies)</p>
+<p>3. Replay the graph with a SINGLE CPU launch command</p>
+<p>Result: All operations fire in sequence on the GPU without CPU involvement. Eliminates per-kernel launch overhead.</p>
+<p><strong>Impact on LLM inference:</strong></p>
+<p>• For small batch inference (batch=1), launch overhead can be 30-50% of total time</p>
+<p>• CUDA Graphs eliminate this → 1.3-2× speedup for small batches</p>
+<p>• Frameworks like vLLM and TensorRT-LLM use CUDA Graphs automatically</p>
+<p><strong>Limitations:</strong></p>
+<p>• Graph must have fixed shapes (can't handle variable sequence lengths without multiple graphs)</p>
+<p>• Control flow (if/else based on intermediate results) breaks graphs</p>
+<p>• Memory usage is fixed at graph capture time (can't dynamically allocate)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Memory Management and OOM Debugging</h3><span class="chevron">▼</span></div>
+<p class="summary">Why "CUDA out of memory" is the most common training error — and how to fix it</p>
+<div class="details">
+<p><strong>GPU memory breakdown during training (7B model, BF16):</strong></p>
+<p>• Model parameters: 14 GB (7B × 2 bytes)</p>
+<p>• Optimizer states: 56 GB (7B × 2 × 4 bytes, FP32)</p>
+<p>• Gradients: 14 GB</p>
+<p>• Activations: 10-100 GB (depends on batch × sequence length)</p>
+<p>• CUDA allocator overhead: ~2-5 GB (fragmentation, alignment)</p>
+<p>• Total: 96-189 GB → doesn't fit on a single 80GB GPU!</p>
+<p><strong>Strategies to fit in memory:</strong></p>
+<p>• Reduce batch size (less activation memory)</p>
+<p>• Gradient checkpointing (recompute activations in backward — saves ~50% activation memory at cost of 30% more compute)</p>
+<p>• Mixed precision (BF16 params instead of FP32 — halves param memory)</p>
+<p>• Distributed training (split across GPUs — Day 19)</p>
+<p>• LoRA (only train small adapter layers — drastically less optimizer memory)</p>
+<p><strong>Debugging OOM:</strong></p>
+<p>• torch.cuda.memory_summary() — shows detailed allocation breakdown</p>
+<p>• torch.cuda.max_memory_allocated() — peak memory usage</p>
+<p>• PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True — reduces fragmentation</p>
+<p>• Gradual batch size increase: start at 1, increase until OOM, then back off by 1</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Kernel Fusion — Combining Operations</h3><span class="chevron">▼</span></div>
+<p class="summary">Merge multiple GPU operations into one to eliminate memory round-trips</p>
+<div class="details">
+<p><strong>The problem with unfused operations:</strong></p>
+<p>Layer norm: read input from HBM → compute mean → write to HBM → read back → compute variance → write to HBM → read back → normalize → write to HBM. That's 6 HBM reads/writes for one layer norm! Each takes time.</p>
+<p><strong>Fused kernel:</strong> Read input ONCE from HBM → compute mean, variance, and normalized output ALL in SRAM → write output ONCE to HBM. 2 HBM accesses instead of 6. 3× faster!</p>
+<p><strong>Common fusions in LLMs:</strong></p>
+<p>• Fused attention (Flash Attention): QKV computation + attention + output in one kernel</p>
+<p>• Fused layer norm: normalization + scale + bias in one kernel</p>
+<p>• Fused activation: linear + activation function (SwiGLU) in one kernel</p>
+<p>• Fused softmax: subtract max + exp + sum + divide in one kernel</p>
+<p><strong>torch.compile (PyTorch 2.0+):</strong> Automatically finds and applies fusions. Can provide 20-50% speedup with zero code changes. Uses Triton to generate optimized GPU kernels.</p>
+<p><strong>For backend engineers:</strong> You don't write custom kernels. But knowing about fusion explains: why Flash Attention is fast, why torch.compile helps, and why certain model architectures (with fusible operations) are faster than others.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Inference Optimization: Prefill vs Decode</h3><span class="chevron">▼</span></div>
+<p class="summary">The two phases of LLM generation have completely different GPU characteristics</p>
+<div class="details">
+<p><strong>Prefill phase (processing the prompt):</strong></p>
+<p>• Process ALL prompt tokens simultaneously (like training forward pass)</p>
+<p>• Compute-bound: large matrix multiplications on many tokens at once</p>
+<p>• GPU is well-utilized (high arithmetic intensity)</p>
+<p>• Duration: proportional to prompt length, relatively fast per-token</p>
+<p><strong>Decode phase (generating tokens one at a time):</strong></p>
+<p>• Generate ONE token at a time (autoregressive)</p>
+<p>• Memory-bound: read entire model weights to produce one token</p>
+<p>• GPU compute is severely underutilized (low arithmetic intensity)</p>
+<p>• Duration: proportional to output length, slow per-token</p>
+<p><strong>Why decode is slow:</strong> To generate 1 token from a 7B model, you read 14GB of weights from HBM. Those weights perform 7B × 2 FLOPs (multiply-accumulate) = 14 GFLOP. Arithmetic intensity = 14 GFLOP / 14 GB = 1 FLOP/byte. H100 needs 300 FLOP/byte to be compute-saturated. You're 300× below optimal!</p>
+<p><strong>Solutions (all reduce memory reads per generated token):</strong></p>
+<p>• Batching: process multiple sequences simultaneously (share weight reads across batch)</p>
+<p>• Quantization: 4-bit weights = read 3.5GB instead of 14GB per token</p>
+<p>• Speculative decoding: generate multiple candidate tokens at once, verify in parallel</p>
+<p>• KV cache: avoid recomputing attention for previous tokens (trade memory for compute)</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World GPU Infrastructure</h2>
+
+<div class="analogy-box">
+<h4>🚰 Memory Bandwidth = Water Pipe Width</h4>
+<p>Imagine GPU compute is a swimming pool you want to fill (do computation). The GPU memory is a water reservoir (stores data). The bandwidth is the pipe diameter connecting them.</p>
+<p>• <strong>A100:</strong> 2.0 TB/s pipe — fills a 1MB "pool" in 0.5 microseconds</p>
+<p>• <strong>H100:</strong> 3.35 TB/s pipe — fills the same pool in 0.3 microseconds</p>
+<p>• <strong>The pool (compute) can process water faster than ANY pipe delivers it.</strong> For most LLM operations, you're limited by pipe width (bandwidth), not pool size (compute). Making the pipe wider (more bandwidth) helps more than making the pool bigger (more FLOPs).</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Infrastructure: Serving Llama-3-70B</h4>
+<ul>
+<li><strong>Model size (BF16):</strong> 140GB → needs minimum 2× H100-80GB or 4× A100-40GB</li>
+<li><strong>With INT4 quantization:</strong> 35GB → fits on 1× H100 with room for KV cache!</li>
+<li><strong>KV cache per request (4K context):</strong> ~2GB at BF16 → limits concurrent requests</li>
+<li><strong>Throughput (H100, BF16, batch=32):</strong> ~2000 tokens/sec total across all requests</li>
+<li><strong>Throughput (H100, INT4, batch=64):</strong> ~5000 tokens/sec total (quantization helps!)</li>
+<li><strong>Cost per million tokens (H100 at $3/hr):</strong> ~$0.42 (competitive with API pricing)</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Common GPU Pitfalls</h4>
+<ul>
+<li><strong>Buying GPU for compute when you're memory-bound:</strong> An H100 has 3× more compute than A100 but only 1.7× more bandwidth. For bandwidth-bound inference, the speedup is 1.7×, not 3×. The premium price may not be justified.</li>
+<li><strong>Ignoring interconnect:</strong> 8× A100 with NVLink is much better than 8× A100 with PCIe for training. The price difference is worth it if you do multi-GPU training.</li>
+<li><strong>Not using Flash Attention:</strong> Default attention on 4K sequences wastes 30-50% of time on memory operations. Flash Attention is literally free performance — no quality impact, just enable it.</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Practical GPU Operations</h2>
+
+<h3 style="margin-top:1.5rem;">1. GPU Memory Profiling</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+
+<span class="keyword">def</span> <span class="function">gpu_memory_report</span>():
+    <span class="string">"""Print detailed GPU memory usage."""</span>
+    <span class="keyword">if not</span> torch.cuda.is_available():
+        print(<span class="string">"No GPU available"</span>)
+        <span class="keyword">return</span>
+    
+    <span class="keyword">for</span> i <span class="keyword">in</span> range(torch.cuda.device_count()):
+        props = torch.cuda.get_device_properties(i)
+        total = props.total_memory / 1e9
+        allocated = torch.cuda.memory_allocated(i) / 1e9
+        reserved = torch.cuda.memory_reserved(i) / 1e9
+        free = total - reserved
+        
+        print(f<span class="string">"GPU {i}: {props.name}"</span>)
+        print(f<span class="string">"  Total:     {total:.1f} GB"</span>)
+        print(f<span class="string">"  Allocated: {allocated:.1f} GB ({allocated/total*100:.0f}%)"</span>)
+        print(f<span class="string">"  Reserved:  {reserved:.1f} GB"</span>)
+        print(f<span class="string">"  Free:      {free:.1f} GB"</span>)
+        print(f<span class="string">"  Compute:   SM {props.multi_processor_count}, "</span>
+              f<span class="string">"Arch {props.major}.{props.minor}"</span>)
+        print()
+
+<span class="keyword">def</span> <span class="function">estimate_model_memory</span>(
+    num_params_billions: float,
+    dtype: str = <span class="string">"bf16"</span>,
+    training: bool = <span class="keyword">True</span>,
+    optimizer: str = <span class="string">"adamw"</span>,
+):
+    <span class="string">"""Estimate GPU memory needed for a model."""</span>
+    bytes_per_param = {<span class="string">"fp32"</span>: 4, <span class="string">"bf16"</span>: 2, <span class="string">"fp16"</span>: 2, <span class="string">"int8"</span>: 1, <span class="string">"int4"</span>: 0.5}
+    
+    N = num_params_billions * 1e9
+    param_bytes = N * bytes_per_param[dtype]
+    
+    print(f<span class="string">"Model: {num_params_billions}B params, {dtype}"</span>)
+    print(f<span class="string">"  Parameters: {param_bytes/1e9:.1f} GB"</span>)
+    
+    total = param_bytes
+    
+    <span class="keyword">if</span> training:
+        grad_bytes = N * bytes_per_param[dtype]
+        print(f<span class="string">"  Gradients:  {grad_bytes/1e9:.1f} GB"</span>)
+        total += grad_bytes
+        
+        <span class="keyword">if</span> optimizer == <span class="string">"adamw"</span>:
+            <span class="comment"># Adam stores m and v in FP32</span>
+            opt_bytes = N * 2 * 4  <span class="comment"># 2 states × 4 bytes (FP32)</span>
+            print(f<span class="string">"  Optimizer:  {opt_bytes/1e9:.1f} GB (Adam FP32)"</span>)
+            total += opt_bytes
+        
+        print(f<span class="string">"  Activations: ~{param_bytes/1e9:.0f}-{param_bytes*4/1e9:.0f} GB (batch dependent)"</span>)
+        total += param_bytes * 2  <span class="comment"># rough activation estimate</span>
+    
+    print(f<span class="string">"  TOTAL: ~{total/1e9:.1f} GB"</span>)
+    <span class="keyword">return</span> total
+
+<span class="comment"># Usage:</span>
+estimate_model_memory(7, <span class="string">"bf16"</span>, training=<span class="keyword">True</span>)
+<span class="comment"># Parameters: 14.0 GB</span>
+<span class="comment"># Gradients:  14.0 GB</span>
+<span class="comment"># Optimizer:  56.0 GB (Adam FP32)</span>
+<span class="comment"># Activations: ~14-56 GB</span>
+<span class="comment"># TOTAL: ~112.0 GB</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Benchmarking GPU Throughput</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">import</span> time
+
+<span class="keyword">def</span> <span class="function">benchmark_matmul</span>(m: int, n: int, k: int, dtype=torch.bfloat16, num_iters: int = 100):
+    <span class="string">"""Benchmark matrix multiplication throughput.
+    
+    This is THE fundamental operation in LLMs.
+    Measures: actual TFLOPS achieved vs theoretical peak.
+    """</span>
+    A = torch.randn(m, k, dtype=dtype, device=<span class="string">"cuda"</span>)
+    B = torch.randn(k, n, dtype=dtype, device=<span class="string">"cuda"</span>)
+    
+    <span class="comment"># Warmup</span>
+    <span class="keyword">for</span> _ <span class="keyword">in</span> range(10):
+        C = torch.matmul(A, B)
+    torch.cuda.synchronize()
+    
+    <span class="comment"># Benchmark</span>
+    start = time.time()
+    <span class="keyword">for</span> _ <span class="keyword">in</span> range(num_iters):
+        C = torch.matmul(A, B)
+    torch.cuda.synchronize()
+    elapsed = time.time() - start
+    
+    <span class="comment"># Compute TFLOPS</span>
+    flops_per_matmul = 2 * m * n * k  <span class="comment"># multiply-accumulate = 2 FLOPs</span>
+    total_flops = flops_per_matmul * num_iters
+    tflops = total_flops / elapsed / 1e12
+    
+    print(f<span class="string">"Matrix multiply [{m}×{k}] × [{k}×{n}] ({dtype})"</span>)
+    print(f<span class="string">"  Time per op: {elapsed/num_iters*1000:.2f} ms"</span>)
+    print(f<span class="string">"  Throughput: {tflops:.1f} TFLOPS"</span>)
+    print(f<span class="string">"  (H100 peak BF16: 990 TFLOPS)"</span>)
+    
+    <span class="keyword">return</span> tflops
+
+<span class="comment"># Large matmul (like in FFN layer) — should approach peak</span>
+benchmark_matmul(4096, 14336, 4096)
+
+<span class="comment"># Small matmul (single token decode) — far below peak</span>
+benchmark_matmul(1, 14336, 4096)  <span class="comment"># Will show much lower TFLOPS (memory-bound)</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. nvidia-smi Monitoring Script</h3>
+<div class="code-block">
+<pre><span class="comment"># Monitor GPU during training (run in separate terminal)</span>
+<span class="comment"># Watch GPU utilization, memory, temperature, power</span>
+
+<span class="comment"># Basic monitoring (updates every 1 second)</span>
+<span class="comment"># nvidia-smi --query-gpu=timestamp,name,utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw --format=csv -l 1</span>
+
+<span class="comment"># Python-based monitoring for logging:</span>
+<span class="keyword">import</span> subprocess
+<span class="keyword">import</span> json
+
+<span class="keyword">def</span> <span class="function">get_gpu_stats</span>() -> dict:
+    <span class="string">"""Get current GPU statistics."""</span>
+    result = subprocess.run(
+        [<span class="string">"nvidia-smi"</span>, <span class="string">"--query-gpu=utilization.gpu,memory.used,memory.total,temperature.gpu,power.draw"</span>,
+         <span class="string">"--format=csv,noheader,nounits"</span>],
+        capture_output=<span class="keyword">True</span>, text=<span class="keyword">True</span>
+    )
+    
+    values = result.stdout.strip().split(<span class="string">", "</span>)
+    <span class="keyword">return</span> {
+        <span class="string">"gpu_utilization"</span>: int(values[0]),
+        <span class="string">"memory_used_mb"</span>: int(values[1]),
+        <span class="string">"memory_total_mb"</span>: int(values[2]),
+        <span class="string">"temperature_c"</span>: int(values[3]),
+        <span class="string">"power_watts"</span>: float(values[4]),
+    }
+
+<span class="comment"># Log during training:</span>
+<span class="comment"># stats = get_gpu_stats()</span>
+<span class="comment"># wandb.log({"gpu/utilization": stats["gpu_utilization"],</span>
+<span class="comment">#            "gpu/memory_pct": stats["memory_used_mb"]/stats["memory_total_mb"]*100})</span></pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:12</span><br><span class="activity">CPU vs GPU — The Architecture Divide</span><p class="activity-desc">Show: CPU with 16 powerful cores vs GPU with 16,384 simple cores. Demo matrix multiplication: CPU takes 100ms, GPU takes 0.5ms (200× faster). But show: a complex if/else tree? CPU wins. Frame the GPU as a specialist for parallel numerical work.</p></div>
+<div class="timeline-item"><span class="time">0:12 – 0:25</span><br><span class="activity">Memory Hierarchy and the Bandwidth Wall</span><p class="activity-desc">Draw the memory pyramid: registers → SRAM → L2 → HBM → CPU RAM → SSD. Show bandwidth at each level. Calculate: "H100 can compute 990 TFLOPS but HBM delivers data for only ~100 TFLOPS of work." This is THE key insight — most LLM ops are memory-bound.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:35</span><br><span class="activity">Tensor Cores and Mixed Precision</span><p class="activity-desc">Show benchmark: FP32 matmul vs BF16 matmul. BF16 is 15× faster (uses Tensor Cores!). Explain why: specialized hardware for low-precision matrix multiply. This motivates tomorrow's deep dive on mixed precision training.</p></div>
+<div class="timeline-item"><span class="time">0:35 – 0:45</span><br><span class="activity">Profiling Real LLM Operations</span><p class="activity-desc">Run the matmul benchmarks. Show: large matrices hit near-peak TFLOPS. Single-token decode is 100× below peak (memory-bound). Students SEE the compute vs memory-bound distinction in actual numbers. Profile a full model forward pass — identify bottleneck operations.</p></div>
+<div class="timeline-item"><span class="time">0:45 – 0:55</span><br><span class="activity">GPU Selection and Infrastructure Planning</span><p class="activity-desc">Walk through the decision framework: "You're serving a 13B model at 100 requests/sec. Which GPU? How many?" Students calculate memory needs, throughput requirements, and cost. Compare: 2× H100 vs 4× A100. Factor in NVLink vs PCIe.</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Flash Attention and Looking Ahead</span><p class="activity-desc">Demo Flash Attention: same model, enable flash_attention_2 → 2× speedup, 50% less memory. Explain: it's not a different algorithm, it's a memory-hierarchy-aware implementation. Preview: tomorrow covers mixed precision (BF16/FP16) — how to unlock those Tensor Cores.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Assuming GPU utilization % = efficiency</h4><p>nvidia-smi showing "99% GPU utilization" doesn't mean you're using 99% of compute. It means a kernel is RUNNING 99% of the time — but that kernel might be waiting for memory. True efficiency = MFU (Model FLOP Utilization). A memory-bound kernel can show 99% utilization while using only 5% of peak compute.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Using FP32 everywhere (ignoring Tensor Cores)</h4><p>Default PyTorch uses FP32. On H100, FP32 without Tensor Cores = 67 TFLOPS. BF16 with Tensor Cores = 990 TFLOPS. That's 15× performance left on the table! Always use bf16=True or fp16=True in training configs. Inference should use BF16 minimum, INT8/INT4 for optimal throughput.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Not enabling Flash Attention</h4><p>Some older code or custom models don't enable Flash Attention by default. The result: standard attention with O(N²) memory, slow HBM round-trips, unable to handle long sequences. Fix: model.config.attn_implementation = "flash_attention_2" or use PyTorch 2.0+ scaled_dot_product_attention (automatically uses Flash).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Choosing GPU by TFLOPS alone for inference</h4><p>For inference (especially decode), memory bandwidth matters more than compute. H100 has 3× the TFLOPS of A100 but only 1.7× the bandwidth. For batch=1 inference (fully memory-bound), H100 is only 1.7× faster, not 3×. Don't overpay for compute you can't use.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Ignoring data loading as a GPU bottleneck</h4><p>GPU at 50% utilization during training? It might be waiting for the CPU to prepare the next batch. Fix: use multiple DataLoader workers (num_workers=4-8), pin_memory=True, prefetch data. The GPU should NEVER wait for data.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>📊 Always Benchmark YOUR Workload</h4><p>Vendor benchmarks show peak performance. Your actual workload may achieve 20-50% of peak. Always benchmark with YOUR model, YOUR batch size, YOUR sequence length before committing to expensive GPU purchases. A quick 5-minute profiling session can save thousands in infrastructure costs.</p></div>
+<div class="tip-card"><h4>🧮 Do the Memory Math First</h4><p>Before starting any training or inference job, calculate: model memory + optimizer memory + activation memory + KV cache. If it exceeds your GPU memory, you'll hit OOM immediately. Do the math on paper first — it takes 2 minutes and saves hours of debugging.</p></div>
+<div class="tip-card"><h4>⚡ Maximize Batch Size</h4><p>For both training and inference, larger batch sizes improve GPU utilization (more compute per memory access). Always use the largest batch that fits in memory. For inference serving: batch incoming requests together rather than processing one at a time.</p></div>
+<div class="tip-card"><h4>🔧 Use torch.compile</h4><p>PyTorch 2.0+ torch.compile() automatically fuses operations and optimizes memory access patterns. Can provide 20-50% speedup with just one line: model = torch.compile(model). No downsides for inference — always use it.</p></div>
+<div class="tip-card"><h4>📈 Monitor GPU Temperature</h4><p>GPUs throttle performance when they overheat (>80°C). If your training slows down over time, check temperature. Ensure adequate cooling in your server room. Sustained high-temperature operation also reduces GPU lifespan.</p></div>
+<div class="tip-card"><h4>🔮 Tomorrow: Mixed Precision</h4><p>Today you learned that Tensor Cores need BF16/FP16 data to operate. Tomorrow we go deep on mixed precision training: which operations use which precision, how to avoid numerical issues, and how to get that 15× compute boost safely.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-16/day-16-teaching.html" class="nav-prev">&larr; Day 16: Optimization for Deep Learning</a>
+<a href="../day-18/day-18-teaching.html" class="nav-next">Day 18: Mixed Precision Training &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 17: GPU Computing Fundamentals</p><p style="margin-top:.5rem;">Week 3 of 9 — Training Fundamentals</p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const h=document.documentElement,b=document.querySelector('.theme-toggle');if(h.getAttribute('data-theme')==='dark'){h.setAttribute('data-theme','light');b.innerHTML='☀️';localStorage.setItem('theme','light')}else{h.setAttribute('data-theme','dark');b.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const s=localStorage.getItem('theme');if(s==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.theme-toggle');if(b)b.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

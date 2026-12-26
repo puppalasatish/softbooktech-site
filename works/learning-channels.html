@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Learning Channels — Satish Puppala</title>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F3F6FC;--white:#fff;--navy:#1C2B45;--teal:#0078D4;
+  --border:#D8E2EE;--text:#1A2030;--muted:#6A7890;
+  --star:#F5A623;--green:#107C10;--red:#CC0000;--yt:#FF0000;--fb:#1877F2;
+}
+body{font-family:'Segoe UI',-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:14px;min-height:100vh}
+::-webkit-scrollbar{width:4px}::-webkit-scrollbar-thumb{background:var(--teal);border-radius:2px}
+
+/* HEADER */
+.hdr{background:var(--navy);padding:18px 28px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;position:sticky;top:0;z-index:100;box-shadow:0 2px 12px rgba(0,0,0,.2)}
+.hdr-left h1{font-size:18px;font-weight:600;color:#fff}
+.hdr-left p{font-size:12px;color:rgba(255,255,255,.45);margin-top:2px}
+.hdr-right{display:flex;gap:10px;flex-wrap:wrap}
+.btn{font-size:12px;font-weight:600;padding:8px 16px;border-radius:8px;border:none;cursor:pointer;transition:all .15s;display:flex;align-items:center;gap:6px}
+.btn-yt{background:var(--yt);color:#fff}
+.btn-yt:hover{background:#AA0000}
+.btn-fb{background:var(--fb);color:#fff}
+.btn-fb:hover{background:#0d65d9}
+.btn-all{background:#fff;color:var(--navy)}
+.btn-all:hover{background:#e8eef5}
+.btn-star{background:var(--star);color:#fff}
+.btn-star:hover{background:#d4890a}
+
+/* MAIN */
+.wrap{max-width:1200px;margin:0 auto;padding:24px 24px 60px}
+
+/* STARRED SECTION */
+.starred-section{background:#FFFBF0;border:2px solid var(--star);border-radius:12px;padding:18px 22px;margin-bottom:24px;display:none}
+.starred-section.show{display:block}
+.starred-title{font-size:13px;font-weight:700;color:var(--star);margin-bottom:14px;display:flex;align-items:center;gap:8px;letter-spacing:.3px}
+.starred-grid{display:flex;flex-wrap:wrap;gap:8px}
+.starred-chip{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid #F5C842;border-radius:20px;padding:5px 12px;font-size:12px;font-weight:500;text-decoration:none;transition:all .15s;max-width:280px}
+.starred-chip:hover{background:var(--star);color:#fff;border-color:var(--star)}
+.starred-chip .chip-platform{font-size:9px;padding:1px 5px;border-radius:6px;font-weight:700;flex-shrink:0}
+.chip-yt{background:#FFE8E8;color:var(--yt)}
+.chip-fb{background:#E8F0FF;color:var(--fb)}
+.starred-chip:hover .chip-yt,.starred-chip:hover .chip-fb{background:rgba(255,255,255,.25);color:#fff}
+.starred-chip .chip-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+
+/* CATEGORY */
+.cat{background:var(--white);border:1px solid var(--border);border-radius:12px;margin-bottom:18px;overflow:hidden}
+.cat-hdr{display:flex;align-items:center;gap:12px;padding:14px 20px;cursor:pointer;user-select:none;background:var(--white);transition:background .15s}
+.cat-hdr:hover{background:#F5F8FC}
+.cat-icon{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.cat-name{font-size:14px;font-weight:600;color:var(--navy);flex:1}
+.cat-count{font-size:11px;color:var(--muted);background:var(--bg);padding:2px 8px;border-radius:10px}
+.cat-arrow{font-size:12px;color:var(--muted);transition:transform .2s}
+.cat.open .cat-arrow{transform:rotate(180deg)}
+.cat-body{display:none;border-top:1px solid var(--border)}
+.cat.open .cat-body{display:block}
+
+/* TABLE */
+.ch-table{width:100%;border-collapse:collapse}
+.ch-table th{background:#F5F8FC;font-size:10px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--muted);padding:9px 16px;text-align:left;border-bottom:1px solid var(--border)}
+.ch-table td{padding:10px 16px;border-bottom:1px solid #F0F4FA;vertical-align:middle}
+.ch-table tr:last-child td{border-bottom:none}
+.ch-table tr:hover td{background:#F8FBFF}
+
+.ch-name{font-size:13px;font-weight:600;color:var(--navy)}
+.ch-desc{font-size:11.5px;color:var(--muted);margin-top:2px;line-height:1.4}
+.ch-links{display:flex;gap:8px;flex-wrap:wrap}
+.ch-link{display:inline-flex;align-items:center;gap:5px;border-radius:6px;padding:4px 10px;font-size:11.5px;font-weight:600;text-decoration:none;transition:all .15s;border:1px solid transparent;white-space:nowrap}
+.yt-btn{background:#FFE8E8;color:var(--yt);border-color:#FFCCCC}
+.yt-btn:hover{background:var(--yt);color:#fff}
+.fb-btn{background:#E8F0FF;color:var(--fb);border-color:#C0D4FF}
+.fb-btn:hover{background:var(--fb);color:#fff}
+.badge{font-size:10px;font-weight:700;padding:2px 8px;border-radius:10px;white-space:nowrap}
+.b-fire{background:#FFF0E0;color:#E05A00}
+.b-active{background:#E8F5E8;color:var(--green)}
+.b-light{background:#F0F4F8;color:var(--muted)}
+
+/* STAR BUTTON */
+.star-btn{background:none;border:none;cursor:pointer;font-size:18px;padding:4px 6px;border-radius:6px;transition:all .15s;line-height:1;color:#D0D8E0}
+.star-btn:hover{transform:scale(1.2);color:var(--star)}
+.star-btn.starred{color:var(--star)}
+
+/* FOOTER */
+.footer{text-align:center;padding:24px;color:var(--muted);font-size:12px}
+.footer span{background:var(--white);border:1px solid var(--border);padding:4px 12px;border-radius:10px}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-left">
+    <h1>📚 Learning Channels</h1>
+    <p>YouTube & Facebook · System Design · C++ · DSA · AI · Interview Prep · ⭐ Star to save favorites</p>
+  </div>
+  <div class="hdr-right">
+    <button class="btn btn-yt" onclick="openAll('youtube')">▶ Open All YouTube</button>
+    <button class="btn btn-fb" onclick="openAll('facebook')">f Open All Facebook</button>
+    <button class="btn btn-all" onclick="openAll('all')">🌐 Open All Links</button>
+    <button class="btn btn-star" onclick="openStarredLinks()">⭐ Open Starred Links</button>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- STARRED SECTION -->
+  <div class="starred-section" id="starredSection">
+    <div class="starred-title">⭐ Your Starred Channels <span id="starredCount" style="font-size:11px;font-weight:500;color:#8A6000;background:#FFE8A0;padding:2px 8px;border-radius:8px">0</span></div>
+    <div class="starred-grid" id="starredGrid"></div>
+  </div>
+
+  <div id="channelsRoot"></div>
+</div>
+
+<div class="footer"><span id="totalCount">Loading...</span></div>
+
+<script>
+const DATA = [
+  { id:'sysdesign', icon:'🏗️', iconBg:'#EBF4FD', iconColor:'#0078D4', name:'System Design',
+    channels:[
+      { name:'ByteByteGo', desc:'Alex Xu — visual system design, distributed systems, best for this topic', yt:'https://www.youtube.com/@ByteByteGo', fb:'https://www.facebook.com/bytebytego', shorts:'🔥 Very Heavy' },
+      { name:'Gaurav Sen', desc:'Distributed systems, system design concepts, 465K+ subs', yt:'https://www.youtube.com/@gkcs', fb:'https://www.facebook.com/gauravsenofficial', shorts:'✅ Active' },
+      { name:'NeetCode', desc:'Concise design explanations, interview-ready, 863K+ subs', yt:'https://www.youtube.com/@NeetCode', fb:'https://www.facebook.com/neetcode.io', shorts:'🔥 Heavy' },
+      { name:'Hussein Nasser', desc:'Backend engineering, distributed systems deep dives', yt:'https://www.youtube.com/@hnasr', fb:'https://www.facebook.com/hnasr', shorts:'✅ Active' },
+      { name:'Exponent', desc:'FAANG interview prep, mock system design sessions, 400K+ subs', yt:'https://www.youtube.com/@tryexponent', fb:'https://www.facebook.com/tryexponent', shorts:'✅ Active' },
+      { name:'Success in Tech', desc:'FAANG system design walkthroughs', yt:'https://www.youtube.com/@SuccessinTech', fb:'https://www.facebook.com/successintech', shorts:'✅ Active' },
+      { name:'Jordan Has No Life', desc:'System design depth beyond surface-level, highly recommended', yt:'https://www.youtube.com/@jordanhasnolife5', fb:null, shorts:'✅ Active' },
+      { name:'CodeOpinion', desc:'Software architecture, CQRS, event sourcing, microservices, 125K+ subs', yt:'https://www.youtube.com/@CodeOpinion', fb:null, shorts:'✅ Active' },
+    ]
+  },
+  { id:'cpp', icon:'⚙️', iconBg:'#FFF4DF', iconColor:'#8A5400', name:'C++ & Systems Programming',
+    channels:[
+      { name:'The Cherno', desc:'Deep C++, memory, performance, game dev — exactly your level, 485K+ subs', yt:'https://www.youtube.com/@TheCherno', fb:'https://www.facebook.com/thecherno', shorts:'🔥 Very Heavy' },
+      { name:'Low Level Learning', desc:'C, C++, systems internals, memory — very popular Shorts, 2M+ subs', yt:'https://www.youtube.com/@LowLevelLearning', fb:'https://www.facebook.com/LowLevelLearning', shorts:'🔥 Very Heavy' },
+      { name:'Jacob Sorber', desc:'C/C++ systems concepts, OS-level topics', yt:'https://www.youtube.com/@JacobSorber', fb:null, shorts:'✅ Active' },
+      { name:'CppCon', desc:'Advanced C++ conference clips, deep technical content', yt:'https://www.youtube.com/@CppCon', fb:'https://www.facebook.com/cppcon', shorts:'✅ Clips' },
+      { name:'ThePrimeagen', desc:'Performance, systems thinking, architecture overlaps — very popular', yt:'https://www.youtube.com/@ThePrimeagen', fb:null, shorts:'🔥 Heavy' },
+    ]
+  },
+  { id:'dsa', icon:'📊', iconBg:'#E8F5E8', iconColor:'#107C10', name:'Data Structures & Algorithms',
+    channels:[
+      { name:'NeetCode', desc:'LeetCode patterns, clean solutions — #1 for interview DSA, 863K+ subs', yt:'https://www.youtube.com/@NeetCode', fb:'https://www.facebook.com/neetcode.io', shorts:'🔥 Heavy' },
+      { name:'takeUforward (Striver)', desc:'A2Z DSA roadmap, extremely popular in India, 650K+ subs', yt:'https://www.youtube.com/@takeUforward', fb:'https://www.facebook.com/takeuforward', shorts:'🔥 Very Heavy' },
+      { name:'Abdul Bari', desc:'Algorithm theory with visualizations — professor style', yt:'https://www.youtube.com/@abdul_bari', fb:'https://www.facebook.com/abdulbarikhan.pk', shorts:'✅ Active' },
+      { name:'Back to Back SWE', desc:'Interview-focused, multiple solution approaches, 385K+ subs', yt:'https://www.youtube.com/@BackToBackSWE', fb:'https://www.facebook.com/BackToBackSWE', shorts:'✅ Active' },
+      { name:'Errichto', desc:'Competitive programming, advanced algorithms', yt:'https://www.youtube.com/@Errichto', fb:'https://www.facebook.com/errichto', shorts:'✅ Active' },
+      { name:'Nick White', desc:'LeetCode solutions with walkthrough', yt:'https://www.youtube.com/@NickWhite', fb:'https://www.facebook.com/nickwhitecodes', shorts:'✅ Active' },
+      { name:'William Fiset', desc:'Graph algorithms, data structures — very thorough', yt:'https://www.youtube.com/@WilliamFiset-videos', fb:null, shorts:'✅ Active' },
+    ]
+  },
+  { id:'ai', icon:'🤖', iconBg:'#F4EEF9', iconColor:'#5C2D91', name:'AI / GenAI / Engineering',
+    channels:[
+      { name:'Fireship', desc:'100-second tech explainers — most viral coding Shorts, 3M+ subs', yt:'https://www.youtube.com/@Fireship', fb:'https://www.facebook.com/fireshipio', shorts:'🔥 Extremely Heavy' },
+      { name:'Two Minute Papers', desc:'AI research papers summarized — great for managers', yt:'https://www.youtube.com/@TwoMinutePapers', fb:'https://www.facebook.com/TwoMinutePapers', shorts:'🔥 Heavy' },
+      { name:'Matt Wolfe (AI)', desc:'AI tools and GenAI news, staying current', yt:'https://www.youtube.com/@mreflow', fb:'https://www.facebook.com/mattwolfe', shorts:'🔥 Heavy' },
+      { name:'Andrej Karpathy', desc:'Deep AI, neural networks — extremely high quality, rare posts', yt:'https://www.youtube.com/@AndrejKarpathy', fb:null, shorts:'⚡ Rare but Deep' },
+      { name:'AI Explained', desc:'LLM, GenAI, agentic tools explained simply', yt:'https://www.youtube.com/@aiexplained-official', fb:'https://www.facebook.com/aiexplainedyt', shorts:'✅ Active' },
+      { name:'ByteByteAI', desc:'NEW 2025 channel from Alex Xu specifically for AI — growing fast', yt:'https://www.youtube.com/@ByteByteAI', fb:'https://www.facebook.com/bytebytego', shorts:'🔥 New & Growing' },
+    ]
+  },
+  { id:'career', icon:'🎓', iconBg:'#EBF4FD', iconColor:'#003366', name:'Career & FAANG/MAANG Interview Prep',
+    channels:[
+      { name:'Rahul Pandey', desc:'Senior/staff engineer career advice, very India-popular', yt:'https://www.youtube.com/@rahulpandeyrkp', fb:'https://www.facebook.com/rahulpandeyrkp', shorts:'🔥 Heavy' },
+      { name:'Arpit Bhayani (Asli Engineering)', desc:'Deep system design, India-focused, massive Shorts — highly recommended', yt:'https://www.youtube.com/@AsliEngineering', fb:'https://www.facebook.com/arpitbhayani', shorts:'🔥 Very Heavy' },
+      { name:'Clement Mihailescu', desc:'FAANG strategies, AlgoExpert creator', yt:'https://www.youtube.com/@clementmihailescu', fb:'https://www.facebook.com/clementmihailescu', shorts:'✅ Active' },
+      { name:'Rachit Jain', desc:'Very India-popular, competitive programming + interview prep', yt:'https://www.youtube.com/@RachitJain', fb:'https://www.facebook.com/rachitjain121', shorts:'🔥 Heavy in India' },
+      { name:'CS Dojo', desc:'FAANG strategies, algorithms explained simply', yt:'https://www.youtube.com/@CSDojo', fb:'https://www.facebook.com/csdojo', shorts:'✅ Active' },
+      { name:'Coding with Lewis', desc:'Engineering manager + leadership interview tips', yt:'https://www.youtube.com/@CodingWithLewis', fb:null, shorts:'✅ Active' },
+      { name:'freeCodeCamp', desc:'Full courses, project-based learning, huge resource', yt:'https://www.youtube.com/@freecodecamp', fb:'https://www.facebook.com/freecodecamp', shorts:'✅ Active' },
+      { name:'Tech Lead', desc:'Engineering culture, FAANG life, career advice', yt:'https://www.youtube.com/@TechLead', fb:'https://www.facebook.com/techleadyt', shorts:'✅ Active' },
+    ]
+  },
+];
+
+// ── STARRED STATE ───────────────────────────────────────────────────────────
+let starred = JSON.parse(localStorage.getItem('yt_starred') || '[]');
+
+function saveStarred() {
+  localStorage.setItem('yt_starred', JSON.stringify(starred));
+}
+
+function toggleStar(id) {
+  const idx = starred.indexOf(id);
+  if (idx > -1) starred.splice(idx, 1);
+  else starred.push(id);
+  saveStarred();
+  render();
+}
+
+function isStarred(id) { return starred.includes(id); }
+
+// ── RENDER ──────────────────────────────────────────────────────────────────
+function render() {
+  const root = document.getElementById('channelsRoot');
+  root.innerHTML = '';
+  let totalLinks = 0;
+
+  DATA.forEach(cat => {
+    const div = document.createElement('div');
+    div.className = 'cat open';
+    div.id = 'cat-' + cat.id;
+
+    let rows = '';
+    cat.channels.forEach((ch, ci) => {
+      const chId = cat.id + '_' + ci;
+      const s = isStarred(chId);
+      totalLinks += ch.yt ? 1 : 0;
+      totalLinks += ch.fb ? 1 : 0;
+      const ytBtn = ch.yt ? `<a class="ch-link yt-btn" href="${ch.yt}" target="_blank">▶ YouTube</a>` : '';
+      const fbBtn = ch.fb ? `<a class="ch-link fb-btn" href="${ch.fb}" target="_blank">f Facebook</a>` : '';
+      const badgeText = ch.shorts;
+      const badgeCls = ch.shorts.includes('🔥') ? 'b-fire' : ch.shorts.includes('✅') ? 'b-active' : 'b-light';
+      rows += `<tr>
+        <td><div class="ch-name">${ch.name}</div><div class="ch-desc">${ch.desc}</div></td>
+        <td>${ytBtn}</td>
+        <td>${fbBtn}</td>
+        <td><span class="badge ${badgeCls}">${badgeText}</span></td>
+        <td><button class="star-btn${s?' starred':''}" onclick="toggleStar('${chId}')" title="${s?'Remove from starred':'Add to starred'}">${s?'⭐':'☆'}</button></td>
+      </tr>`;
+    });
+
+    div.innerHTML = `
+      <div class="cat-hdr" onclick="toggleCat('cat-${cat.id}')">
+        <div class="cat-icon" style="background:${cat.iconBg};color:${cat.iconColor}">${cat.icon}</div>
+        <div class="cat-name">${cat.name}</div>
+        <span class="cat-count">${cat.channels.length} channels</span>
+        <span class="cat-arrow">▼</span>
+      </div>
+      <div class="cat-body">
+        <table class="ch-table">
+          <thead><tr><th>Channel</th><th>YouTube</th><th>Facebook</th><th>Shorts Activity</th><th>⭐</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>`;
+    root.appendChild(div);
+  });
+
+  document.getElementById('totalCount').textContent =
+    `${DATA.reduce((s,c)=>s+c.channels.length,0)} channels · ${totalLinks} total links`;
+
+  renderStarred();
+}
+
+function renderStarred() {
+  const sec = document.getElementById('starredSection');
+  const grid = document.getElementById('starredGrid');
+  const countEl = document.getElementById('starredCount');
+
+  if (starred.length === 0) {
+    sec.classList.remove('show');
+    return;
+  }
+  sec.classList.add('show');
+  countEl.textContent = starred.length;
+  grid.innerHTML = '';
+
+  starred.forEach(id => {
+    const [catId, ci] = id.split('_');
+    const cat = DATA.find(c => c.id === catId);
+    if (!cat) return;
+    const ch = cat.channels[parseInt(ci)];
+    if (!ch) return;
+
+    if (ch.yt) {
+      const a = document.createElement('a');
+      a.className = 'starred-chip';
+      a.href = ch.yt;
+      a.target = '_blank';
+      a.innerHTML = `<span class="chip-platform chip-yt">YT</span><span class="chip-name">${ch.name}</span>`;
+      grid.appendChild(a);
+    }
+    if (ch.fb) {
+      const a = document.createElement('a');
+      a.className = 'starred-chip';
+      a.href = ch.fb;
+      a.target = '_blank';
+      a.innerHTML = `<span class="chip-platform chip-fb">FB</span><span class="chip-name">${ch.name}</span>`;
+      grid.appendChild(a);
+    }
+  });
+}
+
+function toggleCat(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+
+// ── OPEN ALL ────────────────────────────────────────────────────────────────
+function openAll(type) {
+  let urls = [];
+  DATA.forEach(cat => {
+    cat.channels.forEach(ch => {
+      if ((type === 'youtube' || type === 'all') && ch.yt) urls.push(ch.yt);
+      if ((type === 'facebook' || type === 'all') && ch.fb) urls.push(ch.fb);
+    });
+  });
+  if (urls.length > 10) {
+    const ok = confirm(`This will open ${urls.length} tabs. Continue?`);
+    if (!ok) return;
+  }
+  urls.forEach((url, i) => setTimeout(() => window.open(url, '_blank'), i * 80));
+}
+
+function openStarredLinks() {
+  if (starred.length === 0) { alert('No starred channels yet! Click ☆ next to a channel to star it.'); return; }
+  let urls = [];
+  starred.forEach(id => {
+    const [catId, ci] = id.split('_');
+    const cat = DATA.find(c => c.id === catId);
+    if (!cat) return;
+    const ch = cat.channels[parseInt(ci)];
+    if (!ch) return;
+    if (ch.yt) urls.push(ch.yt);
+    if (ch.fb) urls.push(ch.fb);
+  });
+  if (urls.length > 5) {
+    const ok = confirm(`Open ${urls.length} starred links?`);
+    if (!ok) return;
+  }
+  urls.forEach((url, i) => setTimeout(() => window.open(url, '_blank'), i * 80));
+}
+
+render();
+</script>
+</body>
+</html>

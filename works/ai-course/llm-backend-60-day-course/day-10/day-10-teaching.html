@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Day 10: Tokenization Deep Dive — BPE, WordPiece, Unigram, SentencePiece, training custom tokenizers, vocabulary size tradeoffs, and why tokenizer choice shapes model behavior.">
+<title>Day 10 - Tokenization Deep Dive | LLM Backend Engineering</title>
+<style>
+/* Theme Variables */
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* Header */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* Navigation */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* Cards */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* Key Box */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* Callout Boxes */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+
+/* Code blocks */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* Tips */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* Analogy Section */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* Footer */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* Responsive */
+@media(max-width:768px){
+.header h1{font-size:1.8rem}
+.container{padding:1.5rem 1rem}
+.concept-grid{grid-template-columns:1fr}
+.nav-bar{gap:.4rem}
+.nav-btn{padding:.4rem .8rem;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 10 of 60 — Week 2: Data Engineering for LLMs</div>
+<h1>Tokenization Deep Dive</h1>
+<div class="subtitle">The Invisible Layer Between Text and Numbers — And Why It Shapes Everything</div>
+<div class="progress-bar"><div class="progress-fill" style="width:17%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW SECTION ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>LLMs don't see text — they see numbers. The tokenizer is the translator between human text and the integer sequences the model processes. Today we deep-dive into HOW tokenizers work (BPE, WordPiece, Unigram), WHY vocabulary size matters enormously, how to TRAIN custom tokenizers for domain-specific applications, and how tokenizer choice directly impacts inference speed, cost, and model capabilities.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters for Backend Engineers</h4>
+<p>Tokenization is NOT just a preprocessing step — it's the foundation of LLM economics:</p>
+<ul>
+<li><strong>Billing:</strong> API providers charge per TOKEN. A bad tokenizer for your language/domain = 2-3x higher costs for the same content</li>
+<li><strong>Context window:</strong> A 128K token limit means different character counts depending on tokenizer. GPT-4's tokenizer handles "hello" as 1 token but a Japanese sentence needs 3x more tokens</li>
+<li><strong>Inference speed:</strong> More tokens = more forward passes = slower generation. Efficient tokenization directly = faster responses</li>
+<li><strong>max_tokens parameter:</strong> Every API call you make uses this — understanding what a "token" actually IS changes how you configure requests</li>
+<li><strong>Custom models:</strong> Training domain-specific tokenizers (legal, medical, code) can improve model performance by 10-20% on domain tasks</li>
+</ul>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Explain BPE (Byte-Pair Encoding) algorithm step-by-step and why it dominates modern LLMs</li>
+<li>Compare WordPiece (BERT) vs Unigram (T5) vs BPE (GPT) approaches and their tradeoffs</li>
+<li>Train a custom tokenizer from scratch using HuggingFace tokenizers library</li>
+<li>Understand vocabulary size tradeoffs: smaller (faster) vs larger (more expressive)</li>
+<li>Evaluate tokenizer quality: fertility, unknown tokens, domain coverage</li>
+<li>Configure tokenizer settings in production serving (special tokens, chat templates)</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 The Big Picture: Why Not Just Use Characters or Words?</h4>
+<p><strong>Option 1 — Character-level:</strong> "Hello" → ['H','e','l','l','o'] = 5 tokens. Every character is a token. Vocabulary is tiny (256 bytes). But sequences become EXTREMELY long. A 1000-word document becomes ~5000 tokens. Attention is O(n²), so 5x more tokens = 25x more compute. Unacceptably expensive.</p>
+<p><strong>Option 2 — Word-level:</strong> "Hello world" → ['Hello','world'] = 2 tokens. Short sequences! But vocabulary is ENORMOUS (millions of words). And what about typos, new words, other languages? "Tokenization" might not be in the vocabulary. Every unseen word becomes [UNK].</p>
+<p><strong>Option 3 — Subword (BPE/WordPiece):</strong> The goldilocks solution. Common words stay as single tokens ("the" → [the]). Rare words get split into meaningful pieces ("tokenization" → ["token", "ization"]). Unknown words can ALWAYS be represented by falling back to characters. Vocabulary is manageable (~32K-128K tokens). Sequences are compact.</p>
+<p><strong>This is the insight that unlocked modern NLP:</strong> subword tokenization gives you the compact sequences of word-level with the universal coverage of character-level. It's the reason every LLM from GPT-2 to GPT-4 to LLaMA uses some form of subword tokenization.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>BPE (Byte-Pair Encoding) — The Dominant Algorithm</h3><span class="chevron">▼</span></div>
+<p class="summary">Start with characters, iteratively merge the most frequent pair — greedily build a vocabulary</p>
+<div class="details">
+<p><strong>The algorithm (training):</strong></p>
+<p>1. Start with every character as a separate token: "lower" → ['l','o','w','e','r']</p>
+<p>2. Count all adjacent token pairs in the corpus. Find the most frequent: say ('e','r') appears 10,000 times</p>
+<p>3. MERGE that pair into a new token: 'er'. Now vocabulary has 257 tokens.</p>
+<p>4. Re-count pairs with the new merged token. Find next most frequent: say ('l','o') → 'lo'</p>
+<p>5. Repeat until vocabulary reaches target size (e.g., 50,000 tokens)</p>
+<p><strong>The algorithm (inference/encoding):</strong></p>
+<p>Given a word, apply the learned merges in order. "lower" → start as ['l','o','w','e','r'] → merge 'e'+'r'→'er' → ['l','o','w','er'] → merge 'l'+'o'→'lo' → ['lo','w','er']. Final: 3 tokens instead of 5.</p>
+<p><strong>Why it works:</strong> Frequent words get merged into single tokens ("the" = 1 token). Rare words stay partially split but still representable. The vocabulary naturally finds meaningful subwords: "un", "ing", "tion", "pre" — morphological units that carry meaning.</p>
+<p><strong>Used by:</strong> GPT-2, GPT-3, GPT-4, LLaMA, Mistral, CodeLLaMA, and nearly every modern LLM. The de facto standard.</p>
+<p><strong>Byte-level BPE (GPT-2 innovation):</strong> Instead of starting with characters (which have Unicode problems), start with BYTES (256 possible values). This guarantees ANY text can be tokenized — no [UNK] tokens ever. Even binary data, emojis, or any language. This is why GPT-4 can handle any Unicode text without crashing.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>WordPiece — BERT's Approach</h3><span class="chevron">▼</span></div>
+<p class="summary">Similar to BPE but merges based on likelihood improvement rather than raw frequency</p>
+<div class="details">
+<p><strong>Key difference from BPE:</strong> BPE merges the most FREQUENT pair. WordPiece merges the pair that MOST IMPROVES the likelihood of the training corpus. This is a subtle but important distinction.</p>
+<p><strong>Example:</strong> If 'un' appears 1000 times and 'xy' appears 1001 times, BPE merges 'xy' first (higher frequency). But WordPiece might merge 'un' first because it appears in many MORE diverse contexts (unhappy, unlikely, unusual) — meaning it's a more useful subword to have in the vocabulary.</p>
+<p><strong>The ## prefix:</strong> WordPiece uses "##" to mark subwords that don't start a word. "tokenization" → ['token', '##ization']. This tells the model "##ization" is a suffix, not a standalone word. Important for understanding word boundaries.</p>
+<p><strong>Used by:</strong> BERT, DistilBERT, RoBERTa, ALBERT. Primarily encoder models from Google. Less common in modern decoder-only LLMs.</p>
+<p><strong>Why BPE won over WordPiece:</strong> BPE's byte-level variant (GPT-2) handles any text without UNK tokens. WordPiece can still produce UNKs for very unusual byte sequences. Also, BPE is simpler to implement and slightly faster to train. For modern LLMs, these practical advantages matter.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Unigram (SentencePiece) — Start Big, Remove</h3><span class="chevron">▼</span></div>
+<p class="summary">Opposite of BPE: start with a huge vocabulary and prune it down to target size</p>
+<div class="details">
+<p><strong>The opposite approach to BPE:</strong></p>
+<p>BPE: Start small (characters) → grow vocabulary by merging</p>
+<p>Unigram: Start BIG (all frequent substrings) → shrink vocabulary by removing least useful tokens</p>
+<p><strong>How it works:</strong></p>
+<p>1. Start with a large candidate vocabulary (e.g., all substrings up to length 16 that appear >5 times)</p>
+<p>2. Compute the log-likelihood of the corpus under the current vocabulary (using a unigram language model)</p>
+<p>3. For each token, compute how much the likelihood drops if you remove it</p>
+<p>4. Remove the 10% of tokens whose removal hurts likelihood the least</p>
+<p>5. Repeat until vocabulary reaches target size</p>
+<p><strong>Key advantage — probabilistic:</strong> Given a word, there may be MULTIPLE valid segmentations. BPE always produces the same one (deterministic). Unigram can sample from multiple segmentations, which acts as implicit data augmentation during training.</p>
+<p><strong>SentencePiece:</strong> Google's library that implements both BPE and Unigram algorithms. Language-agnostic (no word boundary assumptions). Treats text as raw bytes. Used by T5, mT5, LLaMA (actually uses SentencePiece BPE).</p>
+<p><strong>Used by:</strong> T5, ALBERT, mT5, XLNet, and LLaMA (SentencePiece with BPE algorithm). Popular for multilingual models because SentencePiece handles any script without pre-tokenization rules.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Vocabulary Size — The Critical Tradeoff</h3><span class="chevron">▼</span></div>
+<p class="summary">32K vs 50K vs 128K tokens — bigger isn't always better</p>
+<div class="details">
+<p><strong>The fundamental tradeoff:</strong></p>
+<p>• <strong>Larger vocabulary:</strong> More words as single tokens → shorter sequences → less compute per text. BUT: larger embedding matrix → more parameters → more memory → slower first-token-latency.</p>
+<p>• <strong>Smaller vocabulary:</strong> Less memory, smaller model, faster loading. BUT: more tokens per text → longer sequences → more compute for attention (O(n²)).</p>
+<p><strong>Real examples:</strong></p>
+<p>• GPT-2: 50,257 tokens. "tokenization" = 2 tokens. Embedding matrix: 50K × 768 = 38M params</p>
+<p>• LLaMA-1: 32,000 tokens. More splitting. Embedding: 32K × 4096 = 131M params (small relative to 7B)</p>
+<p>• GPT-4 (cl100k): 100,000 tokens. Most English words = 1 token. Very efficient encoding.</p>
+<p>• LLaMA-3: 128,256 tokens. Even more efficient. But embedding table is 128K × 4096 = 525M params!</p>
+<p><strong>The sweet spot:</strong> For English-focused models, 32K-50K is efficient. For multilingual, 100K+ is needed to cover multiple scripts without explosion in token counts. Code models benefit from larger vocabs (variable names, common patterns as single tokens).</p>
+<p><strong>Financial impact:</strong> A tokenizer that encodes your text in 1000 tokens vs 1500 tokens saves you 33% on API costs (billed per token) AND generates 33% faster (fewer forward passes). This compounds across millions of requests.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Special Tokens — The Control System</h3><span class="chevron">▼</span></div>
+<p class="summary">BOS, EOS, PAD, and chat templates — the tokens that control model behavior</p>
+<div class="details">
+<p><strong>Essential special tokens:</strong></p>
+<p>• <strong>&lt;BOS&gt; (Beginning of Sequence):</strong> Signals "start generating." The model's first input. Without it, the model doesn't know it's at the start of a new conversation.</p>
+<p>• <strong>&lt;EOS&gt; (End of Sequence):</strong> Signals "stop generating." The model learns to output this when it's done. Without it, generation continues forever.</p>
+<p>• <strong>&lt;PAD&gt; (Padding):</strong> Fills shorter sequences in a batch to match the longest. Attention masks ensure the model ignores padding tokens.</p>
+<p>• <strong>&lt;UNK&gt; (Unknown):</strong> Fallback for characters not in vocabulary. Byte-level BPE eliminates this — everything is representable.</p>
+<p><strong>Chat-specific tokens (increasingly important):</strong></p>
+<p>• &lt;|system|&gt;, &lt;|user|&gt;, &lt;|assistant|&gt;: Role markers for multi-turn chat</p>
+<p>• &lt;|im_start|&gt;, &lt;|im_end|&gt;: ChatML format delimiters</p>
+<p>• [INST], [/INST]: LLaMA-2 instruction markers</p>
+<p>• &lt;|begin_of_text|&gt;, &lt;|end_of_turn|&gt;: LLaMA-3 format</p>
+<p><strong>Why this matters for backends:</strong> If you apply the WRONG chat template, the model sees garbled input and produces garbage. Every model has its specific template. Your serving code MUST apply the correct one. This is a common source of bugs when switching between models.</p>
+<p><strong>Adding special tokens post-training:</strong> You can add new special tokens to a trained model (resize embedding matrix), but the model hasn't LEARNED what they mean. It requires fine-tuning to teach the model the new tokens' semantics. Don't just add and hope!</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Tokenizer Evaluation — How Good Is Your Tokenizer?</h3><span class="chevron">▼</span></div>
+<p class="summary">Fertility, coverage, and domain-specific metrics to assess tokenizer quality</p>
+<div class="details">
+<p><strong>Key metrics:</strong></p>
+<p><strong>1. Fertility (tokens per word):</strong> Average number of tokens a word gets split into. Lower = more efficient. English with GPT-4 tokenizer: ~1.3 tokens/word. Hindi with GPT-4 tokenizer: ~3.5 tokens/word. This means Hindi text uses 2.7x more context window and costs 2.7x more per word!</p>
+<p><strong>2. Sequence compression ratio:</strong> characters / tokens. Higher = better. A good English tokenizer achieves ~4 characters per token. Poor domain coverage might give 2 characters per token.</p>
+<p><strong>3. Unknown token rate:</strong> Percentage of text that maps to UNK. Should be 0% for byte-level BPE. Non-zero means your tokenizer can't represent some text — very bad.</p>
+<p><strong>4. Domain coverage:</strong> How well does the tokenizer handle YOUR specific domain? A general tokenizer might split medical terms into 5 tokens that could be 1 with a domain tokenizer.</p>
+<p><strong>Evaluating for your use case:</strong></p>
+<p>1. Tokenize 1000 representative documents from YOUR domain</p>
+<p>2. Measure average fertility — is it reasonable?</p>
+<p>3. Check if domain-specific terms are single tokens or over-split</p>
+<p>4. Compare token counts with general text — is your domain significantly more "expensive"?</p>
+<p>5. If fertility is >2x baseline, consider training a domain tokenizer</p>
+<p><strong>When to train a custom tokenizer:</strong> If your domain has specialized vocabulary (medical, legal, code) AND you're training/fine-tuning your own model. If you're just using an API (GPT-4, Claude), you're stuck with their tokenizer.</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>The tokenizer is the first and last thing that touches your text.</strong> It determines how much context you can fit (tokens/text ratio), how much you pay (cost per token), how fast generation runs (tokens to generate), and whether your model handles your domain well (domain coverage). Understanding tokenization transforms you from "I call the API with text" to "I know exactly how much this costs and why."</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 Advanced Tokenization Concepts</h3>
+<p>This section covers training custom tokenizers, the pre-tokenization step that most people overlook, byte-level fallback mechanisms, and the multilingual tokenization challenge.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Pre-Tokenization — The Hidden First Step</h3><span class="chevron">▼</span></div>
+<p class="summary">Before BPE runs, text is split by rules (spaces, punctuation) — this shapes everything</p>
+<div class="details">
+<p><strong>What is pre-tokenization?</strong> Before BPE merging starts, text is first split into "words" by some rule. BPE then operates WITHIN each word independently. A merge never crosses word boundaries.</p>
+<p><strong>GPT-2 pre-tokenization rules:</strong></p>
+<p>• Split on spaces (but keep the space attached to the following word: " Hello" is one pre-token)</p>
+<p>• Split on punctuation boundaries</p>
+<p>• Split numbers from letters</p>
+<p>• Keep contractions together ("don't" = one pre-token)</p>
+<p><strong>Why it matters:</strong> Pre-tokenization determines what merges are POSSIBLE. If you split "New York" into two pre-tokens, BPE can never learn "New York" as a single token — even if it appears millions of times. This is a design choice with consequences.</p>
+<p><strong>SentencePiece advantage:</strong> SentencePiece treats text as raw bytes with NO pre-tokenization rules. BPE operates on the entire text including spaces. This means it CAN learn multi-word tokens ("New York" = 1 token if frequent enough). More flexible but potentially less predictable.</p>
+<p><strong>Impact on programming languages:</strong> Pre-tokenization that splits on whitespace works poorly for Python (indentation is meaningful). LLaMA's tokenizer handles this better by having multiple-space tokens (4-space indent = 1 token instead of 4).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>The Multilingual Challenge</h3><span class="chevron">▼</span></div>
+<p class="summary">A tokenizer trained on English wastes 3-5x more tokens on other languages</p>
+<div class="details">
+<p><strong>The problem demonstrated:</strong></p>
+<p>"Hello world" with GPT-4 tokenizer: 2 tokens (efficient!)</p>
+<p>"こんにちは世界" (same meaning in Japanese) with GPT-4 tokenizer: 4-6 tokens (wasteful!)</p>
+<p>Same MEANING, but Japanese costs 2-3x more in tokens. This means Japanese users pay more, get less context, and experience slower generation.</p>
+<p><strong>Root cause:</strong> If the training data for the tokenizer is 90% English, BPE learns merges optimized for English character patterns. Japanese characters never get merged into common subwords because they're rare in training. Every Japanese character stays as 1-3 bytes → 1-3 tokens.</p>
+<p><strong>Solutions:</strong></p>
+<p>• <strong>Balanced training data:</strong> Train the tokenizer on multilingual data with controlled language ratios. LLaMA-3's tokenizer was trained on much more multilingual data than LLaMA-1 → better non-English efficiency.</p>
+<p>• <strong>Larger vocabulary:</strong> 128K tokens (LLaMA-3) vs 32K (LLaMA-1). More room for non-English subwords.</p>
+<p>• <strong>Language-specific tokenizers:</strong> For production systems serving primarily one non-English language, train a dedicated tokenizer.</p>
+<p><strong>The equity implication:</strong> Tokenizer bias means non-English speakers pay more for the same service. This is an active research area with significant ethical dimensions. As a backend engineer, be aware of this when estimating costs for multilingual deployments.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Training a Custom Tokenizer — When and How</h3><span class="chevron">▼</span></div>
+<p class="summary">Building domain-specific tokenizers for medical, legal, code, or other specialized text</p>
+<div class="details">
+<p><strong>When to train custom:</strong></p>
+<p>• Your domain has specialized vocabulary not covered by general tokenizers (medical terms, legal jargon, chemical formulas)</p>
+<p>• Your text uses non-Latin scripts heavily (CJK, Arabic, Devanagari)</p>
+<p>• You're pre-training a model from scratch (always train a matched tokenizer)</p>
+<p>• Fertility analysis shows >2x tokens vs general English text</p>
+<p><strong>When NOT to train custom:</strong></p>
+<p>• You're fine-tuning an existing model (use its tokenizer — they must match!)</p>
+<p>• You're using APIs (GPT-4, Claude — you can't change their tokenizer)</p>
+<p>• Your domain text is mostly standard English (general tokenizers work fine)</p>
+<p><strong>Training requirements:</strong></p>
+<p>• Representative corpus: 1-10GB of domain text. Must represent what the model will actually see.</p>
+<p>• Vocabulary size decision: 32K for focused domains, 50K+ for diverse content</p>
+<p>• Algorithm choice: BPE for most cases, Unigram if you want probabilistic segmentation</p>
+<p>• Special tokens: Define what you need (BOS, EOS, chat markers, domain-specific markers)</p>
+<p><strong>The HuggingFace tokenizers library:</strong> Fast Rust implementation. Train a 50K-token BPE tokenizer on 10GB of text in ~10 minutes on a single machine. Production-ready from day one.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Tokenizer-Model Coupling — Why They Must Match</h3><span class="chevron">▼</span></div>
+<p class="summary">A model trained with tokenizer A will produce garbage if served with tokenizer B</p>
+<div class="details">
+<p><strong>Why coupling exists:</strong> The model's embedding matrix has one row per vocabulary token. If token 42 means "the" during training but "cat" during inference (different tokenizer), the model receives the wrong embedding for every token. Complete garbage output.</p>
+<p><strong>Common mistake:</strong> Loading LLaMA-2 weights but accidentally using LLaMA-3's tokenizer. They have DIFFERENT vocabularies! Token ID 1000 maps to different text. The model hallucinates wildly because every input token is wrong.</p>
+<p><strong>Checking compatibility:</strong></p>
+<p>• Always load tokenizer from the SAME model checkpoint: AutoTokenizer.from_pretrained("meta-llama/Llama-2-7b")</p>
+<p>• Verify vocab_size matches model config: tokenizer.vocab_size == model.config.vocab_size</p>
+<p>• Test: tokenize → detokenize should be identity (round-trip test)</p>
+<p><strong>Changing tokenizer post-training:</strong> Possible but requires extending the embedding matrix (add new rows initialized randomly) and fine-tuning on data with the new tokenizer. This is how multilingual models get adapted to new languages.</p>
+<p><strong>In production:</strong> Your serving code must load the tokenizer bundled with the model weights. Never mix and match. Most frameworks (vLLM, TGI) handle this automatically, but custom deployments can get it wrong.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Chat Templates — The Critical Production Detail</h3><span class="chevron">▼</span></div>
+<p class="summary">Each model family uses different special tokens for multi-turn chat — get it wrong and output is garbage</p>
+<div class="details">
+<p><strong>Why templates exist:</strong> A model needs to distinguish between system instructions, user messages, and its own responses. Without clear markers, the model can't tell where one message ends and another begins. Templates provide this structure.</p>
+<p><strong>LLaMA-2 format:</strong></p>
+<p>[INST] &lt;&lt;SYS&gt;&gt;\nYou are a helpful assistant.\n&lt;&lt;/SYS&gt;&gt;\n\nHello! [/INST] Hi there! How can I help? [INST] What's 2+2? [/INST]</p>
+<p><strong>ChatML format (OpenAI/Mistral):</strong></p>
+<p>&lt;|im_start|&gt;system\nYou are helpful.&lt;|im_end|&gt;\n&lt;|im_start|&gt;user\nHello!&lt;|im_end|&gt;\n&lt;|im_start|&gt;assistant\n</p>
+<p><strong>LLaMA-3 format:</strong></p>
+<p>&lt;|begin_of_text|&gt;&lt;|start_header_id|&gt;system&lt;|end_header_id|&gt;\n\nYou are helpful.&lt;|eot_id|&gt;&lt;|start_header_id|&gt;user&lt;|end_header_id|&gt;\n\nHello!&lt;|eot_id|&gt;</p>
+<p><strong>The production impact:</strong> Using LLaMA-2's template with a LLaMA-3 model = the model has never seen those special tokens during training = garbage output. Using NO template = model doesn't know it should respond as assistant = responds as if completing random text.</p>
+<p><strong>HuggingFace apply_chat_template():</strong> The correct way to format messages. Each tokenizer ships with its chat_template attribute (Jinja2 format). Always use it. Never hard-code templates — they change between model versions.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Tokenization Speed and Optimization</h3><span class="chevron">▼</span></div>
+<p class="summary">Tokenization can be a bottleneck at scale — optimization techniques for production</p>
+<div class="details">
+<p><strong>Speed comparison:</strong></p>
+<p>• Python tokenizers (transformers library, pure Python): ~100K tokens/sec</p>
+<p>• HuggingFace tokenizers (Rust backend): ~10M tokens/sec (100x faster!)</p>
+<p>• tiktoken (OpenAI, Rust/Python): ~5-10M tokens/sec</p>
+<p><strong>When tokenization is the bottleneck:</strong></p>
+<p>• Data preprocessing: tokenizing 1TB of text for training. At 100K tokens/sec (Python) = 2.8 hours per GB. At 10M tokens/sec (Rust) = 100 seconds per GB.</p>
+<p>• Real-time serving: tokenizing user prompts. Usually NOT a bottleneck (prompts are short), but can matter for batch processing.</p>
+<p><strong>Pre-tokenization for training:</strong> Tokenize your entire training dataset ONCE and save as token IDs (binary format). During training, load pre-tokenized data directly — zero tokenization overhead. This is standard practice: save as numpy arrays or memory-mapped files.</p>
+<p><strong>Batch tokenization:</strong> Tokenize many texts simultaneously (tokenizer handles batching internally, parallelizes across texts). Much faster than tokenizing one-by-one in a loop.</p>
+<p><strong>GPU tokenization:</strong> Some experimental implementations run tokenization on GPU (byte-level operations parallelize well). Not mainstream yet but potentially 100x faster for batch processing.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD EXAMPLES ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>🏗️ BPE Training = Building a Dictionary from Usage Frequency</h4>
+<p><strong>Imagine you're creating a shorthand system for a busy restaurant.</strong> You start by writing every letter individually. Then you notice "burger" appears 500 times a day, so you create a single shorthand symbol for it. "Fries" appears 400 times → gets a symbol. "Ketchup" appears 200 times → gets a symbol. You keep creating shortcuts for frequent combinations until you have 1000 shorthand symbols.</p>
+<p>Now your waiters can write orders MUCH faster using these shortcuts. Common items are just one symbol (fast). Rare items get spelled out letter by letter (slow but always works). That's exactly BPE: frequent subwords become single tokens, rare text falls back to character-level encoding.</p>
+</div>
+
+<div class="analogy-box">
+<h4>💰 Token Economics = Hiring by the Word</h4>
+<p><strong>Imagine you're paying a translator by the word.</strong> Your English document is 1000 words. Your German document says the same thing but in 1200 words (German uses compound words that are "longer" but fewer). Your Japanese document uses 800 characters but your translator counts each character as a "word." Suddenly the same content costs different amounts depending on language!</p>
+<p>This is EXACTLY the tokenization problem. GPT-4 charges per token. English is ~750 tokens per 1000 words. Japanese might be 2000 tokens for the same MEANING. Same information, 2.7x the price. Understanding this lets you estimate costs accurately and choose the right model/tokenizer for your use case.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🧬 Vocabulary Size = Alphabet Size for a Language</h4>
+<p><strong>Compare alphabets:</strong> English has 26 letters. Chinese has ~50,000 common characters. English needs MULTIPLE letters to represent most concepts ("word" = 4 letters). Chinese often uses ONE character per concept ("字" = 1 character means "character").</p>
+<p>Small vocabulary (like English alphabet): simple system, more symbols needed per idea. Large vocabulary (like Chinese characters): complex system, fewer symbols per idea. The tradeoff is the same for tokenizers: 32K vocab = simpler but longer sequences, 128K vocab = complex but shorter sequences. There's a sweet spot that depends on your language mix and compute constraints.</p>
+</div>
+
+<div class="analogy-box">
+<h4>📋 Chat Templates = Addressing Convention on Letters</h4>
+<p><strong>In the US, letters go:</strong> Recipient name → Street address → City, State, ZIP. In Japan: ZIP → Prefecture → City → Street → Name. Same information, different FORMAT. If you use the US format to send a letter in Japan, it won't arrive.</p>
+<p>Chat templates are the same. The model was trained to understand messages in a specific format (where system prompt goes, how turns are delimited, what markers mean "your turn to speak"). Use the wrong format and the model is confused — it's reading a Japanese address with US expectations.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Production Scenario: Token Counting for Cost Estimation</h4>
+<p><strong>Situation:</strong> Your company processes 10,000 customer support tickets daily through GPT-4 for classification. Each ticket averages 200 words. You need to estimate monthly API costs.</p>
+<p><strong>Analysis:</strong></p>
+<ul>
+<li>Average ticket: 200 words × ~1.3 tokens/word = ~260 tokens input</li>
+<li>System prompt: ~100 tokens (fixed)</li>
+<li>Output (classification + explanation): ~50 tokens</li>
+<li>Total per request: 260 + 100 + 50 = 410 tokens</li>
+<li>Daily: 10,000 × 410 = 4.1M tokens/day</li>
+<li>Monthly: 4.1M × 30 = 123M tokens</li>
+<li>Cost (GPT-4o): $2.50/1M input + $10/1M output = (113M × $2.50 + 15M × $10) / 1M = ~$430/month</li>
+</ul>
+<p><strong>Optimization:</strong> If tickets were in Japanese (3.5 tokens/word), the same analysis = 200 × 3.5 = 700 tokens/ticket → cost nearly DOUBLES to ~$800/month. For multilingual support, consider: (1) translate to English first (one translation cost), then process in English (cheaper per-token), or (2) use a model with better Japanese tokenization.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ Backend Engineering Implication</h4>
+<p>Tokenization directly affects your system design:</p>
+<ul>
+<li><strong>Token counting middleware:</strong> Build a service that pre-counts tokens before sending to API. Reject requests that would exceed context window BEFORE paying for a failed call.</li>
+<li><strong>Cost estimation:</strong> Your billing dashboard should show token counts per request, not just character counts. Token = cost unit.</li>
+<li><strong>Context window management:</strong> When building RAG systems, you need to count tokens in retrieved passages to fit them within the model's context window. Characters are NOT a good proxy!</li>
+<li><strong>Streaming responses:</strong> Each token in the stream is one model forward pass. Token count = latency. Optimizing prompts to use fewer tokens = faster responses.</li>
+<li><strong>Chat template handling:</strong> Your serving layer MUST apply the correct chat template. This is critical infrastructure — get it wrong and the model produces garbage for all users.</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation: Training and Using Tokenizers</h2>
+
+<div class="callout callout-info">
+<h4>💻 Hands-On Tokenizer Code</h4>
+<p>Complete implementations: train a BPE tokenizer from scratch, evaluate tokenizer quality, compare different tokenizers, and implement token counting for production cost estimation.</p>
+</div>
+
+<h3 style="margin-top:1.5rem;">1. Train a Custom BPE Tokenizer from Scratch</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> tokenizers <span class="keyword">import</span> Tokenizer, models, trainers, pre_tokenizers, decoders
+
+<span class="keyword">def</span> <span class="function">train_bpe_tokenizer</span>(
+    files: list,
+    vocab_size: int = 32000,
+    min_frequency: int = 2,
+    special_tokens: list = <span class="keyword">None</span>
+) -> Tokenizer:
+    <span class="string">"""Train a BPE tokenizer from scratch.
+    
+    Args:
+        files: List of text file paths to train on
+        vocab_size: Target vocabulary size
+        min_frequency: Minimum frequency for a merge to be learned
+        special_tokens: List of special tokens to add
+    
+    Returns:
+        Trained Tokenizer ready for use
+    """</span>
+    <span class="keyword">if</span> special_tokens <span class="keyword">is</span> <span class="keyword">None</span>:
+        special_tokens = [
+            <span class="string">"&lt;|bos|&gt;"</span>,     <span class="comment"># Beginning of sequence</span>
+            <span class="string">"&lt;|eos|&gt;"</span>,     <span class="comment"># End of sequence</span>
+            <span class="string">"&lt;|pad|&gt;"</span>,     <span class="comment"># Padding token</span>
+            <span class="string">"&lt;|unk|&gt;"</span>,     <span class="comment"># Unknown (fallback)</span>
+            <span class="string">"&lt;|system|&gt;"</span>,  <span class="comment"># System prompt marker</span>
+            <span class="string">"&lt;|user|&gt;"</span>,    <span class="comment"># User message marker</span>
+            <span class="string">"&lt;|assistant|&gt;"</span>,<span class="comment"># Assistant message marker</span>
+        ]
+    
+    <span class="comment"># Initialize BPE model (byte-level for universal coverage)</span>
+    tokenizer = Tokenizer(models.BPE())
+    
+    <span class="comment"># Pre-tokenization: split on whitespace + punctuation boundaries</span>
+    tokenizer.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=<span class="keyword">False</span>)
+    
+    <span class="comment"># Decoder: converts token IDs back to text</span>
+    tokenizer.decoder = decoders.ByteLevel()
+    
+    <span class="comment"># Configure trainer</span>
+    trainer = trainers.BpeTrainer(
+        vocab_size=vocab_size,
+        min_frequency=min_frequency,
+        special_tokens=special_tokens,
+        show_progress=<span class="keyword">True</span>,
+    )
+    
+    <span class="comment"># Train! This is where the magic happens</span>
+    <span class="comment"># BPE iteratively merges most frequent pairs</span>
+    tokenizer.train(files, trainer)
+    
+    print(f<span class="string">"Trained tokenizer with {tokenizer.get_vocab_size()} tokens"</span>)
+    <span class="keyword">return</span> tokenizer
+
+<span class="comment"># Train on domain-specific text</span>
+tokenizer = train_bpe_tokenizer(
+    files=[<span class="string">"medical_corpus.txt"</span>, <span class="string">"clinical_notes.txt"</span>],
+    vocab_size=32000,
+)
+
+<span class="comment"># Test it</span>
+output = tokenizer.encode(<span class="string">"Patient presents with acute myocardial infarction."</span>)
+print(f<span class="string">"Tokens: {output.tokens}"</span>)
+print(f<span class="string">"IDs: {output.ids}"</span>)
+print(f<span class="string">"Token count: {len(output.ids)}"</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Tokenizer Evaluation and Comparison</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> transformers <span class="keyword">import</span> AutoTokenizer
+<span class="keyword">from</span> collections <span class="keyword">import</span> Counter
+
+<span class="keyword">def</span> <span class="function">evaluate_tokenizer</span>(tokenizer, test_texts: list) -> dict:
+    <span class="string">"""Evaluate tokenizer quality on a set of texts.
+    
+    Returns metrics: fertility, compression ratio, token distribution.
+    """</span>
+    total_tokens = 0
+    total_words = 0
+    total_chars = 0
+    token_lengths = []
+    
+    <span class="keyword">for</span> text <span class="keyword">in</span> test_texts:
+        encoded = tokenizer.encode(text)
+        n_tokens = len(encoded)
+        n_words = len(text.split())
+        n_chars = len(text)
+        
+        total_tokens += n_tokens
+        total_words += n_words
+        total_chars += n_chars
+        token_lengths.append(n_tokens)
+    
+    <span class="keyword">return</span> {
+        <span class="string">"fertility"</span>: total_tokens / total_words,  <span class="comment"># tokens per word</span>
+        <span class="string">"compression"</span>: total_chars / total_tokens,  <span class="comment"># chars per token</span>
+        <span class="string">"avg_sequence_len"</span>: total_tokens / len(test_texts),
+        <span class="string">"vocab_size"</span>: tokenizer.vocab_size,
+    }
+
+<span class="comment"># Compare tokenizers on the same text</span>
+test_texts = [
+    <span class="string">"The patient was diagnosed with type 2 diabetes mellitus."</span>,
+    <span class="string">"Implement a binary search tree with O(log n) insertion."</span>,
+    <span class="string">"The Federal Reserve raised interest rates by 25 basis points."</span>,
+] * 100  <span class="comment"># Repeat for statistical stability</span>
+
+tokenizers_to_compare = {
+    <span class="string">"GPT-2 (50K)"</span>: AutoTokenizer.from_pretrained(<span class="string">"gpt2"</span>),
+    <span class="string">"LLaMA-2 (32K)"</span>: AutoTokenizer.from_pretrained(<span class="string">"meta-llama/Llama-2-7b-hf"</span>),
+    <span class="string">"GPT-4 (100K)"</span>: AutoTokenizer.from_pretrained(<span class="string">"Xenova/gpt-4"</span>),
+}
+
+<span class="keyword">for</span> name, tok <span class="keyword">in</span> tokenizers_to_compare.items():
+    metrics = evaluate_tokenizer(tok, test_texts)
+    print(f<span class="string">"{name}: fertility={metrics['fertility']:.2f}, "</span>
+          f<span class="string">"compression={metrics['compression']:.1f} chars/token"</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Token Counting Service for Cost Estimation</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> tiktoken  <span class="comment"># OpenAI's fast tokenizer library</span>
+
+<span class="keyword">class</span> <span class="function">TokenCounter</span>:
+    <span class="string">"""Production token counting for API cost estimation.
+    
+    Use this to:
+    - Estimate costs before making API calls
+    - Validate requests won't exceed context window
+    - Build billing dashboards
+    """</span>
+    
+    <span class="comment"># Pricing per 1M tokens (as of 2024)</span>
+    PRICING = {
+        <span class="string">"gpt-4o"</span>: {<span class="string">"input"</span>: 2.50, <span class="string">"output"</span>: 10.00},
+        <span class="string">"gpt-4o-mini"</span>: {<span class="string">"input"</span>: 0.15, <span class="string">"output"</span>: 0.60},
+        <span class="string">"gpt-4-turbo"</span>: {<span class="string">"input"</span>: 10.00, <span class="string">"output"</span>: 30.00},
+    }
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, model: str = <span class="string">"gpt-4o"</span>):
+        self.model = model
+        self.encoding = tiktoken.encoding_for_model(model)
+    
+    <span class="keyword">def</span> <span class="function">count_tokens</span>(self, text: str) -> int:
+        <span class="string">"""Count tokens in text."""</span>
+        <span class="keyword">return</span> len(self.encoding.encode(text))
+    
+    <span class="keyword">def</span> <span class="function">estimate_cost</span>(self, prompt: str, expected_output_tokens: int = 500) -> float:
+        <span class="string">"""Estimate cost of an API call in dollars."""</span>
+        input_tokens = self.count_tokens(prompt)
+        pricing = self.PRICING[self.model]
+        cost = (
+            (input_tokens / 1_000_000) * pricing[<span class="string">"input"</span>] +
+            (expected_output_tokens / 1_000_000) * pricing[<span class="string">"output"</span>]
+        )
+        <span class="keyword">return</span> cost
+    
+    <span class="keyword">def</span> <span class="function">fits_context</span>(self, text: str, max_tokens: int = 128000) -> bool:
+        <span class="string">"""Check if text fits within model's context window."""</span>
+        <span class="keyword">return</span> self.count_tokens(text) <= max_tokens
+
+<span class="comment"># Usage in production</span>
+counter = TokenCounter(<span class="string">"gpt-4o"</span>)
+prompt = <span class="string">"Summarize this document: "</span> + long_document
+tokens = counter.count_tokens(prompt)
+cost = counter.estimate_cost(prompt, expected_output_tokens=200)
+print(f<span class="string">"Tokens: {tokens:,} | Estimated cost: ${cost:.4f}"</span>)
+
+<span class="keyword">if</span> <span class="keyword">not</span> counter.fits_context(prompt):
+    print(<span class="string">"⚠️ Text exceeds context window! Truncate or chunk."</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. BPE Algorithm From Scratch (Educational)</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> collections <span class="keyword">import</span> Counter
+
+<span class="keyword">def</span> <span class="function">train_bpe_simple</span>(corpus: str, num_merges: int = 50) -> dict:
+    <span class="string">"""Simplified BPE training to understand the algorithm.
+    
+    Shows the core loop: find most frequent pair → merge → repeat.
+    Not production-ready but great for understanding!
+    """</span>
+    <span class="comment"># Start: split every word into characters + end-of-word marker</span>
+    words = corpus.split()
+    word_freqs = Counter(words)
+    
+    <span class="comment"># Initialize: each word as tuple of characters</span>
+    splits = {}
+    <span class="keyword">for</span> word, freq <span class="keyword">in</span> word_freqs.items():
+        splits[word] = list(word) + [<span class="string">"&lt;/w&gt;"</span>]  <span class="comment"># End-of-word marker</span>
+    
+    merges = []  <span class="comment"># Record of learned merges</span>
+    
+    <span class="keyword">for</span> i <span class="keyword">in</span> range(num_merges):
+        <span class="comment"># Count all adjacent pairs across the corpus</span>
+        pair_counts = Counter()
+        <span class="keyword">for</span> word, freq <span class="keyword">in</span> word_freqs.items():
+            symbols = splits[word]
+            <span class="keyword">for</span> j <span class="keyword">in</span> range(len(symbols) - 1):
+                pair = (symbols[j], symbols[j+1])
+                pair_counts[pair] += freq
+        
+        <span class="keyword">if</span> <span class="keyword">not</span> pair_counts:
+            <span class="keyword">break</span>
+        
+        <span class="comment"># Find most frequent pair</span>
+        best_pair = pair_counts.most_common(1)[0][0]
+        merges.append(best_pair)
+        
+        <span class="comment"># Merge this pair everywhere in the vocabulary</span>
+        new_token = best_pair[0] + best_pair[1]
+        <span class="keyword">for</span> word <span class="keyword">in</span> splits:
+            symbols = splits[word]
+            new_symbols = []
+            j = 0
+            <span class="keyword">while</span> j < len(symbols):
+                <span class="keyword">if</span> (j < len(symbols) - 1 <span class="keyword">and</span> 
+                    symbols[j] == best_pair[0] <span class="keyword">and</span> 
+                    symbols[j+1] == best_pair[1]):
+                    new_symbols.append(new_token)
+                    j += 2  <span class="comment"># Skip both merged characters</span>
+                <span class="keyword">else</span>:
+                    new_symbols.append(symbols[j])
+                    j += 1
+            splits[word] = new_symbols
+        
+        print(f<span class="string">"Merge {i+1}: {best_pair[0]} + {best_pair[1]} → {new_token}"</span>)
+    
+    <span class="keyword">return</span> {<span class="string">"merges"</span>: merges, <span class="string">"vocab"</span>: splits}
+
+<span class="comment"># Watch BPE learn!</span>
+corpus = <span class="string">"low lower lowest new newer newest"</span> * 100
+result = train_bpe_simple(corpus, num_merges=10)
+<span class="comment"># Output: Merge 1: e + s → es</span>
+<span class="comment">#         Merge 2: es + t → est</span>
+<span class="comment">#         Merge 3: l + o → lo</span>
+<span class="comment">#         Merge 4: lo + w → low  ← learns "low" as a unit!</span></pre>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Code Takeaway</h4>
+<p>The core BPE algorithm is just 30 lines: count pairs → merge most frequent → repeat. Everything else (byte-level encoding, pre-tokenization, special tokens, speed optimization) is engineering on top of this simple idea. In production, always use the fast Rust implementations (HuggingFace tokenizers or tiktoken), but understanding the algorithm helps you debug tokenization issues and make informed vocabulary size decisions.</p>
+</div>
+</section>
+
+<!-- ============ TIMELINE SECTION ============ -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 – 0:10</span><br>
+<span class="activity">The Tokenization Problem — Why Not Characters or Words?</span>
+<p class="activity-desc">Show the tradeoff: character-level = 5x more tokens (expensive), word-level = can't handle new words. Subword is the goldilocks. Demo: tokenize "tokenization" with character, word, and BPE approaches. Show how "un" + "token" + "izable" works.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:10 – 0:25</span><br>
+<span class="activity">BPE Algorithm — Build It From Scratch</span>
+<p class="activity-desc">Run the simple BPE implementation live. Watch it learn merges step by step. Students see "l+o→lo, lo+w→low" emerge naturally from frequency counting. Then show the production version (HuggingFace) training on real text in seconds.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:25 – 0:35</span><br>
+<span class="activity">Vocabulary Size and Its Consequences</span>
+<p class="activity-desc">Compare: same text tokenized with 32K, 50K, 100K, 128K vocab tokenizers. Show token count differences. Calculate cost implications for a real production workload. Show the embedding matrix size tradeoff. Find the sweet spot for different use cases.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:35 – 0:45</span><br>
+<span class="activity">Train a Custom Tokenizer</span>
+<p class="activity-desc">Train a medical tokenizer on clinical notes. Compare with GPT-4's tokenizer on medical text: "myocardial infarction" = 1 token (custom) vs 4 tokens (GPT-4). Show the 3x improvement in token efficiency for domain text. Discuss when this is worth the effort.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:45 – 0:52</span><br>
+<span class="activity">Special Tokens and Chat Templates</span>
+<p class="activity-desc">Show what happens when you use the wrong chat template (garbage output). Demonstrate apply_chat_template() for LLaMA-2, LLaMA-3, and Mistral. Show how the same conversation formats completely differently for each model. This is a common production bug.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:52 – 1:00</span><br>
+<span class="activity">Token Counting for Production</span>
+<p class="activity-desc">Build the TokenCounter class. Estimate costs for a real API workload. Show how to validate requests don't exceed context windows. Discuss the multilingual pricing disparity (Japanese costs 3x English). Preview Day 11: Dataset Formats and Training Pipelines.</p>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES SECTION ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes & Misconceptions</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: Using the wrong tokenizer for your model</h4>
+<p><strong>The error:</strong> Loading model weights from LLaMA-2 but accidentally using LLaMA-3's tokenizer (or vice versa). Or using GPT-2's tokenizer with a LLaMA model because "they're both BPE."</p>
+<p><strong>The result:</strong> Complete garbage output. Every single token ID maps to the wrong text. The model receives nonsensical embeddings and produces nonsensical text. It might LOOK like it's running (no error), but output is meaningless.</p>
+<p><strong>The fix:</strong> ALWAYS load the tokenizer from the exact same model checkpoint: <code>AutoTokenizer.from_pretrained("exact-same-model-id-as-weights")</code>. Verify vocab_size matches. Run a round-trip test (encode → decode should return original text).</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: Counting characters instead of tokens for context limits</h4>
+<p><strong>The error:</strong> "GPT-4 has 128K context. My document is 100K characters, so it fits!" Wrong. 100K characters ≈ 25K-30K tokens for English — it fits. But 100K characters of code or non-English text might be 50K+ tokens — it might NOT fit.</p>
+<p><strong>The impact:</strong> API calls fail with "context length exceeded" errors in production. Or worse: the text is silently truncated and the model processes incomplete input, giving wrong answers.</p>
+<p><strong>The fix:</strong> ALWAYS count tokens, never characters. Use tiktoken or the model's tokenizer to get exact counts. Build token counting into your request validation middleware. Reject or chunk requests that exceed the limit BEFORE sending to the API.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: Ignoring the chat template</h4>
+<p><strong>The error:</strong> Sending raw text to a chat model without wrapping it in the proper template. "Hello, how are you?" instead of "&lt;|im_start|&gt;user\nHello, how are you?&lt;|im_end|&gt;\n&lt;|im_start|&gt;assistant\n"</p>
+<p><strong>The result:</strong> The model doesn't know it's in a conversation. It might continue the text as if it's a document ("...I was doing well until the accident happened in chapter 3...") instead of responding as an assistant.</p>
+<p><strong>The fix:</strong> ALWAYS use <code>tokenizer.apply_chat_template(messages)</code>. Never manually format prompts. Different model versions have different templates — the tokenizer's built-in template is always correct for its model.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: Assuming all tokenizers produce the same result</h4>
+<p><strong>The error:</strong> "I counted tokens with GPT-2's tokenizer, so I know how many tokens GPT-4 will use." Different models use different tokenizers with different vocabularies. Token counts vary significantly!</p>
+<p><strong>Example:</strong> "artificial intelligence" = 2 tokens (GPT-2) vs 2 tokens (GPT-4) — same here. But "cryptocurrency" = 3 tokens (GPT-2) vs 1 token (GPT-4) — 3x difference! GPT-4's larger vocabulary is more efficient for modern terms.</p>
+<p><strong>The fix:</strong> Always use the EXACT tokenizer that corresponds to the model you're calling. tiktoken supports all OpenAI models. HuggingFace's AutoTokenizer loads the correct one. Never use one model's tokenizer to estimate another's token counts.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: Training a domain tokenizer but using a pre-trained model</h4>
+<p><strong>The error:</strong> "I trained a medical tokenizer! Let me fine-tune LLaMA with it for better medical performance."</p>
+<p><strong>Why it fails:</strong> LLaMA was pre-trained with its OWN tokenizer. Its embeddings only know those token IDs. Your new tokenizer assigns different IDs to different tokens. Feeding your tokenizer's output to LLaMA = feeding random embeddings = garbage.</p>
+<p><strong>The fix:</strong> If fine-tuning an existing model, use ITS tokenizer. Always. A custom tokenizer only makes sense when pre-training from scratch. If you want better domain coverage with an existing model, you can ADD tokens to its existing tokenizer (resize embeddings) and fine-tune — but never REPLACE the tokenizer entirely.</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ The Hidden Cost of Inefficient Tokenization</h4>
+<p>A tokenizer that's 30% less efficient (more tokens per text) means:</p>
+<ul>
+<li>30% higher API costs (billed per token)</li>
+<li>30% less text fits in context window (less information per request)</li>
+<li>30% slower generation (more forward passes needed)</li>
+<li>30% more KV-cache memory per request (longer sequences)</li>
+</ul>
+<p>These compound across millions of requests. For a system processing 100M tokens/month at $2.50/1M, 30% inefficiency = $75/month wasted on tokenization overhead alone. At scale, choosing the right model (with the right tokenizer for your domain) is a significant cost lever.</p>
+</div>
+</section>
+
+<!-- ============ TIPS SECTION ============ -->
+<section id="tips" class="section">
+<h2>Teaching Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎯 Interactive Tokenizer Playground</h4>
+<p>Use OpenAI's Tokenizer tool (platform.openai.com/tokenizer) or the tiktokenizer.vercel.app webapp to let students SEE how text gets split in real-time. Type different inputs and watch the colored token boundaries appear. Nothing builds intuition faster than interactive visualization.</p>
+</div>
+
+<div class="tip-card">
+<h4>💰 Make It About Money</h4>
+<p>Students pay attention when you show: "This tokenizer choice costs your company $50K/year more." Calculate real API costs for different tokenizers on the same workload. The financial impact makes abstract tokenization decisions concrete and memorable.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 Build BPE By Hand First</h4>
+<p>Before showing libraries, walk through 5 BPE merges on the whiteboard with a tiny corpus. Students count frequencies, identify the best pair, merge, and repeat. They understand the algorithm viscerally before seeing it run at scale. Then "this is what 50,000 merges looks like" clicks immediately.</p>
+</div>
+
+<div class="tip-card">
+<h4>🌍 Show the Multilingual Problem</h4>
+<p>Tokenize "Hello world" vs its translation in 5 languages. Show the dramatic difference in token counts. Discuss the equity implications: non-English users pay more for the same service. This sparks important discussions about AI accessibility and fairness.</p>
+</div>
+
+<div class="tip-card">
+<h4>💥 Break Things On Purpose</h4>
+<p>Use the wrong chat template and show garbage output. Use the wrong tokenizer with a model and show nonsense. Use character counting instead of token counting and show a context-exceeded error. Students remember failures — break things to teach why the right approach matters.</p>
+</div>
+
+<div class="tip-card">
+<h4>📊 Fertility as a Diagnostic Tool</h4>
+<p>Show students how to use fertility (tokens/word) as a diagnostic for domain mismatch. High fertility on your domain text = the tokenizer wasn't trained on similar text = the model probably wasn't either. This is a quick proxy for "will this model work for my use case?"</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎓 End-of-Day Summary</h4>
+<p>Today you mastered the invisible layer between text and model — tokenization. You can now:</p>
+<ul>
+<li>✅ Explain and implement BPE from scratch (the algorithm behind GPT-4, LLaMA, Mistral)</li>
+<li>✅ Compare BPE vs WordPiece vs Unigram and know which models use which</li>
+<li>✅ Train a custom domain tokenizer when existing ones are inefficient for your text</li>
+<li>✅ Evaluate tokenizer quality: fertility, compression ratio, domain coverage</li>
+<li>✅ Count tokens accurately for cost estimation and context window management</li>
+<li>✅ Apply correct chat templates — the #1 source of "model produces garbage" bugs</li>
+</ul>
+<p><strong>Tomorrow (Day 11):</strong> Dataset Formats and Training Pipelines — we'll prepare tokenized data for model training, handle document boundaries, implement sequence packing, and build efficient data loaders.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-09/day-09-teaching.html" class="nav-prev">&larr; Day 9: Data Cleaning & Filtering at Scale</a>
+<a href="../day-11/day-11-teaching.html" class="nav-next">Day 11: Dataset Formats & Training Pipelines &rarr;</a>
+</div>
+<footer class="footer">
+<p>LLM Backend Engineering Course — Day 10: Tokenization Deep Dive</p>
+<p style="margin-top:.5rem;">Week 2 of 9 — Data Engineering for LLMs</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

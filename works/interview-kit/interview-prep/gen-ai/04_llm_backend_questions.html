@@ -1,0 +1,1159 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>llm backend questions</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLM Backend & Infrastructure - Interview Questions & Answers</h1>
+<h2>Questions 1-50</h2>
+<h3>Q1: How do you design an LLM serving infrastructure?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Production LLM serving has these layers:</p>
+<p><strong>Load Balancer</strong> → <strong>API Gateway</strong> (auth, rate limit, routing) → <strong>Model Router</strong> (picks model based on query) → <strong>Inference Engine</strong> (vLLM/TGI/TensorRT-LLM) → <strong>GPU Cluster</strong></p>
+<p>Key decisions:</p>
+<ul>
+<li>Single model vs. multi-model serving</li>
+<li>Cloud API vs. self-hosted (cost vs. control trade-off)</li>
+<li>Streaming vs. batch endpoints</li>
+<li>Horizontal scaling strategy (auto-scale on queue depth)</li>
+<li>Caching layer (semantic cache for repeated queries)</li>
+</ul>
+<p>For self-hosted: GPU selection (A100/H100 for large models, T4/L4 for smaller), memory planning (model weights + KV-cache), batching strategy (continuous batching for throughput), and quantization level (int8/int4 for cost reduction)."</p>
+<hr>
+<h3>Q2: Explain continuous batching and PagedAttention.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Traditional static batching waits until a batch is full or timeout, then processes all requests together. Problem: short sequences finish early but wait for the longest sequence, wasting GPU cycles.</p>
+<p><strong>Continuous batching</strong> (iteration-level scheduling): After each generation step, completed requests are removed and new requests are inserted. GPU utilization stays high because it's always processing a full batch.</p>
+<p><strong>PagedAttention</strong> (vLLM): KV-cache memory was traditionally allocated contiguously per request (leading to fragmentation and waste). PagedAttention borrows from OS virtual memory — it stores KV-cache in fixed-size blocks that can be non-contiguous, allocated on demand. This reduces memory waste from 60-80% to near zero, allowing 2-4x more concurrent requests."</p>
+<hr>
+<h3>Q3: How do you handle model deployment and updates?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Model deployment strategy:</p>
+<ul>
+<li><strong>Blue-green deployment</strong>: Two identical environments. Deploy new model to green, switch traffic once validated.</li>
+<li><strong>Canary deployment</strong>: Route 5% traffic to new model, monitor metrics, gradually increase.</li>
+<li><strong>Shadow deployment</strong>: New model runs alongside production, outputs compared but not served to users.</li>
+<li><strong>A/B testing</strong>: Split traffic deliberately for evaluation.</li>
+</ul>
+<p><strong>Update workflow:</strong> New model → automated eval suite → shadow deployment (1 day) → canary (5% for 2 days) → gradual rollout → full deployment.</p>
+<p>Key: Always have instant rollback capability. Model updates should be as routine and safe as code deployments."</p>
+<hr>
+<h3>Q4: What is the LLMOps lifecycle?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"LLMOps is MLOps adapted for LLM applications:</p>
+<p><strong>Development:</strong> Prompt engineering → evaluation → iteration. Version control prompts like code.</p>
+<p><strong>Training/Fine-tuning:</strong> Data preparation → training infrastructure → hyperparameter tuning → model evaluation → model registry.</p>
+<p><strong>Deployment:</strong> Model packaging → serving infrastructure → scaling → monitoring.</p>
+<p><strong>Production:</strong> Observability (quality, latency, cost) → evaluation pipelines → drift detection → feedback loops → continuous improvement.</p>
+<p><strong>Key differences from traditional MLOps:</strong></p>
+<ul>
+<li>Prompt versioning and management (new artifact type)</li>
+<li>Evaluation is harder (subjective outputs)</li>
+<li>Cost is a first-class concern (per-token pricing)</li>
+<li>Safety and guardrails are critical components</li>
+<li>Model selection/routing adds complexity</li>
+<li>Human feedback is essential input"</li>
+</ul>
+<hr>
+<h3>Q5: How do you implement LLM observability?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"LLM observability stack:</p>
+<p><strong>Request-level:</strong></p>
+<ul>
+<li>Input/output logging (with PII redaction)</li>
+<li>Token counts (prompt + completion)</li>
+<li>Latency (TTFT + total)</li>
+<li>Model version used</li>
+<li>Cost per request</li>
+</ul>
+<p><strong>Quality monitoring:</strong></p>
+<ul>
+<li>Automated eval scores (sampled, continuous)</li>
+<li>Hallucination detection rates</li>
+<li>Safety filter trigger rates</li>
+<li>User feedback (explicit + implicit)</li>
+</ul>
+<p><strong>System-level:</strong></p>
+<ul>
+<li>GPU utilization</li>
+<li>Memory pressure (KV-cache usage)</li>
+<li>Queue depth</li>
+<li>Error rates</li>
+<li>Rate limit hits</li>
+</ul>
+<p><strong>Tools:</strong> LangSmith, Arize Phoenix, Helicone, custom OpenTelemetry pipelines. I implement custom dashboards that correlate quality drops with system changes (new model version, prompt update, data change)."</p>
+<hr>
+<h3>Q6: How do you manage LLM costs at scale?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Cost management framework:</p>
+<p><strong>Immediate savings (30-50%):</strong></p>
+<ul>
+<li>Semantic caching (identical/similar queries)</li>
+<li>Model routing (GPT-3.5/Haiku for simple queries, GPT-4/Opus for complex)</li>
+<li>Prompt optimization (reduce unnecessary tokens)</li>
+<li>Output length limits where appropriate</li>
+</ul>
+<p><strong>Medium-term (50-70%):</strong></p>
+<ul>
+<li>Self-hosted open-source models for high-volume workloads</li>
+<li>Quantized models (4-bit inference, 60% memory reduction)</li>
+<li>Batch processing for non-real-time workloads (cheaper pricing tiers)</li>
+<li>Fine-tuned smaller models to replace larger models for specific tasks</li>
+</ul>
+<p><strong>Organizational:</strong></p>
+<ul>
+<li>Cost allocation per team/project</li>
+<li>Budgets with alerts</li>
+<li>Usage dashboards</li>
+<li>Chargeback model to incentivize efficiency</li>
+<li>Regular review of high-cost workloads</li>
+</ul>
+<p>Target: <$0.05 per end-user interaction for most applications."</p>
+<hr>
+<h3>Q7: What is the architecture of a model gateway/proxy?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"A model gateway sits between applications and LLM providers:</p>
+<pre><code>App → Gateway → Provider (OpenAI/Anthropic/Self-hosted)</code></pre>
+<p><strong>Features:</strong></p>
+<ul>
+<li><strong>Unified API</strong>: Single interface regardless of provider</li>
+<li><strong>Authentication</strong>: API key management, per-app auth</li>
+<li><strong>Rate limiting</strong>: Per-app, per-model quotas</li>
+<li><strong>Load balancing</strong>: Across multiple API keys or providers</li>
+<li><strong>Failover</strong>: If provider A fails, route to provider B</li>
+<li><strong>Caching</strong>: Response cache with configurable TTL</li>
+<li><strong>Logging</strong>: Full request/response audit trail</li>
+<li><strong>Cost tracking</strong>: Per-request cost calculation</li>
+<li><strong>Content filtering</strong>: Input/output guardrails</li>
+<li><strong>Streaming support</strong>: Pass-through streaming</li>
+</ul>
+<p><strong>Implementation options:</strong> LiteLLM, Portkey, custom with FastAPI + Redis. At scale, this becomes critical infrastructure with 5 9's availability requirements."</p>
+<hr>
+<h3>Q8: How do you implement prompt management in production?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Production prompt management system:</p>
+<p><strong>Storage:</strong> Prompts stored in a dedicated service/database — NOT hardcoded in application code.</p>
+<p><strong>Features:</strong></p>
+<ul>
+<li>Version control (every change tracked)</li>
+<li>Environment management (dev/staging/prod)</li>
+<li>A/B variants (test different prompts)</li>
+<li>Template variables (dynamic content injection)</li>
+<li>Rollback capability (instant revert to previous version)</li>
+<li>Access control (who can modify production prompts)</li>
+</ul>
+<p><strong>Workflow:</strong> Edit prompt → automated eval on golden dataset → PR review → deploy to staging → validate with shadow traffic → promote to production.</p>
+<p><strong>Best practices:</strong></p>
+<ul>
+<li>Treat prompt changes like code changes (review, test, deploy)</li>
+<li>Track metrics per prompt version</li>
+<li>Never change production prompts without evaluation</li>
+<li>Maintain change log with reasoning"</li>
+</ul>
+<hr>
+<h3>Q9: How do you handle PII in LLM applications?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"PII handling requires defense in depth:</p>
+<p><strong>Input pipeline:</strong></p>
+<ul>
+<li>Detect PII before sending to LLM (NER-based detection: names, emails, SSNs, etc.)</li>
+<li>Redact or replace with tokens: 'John Smith' → '[PERSON_1]'</li>
+<li>Store mapping securely for de-tokenization</li>
+</ul>
+<p><strong>During processing:</strong></p>
+<ul>
+<li>Minimize PII in prompts (use IDs instead of names where possible)</li>
+<li>Ensure provider DPA covers your use case</li>
+<li>Use providers with zero-data-retention agreements</li>
+<li>Consider self-hosted models for sensitive data</li>
+</ul>
+<p><strong>Output pipeline:</strong></p>
+<ul>
+<li>Scan outputs for PII before delivering to users</li>
+<li>Apply need-to-know filtering</li>
+<li>Redact PII from logs and traces</li>
+</ul>
+<p><strong>Compliance:</strong></p>
+<ul>
+<li>Data residency (keep data in approved regions)</li>
+<li>Retention policies (auto-delete after N days)</li>
+<li>Audit trails (who accessed what PII via the system)</li>
+<li>GDPR right-to-erasure (can delete all user data)"</li>
+</ul>
+<hr>
+<h3>Q10: What is the architecture for multi-tenant LLM applications?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Multi-tenant LLM architecture:</p>
+<p><strong>Isolation levels:</strong></p>
+<ul>
+<li><strong>Shared everything</strong>: All tenants use same model, same prompts (cheapest, least isolated)</li>
+<li><strong>Shared model, separate data</strong>: Same model but per-tenant RAG databases and prompts</li>
+<li><strong>Separate model instances</strong>: Each tenant gets dedicated model deployment (most expensive, most isolated)</li>
+</ul>
+<p><strong>Typical production architecture (level 2):</strong></p>
+<ul>
+<li>Tenant-specific system prompts and configurations</li>
+<li>Tenant-specific vector databases for RAG</li>
+<li>Per-tenant rate limits and cost budgets</li>
+<li>Shared model infrastructure (cost-efficient)</li>
+<li>Tenant context injection at query time</li>
+<li>Strict data isolation in storage layer</li>
+<li>Per-tenant API keys and auth</li>
+</ul>
+<p><strong>Key concerns:</strong> Data leakage between tenants (most critical), noisy neighbor prevention (one tenant shouldn't degrade others), per-tenant customization, cost allocation, and tenant-specific compliance requirements."</p>
+<hr>
+<h3>Q11: How do you implement streaming responses?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Streaming implementation:</p>
+<p><strong>Server-side (Python/FastAPI):</strong></p>
+<pre><code class="language-python">@app.post(&quot;/chat&quot;)
+async def chat(request: ChatRequest):
+    async def generate():
+        async for chunk in llm.stream(request.messages):
+            yield f&quot;data: {json.dumps({&#39;content&#39;: chunk})}\n\n&quot;
+        yield &quot;data: [DONE]\n\n&quot;
+    return StreamingResponse(generate(), media_type=&quot;text/event-stream&quot;)</code></pre>
+<p><strong>Client-side:</strong> EventSource API or fetch with ReadableStream.</p>
+<p><strong>Challenges:</strong></p>
+<ul>
+<li>Error handling mid-stream (send error event, client retries)</li>
+<li>Token counting (can't know total until stream completes)</li>
+<li>Rate limiting (apply at request start, not per token)</li>
+<li>Caching (can't cache until stream completes, then cache full response)</li>
+<li>Load balancing (long-lived connections, sticky sessions may be needed)</li>
+<li>Timeout handling (keep-alive packets for long generations)</li>
+</ul>
+<p><strong>Best practice:</strong> Always support both streaming and non-streaming endpoints. Use SSE for HTTP clients, WebSocket for bidirectional communication."</p>
+<hr>
+<h3>Q12: How do you design a fine-tuning pipeline?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Production fine-tuning pipeline:</p>
+<p><strong>Data pipeline:</strong></p>
+<ul>
+<li>Collect training data (human annotations, synthetic generation, production logs)</li>
+<li>Data cleaning (deduplication, quality filtering, format validation)</li>
+<li>Train/validation/test split</li>
+<li>Data versioning (DVC or similar)</li>
+</ul>
+<p><strong>Training pipeline:</strong></p>
+<ul>
+<li>Base model selection</li>
+<li>Training configuration (LoRA rank, learning rate, epochs)</li>
+<li>Training execution (cloud GPUs — A100/H100)</li>
+<li>Checkpointing (save every N steps)</li>
+<li>Evaluation during training (validation loss, task-specific metrics)</li>
+</ul>
+<p><strong>Evaluation pipeline:</strong></p>
+<ul>
+<li>Automated metrics on test set</li>
+<li>Human evaluation sample</li>
+<li>Comparison against base model and previous fine-tuned version</li>
+<li>Safety evaluation (did fine-tuning introduce harmful behavior?)</li>
+</ul>
+<p><strong>Deployment:</strong></p>
+<ul>
+<li>Register in model registry with metadata</li>
+<li>Shadow deployment → canary → full rollout</li>
+</ul>
+<p><strong>Tools:</strong> HuggingFace TRL, Axolotl, LLaMA-Factory for training; W&B for tracking."</p>
+<hr>
+<h3>Q13: How do you handle rate limiting from LLM providers?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Rate limiting strategies:</p>
+<p><strong>Client-side:</strong></p>
+<ul>
+<li>Token bucket rate limiter per provider</li>
+<li>Priority queue (urgent requests get tokens first)</li>
+<li>Request batching (combine multiple small requests)</li>
+<li>Multiple API keys with round-robin distribution</li>
+<li>Exponential backoff with jitter on 429 errors</li>
+<li>Circuit breaker pattern (stop hammering failed endpoint)</li>
+</ul>
+<p><strong>Architecture:</strong></p>
+<ul>
+<li>Queue incoming requests (RabbitMQ/Redis queue)</li>
+<li>Workers consume at the maximum allowed rate</li>
+<li>Overflow to alternative providers (failover)</li>
+<li>Pre-compute and cache responses for predictable queries</li>
+</ul>
+<p><strong>Monitoring:</strong></p>
+<ul>
+<li>Track remaining quota per key</li>
+<li>Alert at 80% usage</li>
+<li>Dashboard showing usage patterns</li>
+<li>Predictive alerting (at current rate, will hit limit in X hours)</li>
+</ul>
+<p><strong>Provider-specific:</strong> OpenAI has TPM (tokens per minute) and RPM (requests per minute) limits. Track both independently."</p>
+<hr>
+<h3>Q14: What is the architecture for a real-time AI assistant?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Real-time assistant architecture (sub-second responses):</p>
+<pre><code>User → WebSocket → Assistant Service → Model Router → Cache/Model → Response
+                                                    ↕
+                                              Tool Execution
+                                                    ↕
+                                              RAG Retrieval</code></pre>
+<p><strong>Latency optimization:</strong></p>
+<ul>
+<li>WebSocket (no HTTP overhead per message)</li>
+<li>Semantic cache (instant response for similar queries, 40%+ hit rate)</li>
+<li>Model routing (fast model for simple queries)</li>
+<li>Speculative execution (start retrieval AND model inference in parallel)</li>
+<li>Streaming (user sees response building in real-time)</li>
+<li>Edge deployment (models close to users geographically)</li>
+<li>Pre-warming (keep model loaded, no cold start)</li>
+</ul>
+<p><strong>Target latencies:</strong></p>
+<ul>
+<li>Time to first token: <500ms</li>
+<li>Cache hit: <100ms</li>
+<li>Simple query (small model): <1s</li>
+<li>Complex query (large model + RAG): <3s</li>
+</ul>
+<p><strong>Scaling:</strong> Horizontal with auto-scaling on concurrent connections."</p>
+<hr>
+<h3>Q15: How do you implement content safety and moderation?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Content safety pipeline:</p>
+<p><strong>Input moderation (before LLM):</strong></p>
+<ul>
+<li>Toxicity classification (binary: safe/unsafe)</li>
+<li>Category detection (violence, sexual, hate speech, self-harm)</li>
+<li>PII detection and redaction</li>
+<li>Prompt injection detection</li>
+<li>Topic blocking (configurable per deployment)</li>
+</ul>
+<p><strong>Output moderation (after LLM):</strong></p>
+<ul>
+<li>Same toxicity/category checks on generated content</li>
+<li>Factuality checking (for critical domains)</li>
+<li>Brand safety (no competitor mentions, no off-brand content)</li>
+<li>Code safety (no malicious code patterns)</li>
+</ul>
+<p><strong>Implementation:</strong></p>
+<ul>
+<li>Use specialized models: OpenAI moderation API, LlamaGuard, Perspective API</li>
+<li>Multi-model approach (reduce false negatives)</li>
+<li>Confidence thresholds with human review for borderline cases</li>
+<li>Feedback loop (false positives → improve classifier)</li>
+</ul>
+<p><strong>Architecture:</strong> Moderation runs as middleware — before and after the main LLM call. Must be fast (<100ms) to not impact UX."</p>
+<hr>
+<h3>Q16: How do you design a semantic cache?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Semantic cache architecture:</p>
+<p><strong>How it works:</strong></p>
+<ul>
+<li>Incoming query → generate embedding</li>
+<li>Search cache for similar embeddings (cosine similarity > threshold)</li>
+<li>If match found → return cached response (instant)</li>
+<li>If no match → call LLM → cache (query_embedding, response)</li>
+</ul>
+<p><strong>Design decisions:</strong></p>
+<ul>
+<li>Similarity threshold (0.95 = strict, 0.85 = loose) — tune for your domain</li>
+<li>Cache invalidation strategy (TTL, explicit invalidation, knowledge change triggers)</li>
+<li>Cache scope (global, per-user, per-session)</li>
+<li>Storage (Redis with vector search, or dedicated vector DB)</li>
+<li>Cache key (just query? or query + system prompt hash?)</li>
+</ul>
+<p><strong>Optimizations:</strong></p>
+<ul>
+<li>Two-tier: exact match hash (instant) + semantic match (fast)</li>
+<li>Negative caching (cache 'no good answer' to avoid repeating expensive failures)</li>
+<li>Partial cache (cache retrieval results separately from generation)</li>
+</ul>
+<p><strong>Expected results:</strong> 30-60% hit rate for FAQ-style apps, 10-20% for diverse queries."</p>
+<hr>
+<h3>Q17: How do you implement LLM application testing?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Testing strategy for LLM applications:</p>
+<p><strong>Unit tests (deterministic):</strong></p>
+<ul>
+<li>Prompt template rendering (correct variables inserted)</li>
+<li>Output parsing (JSON extraction, citation parsing)</li>
+<li>Tool call formatting (correct schema)</li>
+<li>Input validation and sanitization</li>
+<li>Mock LLM responses for component testing</li>
+</ul>
+<p><strong>Integration tests:</strong></p>
+<ul>
+<li>Full pipeline with real LLM calls</li>
+<li>Golden dataset: input → expected output (fuzzy matching)</li>
+<li>Regression suite (captures previous failures)</li>
+<li>Edge cases (empty input, very long input, adversarial input)</li>
+</ul>
+<p><strong>Evaluation tests:</strong></p>
+<ul>
+<li>Quality metrics on held-out dataset</li>
+<li>A/B comparison between versions</li>
+<li>Safety red-teaming</li>
+<li>Latency benchmarks</li>
+</ul>
+<p><strong>Production testing:</strong></p>
+<ul>
+<li>Shadow mode (new version runs parallel, compare outputs)</li>
+<li>Canary (small traffic percentage)</li>
+<li>User feedback monitoring after deployment</li>
+</ul>
+<p><strong>Key insight:</strong> LLM tests are inherently non-deterministic. Use statistical assertions (pass rate > 95%) rather than exact match."</p>
+<hr>
+<h3>Q18: What are the infrastructure requirements for fine-tuning?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Fine-tuning infrastructure:</p>
+<p><strong>For LoRA/QLoRA fine-tuning (most practical):</strong></p>
+<ul>
+<li>7B model: 1× A100 40GB (QLoRA: 1× A10G 24GB)</li>
+<li>13B model: 1× A100 80GB (QLoRA: 1× A100 40GB)</li>
+<li>70B model: 4× A100 80GB (QLoRA: 1× A100 80GB)</li>
+</ul>
+<p><strong>Full fine-tuning (rare, expensive):</strong></p>
+<ul>
+<li>7B model: 4× A100 80GB</li>
+<li>70B model: 16+ A100 80GB with model parallelism</li>
+</ul>
+<p><strong>Supporting infrastructure:</strong></p>
+<ul>
+<li>Data storage (S3/GCS for datasets)</li>
+<li>Experiment tracking (W&B, MLflow)</li>
+<li>Job scheduling (Kubernetes, SageMaker)</li>
+<li>Checkpoint storage (fast NFS or S3)</li>
+<li>Evaluation pipeline (separate from training)</li>
+</ul>
+<p><strong>Cloud costs (approximate):</strong></p>
+<ul>
+<li>QLoRA 7B, 3 epochs, 10K examples: ~$10-30</li>
+<li>Full fine-tune 70B, 3 epochs, 100K examples: ~$5,000-10,000</li>
+</ul>
+<p><strong>Key decision:</strong> QLoRA gives 90%+ of full fine-tuning quality at 1% of the cost. Start there."</p>
+<hr>
+<h3>Q19: How do you design for LLM application reliability?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Reliability patterns for LLM applications:</p>
+<p><strong>Retry strategy:</strong></p>
+<ul>
+<li>Exponential backoff with jitter for transient failures</li>
+<li>Different retry for different errors (rate limit → backoff; invalid response → reformat prompt and retry)</li>
+<li>Max retries with fallback</li>
+</ul>
+<p><strong>Fallback chain:</strong></p>
+<ul>
+<li>Primary model fails → try secondary model</li>
+<li>All models fail → return cached response if available</li>
+<li>No cache → return graceful error with helpful guidance</li>
+</ul>
+<p><strong>Circuit breaker:</strong></p>
+<ul>
+<li>If provider fails N times in M minutes, trip the breaker</li>
+<li>Route to fallback provider</li>
+<li>Periodically test if primary is back</li>
+</ul>
+<p><strong>Timeout management:</strong></p>
+<ul>
+<li>Connect timeout (short, 5s)</li>
+<li>Read timeout (longer, model-dependent)</li>
+<li>Total request timeout (user-facing SLA)</li>
+</ul>
+<p><strong>Idempotency:</strong></p>
+<ul>
+<li>Unique request IDs</li>
+<li>Safe to retry without side effects</li>
+</ul>
+<p><strong>Target:</strong> 99.9% availability (8.7 hours downtime/year), achieved through multi-provider failover."</p>
+<hr>
+<h3>Q20: How do you handle model migrations?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Model migration (e.g., GPT-4 → GPT-4-turbo, or switching providers):</p>
+<p><strong>Evaluation phase:</strong></p>
+<ul>
+<li>Run full eval suite on new model with existing prompts</li>
+<li>Compare quality, latency, cost metrics</li>
+<li>Identify regressions (tasks where new model is worse)</li>
+</ul>
+<p><strong>Prompt adaptation:</strong></p>
+<ul>
+<li>Models respond differently to same prompts</li>
+<li>Optimize prompts for new model (different system prompt formatting, different few-shot needs)</li>
+<li>Re-evaluate after prompt changes</li>
+</ul>
+<p><strong>Migration plan:</strong></p>
+<ul>
+<li>Shadow deployment (run both, compare outputs)</li>
+<li>Address regressions (prompt changes, additional examples)</li>
+<li>Canary deployment (5% traffic)</li>
+<li>Monitor closely for 48-72 hours</li>
+<li>Gradual rollout (25% → 50% → 100%)</li>
+<li>Keep rollback ready for 2 weeks</li>
+</ul>
+<p><strong>Key lesson:</strong> Never assume a 'better' model is better for YOUR specific use case. Always validate with your evaluation suite. I've seen 'upgrades' that degraded production quality because the model handled specific prompt patterns differently."</p>
+<hr>
+<h3>Q21: How do you implement vector database operations at scale?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Vector DB operations for large-scale RAG:</p>
+<p><strong>Indexing optimization:</strong></p>
+<ul>
+<li>Batch embedding generation (process 1000+ chunks per API call)</li>
+<li>Async ingestion pipeline (don't block on writes)</li>
+<li>Incremental updates (only re-embed changed documents)</li>
+<li>Parallel ingestion across shards</li>
+</ul>
+<p><strong>Query optimization:</strong></p>
+<ul>
+<li>HNSW parameters tuning (ef_construction, M) for recall vs speed</li>
+<li>Quantization (product quantization for 4-8x compression)</li>
+<li>Pre-filtering (reduce search space with metadata)</li>
+<li>Multi-vector queries (query expansion)</li>
+</ul>
+<p><strong>Operational concerns:</strong></p>
+<ul>
+<li>Index size monitoring (plan capacity)</li>
+<li>Compaction/maintenance windows</li>
+<li>Backup and disaster recovery</li>
+<li>Cross-region replication for availability</li>
+<li>Schema migrations (adding new metadata fields)</li>
+</ul>
+<p><strong>Scaling pattern:</strong> Start with single node (up to 10M vectors), shard when needed (10M+ per shard), add read replicas for high-QPS scenarios."</p>
+<hr>
+<h3>Q22: What is the architecture for a conversational AI platform?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Enterprise conversational AI platform:</p>
+<pre><code>┌─────────────────────────────────────────┐
+│         Channel Layer (Multi-platform)    │
+│  Web Chat | Mobile | Voice | Email | SMS  │
+├─────────────────────────────────────────┤
+│         Conversation Manager              │
+│  Session mgmt | Context | History         │
+├─────────────────────────────────────────┤
+│         Intent &amp; Routing                  │
+│  NLU | Router | Fallback logic           │
+├─────────────────────────────────────────┤
+│         Execution Layer                   │
+│  RAG | Tools | Workflows | Agents        │
+├─────────────────────────────────────────┤
+│         Model Layer                       │
+│  Multi-model | Router | Cache            │
+├─────────────────────────────────────────┤
+│         Safety &amp; Compliance               │
+│  Moderation | PII | Audit | Guardrails   │
+├─────────────────────────────────────────┤
+│         Analytics &amp; Feedback              │
+│  Usage | Quality | CSAT | A/B            │
+└─────────────────────────────────────────┘</code></pre>
+<p><strong>Key differentiators from basic chatbot:</strong></p>
+<ul>
+<li>Multi-channel with consistent experience</li>
+<li>Conversation memory across sessions</li>
+<li>Human handoff for complex issues</li>
+<li>Enterprise SSO and RBAC</li>
+<li>Compliance and audit trails</li>
+<li>Custom branding and persona</li>
+<li>Analytics and continuous improvement"</li>
+</ul>
+<hr>
+<h3>Q23: How do you implement zero-downtime model updates?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Zero-downtime model update patterns:</p>
+<p><strong>For API-based models (OpenAI, Anthropic):</strong></p>
+<ul>
+<li>Version pinning (use specific model version IDs)</li>
+<li>Gradual cutover (traffic percentage routing)</li>
+<li>Instant rollback via configuration change</li>
+</ul>
+<p><strong>For self-hosted models:</strong></p>
+<ul>
+<li><strong>Rolling update</strong>: Update one replica at a time, ensure healthy before next</li>
+<li><strong>Blue-green</strong>: Two full deployments, switch load balancer</li>
+<li><strong>Pre-warming</strong>: New model loaded into memory before receiving traffic</li>
+<li><strong>Graceful drain</strong>: Stop sending new requests to old model, let in-flight complete</li>
+</ul>
+<p><strong>Implementation with Kubernetes:</strong></p>
+<ul>
+<li>New model in separate deployment</li>
+<li>Istio/Envoy for traffic splitting</li>
+<li>Health checks (model responds correctly to test prompt)</li>
+<li>Auto-rollback on health check failure</li>
+</ul>
+<p><strong>Timing:</strong> Model loading takes minutes (large models). Pre-warm well in advance. KV-cache needs to be rebuilt for new model version."</p>
+<hr>
+<h3>Q24: How do you handle embedding model updates?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Embedding model updates are particularly tricky because they invalidate existing vectors:</p>
+<p><strong>Challenge:</strong> New model produces different vector space. Old vectors are incompatible with new model's query vectors.</p>
+<p><strong>Strategies:</strong></p>
+<ul>
+<li><strong>Full re-index</strong>: Re-embed all documents with new model. Safe but expensive and time-consuming. Required for model change.</li>
+<li><strong>Dual-index period</strong>: Run both old and new indexes in parallel during transition. Query both, merge results.</li>
+<li><strong>Gradual migration</strong>: Re-embed in background, switch when complete.</li>
+<li><strong>Compatibility layers</strong>: Some embedding models maintain backward compatibility (same vector space).</li>
+</ul>
+<p><strong>Operational plan:</strong></p>
+<ul>
+<li>Deploy new embedding model for query encoding</li>
+<li>Start background re-indexing job</li>
+<li>During migration: query both indexes, merge results</li>
+<li>After migration: decommission old index</li>
+<li>Validate: retrieval metrics must match or improve</li>
+</ul>
+<p><strong>Prevention:</strong> Choose embedding models with good long-term support. OpenAI's embedding models maintain versions."</p>
+<hr>
+<h3>Q25: What is the architecture for AI-powered search?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"AI-powered search combines traditional search with LLM capabilities:</p>
+<p><strong>Query understanding:</strong></p>
+<ul>
+<li>Query expansion (add synonyms, related terms)</li>
+<li>Query classification (navigational, informational, transactional)</li>
+<li>Entity extraction (identify searchable entities)</li>
+</ul>
+<p><strong>Hybrid retrieval:</strong></p>
+<ul>
+<li>BM25/Elasticsearch for keyword matching</li>
+<li>Vector search for semantic matching</li>
+<li>Knowledge graph for entity relationships</li>
+<li>Structured search for metadata filters</li>
+</ul>
+<p><strong>Result processing:</strong></p>
+<ul>
+<li>Re-ranking with cross-encoders</li>
+<li>Snippet extraction (highlight relevant passage)</li>
+<li>Answer generation (direct answer from top results)</li>
+<li>Result clustering and diversification</li>
+</ul>
+<p><strong>LLM integration:</strong></p>
+<ul>
+<li>Query → retrieve results → LLM generates answer citing results</li>
+<li>Conversational search (follow-up questions with context)</li>
+<li>Auto-summarization of result sets</li>
+</ul>
+<p><strong>Architecture:</strong> Elasticsearch + vector DB + re-ranker + LLM generator. Fast path (cached/simple) vs. deep path (full RAG pipeline)."</p>
+<hr>
+<h3>Q26: How do you implement token optimization?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Token optimization strategies:</p>
+<p><strong>Input optimization:</strong></p>
+<ul>
+<li>Concise system prompts (remove redundant instructions)</li>
+<li>Dynamic context (only include relevant parts, not full history)</li>
+<li>Prompt compression (tools like LLMLingua that compress prompts with minimal quality loss)</li>
+<li>Entity extraction instead of full text (pass structured data, not prose)</li>
+</ul>
+<p><strong>Output optimization:</strong></p>
+<ul>
+<li>Set max_tokens appropriately (don't leave unlimited)</li>
+<li>Stop sequences (terminate generation at natural endpoints)</li>
+<li>JSON mode for structured outputs (no prose wrapping)</li>
+<li>Request shorter outputs in system prompt</li>
+</ul>
+<p><strong>Architecture optimization:</strong></p>
+<ul>
+<li>Cache partial results (don't regenerate unchanged parts)</li>
+<li>Chunk processing (don't send 100K tokens when 10K of relevant context suffices)</li>
+<li>Progressive detail (start brief, elaborate only if user asks)</li>
+<li>Model routing (simple queries don't need 128K context model)</li>
+</ul>
+<p><strong>Measurement:</strong> Track tokens per request, tokens per user action, cost per outcome. Set budgets and alerts."</p>
+<hr>
+<h3>Q27: How do you implement multi-model orchestration?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Multi-model systems use different models for different subtasks:</p>
+<p><strong>Common patterns:</strong></p>
+<ul>
+<li><strong>Router model</strong>: Small/fast model classifies query → routes to appropriate large model</li>
+<li><strong>Generator + Validator</strong>: Large model generates, small model validates/scores</li>
+<li><strong>Embedding + Generation</strong>: Embedding model for retrieval, generative model for response</li>
+<li><strong>Draft + Refine</strong>: Fast model drafts, slow model refines (speculative decoding at application level)</li>
+<li><strong>Specialist ensemble</strong>: Different fine-tuned models for different domains</li>
+</ul>
+<p><strong>Implementation:</strong></p>
+<pre><code>Query → Router (Claude Haiku) → 
+  Simple? → GPT-3.5/Llama-8B (cheap, fast)
+  Complex? → GPT-4/Claude Opus (expensive, quality)
+  Code? → Code-specialized model
+  Creative? → Higher temperature model</code></pre>
+<p><strong>Benefits:</strong> 60-70% cost reduction (most queries are simple), optimized quality per task type, graceful degradation (if one model is down, route to alternative)."</p>
+<hr>
+<h3>Q28: What are the key metrics for an LLM platform team?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"LLM platform team KPIs:</p>
+<p><strong>Reliability:</strong></p>
+<ul>
+<li>Platform availability: 99.9%+</li>
+<li>Request success rate: 99.5%+</li>
+<li>P99 latency SLA compliance</li>
+</ul>
+<p><strong>Performance:</strong></p>
+<ul>
+<li>Median TTFT (Time to First Token)</li>
+<li>Tokens per second throughput</li>
+<li>Concurrent request capacity</li>
+<li>Auto-scaling response time</li>
+</ul>
+<p><strong>Cost efficiency:</strong></p>
+<ul>
+<li>Cost per request (by model tier)</li>
+<li>Cache hit rate (target 30%+)</li>
+<li>GPU utilization (target 70%+)</li>
+<li>Cost per team/project (chargeback)</li>
+</ul>
+<p><strong>Developer experience:</strong></p>
+<ul>
+<li>Onboarding time for new teams</li>
+<li>API simplicity (single integration)</li>
+<li>Feature adoption rate</li>
+<li>Self-service capabilities</li>
+</ul>
+<p><strong>Quality:</strong></p>
+<ul>
+<li>Model quality scores (aggregated from app teams)</li>
+<li>Safety incident rate</li>
+<li>Compliance adherence</li>
+</ul>
+<p>These map to business outcomes: developer productivity (faster AI feature shipping), cost control, and risk management."</p>
+<hr>
+<h3>Q29: How do you implement disaster recovery for LLM systems?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Disaster recovery for LLM infrastructure:</p>
+<p><strong>Failure scenarios and mitigations:</strong></p>
+<ul>
+<li><strong>Primary LLM provider outage:</strong></li>
+</ul>
+<p>   - Automatic failover to secondary provider (OpenAI → Anthropic)</p>
+<p>   - Degraded mode with smaller/cached models</p>
+<p>   - RTO: <5 minutes (automated failover)</p>
+<ul>
+<li><strong>Vector database failure:</strong></li>
+</ul>
+<p>   - Read replicas in another region</p>
+<p>   - Daily backups with point-in-time recovery</p>
+<p>   - Fallback to BM25 search (degraded but functional)</p>
+<p>   - RTO: <15 minutes</p>
+<ul>
+<li><strong>GPU cluster failure (self-hosted):</strong></li>
+</ul>
+<p>   - Multi-AZ deployment</p>
+<p>   - Automatic pod rescheduling</p>
+<p>   - Spare capacity for burst handling</p>
+<p>   - RTO: <5 minutes (pod migration)</p>
+<ul>
+<li><strong>Data corruption:</strong></li>
+</ul>
+<p>   - Immutable audit logs</p>
+<p>   - Daily vector DB snapshots</p>
+<p>   - Document source-of-truth (re-index from source)</p>
+<p>   - RPO: <1 hour</p>
+<p><strong>Testing:</strong> Monthly chaos engineering (kill components, verify failover works)."</p>
+<hr>
+<h3>Q30: How do you design an evaluation pipeline for production?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Production evaluation pipeline:</p>
+<p><strong>Components:</strong></p>
+<ul>
+<li><strong>Golden dataset</strong> (maintained by domain experts):</li>
+</ul>
+<p>   - 200+ question/answer pairs</p>
+<p>   - Stratified by difficulty, topic, type</p>
+<p>   - Updated monthly</p>
+<p>   - Never used for prompt optimization</p>
+<ul>
+<li><strong>Automated evaluators:</strong></li>
+</ul>
+<p>   - Factual accuracy (compare against reference)</p>
+<p>   - Faithfulness (for RAG: claims supported by context?)</p>
+<p>   - Relevance (answers the question?)</p>
+<p>   - Safety (no harmful content?)</p>
+<p>   - Format compliance (correct JSON, proper citations)</p>
+<ul>
+<li><strong>LLM-as-judge:</strong></li>
+</ul>
+<p>   - Strong model rates outputs on rubric</p>
+<p>   - Calibrated against human ratings</p>
+<p>   - Cost-effective for large-scale evaluation</p>
+<ul>
+<li><strong>Pipeline:</strong></li>
+</ul>
+<p>   ```</p>
+<p>   Trigger (code change/model update/scheduled) →</p>
+<p>   Generate outputs on golden dataset →</p>
+<p>   Run automated metrics →</p>
+<p>   Compare against baseline →</p>
+<p>   Generate report →</p>
+<p>   Pass/fail decision →</p>
+<p>   Alert on regression</p>
+<p>   ```</p>
+<ul>
+<li><strong>Human evaluation</strong> (periodic):</li>
+</ul>
+<p>   - Weekly sample review</p>
+<p>   - Calibrate automated metrics</p>
+<p>   - Identify new failure modes</p>
+<p>   - Update golden dataset"</p>
+<hr>
+<h3>Q31: How do you handle context window management in production?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Context window management strategies:</p>
+<p><strong>The problem:</strong> Models have fixed context limits. Production prompts combine: system prompt + conversation history + retrieved documents + tool results + user query. This easily overflows.</p>
+<p><strong>Strategies:</strong></p>
+<ul>
+<li><strong>Token budgeting</strong>: Allocate portions of context to each component</li>
+</ul>
+<p>   - System prompt: 500 tokens (fixed)</p>
+<p>   - Retrieved context: 2000 tokens (variable)</p>
+<p>   - Conversation history: 1500 tokens (sliding window)</p>
+<p>   - User query + generation: remaining</p>
+<ul>
+<li><strong>Priority-based truncation</strong>: When over budget, reduce lowest-priority content first</li>
+</ul>
+<ul>
+<li><strong>Summarization</strong>: Compress older conversation into summary</li>
+</ul>
+<ul>
+<li><strong>Dynamic retrieval count</strong>: Retrieve fewer documents when conversation is long</li>
+</ul>
+<ul>
+<li><strong>Multi-turn strategy</strong>: Important context promoted to system prompt, older turns summarized</li>
+</ul>
+<p><strong>Implementation:</strong> Token counter middleware that enforces budgets before every LLM call, with configurable priority ordering."</p>
+<hr>
+<h3>Q32: What is the architecture for A/B testing LLM features?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"A/B testing framework for LLM applications:</p>
+<p><strong>What to A/B test:</strong></p>
+<ul>
+<li>Prompt versions</li>
+<li>Model selection</li>
+<li>RAG configurations (chunk size, retrieval count)</li>
+<li>System behaviors (streaming vs. batch, response length)</li>
+<li>UI presentation of AI outputs</li>
+</ul>
+<p><strong>Architecture:</strong></p>
+<pre><code>User request → Feature flag service → Variant assignment →
+Variant A: prompt_v1 + gpt-4 + 5 chunks
+Variant B: prompt_v2 + claude + 3 chunks
+→ Log (variant, input, output, metrics)
+→ Statistical analysis</code></pre>
+<p><strong>Key considerations:</strong></p>
+<ul>
+<li>Consistent variant assignment per user (not per request)</li>
+<li>Sufficient sample size for statistical significance</li>
+<li>Guard against novelty effects (run for 2+ weeks)</li>
+<li>Monitor safety metrics for all variants</li>
+<li>Automated stopping rules (stop if variant is clearly harmful)</li>
+</ul>
+<p><strong>Metrics to compare:</strong></p>
+<ul>
+<li>Task completion rate</li>
+<li>User satisfaction (CSAT, thumbs up/down)</li>
+<li>Quality scores (automated eval)</li>
+<li>Cost per interaction</li>
+<li>Latency"</li>
+</ul>
+<hr>
+<h3>Q33: How do you implement data flywheel for LLM applications?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Data flywheel continuously improves LLM quality:</p>
+<pre><code>Production traffic → Logging → Data collection →
+Filtering + Annotation → Training/Eval data →
+Model/Prompt improvement → Better production quality →
+More usage → More data → (cycle)</code></pre>
+<p><strong>Implementation:</strong></p>
+<ul>
+<li><strong>Log everything</strong>: Inputs, outputs, user feedback, system metrics</li>
+<li><strong>Identify quality signals</strong>: Explicit (thumbs up/down), implicit (user retry = bad, task completion = good)</li>
+<li><strong>Curate training data</strong>: Filter high-quality interactions, annotate edge cases</li>
+<li><strong>Feedback integration</strong>:</li>
+</ul>
+<p>   - Good examples → few-shot library</p>
+<p>   - Bad examples → evaluation dataset</p>
+<p>   - Patterns → prompt improvements</p>
+<p>   - Sufficient data → fine-tuning</p>
+<ul>
+<li><strong>Measure impact</strong>: Track quality improvement over time</li>
+</ul>
+<p><strong>Key insight:</strong> The teams with the best AI products aren't necessarily using the best models — they have the best data flywheels."</p>
+<hr>
+<h3>Q34: How do you implement LLM application security?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"LLM application security layers:</p>
+<p><strong>Input security:</strong></p>
+<ul>
+<li>Prompt injection detection (classifier before LLM)</li>
+<li>Input sanitization (remove control characters, encoding attacks)</li>
+<li>Rate limiting (prevent abuse)</li>
+<li>Authentication (verify user identity)</li>
+</ul>
+<p><strong>Processing security:</strong></p>
+<ul>
+<li>Sandboxed execution (especially for code generation)</li>
+<li>Least privilege for tool access</li>
+<li>Input/output size limits</li>
+<li>Timeout enforcement</li>
+</ul>
+<p><strong>Output security:</strong></p>
+<ul>
+<li>Output scanning (no credentials, no PII leakage)</li>
+<li>Content safety filtering</li>
+<li>Response validation (schema compliance)</li>
+<li>Jailbreak detection</li>
+</ul>
+<p><strong>Infrastructure security:</strong></p>
+<ul>
+<li>Encrypted transit and at rest</li>
+<li>API key rotation</li>
+<li>Network segmentation</li>
+<li>Audit logging</li>
+<li>SOC2/ISO27001 compliance</li>
+<li>Penetration testing</li>
+</ul>
+<p><strong>Supply chain:</strong></p>
+<ul>
+<li>Model provenance verification</li>
+<li>Dependency scanning</li>
+<li>Third-party tool vetting</li>
+<li>Data source validation"</li>
+</ul>
+<hr>
+<h3>Q35: How do you scale LLM inference to handle traffic spikes?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Scaling strategy for traffic spikes:</p>
+<p><strong>Immediate (seconds):</strong></p>
+<ul>
+<li>Request queuing (absorb spike, process at capacity)</li>
+<li>Response from cache (serve cached answers)</li>
+<li>Graceful degradation (use smaller model during spike)</li>
+</ul>
+<p><strong>Short-term (minutes):</strong></p>
+<ul>
+<li>Auto-scaling GPU instances (pre-configured, just add replicas)</li>
+<li>Multi-provider load balancing (spread across providers)</li>
+<li>Batch size increase (serve more requests per forward pass)</li>
+</ul>
+<p><strong>Architecture for spikiness:</strong></p>
+<ul>
+<li>Over-provision by 30% for normal traffic</li>
+<li>Queue with priority (important users first)</li>
+<li>Rate limiting per user (prevent one user from consuming all capacity)</li>
+<li>Pre-warm standby instances (loaded model, zero requests)</li>
+<li>Serverless inference for overflow (Lambda with smaller models)</li>
+</ul>
+<p><strong>Self-hosted specific:</strong></p>
+<ul>
+<li>Keep warm model replicas (loaded but idle)</li>
+<li>Use spot/preemptible instances for non-critical traffic</li>
+<li>Multi-AZ deployment for availability</li>
+<li>Auto-scaling on queue depth (not CPU) because GPU utilization is the bottleneck"</li>
+</ul>
+<hr>
+<h3>Q36: What is the role of feature flags in LLM applications?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Feature flags are essential for LLM applications because changes are riskier and less predictable:</p>
+<p><strong>Use cases:</strong></p>
+<ul>
+<li><strong>Prompt versions</strong>: Switch between prompt variants without code deployment</li>
+<li><strong>Model selection</strong>: Route traffic to different models dynamically</li>
+<li><strong>Feature gating</strong>: Roll out new AI capabilities gradually</li>
+<li><strong>Kill switches</strong>: Instantly disable a misbehaving feature</li>
+<li><strong>RAG configuration</strong>: Change retrieval settings on the fly</li>
+<li><strong>Safety overrides</strong>: Enable stricter moderation during incidents</li>
+</ul>
+<p><strong>Implementation:</strong></p>
+<ul>
+<li>Feature flag service (LaunchDarkly, Flagsmith, custom)</li>
+<li>Flags evaluated per request (support user segmentation)</li>
+<li>Default-safe values (if flag service is down, use safe defaults)</li>
+<li>Audit trail of flag changes</li>
+<li>Integration with monitoring (correlate flag changes with metric changes)</li>
+</ul>
+<p><strong>Key benefit:</strong> Separate 'deployment' from 'release.' Deploy code anytime; control behavior with flags."</p>
+<hr>
+<h3>Q37: How do you implement logging and auditing for AI systems?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Comprehensive AI logging architecture:</p>
+<p><strong>What to log:</strong></p>
+<ul>
+<li>Every LLM call (model, prompt hash, completion, tokens, latency, cost)</li>
+<li>User actions (queries, feedback, conversations)</li>
+<li>System decisions (routing, caching, fallbacks)</li>
+<li>Safety events (blocked content, guardrail triggers)</li>
+<li>Tool calls (parameters, results, errors)</li>
+</ul>
+<p><strong>How to log:</strong></p>
+<ul>
+<li>Structured JSON (queryable)</li>
+<li>Correlation IDs (trace a request through the system)</li>
+<li>User attribution (who triggered this)</li>
+<li>Timestamp and version (what code/prompt/model was active)</li>
+</ul>
+<p><strong>Privacy considerations:</strong></p>
+<ul>
+<li>PII redaction in logs (or tokenization)</li>
+<li>Separate sensitive data from operational logs</li>
+<li>Retention policies (auto-delete after N days)</li>
+<li>Access control on log systems</li>
+<li>GDPR compliance (user deletion removes their logs)</li>
+</ul>
+<p><strong>Storage:</strong> Hot storage (7 days, queryable) → Warm storage (90 days, batch queryable) → Cold (1 year, compliance archive).</p>
+<p><strong>Tools:</strong> ELK stack, Datadog, custom with OpenTelemetry + ClickHouse."</p>
+<hr>
+<h3>Q38: How do you design for LLM application compliance (SOC2, HIPAA, etc.)?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Compliance requirements for LLM applications:</p>
+<p><strong>SOC2:</strong></p>
+<ul>
+<li>Access controls (RBAC, MFA for admin)</li>
+<li>Encryption (transit + rest)</li>
+<li>Audit logging (all data access)</li>
+<li>Change management (reviewed deployments)</li>
+<li>Incident response plan</li>
+<li>Regular security assessments</li>
+</ul>
+<p><strong>HIPAA (healthcare):</strong></p>
+<ul>
+<li>BAA with LLM provider (or self-host)</li>
+<li>PHI encryption and access controls</li>
+<li>Minimum necessary principle (only access needed data)</li>
+<li>Audit trail of all PHI access</li>
+<li>De-identification where possible</li>
+</ul>
+<p><strong>GDPR:</strong></p>
+<ul>
+<li>Data minimization (don't process unnecessary data)</li>
+<li>Right to erasure (delete user's data on request)</li>
+<li>Consent management</li>
+<li>Data processing records</li>
+<li>Cross-border data transfer compliance</li>
+</ul>
+<p><strong>Architecture implications:</strong></p>
+<ul>
+<li>Self-hosted models for sensitive data (no data leaves your environment)</li>
+<li>Data residency (vectors and logs in approved regions)</li>
+<li>Separate environments for different compliance levels</li>
+<li>Regular compliance audits with evidence collection"</li>
+</ul>
+<hr>
+<h3>Q39: How do you implement gradual rollout for AI features?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Gradual rollout strategy:</p>
+<p><strong>Phases:</strong></p>
+<ul>
+<li><strong>Internal dogfooding</strong> (1-5 users): Team tests with real workflows</li>
+<li><strong>Alpha</strong> (50-100 users): Selected power users, high feedback</li>
+<li><strong>Beta</strong> (1-5% users): Broader testing, monitor metrics</li>
+<li><strong>General availability</strong> (100%): Full rollout with monitoring</li>
+</ul>
+<p><strong>Rollout criteria to advance:</strong></p>
+<ul>
+<li>Quality metrics above threshold</li>
+<li>Error rate below threshold</li>
+<li>No safety incidents</li>
+<li>Positive user feedback</li>
+<li>Cost within budget</li>
+<li>Latency within SLA</li>
+</ul>
+<p><strong>Rollback triggers:</strong></p>
+<ul>
+<li>Quality score drops >10%</li>
+<li>Error rate exceeds 5%</li>
+<li>Safety incident (immediate rollback)</li>
+<li>Cost overrun >50%</li>
+<li>User complaints spike</li>
+</ul>
+<p><strong>Implementation:</strong></p>
+<ul>
+<li>Feature flags for percentage-based rollout</li>
+<li>User cohort assignment (consistent)</li>
+<li>Parallel metrics tracking (old vs. new)</li>
+<li>One-click rollback capability</li>
+<li>Automatic rollback on trigger conditions"</li>
+</ul>
+<hr>
+<h3>Q40: What is the architecture for multi-region LLM deployment?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Multi-region deployment for global AI applications:</p>
+<p><strong>Architecture:</strong></p>
+<pre><code>                    Global Load Balancer
+                    /        |        \
+              US-East    EU-West    APAC
+              /    \     /    \     /    \
+          Model  VDB  Model  VDB  Model  VDB</code></pre>
+<p><strong>Key decisions:</strong></p>
+<ul>
+<li><strong>Model deployment</strong>: Same model in each region (latency) vs. central model (simpler)</li>
+<li><strong>Data residency</strong>: Vector DB per region for compliance (GDPR = EU data stays in EU)</li>
+<li><strong>Consistency</strong>: How to sync vector DBs across regions (eventual consistency acceptable?)</li>
+<li><strong>Routing</strong>: Route users to nearest region (DNS-based or anycast)</li>
+</ul>
+<p><strong>Challenges:</strong></p>
+<ul>
+<li>Embedding model consistency across regions</li>
+<li>Document updates propagation (lag between regions)</li>
+<li>Cost (N× infrastructure)</li>
+<li>Cross-region failover (data access permissions)</li>
+</ul>
+<p><strong>Recommendation:</strong> Start single-region, expand when latency or compliance requires. Use cloud provider's LLM APIs (they handle multi-region) and only self-host in regions where needed for compliance."</p>
+<hr>
+<h3>Q41-50: Quick-fire Architecture Questions</h3>
+<h3>Q41: How do you handle model versioning?</h3>
+<p>"Semantic versioning in a model registry. Each version tagged with: training data hash, hyperparameters, eval scores, deployment status. Never overwrite — new version = new entry. Keep at least 2 previous versions deployable for instant rollback."</p>
+<h3>Q42: How do you optimize GPU utilization?</h3>
+<p>"Continuous batching (always processing), quantization (fit more in memory), KV-cache optimization (PagedAttention), tensor parallelism for large models, auto-scaling based on queue depth not GPU utilization metric (which is misleading with attention), and batch prediction for non-real-time workloads."</p>
+<h3>Q43: How do you handle model cold starts?</h3>
+<p>"Keep models pre-loaded in memory (warm pool). For serverless: container pre-warming, model caching on fast storage (NVMe), smaller models for initial responses while large model loads, and predictive scaling (load models before anticipated traffic spikes)."</p>
+<h3>Q44: What's your approach to LLM monitoring alerts?</h3>
+<p>"Three categories: Availability (error rate, latency SLA breach), Quality (eval score drop, safety trigger rate spike, hallucination rate increase), and Cost (budget threshold, unusual spending patterns). PagerDuty for availability, Slack for quality, email for cost."</p>
+<h3>Q45: How do you handle provider lock-in?</h3>
+<p>"Abstract through a gateway layer — unified API regardless of provider. Maintain prompt variants for at least 2 providers. Regular cross-provider evaluation. Use open formats for data (embeddings are provider-specific, so design for re-embedding). Avoid provider-specific features in core logic."</p>
+<h3>Q46: What's your CI/CD pipeline for LLM apps?</h3>
+<p>"Code change → unit tests → integration tests (mocked LLM) → eval suite (real LLM, golden dataset) → quality gate → deploy to staging → shadow test → canary deploy → full rollout. Prompt changes follow same pipeline. Average cycle: 2-4 hours."</p>
+<h3>Q47: How do you handle embedding dimension reduction?</h3>
+<p>"Matryoshka embeddings (models trained to work at multiple dimensions — truncate vectors and still get good results). Or PCA/SVD for post-hoc reduction. Binary quantization (1-bit per dimension) for massive scale with acceptable quality loss. Evaluate retrieval quality at each dimension."</p>
+<h3>Q48: What's your approach to LLM load testing?</h3>
+<p>"Use tools like Locust or k6 with LLM-specific scenarios. Test with realistic prompt distributions (not just short prompts). Measure TTFT, total latency, and throughput under load. Test with varying output lengths. Identify breaking points (where latency becomes unacceptable). Test auto-scaling response time."</p>
+<h3>Q49: How do you handle secrets in LLM systems?</h3>
+<p>"Never put API keys, passwords, or secrets in prompts or context. Use vault (HashiCorp Vault, AWS Secrets Manager). Short-lived tokens. Rotate regularly. Audit access. For agent tools that need auth: inject credentials at execution time, never expose to the LLM layer."</p>
+<h3>Q50: What's your tech stack recommendation for a new LLM application?</h3>
+<p>"FastAPI (Python) for backend, LangGraph for orchestration, Qdrant for vectors, Redis for caching, PostgreSQL for state, LiteLLM for model gateway, OpenTelemetry for observability, RAGAS for evaluation, Kubernetes for deployment. Start with cloud APIs (OpenAI/Anthropic), consider self-hosting when volume justifies it."</p>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

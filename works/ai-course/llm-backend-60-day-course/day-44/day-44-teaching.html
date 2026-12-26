@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 44 - Streaming Responses | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 44 of 60 — Week 7: Backend Development</div>
+<h1>Streaming Responses</h1>
+<div class="subtitle">SSE, WebSockets, Token-by-Token Delivery & Backpressure Handling</div>
+<div class="progress-bar"><div class="progress-fill" style="width:73%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Without streaming, users stare at a blank screen for 3-10 seconds waiting for the full response. With streaming, the first token appears in 200ms and text flows naturally like typing. Today: implementing Server-Sent Events (SSE) for LLM responses, handling client disconnections, error propagation mid-stream, WebSocket alternatives, and building a production-grade streaming pipeline.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Why Streaming is Non-Negotiable</h3><span class="chevron">▼</span></div>
+<p class="summary">User perception and the psychology of waiting</p>
+<div class="details">
+<p><strong>The perception problem:</strong></p>
+<p>• Without streaming: user waits 5 seconds → sees full response</p>
+<p>• With streaming: user sees first token at 200ms → response builds</p>
+<p>• Same total generation time, vastly different perceived experience</p>
+<p>• Users rate streaming responses as "faster" even when wall clock is identical</p>
+<p><strong>Psychology:</strong></p>
+<p>• Visible progress = tolerance for waiting (progress bars work the same way)</p>
+<p>• First byte latency (TTFT) is what users "feel"</p>
+<p>• 200ms TTFT feels instant; 2s TTFT feels broken</p>
+<p><strong>Technical benefits:</strong></p>
+<p>• Client can start processing/rendering before generation completes</p>
+<p>• Long responses don't need large timeout settings</p>
+<p>• Client can cancel early if response is going wrong (save GPU time)</p>
+<p>• Enables real-time collaboration (see AI "thinking")</p>
+<p><strong>Where streaming is essential:</strong></p>
+<p>• Chat interfaces (all of them)</p>
+<p>• Code completion (IDE integration)</p>
+<p>• Real-time translation/summarization</p>
+<p>• Any user-facing LLM interaction</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Server-Sent Events (SSE)</h3><span class="chevron">▼</span></div>
+<p class="summary">The standard protocol for LLM streaming</p>
+<div class="details">
+<p><strong>What SSE is:</strong></p>
+<p>• HTTP-based, one-directional streaming (server → client)</p>
+<p>• Built on standard HTTP (works through proxies, CDNs, firewalls)</p>
+<p>• Content-Type: text/event-stream</p>
+<p>• Each event: "data: {json}\n\n" (double newline separator)</p>
+<p><strong>Why SSE over WebSockets for LLMs:</strong></p>
+<p>• Simpler: standard HTTP, no connection upgrade</p>
+<p>• One-directional is all you need (server sends tokens to client)</p>
+<p>• Works through all proxies/load balancers without special config</p>
+<p>• Auto-reconnection built into browser EventSource API</p>
+<p>• RESTful: each request is independent</p>
+<p><strong>SSE format for OpenAI-style streaming:</strong></p>
+<p>• data: {"choices": [{"delta": {"role": "assistant"}}]}</p>
+<p>• data: {"choices": [{"delta": {"content": "Hello"}}]}</p>
+<p>• data: {"choices": [{"delta": {"content": " world"}}]}</p>
+<p>• data: {"choices": [{"delta": {}, "finish_reason": "stop"}]}</p>
+<p>• data: [DONE]</p>
+<p><strong>Important details:</strong></p>
+<p>• Each line prefixed with "data: "</p>
+<p>• Events separated by double newline (\n\n)</p>
+<p>• Final event is literal string "data: [DONE]\n\n"</p>
+<p>• Connection closed after [DONE]</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Client Disconnection Handling</h3><span class="chevron">▼</span></div>
+<p class="summary">What happens when the user navigates away mid-stream</p>
+<div class="details">
+<p><strong>The scenario:</strong></p>
+<p>• User sends request → generation starts → user closes tab</p>
+<p>• Without handling: GPU continues generating into void (waste)</p>
+<p>• With handling: detect disconnect → cancel generation → free GPU</p>
+<p><strong>Detection methods:</strong></p>
+<p>• FastAPI: check if client connection is still alive during iteration</p>
+<p>• Write to response stream → if write fails → client disconnected</p>
+<p>• asyncio.CancelledError: raised when ASGI server detects disconnect</p>
+<p><strong>Cancellation flow:</strong></p>
+<p>1. Client disconnects (TCP FIN)</p>
+<p>2. ASGI server detects broken pipe</p>
+<p>3. Raises CancelledError in streaming generator</p>
+<p>4. Server sends cancellation signal to inference engine</p>
+<p>5. Inference engine stops generating for this request</p>
+<p>6. KV cache freed for this request</p>
+<p><strong>Why this matters economically:</strong></p>
+<p>• Average response: 200 tokens at 30ms each = 6 seconds</p>
+<p>• If user cancels at token 50: you save 4.5 seconds of GPU time</p>
+<p>• At scale: 20% of requests cancelled early = 15% GPU savings</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Error Handling Mid-Stream</h3><span class="chevron">▼</span></div>
+<p class="summary">When things go wrong after streaming has started</p>
+<div class="details">
+<p><strong>The challenge:</strong></p>
+<p>• HTTP status code already sent (200 OK) when streaming started</p>
+<p>• Can't change to 500 after first bytes sent</p>
+<p>• Client is already rendering partial response</p>
+<p><strong>Error scenarios during streaming:</strong></p>
+<p>• GPU OOM during generation (model server crash)</p>
+<p>• Timeout (generation taking too long)</p>
+<p>• Content filter triggered mid-response</p>
+<p>• Backend connection lost</p>
+<p><strong>Solutions:</strong></p>
+<p>• Send error as a special SSE event: data: {"error": {...}}</p>
+<p>• Client detects error event and shows appropriate UI</p>
+<p>• Include error details: type, message, partial response status</p>
+<p>• Close connection immediately after error event</p>
+<p><strong>Best practice format:</strong></p>
+<p>• data: {"error": {"message": "Generation interrupted", "type": "server_error", "code": "generation_failed"}}</p>
+<p>• data: [DONE]</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Backpressure & Flow Control</h3><span class="chevron">▼</span></div>
+<p class="summary">When client can't consume tokens as fast as server generates</p>
+<div class="details">
+<p><strong>What backpressure means:</strong></p>
+<p>• Server generates tokens at 50 tokens/sec</p>
+<p>• Client network is slow (mobile, high latency)</p>
+<p>• TCP send buffer fills up → server blocked on write</p>
+<p>• This naturally creates backpressure (TCP flow control)</p>
+<p><strong>Implications:</strong></p>
+<p>• Slow client doesn't crash the server (TCP handles it)</p>
+<p>• But: a slow client "holds" its generation slot longer</p>
+<p>• 100 slow clients = 100 long-running connections = resource pressure</p>
+<p><strong>Mitigation strategies:</strong></p>
+<p>• Connection timeout: close if no progress for 30 seconds</p>
+<p>• Buffer limit: disconnect if send buffer exceeds threshold</p>
+<p>• Client-side: acknowledge receipt periodically (WebSocket approach)</p>
+<p><strong>Proxy considerations:</strong></p>
+<p>• nginx proxy_buffering: off (required for SSE!)</p>
+<p>• Some CDNs buffer SSE → breaks streaming</p>
+<p>• CloudFlare: disable response buffering for streaming endpoints</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>WebSocket Alternative</h3><span class="chevron">▼</span></div>
+<p class="summary">When to use WebSockets instead of SSE</p>
+<div class="details">
+<p><strong>WebSocket advantages over SSE:</strong></p>
+<p>• Bidirectional: client can send messages during stream</p>
+<p>• Binary support: can send embeddings, audio efficiently</p>
+<p>• Persistent connection: no per-request overhead</p>
+<p>• Client can cancel with a message (vs closing connection)</p>
+<p><strong>WebSocket disadvantages:</strong></p>
+<p>• More complex: connection management, reconnection logic</p>
+<p>• Proxy issues: some proxies don't support WebSocket upgrade</p>
+<p>• Stateful: harder to load balance</p>
+<p>• Not RESTful: doesn't fit request/response model</p>
+<p><strong>Use WebSockets when:</strong></p>
+<p>• Real-time bidirectional (voice chat, interactive editing)</p>
+<p>• Long-lived sessions (IDE integration, pair programming)</p>
+<p>• Need client → server streaming (audio input)</p>
+<p>• Multi-turn conversation on persistent connection</p>
+<p><strong>Use SSE when:</strong></p>
+<p>• Standard chat API (OpenAI-style)</p>
+<p>• Request/response pattern (even if response streams)</p>
+<p>• Need proxy/CDN compatibility</p>
+<p>• Simple client implementation needed</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: Streaming Architecture</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Proxy Configuration for Streaming</h3><span class="chevron">▼</span></div>
+<p class="summary">Making nginx, CloudFlare, and ALB work with SSE</p>
+<div class="details">
+<p><strong>nginx configuration:</strong></p>
+<p>• proxy_buffering off; (critical — don't buffer SSE!)</p>
+<p>• proxy_cache off; (no caching stream responses)</p>
+<p>• proxy_http_version 1.1; (HTTP/1.1 for chunked transfer)</p>
+<p>• proxy_set_header Connection ""; (keep-alive)</p>
+<p>• proxy_read_timeout 300s; (allow long generation)</p>
+<p><strong>CloudFlare:</strong></p>
+<p>• Disable response buffering in rules</p>
+<p>• Or use "Cache-Control: no-transform" header</p>
+<p>• Enterprise: disable rocket loader for API routes</p>
+<p><strong>AWS ALB:</strong></p>
+<p>• Supports streaming natively (no special config)</p>
+<p>• Increase idle timeout (default 60s may be too low)</p>
+<p>• Health check path should be non-streaming endpoint</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Token Buffering Strategies</h3><span class="chevron">▼</span></div>
+<p class="summary">Optimizing when to send tokens to client</p>
+<div class="details">
+<p><strong>Per-token sending:</strong></p>
+<p>• Send each token as generated (OpenAI default)</p>
+<p>• Lowest latency, most events</p>
+<p>• High overhead for very fast generation (network per token)</p>
+<p><strong>Word-level buffering:</strong></p>
+<p>• Buffer tokens until word boundary (space/punctuation)</p>
+<p>• Fewer events, slightly smoother rendering</p>
+<p>• Prevents mid-word display (cleaner UX)</p>
+<p><strong>Time-based buffering:</strong></p>
+<p>• Send buffered tokens every 50ms</p>
+<p>• Reduces network overhead</p>
+<p>• Good for high-throughput scenarios</p>
+<p><strong>Sentence-level buffering:</strong></p>
+<p>• Wait for sentence boundary before sending</p>
+<p>• Enables sentence-level processing (TTS, translation)</p>
+<p>• Higher latency but cleaner for downstream consumers</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Multi-Hop Streaming</h3><span class="chevron">▼</span></div>
+<p class="summary">Streaming through middleware layers</p>
+<div class="details">
+<p><strong>Typical production chain:</strong></p>
+<p>• Client → API Gateway → Business Logic → Inference Server</p>
+<p>• Each layer must forward stream without buffering</p>
+<p>• Each layer adds potential latency</p>
+<p><strong>Gateway streaming:</strong></p>
+<p>• Gateway receives SSE from inference server</p>
+<p>• Can: transform events, add metadata, log tokens</p>
+<p>• Must: forward without introducing latency</p>
+<p>• Pattern: async generator that yields transformed events</p>
+<p><strong>Challenges:</strong></p>
+<p>• Adding auth token tracking: count tokens as they stream</p>
+<p>• Content filtering: need to buffer for safety check?</p>
+<p>• Logging: log each chunk without slowing stream</p>
+<p>• Solution: process asynchronously, don't block stream</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Client-Side Stream Consumption</h3><span class="chevron">▼</span></div>
+<p class="summary">Properly parsing and rendering streamed responses</p>
+<div class="details">
+<p><strong>Browser (EventSource API):</strong></p>
+<p>• const source = new EventSource('/stream');</p>
+<p>• source.onmessage = (e) => render(e.data);</p>
+<p>• Limitation: no POST body, no custom headers</p>
+<p>• Solution: use fetch() with ReadableStream instead</p>
+<p><strong>fetch() with streaming:</strong></p>
+<p>• const response = await fetch(url, {method: 'POST', body, headers});</p>
+<p>• const reader = response.body.getReader();</p>
+<p>• while loop: read chunks, split on '\n\n', parse JSON</p>
+<p>• Handle partial chunks (SSE event split across network packets)</p>
+<p><strong>Python client (httpx/openai):</strong></p>
+<p>• async with client.stream('POST', url, json=body) as resp:</p>
+<p>•     async for line in resp.aiter_lines():</p>
+<p>•         if line.startswith('data: '): process(line[6:])</p>
+<p><strong>Common client bugs:</strong></p>
+<p>• Not handling partial SSE events (split across chunks)</p>
+<p>• Not handling "data: [DONE]" sentinel</p>
+<p>• Accumulating all chunks in memory (memory leak for long responses)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Streaming with Function Calling</h3><span class="chevron">▼</span></div>
+<p class="summary">How tool calls work in streaming mode</p>
+<div class="details">
+<p><strong>The complexity:</strong></p>
+<p>• Model decides to call a tool mid-generation</p>
+<p>• Tool call arguments stream token by token</p>
+<p>• Client must accumulate arguments, parse when complete</p>
+<p><strong>Stream format for tool calls:</strong></p>
+<p>• Chunk 1: delta.tool_calls = [{index: 0, id: "call_xxx", function: {name: "get_weather"}}]</p>
+<p>• Chunk 2: delta.tool_calls = [{index: 0, function: {arguments: "{\"city\":"}}]</p>
+<p>• Chunk 3: delta.tool_calls = [{index: 0, function: {arguments: " \"NYC\"}"}}]</p>
+<p>• Final: finish_reason = "tool_calls"</p>
+<p><strong>Client handling:</strong></p>
+<p>• Accumulate: tool_calls[index].function.arguments += chunk</p>
+<p>• On finish_reason == "tool_calls": parse accumulated JSON</p>
+<p>• Execute tool, send result back</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Testing Streaming Endpoints</h3><span class="chevron">▼</span></div>
+<p class="summary">How to properly test streaming behavior</p>
+<div class="details">
+<p><strong>Unit testing:</strong></p>
+<p>• Use httpx.AsyncClient with stream=True in tests</p>
+<p>• Verify: correct SSE format, proper [DONE] termination</p>
+<p>• Verify: content matches non-streaming equivalent</p>
+<p><strong>Integration testing:</strong></p>
+<p>• Test with slow client (artificial delay between reads)</p>
+<p>• Test client disconnection mid-stream</p>
+<p>• Test error injection during streaming</p>
+<p>• Verify: no resource leaks after disconnect</p>
+<p><strong>Load testing:</strong></p>
+<p>• 100 concurrent streaming connections</p>
+<p>• Measure: time to first event (TTFT)</p>
+<p>• Measure: inter-event latency consistency</p>
+<p>• Verify: server handles mixed streaming + non-streaming</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Streaming</h2>
+<div class="analogy-box">
+<h4>📺 The Live TV Analogy</h4>
+<p><strong>Non-streaming = recorded show:</strong> Wait for the entire episode to be filmed, edited, and packaged. Then watch it all at once. Fast once it starts, but long wait before anything appears.</p>
+<p><strong>Streaming = live broadcast:</strong> Watch as it happens. The camera captures, and you see it immediately. Same total content, but the experience of "live" feels completely different. ChatGPT made this the expected UX for AI.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🚰 The Pipe Analogy for Backpressure</h4>
+<p><strong>The server is a water source, the network is a pipe, the client is a bucket.</strong> If the bucket is small (slow client), the pipe fills up, and the faucet (server) naturally slows down. This is TCP backpressure — it's automatic and beautiful. But if the pipe bursts (connection lost), you need to detect it and turn off the faucet (cancel generation).</p>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 Streaming Architecture Decisions</h4>
+<ul>
+<li>Always use SSE for LLM APIs (industry standard, compatible everywhere)</li>
+<li>Always detect and handle client disconnections (save GPU resources)</li>
+<li>Configure proxies correctly (proxy_buffering off is critical)</li>
+<li>Include usage information in final streaming chunk</li>
+<li>Design error events for mid-stream failures</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">FastAPI Streaming with Cancellation</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> fastapi <span class="keyword">import</span> FastAPI, Request
+<span class="keyword">from</span> fastapi.responses <span class="keyword">import</span> StreamingResponse
+<span class="keyword">import</span> asyncio
+<span class="keyword">import</span> json
+<span class="keyword">import</span> httpx
+
+app = FastAPI()
+
+<span class="keyword">async def</span> <span class="function">stream_llm_response</span>(request: Request, prompt: str):
+    <span class="string">"""Stream tokens from inference server with disconnect detection."""</span>
+    
+    <span class="keyword">async with</span> httpx.AsyncClient() <span class="keyword">as</span> client:
+        <span class="keyword">async with</span> client.stream(
+            <span class="string">"POST"</span>,
+            <span class="string">"http://vllm:8000/v1/chat/completions"</span>,
+            json={
+                <span class="string">"model"</span>: <span class="string">"llama-3-8b"</span>,
+                <span class="string">"messages"</span>: [{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: prompt}],
+                <span class="string">"stream"</span>: <span class="keyword">True</span>,
+                <span class="string">"max_tokens"</span>: 1024,
+            },
+            timeout=60.0,
+        ) <span class="keyword">as</span> response:
+            <span class="keyword">async for</span> line <span class="keyword">in</span> response.aiter_lines():
+                <span class="comment"># Check if client is still connected</span>
+                <span class="keyword">if await</span> request.is_disconnected():
+                    <span class="comment"># Client gone — stop generation</span>
+                    <span class="keyword">break</span>
+                
+                <span class="keyword">if</span> line.startswith(<span class="string">"data: "</span>):
+                    <span class="keyword">yield</span> f<span class="string">"data: {line[6:]}\n\n"</span>
+                    
+                    <span class="comment"># Check for end of stream</span>
+                    <span class="keyword">if</span> line.strip() == <span class="string">"data: [DONE]"</span>:
+                        <span class="keyword">break</span>
+
+@app.post(<span class="string">"/v1/chat/completions"</span>)
+<span class="keyword">async def</span> <span class="function">chat_completion</span>(request: Request):
+    body = <span class="keyword">await</span> request.json()
+    
+    <span class="keyword">if</span> body.get(<span class="string">"stream"</span>, <span class="keyword">False</span>):
+        <span class="keyword">return</span> StreamingResponse(
+            stream_llm_response(request, body[<span class="string">"messages"</span>][-1][<span class="string">"content"</span>]),
+            media_type=<span class="string">"text/event-stream"</span>,
+            headers={
+                <span class="string">"Cache-Control"</span>: <span class="string">"no-cache"</span>,
+                <span class="string">"Connection"</span>: <span class="string">"keep-alive"</span>,
+                <span class="string">"X-Accel-Buffering"</span>: <span class="string">"no"</span>,  <span class="comment"># Disable nginx buffering</span>
+            }
+        )
+    
+    <span class="comment"># Non-streaming: forward and return complete response</span>
+    <span class="keyword">async with</span> httpx.AsyncClient() <span class="keyword">as</span> client:
+        resp = <span class="keyword">await</span> client.post(
+            <span class="string">"http://vllm:8000/v1/chat/completions"</span>,
+            json=body,
+            timeout=60.0,
+        )
+        <span class="keyword">return</span> resp.json()</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">SSE Fundamentals</span><p class="activity-desc">Explain the SSE protocol format. Show raw SSE traffic with curl. Compare streaming vs non-streaming UX side by side. "The same response feels 10× faster with streaming. Same tokens, same time, different experience."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Server Implementation</span><p class="activity-desc">Build FastAPI streaming endpoint. Forward vLLM stream through gateway. Add disconnect detection. Show: user closes tab → server cancels generation → GPU freed.</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Client Implementation</span><p class="activity-desc">Build JavaScript client with fetch + ReadableStream. Handle SSE parsing, partial chunks, [DONE] sentinel. Python client with httpx streaming. "Parsing SSE seems simple until you handle edge cases."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Error Handling & Edge Cases</span><p class="activity-desc">Mid-stream errors, timeout handling, backpressure. nginx configuration for streaming. Test: slow client, disconnecting client, error during generation.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Production Patterns</span><p class="activity-desc">Multi-hop streaming, token counting during stream, logging without blocking. "Tomorrow: conversation memory and state management."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: nginx proxy_buffering enabled</h4><p>Default nginx buffers responses before forwarding to client. This completely breaks SSE — client receives nothing until generation completes (defeats the entire purpose). Always: proxy_buffering off; for streaming routes.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Not handling client disconnection</h4><p>If you don't detect disconnects, abandoned requests continue generating on GPU indefinitely. At scale, 20% of requests are cancelled (user navigates away). That's 20% wasted GPU you're paying for.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Buffering entire stream before sending</h4><p>Some frameworks/middleware accidentally buffer the response. Check with curl --no-buffer: you should see tokens appearing one by one, not all at once after generation completes.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: No timeout for streaming connections</h4><p>A stuck generation (infinite loop, hardware issue) keeps the connection open forever. Set a reasonable timeout (60-120 seconds for most use cases). Close with error event if timeout hit.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not including usage in streaming</h4><p>Token counts are needed for billing and context window management. Include them in the final chunk before [DONE]. Clients shouldn't need a separate API call just to get usage stats for a streamed response.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Test with curl First</h4><p>Before building complex clients: curl -N -X POST url -d '{"stream":true,...}'. If tokens appear one by one in terminal, your server is streaming correctly. If they appear all at once, something is buffering.</p></div>
+<div class="tip-card"><h4>⚡ X-Accel-Buffering: no</h4><p>This header tells nginx to disable buffering for this specific response. Include it in your StreamingResponse headers. Works even if nginx hasn't been specifically configured for your route.</p></div>
+<div class="tip-card"><h4>📊 Log Token Count During Stream</h4><p>Count tokens as they stream (increment counter per chunk). At end of stream, you have: total tokens generated, generation time, tokens/sec — all without post-processing. Log these for monitoring.</p></div>
+<div class="tip-card"><h4>🔄 Heartbeat for Long Prefills</h4><p>During prefill (before first token), send periodic comments (": heartbeat\n\n") to keep connection alive. Some proxies/clients timeout on idle connections. Heartbeats prevent premature disconnection.</p></div>
+<div class="tip-card"><h4>🛡️ Content Filter During Stream</h4><p>If you need safety filtering, buffer a few tokens ahead before sending. If filter triggers, you can send error event instead of problematic content. Trade-off: slight TTFT increase for safety.</p></div>
+<div class="tip-card"><h4>🚀 Consider gRPC for Internal</h4><p>For service-to-service streaming (gateway ↔ inference), gRPC streaming is more efficient than SSE. Use SSE for external clients (browser compatibility) and gRPC internally (lower overhead, type-safe).</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-43/day-43-teaching.html" class="nav-prev">&larr; Day 43: API Design for LLM Services</a>
+<a href="../day-45/day-45-teaching.html" class="nav-next">Day 45: Conversation Memory & State &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 44: Streaming Responses</p><p style="margin-top:.5rem;">Week 7 of 9 | <a href="../day-45/day-45-teaching.html">Next: Conversation Memory & State →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

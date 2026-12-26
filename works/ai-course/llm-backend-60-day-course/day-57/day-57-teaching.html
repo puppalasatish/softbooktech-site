@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 57 - Speculative Decoding | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px)}.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}.theme-toggle:hover{background:var(--primary);color:#fff}.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}h3{font-size:1.1rem;font-weight:600}h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}.concept-card.expanded .chevron{transform:rotate(180deg)}.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}.concept-card .details p{margin-bottom:.8rem}.concept-card .details strong{color:var(--text)}.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}.key-box p{line-height:1.8;color:var(--text-muted)}.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}.callout ul{margin-top:.5rem;padding-left:1.5rem}.callout li{margin-bottom:.3rem}.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}.timeline-item:last-child{border-bottom:none}.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}.activity{font-weight:600;margin-top:.3rem;font-size:1rem}.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}.footer a{color:var(--primary);text-decoration:none}@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 57 of 60 — Week 9: Advanced Topics</div>
+<h1>Speculative Decoding</h1>
+<div class="subtitle">Draft Models, Parallel Verification & 2-3× Inference Speedup</div>
+<div class="progress-bar"><div class="progress-fill" style="width:95%"></div></div>
+</div>
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+<div class="container">
+
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>LLM inference is slow because it generates tokens one-at-a-time, each requiring a full forward pass through billions of parameters. Speculative decoding is a breakthrough technique that uses a small "draft" model to predict multiple tokens ahead, then verifies them in parallel with the large model. Result: 2-3× faster generation with ZERO quality loss. The output is mathematically identical to normal decoding. This is free speed.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The Core Idea</h3><span class="chevron">▼</span></div>
+<p class="summary">Why speculative decoding works</p>
+<div class="details">
+<p><strong>The problem with autoregressive decoding:</strong></p>
+<p>• Each token requires a full forward pass (1 pass = 1 token)</p>
+<p>• 70B model: ~30ms per token</p>
+<p>• 500 tokens = 500 × 30ms = 15 seconds</p>
+<p>• GPU is memory-bandwidth-bound (not compute-bound)</p>
+<p>• The GPU is underutilized: it COULD verify multiple tokens at once</p>
+<p><strong>The insight:</strong></p>
+<p>• Small model (1-2B): generates tokens 10× faster (~3ms/token)</p>
+<p>• Small model predictions: often correct (70-80% for easy tokens)</p>
+<p>• Large model can VERIFY K tokens in same time as generating 1</p>
+<p>• Verification = one forward pass with K tokens (parallel)</p>
+<p><strong>The algorithm:</strong></p>
+<p>1. Draft model generates K tokens quickly (speculates)</p>
+<p>2. Target model verifies all K tokens in ONE forward pass</p>
+<p>3. Accept all tokens up to first rejection point</p>
+<p>4. Generate the corrected token from target model</p>
+<p>5. Repeat from step 1</p>
+<p><strong>Why it's lossless:</strong></p>
+<p>• If draft token matches target distribution → accepted</p>
+<p>• If draft token doesn't match → rejected, target token used</p>
+<p>• Output is EXACTLY what target model would produce alone</p>
+<p>• No quality degradation, only speed improvement</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Draft Model Selection</h3><span class="chevron">▼</span></div>
+<p class="summary">Choosing the right speculator</p>
+<div class="details">
+<p><strong>Requirements for a good draft model:</strong></p>
+<p>• Same tokenizer as target model (CRITICAL)</p>
+<p>• Much smaller (10-20× fewer parameters)</p>
+<p>• Reasonable agreement rate with target (>60%)</p>
+<p>• Very fast inference (purpose is speed)</p>
+<p><strong>Common pairings:</strong></p>
+<p>• Llama-3-70B target + Llama-3-8B draft</p>
+<p>• Llama-3-8B target + TinyLlama-1.1B draft</p>
+<p>• GPT-4 target + GPT-3.5 draft (OpenAI internal)</p>
+<p>• Codellama-34B + Codellama-7B</p>
+<p><strong>Agreement rate factors:</strong></p>
+<p>• Same model family: higher agreement (shared training)</p>
+<p>• Easy tokens (common words, syntax): 90%+ agreement</p>
+<p>• Hard tokens (facts, reasoning): 30-50% agreement</p>
+<p>• Average acceptance: 70-80% for well-matched pairs</p>
+<p><strong>Self-speculative decoding:</strong></p>
+<p>• Use early layers of target model as draft</p>
+<p>• No separate model needed</p>
+<p>• Lower overhead but lower acceptance rate</p>
+<p>• Medusa heads: multiple prediction heads on target model</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Verification Algorithm</h3><span class="chevron">▼</span></div>
+<p class="summary">How the target model verifies draft tokens</p>
+<div class="details">
+<p><strong>Parallel verification (key insight):</strong></p>
+<p>• Normal: process tokens one by one (sequential)</p>
+<p>• Verification: process K tokens in ONE forward pass</p>
+<p>• Why possible? Attention can process multiple positions at once</p>
+<p>• Same cost as generating 1 token, but verifies K tokens</p>
+<p><strong>Acceptance criteria (rejection sampling):</strong></p>
+<p>• For each position, compare draft and target probabilities</p>
+<p>• If draft token has probability p_d and target gives probability p_t:</p>
+<p>• Accept with probability min(1, p_t / p_d)</p>
+<p>• This ensures output matches target distribution exactly</p>
+<p><strong>Acceptance walk-through:</strong></p>
+<p>• Draft proposes: ["The", "cat", "sat", "on", "the"]</p>
+<p>• Target verifies in one pass:</p>
+<p>  - "The": p_t=0.9, p_d=0.85 → accept (0.9/0.85 > 1)</p>
+<p>  - "cat": p_t=0.7, p_d=0.6 → accept</p>
+<p>  - "sat": p_t=0.3, p_d=0.8 → reject (0.3/0.8 = 0.375)</p>
+<p>• Accept "The cat", reject at "sat", sample correct token</p>
+<p>• Result: 2 tokens for free + 1 correction = 3 tokens per step</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Speedup Analysis</h3><span class="chevron">▼</span></div>
+<p class="summary">Understanding the performance gains</p>
+<div class="details">
+<p><strong>Theoretical speedup formula:</strong></p>
+<p>• Speedup = 1 / (1 - acceptance_rate + 1/K)</p>
+<p>• K = number of draft tokens per step</p>
+<p>• 80% acceptance, K=5: speedup = ~2.5×</p>
+<p>• 70% acceptance, K=4: speedup = ~2.0×</p>
+<p><strong>Practical speedup (real benchmarks):</strong></p>
+<p>• Llama-70B + Llama-7B: 2.0-2.5× speedup</p>
+<p>• Code generation (predictable): up to 3× speedup</p>
+<p>• Creative writing (unpredictable): 1.5-2× speedup</p>
+<p>• Translation (structured): 2.5-3× speedup</p>
+<p><strong>What affects speedup:</strong></p>
+<p>• Task predictability: structured → higher acceptance → faster</p>
+<p>• Draft model quality: better draft → more accepted → faster</p>
+<p>• K value: too high → wasted draft computation</p>
+<p>• Memory overhead: draft model uses additional VRAM</p>
+<p><strong>Memory cost:</strong></p>
+<p>• Draft model (1-2B): ~4GB additional VRAM</p>
+<p>• On 80GB A100: negligible overhead for 2-3× speedup</p>
+<p>• On 24GB GPU: may be tight (model + draft + KV-cache)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Variants & Improvements</h3><span class="chevron">▼</span></div>
+<p class="summary">Advanced speculative decoding techniques</p>
+<div class="details">
+<p><strong>Medusa (multi-head speculation):</strong></p>
+<p>• Add extra prediction heads to the target model</p>
+<p>• Each head predicts N positions ahead simultaneously</p>
+<p>• No separate draft model needed (save memory)</p>
+<p>• Tree-based verification (not just linear chain)</p>
+<p>• 2× speedup with minimal memory overhead</p>
+<p><strong>EAGLE (Extrapolation Algorithm):</strong></p>
+<p>• Train lightweight auto-regression head on target features</p>
+<p>• Uses target model's hidden states for better prediction</p>
+<p>• Higher acceptance rate than separate draft model</p>
+<p>• 2.5-3× speedup demonstrated</p>
+<p><strong>Lookahead decoding:</strong></p>
+<p>• Generate multiple branches in parallel (tree search)</p>
+<p>• Verify entire tree in one forward pass</p>
+<p>• Accept longest valid branch</p>
+<p>• Better for tasks with high uncertainty</p>
+<p><strong>Staged speculative decoding:</strong></p>
+<p>• Multiple draft models of increasing size</p>
+<p>• Tiny (100M) → Small (1B) → Target (70B)</p>
+<p>• Each stage filters for the next</p>
+<p>• Maximum throughput improvement</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Production Implementation</h3><span class="chevron">▼</span></div>
+<p class="summary">Using speculative decoding in vLLM and TGI</p>
+<div class="details">
+<p><strong>vLLM speculative decoding:</strong></p>
+<p>• --speculative-model meta-llama/Llama-3-8B</p>
+<p>• --num-speculative-tokens 5</p>
+<p>• --speculative-draft-tensor-parallel-size 1</p>
+<p>• Automatic: vLLM handles draft + verify cycle</p>
+<p><strong>TGI speculative decoding:</strong></p>
+<p>• --speculation-length 5</p>
+<p>• Requires compatible draft model</p>
+<p>• Medusa support built-in</p>
+<p><strong>When to enable:</strong></p>
+<p>• Single-request latency matters (interactive chat)</p>
+<p>• GPU has spare VRAM for draft model</p>
+<p>• Tasks are somewhat predictable (code, translation)</p>
+<p><strong>When NOT to enable:</strong></p>
+<p>• High batch size (GPU already compute-saturated)</p>
+<p>• VRAM is tight (no room for draft model)</p>
+<p>• Throughput matters more than latency (batch processing)</p>
+<p>• Very creative/unpredictable outputs (low acceptance rate)</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="concepts" class="section">
+<h2>Deep Dive: The Mathematics</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Why Verification is Cheap</h3><span class="chevron">▼</span></div>
+<p class="summary">The memory-bandwidth vs compute insight</p>
+<div class="details">
+<p><strong>Autoregressive generation bottleneck:</strong></p>
+<p>• Each token generation: load ALL model weights from memory</p>
+<p>• 70B model × 2 bytes (FP16) = 140GB memory read per token</p>
+<p>• GPU memory bandwidth: ~2TB/s (A100)</p>
+<p>• Minimum time: 140GB / 2TB/s = 70ms per token</p>
+<p>• GPU compute is barely used (memory-bound)</p>
+<p><strong>Verification changes the equation:</strong></p>
+<p>• Verify K tokens: load weights once, compute K outputs</p>
+<p>• Memory read: same 140GB (once)</p>
+<p>• Compute: K× more FLOPS (but compute was idle anyway!)</p>
+<p>• Time: 70ms + tiny compute overhead ≈ 75ms for K tokens</p>
+<p>• Effectively: K tokens for the price of 1 (almost)</p>
+<p><strong>This is why speculative decoding works:</strong></p>
+<p>• Single token generation wastes GPU compute capacity</p>
+<p>• Verification uses that wasted compute productively</p>
+<p>• Net result: generate K tokens in time of ~1.1 tokens</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Optimal K Selection</h3><span class="chevron">▼</span></div>
+<p class="summary">How many draft tokens to speculate</p>
+<div class="details">
+<p><strong>Trade-off:</strong></p>
+<p>• Higher K: more tokens verified per step (good)</p>
+<p>• Higher K: more wasted draft computation on rejection (bad)</p>
+<p>• Higher K: longer draft time (small model still takes time)</p>
+<p><strong>Optimal K depends on acceptance rate:</strong></p>
+<p>• 90% acceptance: K=8-10 optimal</p>
+<p>• 70% acceptance: K=4-5 optimal</p>
+<p>• 50% acceptance: K=2-3 optimal</p>
+<p><strong>Adaptive K:</strong></p>
+<p>• Start with K=5</p>
+<p>• If acceptance rate < 60%: reduce K</p>
+<p>• If acceptance rate > 85%: increase K</p>
+<p>• Adjust dynamically per generation</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Batch Interaction</h3><span class="chevron">▼</span></div>
+<p class="summary">Speculative decoding with multiple requests</p>
+<div class="details">
+<p><strong>Single request (best case for spec decoding):</strong></p>
+<p>• GPU is memory-bound → lots of wasted compute</p>
+<p>• Speculative decoding fills that compute gap</p>
+<p>• 2-3× speedup easily achievable</p>
+<p><strong>High batch (spec decoding less helpful):</strong></p>
+<p>• Batch of 32 requests: GPU already compute-saturated</p>
+<p>• No spare compute for verification</p>
+<p>• Adding draft model increases latency (stealing compute)</p>
+<p>• At high batch: speculative decoding hurts more than helps</p>
+<p><strong>Sweet spot:</strong></p>
+<p>• Batch size 1-4: maximum speedup from speculation</p>
+<p>• Batch size 4-16: diminishing returns</p>
+<p>• Batch size 16+: disable speculative decoding</p>
+<p>• Adaptive: enable/disable based on current batch occupancy</p>
+</div>
+</div>
+</div>
+</section>
+
+<section id="realworld" class="section">
+<h2>Real-World Speculative Decoding</h2>
+<div class="analogy-box">
+<h4>📝 The Autocomplete Analogy</h4>
+<p><strong>Speculative decoding is like a fast typist with autocomplete.</strong> Your phone predicts the next 5 words (draft model). You glance at the suggestions — if they're right, tap to accept all 5 at once (verification pass). If the 3rd word is wrong, you accept the first 2, correct the 3rd yourself, and let autocomplete predict again. You're not typing any differently (lossless), but accepting predictions makes you faster.</p>
+</div>
+<div class="analogy-box">
+<h4>🎯 The Junior Developer + Senior Review Analogy</h4>
+<p><strong>The draft model is a junior developer who writes code fast.</strong> The target model is the senior who reviews it. The junior writes 5 lines of code quickly (drafts K tokens). The senior reviews all 5 lines at once (one forward pass). If the first 3 are correct, accepts them. Fixes line 4, discards line 5. The senior didn't write all the code from scratch — they just reviewed and corrected. Much faster than the senior writing alone.</p>
+</div>
+<div class="callout callout-takeaway">
+<h4>🎯 Speculative Decoding Key Takeaways</h4>
+<ul>
+<li>2-3× inference speedup with ZERO quality loss</li>
+<li>Requires: small draft model with same tokenizer</li>
+<li>Best for: low-batch, latency-sensitive serving (chat)</li>
+<li>Worst for: high-batch throughput-optimized workloads</li>
+<li>In vLLM: --speculative-model + --num-speculative-tokens</li>
+<li>Memory cost: 2-4GB for draft model (negligible on A100)</li>
+<li>Future: Medusa, EAGLE, and tree-based variants improving rapidly</li>
+</ul>
+</div>
+</section>
+
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+<h3 style="margin-top:1.5rem;">vLLM with Speculative Decoding</h3>
+<div class="code-block">
+<pre><span class="comment"># Launch vLLM with speculative decoding enabled</span>
+<span class="comment"># Target: Llama-3-70B, Draft: Llama-3-8B</span>
+
+python -m vllm.entrypoints.openai.api_server \
+    --model meta-llama/Meta-Llama-3-70B-Instruct \
+    --speculative-model meta-llama/Meta-Llama-3-8B-Instruct \
+    --num-speculative-tokens 5 \
+    --tensor-parallel-size 4 \
+    --speculative-draft-tensor-parallel-size 1 \
+    --gpu-memory-utilization 0.9 \
+    --port 8000
+
+<span class="comment"># Docker Compose example</span>
+<span class="keyword">services</span>:
+  <span class="function">vllm</span>:
+    image: vllm/vllm-openai:v0.4.0
+    command: >
+      --model /models/Meta-Llama-3-70B-Instruct
+      --speculative-model /models/Meta-Llama-3-8B-Instruct
+      --num-speculative-tokens 5
+      --tensor-parallel-size 4
+      --gpu-memory-utilization 0.9
+    volumes:
+      - /data/models:/models:ro
+    deploy:
+      resources:
+        reservations:
+          devices: [{capabilities: [gpu], count: 4}]</pre>
+</div>
+
+<h3 style="margin-top:1.5rem;">Conceptual Algorithm</h3>
+<div class="code-block">
+<pre><span class="keyword">def</span> <span class="function">speculative_decode</span>(target_model, draft_model, prompt, max_tokens, K=5):
+    <span class="string">"""Speculative decoding: draft K tokens, verify in parallel."""</span>
+    generated = []
+    
+    <span class="keyword">while</span> len(generated) < max_tokens:
+        <span class="comment"># Step 1: Draft model generates K tokens quickly</span>
+        draft_tokens = []
+        draft_probs = []
+        <span class="keyword">for</span> _ <span class="keyword">in</span> range(K):
+            logits = draft_model.forward(prompt + generated + draft_tokens)
+            probs = softmax(logits)
+            token = sample(probs)
+            draft_tokens.append(token)
+            draft_probs.append(probs[token])
+        
+        <span class="comment"># Step 2: Target model verifies ALL K tokens in ONE forward pass</span>
+        target_logits = target_model.forward(
+            prompt + generated + draft_tokens  <span class="comment"># All K at once!</span>
+        )
+        target_probs = softmax(target_logits)  <span class="comment"># Shape: [K, vocab_size]</span>
+        
+        <span class="comment"># Step 3: Accept/reject each draft token</span>
+        <span class="keyword">for</span> i <span class="keyword">in</span> range(K):
+            p_target = target_probs[i][draft_tokens[i]]
+            p_draft = draft_probs[i]
+            
+            <span class="comment"># Rejection sampling: accept with prob min(1, p_t/p_d)</span>
+            <span class="keyword">if</span> random() < min(1.0, p_target / p_draft):
+                generated.append(draft_tokens[i])  <span class="comment"># Accept!</span>
+            <span class="keyword">else</span>:
+                <span class="comment"># Reject: sample correction from adjusted distribution</span>
+                corrected = sample_adjusted(target_probs[i], draft_probs)
+                generated.append(corrected)
+                <span class="keyword">break</span>  <span class="comment"># Stop accepting, restart drafting</span>
+    
+    <span class="keyword">return</span> generated</pre>
+</div>
+</section>
+
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:15</span><br><span class="activity">The Autoregressive Bottleneck</span><p class="activity-desc">Why LLMs are slow: memory-bandwidth bound, one token per forward pass. The wasted compute insight. "The GPU can do more work per step — speculative decoding uses that spare capacity."</p></div>
+<div class="timeline-item"><span class="time">0:15 – 0:30</span><br><span class="activity">Algorithm Deep Dive</span><p class="activity-desc">Draft → Verify → Accept/Reject cycle. Rejection sampling for lossless output. Walk through example step by step. Prove: output distribution matches target exactly.</p></div>
+<div class="timeline-item"><span class="time">0:30 – 0:40</span><br><span class="activity">Draft Model Selection</span><p class="activity-desc">Requirements: same tokenizer, much smaller, good agreement. Benchmark pairings: acceptance rates, speedup measurements. Medusa as alternative approach.</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Production Configuration</span><p class="activity-desc">Enable in vLLM. Measure speedup vs baseline. When to use: low batch latency. When not to use: high batch throughput. Adaptive K selection.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 1:00</span><br><span class="activity">Advanced Variants</span><p class="activity-desc">Medusa (multi-head), EAGLE, tree-based verification. Self-speculative decoding. "This field is evolving rapidly — 2-3× today, potentially 5× within a year."</p></div>
+</div>
+</section>
+
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Different tokenizers for draft and target</h4><p>If draft model uses different tokenizer, token positions don't align. Verification becomes impossible. ALWAYS verify: same vocabulary, same BPE merges, same special tokens. Same model family is safest.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Enabling for high-batch workloads</h4><p>At batch size 32+, GPU is already compute-saturated. Draft model steals compute from productive work. Speculative decoding can actually SLOW DOWN high-batch serving. Only enable for batch ≤ 4-8.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Too many speculative tokens (K too high)</h4><p>K=20 with 70% acceptance: you waste drafting compute on tokens 8-20 that will almost certainly be rejected. The expected accepted tokens = K × acceptance_rate. Optimal K ≈ 4-6 for most use cases.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Thinking it changes output quality</h4><p>Speculative decoding is LOSSLESS — output is mathematically identical to normal decoding. It's not an approximation. If someone says "speculative decoding degrades quality," they're confusing it with something else (like quantization).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not measuring actual speedup</h4><p>Theoretical 2.5× speedup doesn't always materialize. Measure real-world speedup on YOUR workload, YOUR hardware, YOUR model pair. Acceptance rate varies by domain: code ≠ creative writing ≠ translation.</p></div>
+</section>
+
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Profile Before Enabling</h4><p>Measure baseline latency per token. Enable speculative decoding. Measure new latency. If improvement < 30%, the overhead isn't worth it for your workload. Some tasks (very creative, unpredictable) don't benefit much.</p></div>
+<div class="tip-card"><h4>⚡ Match Model Families</h4><p>Llama-70B + Llama-8B draft = high acceptance rate (same family, same pretraining distribution). Llama-70B + Mistral-7B draft = lower acceptance (different training). Same family pairs always work best.</p></div>
+<div class="tip-card"><h4>📊 Monitor Acceptance Rate</h4><p>Track acceptance rate as a metric. If it drops below 50%, speculative decoding is barely helping. This metric tells you: is your draft model a good match? Should you increase/decrease K?</p></div>
+<div class="tip-card"><h4>🔄 Adaptive Enable/Disable</h4><p>When batch size is low (1-4 requests): enable speculation. When batch grows (16+ concurrent): disable automatically. vLLM doesn't do this natively yet, but you can implement it at the routing layer.</p></div>
+<div class="tip-card"><h4>🛡️ VRAM Budget Check</h4><p>Draft model (2B) = ~4GB VRAM. On A100 80GB: negligible. On A10G 24GB with 8B target: 16GB model + 4GB draft = 20GB, only 4GB for KV-cache. May need to reduce max_model_len. Always check VRAM budget.</p></div>
+<div class="tip-card"><h4>🚀 Future: On-Chip Speculation</h4><p>Next-gen hardware (e.g., Groq, custom ASICs) may have speculation built into hardware. For now, software speculation via vLLM is the practical approach. Keep an eye on EAGLE and Medusa — they're improving fast.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-56/day-56-teaching.html" class="nav-prev">&larr; Day 56: Capstone Implementation & Demo</a>
+<a href="../day-58/day-58-teaching.html" class="nav-next">Day 58: Long Context & Efficient Architectures &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 57: Speculative Decoding</p><p style="margin-top:.5rem;">Week 9 of 9 | <a href="../day-58/day-58-teaching.html">Next: Long Context & Efficient Architectures →</a></p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const html=document.documentElement;const btn=document.querySelector('.theme-toggle');if(html.getAttribute('data-theme')==='dark'){html.setAttribute('data-theme','light');btn.innerHTML='☀️';localStorage.setItem('theme','light')}else{html.setAttribute('data-theme','dark');btn.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const saved=localStorage.getItem('theme');if(saved==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const btn=document.querySelector('.theme-toggle');if(btn)btn.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 25 - PEFT Methods Landscape | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 25 of 60 — Week 4: Fine-Tuning</div>
+<h1>PEFT Methods Landscape</h1>
+<div class="subtitle">Beyond LoRA: Adapters, Prefix Tuning, IA3, Prompt Tuning and When to Use Each</div>
+<div class="progress-bar"><div class="progress-fill" style="width:42%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>LoRA dominates the PEFT landscape, but it's not the only option. Today we survey ALL major Parameter-Efficient Fine-Tuning methods: Adapters (bottleneck layers), Prefix Tuning (learnable context tokens), Prompt Tuning (soft prompts), IA3 (learned rescaling), and newer methods like LLaMA-Adapter and AdaLoRA. We'll understand the trade-offs, when each method shines, and build a decision framework for choosing the right PEFT approach for any task.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why Know the Full PEFT Landscape</h4>
+<ul>
+<li><strong>LoRA isn't always optimal:</strong> For some tasks, IA3 (10× fewer parameters) works equally well</li>
+<li><strong>Multi-tenant efficiency:</strong> Prompt tuning adds only a few KB per user (vs 50-200MB for LoRA)</li>
+<li><strong>Inference speed matters:</strong> Some PEFT methods add zero inference latency (IA3), others add significant overhead (Adapters)</li>
+<li><strong>Research is advancing:</strong> New methods appear monthly. Understanding the principles helps evaluate them.</li>
+<li><strong>Combining methods:</strong> Some approaches can be stacked (prefix + LoRA) for better results</li>
+<li><strong>Interview knowledge:</strong> Being able to compare PEFT methods demonstrates deep understanding of fine-tuning</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🎨 Art Modification Analogy</h4>
+<p><strong>Full fine-tuning:</strong> Repaint the entire canvas from scratch. Maximum change but destroys original.</p>
+<p><strong>LoRA:</strong> Add a transparent overlay with new details. Changes visible but original preserved beneath.</p>
+<p><strong>Adapters:</strong> Insert new mini-canvases between sections of the original painting. Adds physical material.</p>
+<p><strong>Prefix Tuning:</strong> Add a new border/frame that changes how you perceive the main painting. The painting itself is untouched.</p>
+<p><strong>Prompt Tuning:</strong> Write instructions on the gallery wall that change how viewers interpret the painting. Cheapest modification possible.</p>
+<p><strong>IA3:</strong> Adjust the lighting in the gallery (rescale what's already there). Subtle but effective.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Taxonomy of PEFT Methods</h3><span class="chevron">▼</span></div>
+<p class="summary">Three categories: additive, reparameterization, and selective methods</p>
+<div class="details">
+<p><strong>Category 1: Additive Methods</strong></p>
+<p>Add new trainable parameters to the model:</p>
+<p>• <strong>Adapters:</strong> Insert bottleneck layers between transformer blocks</p>
+<p>• <strong>Prefix Tuning:</strong> Prepend learnable tokens to key/value in attention</p>
+<p>• <strong>Prompt Tuning:</strong> Prepend learnable embeddings to the input</p>
+<p>• <strong>LLaMA-Adapter:</strong> Add learnable tokens with zero-init gating</p>
+<p><strong>Category 2: Reparameterization Methods</strong></p>
+<p>Decompose weight updates into efficient representations:</p>
+<p>• <strong>LoRA:</strong> Low-rank decomposition of weight updates (B×A)</p>
+<p>• <strong>DoRA:</strong> LoRA + weight decomposition into magnitude/direction</p>
+<p>• <strong>AdaLoRA:</strong> Adaptive rank allocation across layers</p>
+<p>• <strong>VeRA:</strong> Shared random matrices + learned scaling vectors</p>
+<p><strong>Category 3: Selective/Rescaling Methods</strong></p>
+<p>Only modify a subset of existing parameters:</p>
+<p>• <strong>IA3:</strong> Learn scaling vectors for key, value, and FFN activations</p>
+<p>• <strong>BitFit:</strong> Only train bias terms</p>
+<p>• <strong>Partial fine-tuning:</strong> Only train last N layers</p>
+<p><strong>The winner for most tasks: LoRA/QLoRA.</strong> But understanding alternatives helps you pick the right tool when LoRA isn't ideal.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Bottleneck Adapters (Houlsby et al.)</h3><span class="chevron">▼</span></div>
+<p class="summary">Small feedforward networks inserted between transformer layers</p>
+<div class="details">
+<p><strong>Architecture:</strong></p>
+<p>After each transformer sub-layer (attention or FFN), insert:</p>
+<p>Adapter(x) = x + W_up × ReLU(W_down × x)</p>
+<p>• W_down: d → r (project to bottleneck, e.g., 4096 → 64)</p>
+<p>• W_up: r → d (project back to original dimension)</p>
+<p>• Skip connection: ensures adapter starts as identity (passes x through)</p>
+<p><strong>Parameters:</strong></p>
+<p>Per adapter: 2 × d × r (similar to LoRA)</p>
+<p>Placed after BOTH attention and FFN → 2× more adapter modules than LoRA</p>
+<p><strong>Advantages:</strong></p>
+<p>• Well-studied (2019, one of the earliest PEFT methods)</p>
+<p>• Works for any model architecture</p>
+<p>• Strong theoretical backing (universal approximation in bottleneck)</p>
+<p><strong>Disadvantages vs LoRA:</strong></p>
+<p>• Adds inference latency (extra computation in forward pass)</p>
+<p>• Cannot be merged into base model (always adds overhead)</p>
+<p>• Slightly more complex serving (need adapter architecture at inference)</p>
+<p><strong>When to use:</strong></p>
+<p>• Multi-task learning (each task gets its own adapter)</p>
+<p>• When you need strong compositional generalization</p>
+<p>• Mostly superseded by LoRA in practice (2024+)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Prefix Tuning</h3><span class="chevron">▼</span></div>
+<p class="summary">Learn virtual tokens prepended to the key and value in every attention layer</p>
+<div class="details">
+<p><strong>How it works:</strong></p>
+<p>• Prepend P learnable vectors to the Key and Value in EVERY attention layer</p>
+<p>• These "prefix" tokens act as additional context the model always attends to</p>
+<p>• The actual input tokens attend to both real tokens AND prefix tokens</p>
+<p>• Only the prefix vectors are trained; all model weights are frozen</p>
+<p><strong>Parameters:</strong></p>
+<p>P prefix tokens × L layers × 2 (K+V) × d_model</p>
+<p>Example: 20 tokens × 32 layers × 2 × 4096 = 5.2M parameters</p>
+<p>That's 10× fewer than LoRA for similar quality on some tasks!</p>
+<p><strong>Advantages:</strong></p>
+<p>• Very few parameters (good for extreme parameter efficiency)</p>
+<p>• Different prefixes = different behaviors (multi-task with minimal storage)</p>
+<p>• No architectural changes (prefix is just additional KV cache entries)</p>
+<p><strong>Disadvantages:</strong></p>
+<p>• Uses up context window (20 prefix tokens = 20 fewer tokens for actual input)</p>
+<p>• Harder to train (optimization landscape is tricky)</p>
+<p>• Quality ceiling lower than LoRA for complex tasks</p>
+<p>• Not easily composed or merged</p>
+<p><strong>When to use:</strong></p>
+<p>• Extremely parameter-constrained scenarios</p>
+<p>• Many tasks, minimal storage per task</p>
+<p>• Simple task adaptations (style, tone, format changes)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Prompt Tuning (Soft Prompts)</h3><span class="chevron">▼</span></div>
+<p class="summary">Learn a small number of continuous embedding vectors prepended to the input</p>
+<div class="details">
+<p><strong>How it works:</strong></p>
+<p>• Add K learnable embedding vectors at the BEGINNING of the input sequence</p>
+<p>• These "soft prompts" are concatenated with the actual token embeddings</p>
+<p>• ONLY the soft prompt embeddings are trained (everything else frozen)</p>
+<p>• Unlike prefix tuning: only at the input layer (not every layer)</p>
+<p><strong>Parameters:</strong></p>
+<p>K tokens × d_model</p>
+<p>Example: 20 tokens × 4096 = 81,920 parameters (0.001% of model!)</p>
+<p>Storage: ~320 KB per task adapter</p>
+<p><strong>The scaling insight (Lester et al., 2021):</strong></p>
+<p>• At small model scale (<1B): prompt tuning is much worse than fine-tuning</p>
+<p>• At large scale (>10B): prompt tuning MATCHES full fine-tuning quality!</p>
+<p>• The larger the model, the more "steerable" it is with just input modifications</p>
+<p><strong>Advantages:</strong></p>
+<p>• Absolute minimum parameters per task (~300KB)</p>
+<p>• No model modification whatsoever</p>
+<p>• Can batch requests with different prompts efficiently</p>
+<p><strong>Disadvantages:</strong></p>
+<p>• Requires very large models (>10B) to work well</p>
+<p>• Difficult optimization (training can be unstable)</p>
+<p>• Lower quality ceiling than LoRA for complex adaptations</p>
+<p>• Uses context window tokens</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>IA3 (Infused Adapter by Inhibiting and Amplifying)</h3><span class="chevron">▼</span></div>
+<p class="summary">Learn rescaling vectors for keys, values, and FFN — even fewer parameters than LoRA</p>
+<div class="details">
+<p><strong>How it works:</strong></p>
+<p>• Learn three vectors: l_k, l_v, l_ff (one per attention layer + FFN)</p>
+<p>• Keys are element-wise rescaled: K_new = l_k ⊙ K</p>
+<p>• Values are element-wise rescaled: V_new = l_v ⊙ V</p>
+<p>• FFN intermediate is rescaled: h_new = l_ff ⊙ FFN(x)</p>
+<p>• Only the scaling vectors (l_k, l_v, l_ff) are trained</p>
+<p><strong>Parameters:</strong></p>
+<p>L layers × 3 vectors × d_model</p>
+<p>Example: 32 layers × 3 × 4096 = 393,216 parameters</p>
+<p>That's 100× fewer than LoRA! (0.005% of a 7B model)</p>
+<p><strong>Advantages:</strong></p>
+<p>• Extreme parameter efficiency (10-100× fewer than LoRA)</p>
+<p>• NO inference overhead (rescaling can be fused into weights)</p>
+<p>• Can be merged like LoRA (multiply into existing weights)</p>
+<p>• Fast training (fewer parameters to update)</p>
+<p><strong>Disadvantages:</strong></p>
+<p>• Lower capacity than LoRA (can only RESCALE, not ADD new information)</p>
+<p>• Works best for simpler adaptations (classification, style)</p>
+<p>• Not as effective for complex generation tasks</p>
+<p><strong>When to use:</strong></p>
+<p>• Few-shot learning with minimal adaptation needed</p>
+<p>• Classification/NLU tasks (not complex generation)</p>
+<p>• Maximum inference speed required (zero overhead after merge)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Decision Framework: Choosing the Right PEFT Method</h3><span class="chevron">▼</span></div>
+<p class="summary">A practical flowchart for selecting the best method for your use case</p>
+<div class="details">
+<p><strong>Decision tree:</strong></p>
+<p><strong>Q1: What's your task complexity?</strong></p>
+<p>• Simple (style/format change, classification): → Consider IA3 or Prompt Tuning</p>
+<p>• Medium (instruction following, domain SFT): → LoRA / QLoRA</p>
+<p>• Complex (new language, continued pre-training): → Full fine-tuning or high-rank LoRA</p>
+<p><strong>Q2: What's your parameter budget?</strong></p>
+<p>• Minimal (&lt;1M params): Prompt Tuning or IA3</p>
+<p>• Small (1-50M params): LoRA r=8-16</p>
+<p>• Medium (50-500M params): LoRA r=32-64 or Adapters</p>
+<p>• Large: Full fine-tuning</p>
+<p><strong>Q3: Inference constraints?</strong></p>
+<p>• Zero overhead: LoRA (merged) or IA3 (merged)</p>
+<p>• Minimal overhead OK: Prefix Tuning, Adapters</p>
+<p>• Multi-tenant (many adapters): LoRA (dynamic) or Prompt Tuning</p>
+<p><strong>Q4: How much data?</strong></p>
+<p>• Very few examples (&lt;100): Prompt Tuning or few-shot (no fine-tuning)</p>
+<p>• Small (100-1K): IA3 or low-rank LoRA</p>
+<p>• Medium (1K-100K): LoRA / QLoRA</p>
+<p>• Large (&gt;100K): Full fine-tuning or high-rank LoRA</p>
+<p><strong>Default recommendation: LoRA (r=16) / QLoRA for 90% of use cases.</strong></p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Advanced PEFT Techniques</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>LLaMA-Adapter: Zero-Init Attention</h3><span class="chevron">▼</span></div>
+<p class="summary">Learnable prompts with gating that starts at zero for stable training</p>
+<div class="details">
+<p><strong>The problem with naive prefix tuning:</strong></p>
+<p>Adding random learnable tokens at initialization immediately perturbs the model's behavior. Early training is unstable because the prefix contains random noise.</p>
+<p><strong>LLaMA-Adapter solution:</strong></p>
+<p>• Add learnable tokens to only the TOP L layers (not all layers)</p>
+<p>• Gate the contribution with a learnable scalar initialized to ZERO</p>
+<p>• output = original_attention + gate × prefix_attention</p>
+<p>• gate starts at 0 → model starts as original (stable!)</p>
+<p>• gate gradually increases → prefix influence grows during training</p>
+<p><strong>Parameters:</strong></p>
+<p>~1.2M parameters for a 7B model (applied to last 30 layers)</p>
+<p><strong>Results:</strong></p>
+<p>• Matches LoRA quality on instruction-following tasks</p>
+<p>• Very fast training (fewer parameters than LoRA)</p>
+<p>• Interesting for research but LoRA remains more popular in production</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>BitFit: Bias-Only Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Train only the bias parameters — surprisingly effective for some tasks</p>
+<div class="details">
+<p><strong>The approach:</strong></p>
+<p>• Freeze ALL weight matrices</p>
+<p>• Only train bias vectors (b in y = Wx + b)</p>
+<p>• For a 7B model: only ~2M trainable parameters (0.03%!)</p>
+<p><strong>Why it works:</strong></p>
+<p>• Bias terms control the "activation threshold" of each neuron</p>
+<p>• Shifting biases can redirect which knowledge pathways are activated</p>
+<p>• Surprisingly effective for classification and simple generation tasks</p>
+<p><strong>Limitations:</strong></p>
+<p>• Many modern LLMs don't HAVE bias terms (Llama, Mistral use bias=False)</p>
+<p>• Very limited capacity — can't learn complex new behaviors</p>
+<p>• Only useful for small adaptations or as a baseline comparison</p>
+<p><strong>Historical importance:</strong></p>
+<p>BitFit (2022) showed that even training 0.03% of parameters gives meaningful adaptation. This motivated the search for other efficient methods (LoRA, IA3, etc.).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Combining PEFT Methods</h3><span class="chevron">▼</span></div>
+<p class="summary">Stacking multiple PEFT approaches for better results</p>
+<div class="details">
+<p><strong>Combinations that work:</strong></p>
+<p><strong>LoRA + Prefix Tuning:</strong></p>
+<p>• LoRA adapts the weight matrices (how the model processes)</p>
+<p>• Prefix adds context (what the model attends to)</p>
+<p>• Complementary: prefix provides task context, LoRA provides behavior change</p>
+<p>• 1-3% improvement over LoRA alone on some benchmarks</p>
+<p><strong>LoRA + IA3:</strong></p>
+<p>• LoRA adds new information (low-rank updates)</p>
+<p>• IA3 rescales existing information (amplify/suppress)</p>
+<p>• Together: more expressive than either alone</p>
+<p>• Marginal benefit — usually not worth the complexity</p>
+<p><strong>Combinations that DON'T work well:</strong></p>
+<p>• Multiple LoRAs on same layers (interference)</p>
+<p>• Prefix + Prompt Tuning (redundant — both add input tokens)</p>
+<p>• LoRA + full fine-tuning of some layers (defeating the purpose)</p>
+<p><strong>Practical recommendation:</strong></p>
+<p>Don't combine methods unless you've exhausted single-method options. The complexity rarely justifies the marginal improvement. If LoRA r=16 isn't enough, try r=32 before trying LoRA + prefix.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>PEFT for Multi-Task Learning</h3><span class="chevron">▼</span></div>
+<p class="summary">One base model, many tasks — how PEFT enables efficient multi-task systems</p>
+<div class="details">
+<p><strong>The multi-task challenge:</strong></p>
+<p>You want one model to do: summarization, translation, code generation, Q&A, classification. Full fine-tuning for each = 5 copies of a 16GB model = 80GB!</p>
+<p><strong>PEFT multi-task approach:</strong></p>
+<p>• One base model (16GB, shared)</p>
+<p>• 5 task-specific adapters (50-200MB each = ~750MB total)</p>
+<p>• Total: 16.75 GB vs 80 GB = 4.8× savings</p>
+<p><strong>Task routing strategies:</strong></p>
+<p>1. <strong>Explicit routing:</strong> User specifies task → load corresponding adapter</p>
+<p>2. <strong>Learned routing:</strong> Small classifier determines task → routes to adapter</p>
+<p>3. <strong>Mixture of Adapters:</strong> Combine multiple adapter outputs weighted by relevance</p>
+<p><strong>Storage comparison per task:</strong></p>
+<p>• Full model: 16 GB</p>
+<p>• LoRA adapter: 50-200 MB</p>
+<p>• Prefix vectors: 5-20 MB</p>
+<p>• Prompt tuning: 300 KB</p>
+<p>• IA3 vectors: 1.5 MB</p>
+<p>If you have 1000 tasks, prompt tuning (300KB × 1000 = 300MB) is compelling!</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Inference Speed Comparison</h3><span class="chevron">▼</span></div>
+<p class="summary">Not all PEFT methods are equal at inference time — latency matters</p>
+<div class="details">
+<p><strong>Zero overhead (can be merged):</strong></p>
+<p>• LoRA: W_merged = W + BA → inference is IDENTICAL to original model speed</p>
+<p>• IA3: W_merged = diag(l) × W → same, just pre-multiplied</p>
+<p>• These are the only "free" PEFT methods at inference</p>
+<p><strong>Small overhead:</strong></p>
+<p>• Prefix Tuning: adds P tokens to KV cache → attention computes over P extra tokens</p>
+<p>• Overhead: proportional to P/seq_len (20 prefix tokens on 2048 sequence = ~1% overhead)</p>
+<p>• Prompt Tuning: same as prefix but only at input layer (even less overhead)</p>
+<p><strong>Moderate overhead:</strong></p>
+<p>• Adapters: extra forward pass through bottleneck layer at EVERY transformer block</p>
+<p>• ~5-15% inference slowdown depending on bottleneck size</p>
+<p>• Cannot be merged — adapter layers must remain separate</p>
+<p><strong>Dynamic adapter serving overhead:</strong></p>
+<p>• Un-merged LoRA: extra matmul per layer (BA×x) → ~5-10% overhead</p>
+<p>• But enables: hot-swapping adapters without model reload</p>
+<p>• vLLM optimizes this with batched LoRA computation</p>
+<p><strong>For production inference: always merge if possible (LoRA, IA3).</strong></p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>The PEFT Library: Unified Interface</h3><span class="chevron">▼</span></div>
+<p class="summary">HuggingFace PEFT provides a single API for all methods</p>
+<div class="details">
+<p><strong>Supported methods in PEFT library:</strong></p>
+<p>• LoRA / QLoRA / DoRA / AdaLoRA / VeRA / LoRA+</p>
+<p>• Prefix Tuning</p>
+<p>• Prompt Tuning (P-Tuning v2)</p>
+<p>• IA3</p>
+<p>• Adapters (bottleneck)</p>
+<p>• Multi-task Prompt Tuning</p>
+<p>• OFT (Orthogonal Fine-Tuning)</p>
+<p><strong>Unified workflow (same for all methods):</strong></p>
+<p>1. Create config: LoraConfig() / PrefixTuningConfig() / IA3Config()</p>
+<p>2. Apply: model = get_peft_model(model, config)</p>
+<p>3. Train normally (only trainable params receive gradients)</p>
+<p>4. Save: model.save_pretrained("adapter_path")</p>
+<p>5. Load: model = PeftModel.from_pretrained(base, "adapter_path")</p>
+<p>6. Merge (if supported): model = model.merge_and_unload()</p>
+<p><strong>Switching between methods:</strong></p>
+<p>Just change the config class! The training loop remains identical. This makes it trivial to experiment with different PEFT methods on the same task.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Comparisons</h2>
+
+<div class="analogy-box">
+<h4>🏠 Home Improvement Analogy</h4>
+<p><strong>Full fine-tuning = Rebuild the house:</strong> Maximum flexibility, massive cost, might lose what you liked about the original.</p>
+<p><strong>LoRA = Renovate rooms:</strong> Add new features without structural changes. Good balance of cost and impact. The standard choice.</p>
+<p><strong>Adapters = Add modular furniture:</strong> Plug-in components that add function. Can't remove without disassembly. Takes up space.</p>
+<p><strong>Prefix Tuning = Change the welcome mat and mailbox:</strong> Tiny changes at the entrance that surprisingly affect the whole experience.</p>
+<p><strong>Prompt Tuning = Put up a new sign:</strong> Minimal effort, surprisingly effective for large buildings (big models).</p>
+<p><strong>IA3 = Adjust the dimmer switches:</strong> Don't add anything new, just tune what's already there. Zero physical footprint.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Comparison Benchmark: All PEFT Methods on Same Task</h4>
+<ul>
+<li><strong>Task:</strong> Instruction-following SFT on Llama-3-8B, 10K training examples</li>
+<li><strong>Full FT:</strong> Win rate 87% vs base | 16B trainable params | 104GB memory</li>
+<li><strong>LoRA (r=16):</strong> Win rate 84% vs base | 42M params | 24GB memory</li>
+<li><strong>QLoRA (r=16):</strong> Win rate 83% vs base | 42M params | 8.5GB memory</li>
+<li><strong>Adapters (r=64):</strong> Win rate 82% vs base | 80M params | 26GB memory</li>
+<li><strong>Prefix Tuning (P=20):</strong> Win rate 76% vs base | 5M params | 17GB memory</li>
+<li><strong>IA3:</strong> Win rate 74% vs base | 0.4M params | 16.5GB memory</li>
+<li><strong>Prompt Tuning (K=50):</strong> Win rate 71% vs base | 0.2M params | 16.3GB memory</li>
+<li><strong>Conclusion:</strong> LoRA/QLoRA offers the best quality/cost ratio. Others trade quality for extreme parameter efficiency.</li>
+</ul>
+</div>
+
+<div class="callout callout-info">
+<h4>📊 When Each Method Wins in Production</h4>
+<ul>
+<li><strong>LoRA/QLoRA wins:</strong> 90% of production use cases. Best quality/efficiency ratio. Standard choice.</li>
+<li><strong>IA3 wins:</strong> Classification tasks, sentiment analysis, simple NLU where you need maximum inference speed and minimal parameters.</li>
+<li><strong>Prompt Tuning wins:</strong> 1000+ tenants with minimal per-tenant customization (chatbot personas, style adjustments). Storage: 300KB vs 200MB per tenant.</li>
+<li><strong>Prefix Tuning wins:</strong> Multi-task systems where different tasks need different "contexts" but similar processing.</li>
+<li><strong>Adapters win:</strong> Research settings, composition experiments, when you need strict modularity.</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Don't Over-Optimize Method Choice</h4>
+<ul>
+<li>Spending weeks choosing between PEFT methods is worse than just using LoRA and shipping</li>
+<li>The difference between LoRA and the "optimal" method is usually 1-3% — less than the impact of data quality</li>
+<li>LoRA has the best tooling, documentation, and community support — pragmatism wins</li>
+<li>Only explore alternatives when LoRA has a clear limitation for your specific use case</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. IA3 Configuration and Training</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> peft <span class="keyword">import</span> IA3Config, get_peft_model, TaskType
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM
+
+model = AutoModelForCausalLM.from_pretrained(
+    <span class="string">"meta-llama/Llama-3-8B"</span>,
+    torch_dtype=torch.bfloat16,
+    device_map=<span class="string">"auto"</span>,
+)
+
+<span class="comment"># IA3: learns rescaling vectors for K, V, and FFN</span>
+ia3_config = IA3Config(
+    task_type=TaskType.CAUSAL_LM,
+    target_modules=[<span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"down_proj"</span>],
+    feedforward_modules=[<span class="string">"down_proj"</span>],  <span class="comment"># Which are FFN layers</span>
+)
+
+model = get_peft_model(model, ia3_config)
+model.print_trainable_parameters()
+<span class="comment"># trainable params: 393,216 || all params: 8,030,654,464 || trainable%: 0.005%</span>
+<span class="comment"># 100x fewer parameters than LoRA!</span>
+
+<span class="comment"># Training is identical to LoRA — same SFTTrainer workflow</span>
+<span class="comment"># Just use higher learning rate (1e-3) since fewer params need bigger updates</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Prefix Tuning Configuration</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> peft <span class="keyword">import</span> PrefixTuningConfig, get_peft_model, TaskType
+
+<span class="comment"># Prefix Tuning: add learnable tokens to every layer's K/V</span>
+prefix_config = PrefixTuningConfig(
+    task_type=TaskType.CAUSAL_LM,
+    num_virtual_tokens=20,     <span class="comment"># Number of prefix tokens per layer</span>
+    prefix_projection=<span class="keyword">True</span>,    <span class="comment"># Use MLP to generate prefix (more expressive)</span>
+    encoder_hidden_size=512,   <span class="comment"># Size of prefix MLP hidden layer</span>
+)
+
+model = get_peft_model(model, prefix_config)
+model.print_trainable_parameters()
+<span class="comment"># trainable params: 5,242,880 || trainable%: 0.065%</span>
+
+<span class="comment"># Note: prefix tokens consume context window!</span>
+<span class="comment"># Effective context = max_length - num_virtual_tokens</span>
+<span class="comment"># With 20 prefix tokens and 2048 max_length → 2028 usable tokens</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Prompt Tuning (Soft Prompts)</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> peft <span class="keyword">import</span> PromptTuningConfig, get_peft_model, TaskType, PromptTuningInit
+
+<span class="comment"># Prompt Tuning: minimal parameters, works best for large models</span>
+prompt_config = PromptTuningConfig(
+    task_type=TaskType.CAUSAL_LM,
+    num_virtual_tokens=50,            <span class="comment"># Number of soft prompt tokens</span>
+    prompt_tuning_init=PromptTuningInit.TEXT,  <span class="comment"># Initialize from real text</span>
+    prompt_tuning_init_text=<span class="string">"Summarize the following document:"</span>,  <span class="comment"># Init text</span>
+    tokenizer_name_or_path=<span class="string">"meta-llama/Llama-3-8B"</span>,
+)
+
+model = get_peft_model(model, prompt_config)
+model.print_trainable_parameters()
+<span class="comment"># trainable params: 204,800 || trainable%: 0.003%</span>
+<span class="comment"># Only ~800KB of trainable parameters!</span>
+
+<span class="comment"># Best practices for prompt tuning:</span>
+<span class="comment"># - Use TEXT initialization (not RANDOM) for faster convergence</span>
+<span class="comment"># - Use more virtual tokens for complex tasks (50-100)</span>
+<span class="comment"># - Higher learning rate (0.01-0.1) since so few parameters</span>
+<span class="comment"># - Works best with models > 10B parameters</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. Comparing Methods on Same Task</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> peft <span class="keyword">import</span> LoraConfig, IA3Config, PrefixTuningConfig, get_peft_model
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM
+
+<span class="keyword">def</span> <span class="function">create_peft_model</span>(method: str, base_model_name: str):
+    <span class="string">"""Create a PEFT model with the specified method."""</span>
+    model = AutoModelForCausalLM.from_pretrained(
+        base_model_name, torch_dtype=torch.bfloat16, device_map=<span class="string">"auto"</span>
+    )
+    
+    configs = {
+        <span class="string">"lora"</span>: LoraConfig(
+            r=16, lora_alpha=32, lora_dropout=0.05,
+            target_modules=[<span class="string">"q_proj"</span>, <span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"o_proj"</span>,
+                           <span class="string">"gate_proj"</span>, <span class="string">"up_proj"</span>, <span class="string">"down_proj"</span>],
+            task_type=<span class="string">"CAUSAL_LM"</span>,
+        ),
+        <span class="string">"ia3"</span>: IA3Config(
+            target_modules=[<span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"down_proj"</span>],
+            feedforward_modules=[<span class="string">"down_proj"</span>],
+            task_type=<span class="string">"CAUSAL_LM"</span>,
+        ),
+        <span class="string">"prefix"</span>: PrefixTuningConfig(
+            num_virtual_tokens=20,
+            prefix_projection=<span class="keyword">True</span>,
+            task_type=<span class="string">"CAUSAL_LM"</span>,
+        ),
+    }
+    
+    peft_model = get_peft_model(model, configs[method])
+    peft_model.print_trainable_parameters()
+    <span class="keyword">return</span> peft_model
+
+<span class="comment"># Compare all methods</span>
+<span class="keyword">for</span> method <span class="keyword">in</span> [<span class="string">"lora"</span>, <span class="string">"ia3"</span>, <span class="string">"prefix"</span>]:
+    print(f<span class="string">"\n--- {method.upper()} ---"</span>)
+    model = create_peft_model(method, <span class="string">"meta-llama/Llama-3-8B"</span>)
+    <span class="comment"># Train each with same dataset and compare results</span></pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:10</span><br><span class="activity">The PEFT Zoo Overview</span><p class="activity-desc">Visual slide: all PEFT methods mapped on two axes (X: parameters, Y: quality). LoRA in the sweet spot. Show the evolution: Adapters (2019) → Prefix/Prompt Tuning (2021) → LoRA (2021) → IA3 (2022) → DoRA (2024). "Each method makes a different trade-off."</p></div>
+<div class="timeline-item"><span class="time">0:10 – 0:25</span><br><span class="activity">Method Deep Dives with Code</span><p class="activity-desc">For each method: 2-minute explanation + 3-minute code demo. Show how PEFT library makes them all have the same interface. Highlight: parameter counts, memory usage, training speed. Students see the stark differences in trainable%.</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:40</span><br><span class="activity">Head-to-Head Comparison Experiment</span><p class="activity-desc">Train all methods on the same dataset (5K instruction examples). Compare: final loss, generation quality, inference speed, memory. Show results table. Discuss: "LoRA wins on quality/efficiency ratio. IA3 wins on parameters. Prompt tuning wins on per-tenant storage."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Multi-Task PEFT Architecture</span><p class="activity-desc">Design exercise: "You have 50 customers, each wants a customized chatbot. How do you architect this?" Walk through: shared base model + per-customer adapters. Compare storage costs with each PEFT method. Show vLLM multi-adapter serving.</p></div>
+<div class="timeline-item"><span class="time">0:50 – 0:55</span><br><span class="activity">Decision Framework Workshop</span><p class="activity-desc">Present 5 scenarios, students decide which PEFT method to use. Discuss trade-offs. Key takeaway: "When in doubt, use LoRA. Only explore alternatives when you have a specific constraint that LoRA doesn't satisfy."</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Preview: Instruction Tuning in Practice</span><p class="activity-desc">"Now you know HOW to fine-tune efficiently. Tomorrow: the practical art of WHAT to fine-tune on. Data formats, dataset construction, curriculum strategies, and how to build production-quality instruction-tuning pipelines."</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Choosing method based on paper benchmarks alone</h4><p>Papers show results on specific tasks and models. A method that wins on T5-XXL for summarization may not win on Llama-3-8B for instruction following. Always run your own comparison on YOUR task with YOUR data before committing to a method.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Using prompt tuning with small models</h4><p>Prompt tuning only matches fine-tuning quality at 10B+ model scale. On 7B models, it significantly underperforms LoRA. If your model is <10B, skip prompt tuning entirely — use LoRA instead.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Ignoring inference overhead of adapters</h4><p>Bottleneck adapters add 5-15% latency at inference that CANNOT be eliminated. If you're serving millions of requests, that 10% slowdown translates to real cost. Prefer LoRA (mergeable) or IA3 (mergeable) for latency-sensitive deployments.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Over-engineering PEFT method selection</h4><p>Spending 2 weeks comparing 6 PEFT methods for a 1% difference is poor ROI. That time is better spent on: data quality improvement (10-20% impact), hyperparameter tuning (5-10% impact), or model selection (10-30% impact). Just use LoRA and focus on data.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Not accounting for context window consumption</h4><p>Prefix tuning (20 tokens) and prompt tuning (50 tokens) consume context window. If your application needs every token (long documents, code), this hidden cost matters. LoRA and IA3 don't consume any context tokens.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Default: LoRA r=16</h4><p>For any new fine-tuning task, start with LoRA r=16, alpha=32. This is the sensible default that works 90% of the time. Only explore other methods if you hit a specific limitation.</p></div>
+<div class="tip-card"><h4>⚡ IA3 for Latency-Critical Apps</h4><p>If inference latency is your #1 constraint and the task is relatively simple (classification, extraction, style change), try IA3 first. Zero inference overhead once merged, and 100× fewer parameters to store per tenant.</p></div>
+<div class="tip-card"><h4>📊 Benchmark on YOUR Task</h4><p>Run a quick 500-step training for each candidate method before committing. The method that converges fastest in 500 steps usually wins after full training too. This "mini-benchmark" takes 30 minutes and saves days.</p></div>
+<div class="tip-card"><h4>🔄 Same Training Code, Different Config</h4><p>The PEFT library's unified interface means switching between methods is just changing one config class. No need to rewrite training loops. Leverage this for systematic comparisons.</p></div>
+<div class="tip-card"><h4>🛡️ Prefer Mergeable Methods</h4><p>LoRA and IA3 can be merged into base weights for zero-overhead inference. Prefix tuning, prompt tuning, and adapters cannot. For production serving, this matters — merged models are simpler to deploy and serve.</p></div>
+<div class="tip-card"><h4>🚀 Multi-Tenant? Consider Prompt Tuning</h4><p>If you have 10,000 tenants each needing slight customization, prompt tuning's 300KB per tenant (vs LoRA's 200MB) is 666× more efficient. At scale, this difference in storage and loading time is significant.</p></div>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-24/day-24-teaching.html" class="nav-prev">&larr; Day 24: QLoRA: Quantized Low-Rank Adaptation</a>
+<a href="../day-26/day-26-teaching.html" class="nav-next">Day 26: Instruction Tuning in Practice &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 25: PEFT Methods Landscape</p><p style="margin-top:.5rem;">Week 4 of 9 — Fine-Tuning Techniques | <a href="../day-26/day-26-teaching.html">Next: Instruction Tuning in Practice →</a></p></footer>
+
+<script>
+// Section navigation
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+// Card expansion
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+// Theme toggle
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

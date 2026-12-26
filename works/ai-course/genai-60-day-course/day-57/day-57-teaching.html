@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 57 — Streaming Responses | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --bg-code: #1e1e2e;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --callout-tip: #10b981;
+            --callout-warn: #f59e0b;
+            --callout-danger: #ef4444;
+            --callout-info: #3b82f6;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --bg-code: #011627;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.5);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Ccircle cx='30' cy='30' r='2'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+            pointer-events: none;
+        }
+
+        .header-content {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            letter-spacing: 0.5px;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            color: #ffffff;
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.15rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            transition: transform 0.3s ease, background 0.3s ease;
+            backdrop-filter: blur(10px);
+            z-index: 10;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            background: rgba(255, 255, 255, 0.3);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1.2rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.8rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+            font-size: 1.02rem;
+        }
+
+        .section ul,
+        .section ol {
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+            line-height: 1.7;
+        }
+
+        .code-block {
+            position: relative;
+            background: var(--bg-code);
+            border-radius: 10px;
+            margin: 1.2rem 0;
+            overflow: hidden;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6rem 1rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .code-lang {
+            color: #a5b4fc;
+            font-size: 0.8rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #e2e8f0;
+            padding: 0.3rem 0.8rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.78rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .code-block pre {
+            padding: 1.2rem;
+            overflow-x: auto;
+            margin: 0;
+        }
+
+        .code-block code {
+            color: #e2e8f0;
+            font-family: 'JetBrains Mono', 'Fira Code', 'Consolas', monospace;
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        .callout {
+            border-radius: 10px;
+            padding: 1.2rem 1.5rem;
+            margin: 1.2rem 0;
+            border-left: 4px solid;
+            display: flex;
+            gap: 0.8rem;
+            align-items: flex-start;
+        }
+
+        .callout-tip {
+            background: rgba(16, 185, 129, 0.08);
+            border-color: var(--callout-tip);
+        }
+
+        .callout-warn {
+            background: rgba(245, 158, 11, 0.08);
+            border-color: var(--callout-warn);
+        }
+
+        .callout-danger {
+            background: rgba(239, 68, 68, 0.08);
+            border-color: var(--callout-danger);
+        }
+
+        .callout-info {
+            background: rgba(59, 130, 246, 0.08);
+            border-color: var(--callout-info);
+        }
+
+        .callout-icon {
+            font-size: 1.3rem;
+            flex-shrink: 0;
+        }
+
+        .callout-content {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            line-height: 1.6;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 1.2rem;
+            margin: 1.2rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .card h4 {
+            font-size: 1.05rem;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            color: var(--text-secondary);
+            font-size: 0.92rem;
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.8rem;
+            padding-top: 0.8rem;
+            border-top: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.2rem 0;
+            font-size: 0.95rem;
+        }
+
+        thead {
+            background: var(--bg-secondary);
+        }
+
+        th {
+            padding: 0.8rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        td {
+            padding: 0.8rem 1rem;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 2rem 0;
+            padding: 1.5rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--gradient-start);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            transition: background 0.2s ease;
+        }
+
+        .nav-footer a:hover {
+            background: rgba(124, 58, 237, 0.08);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.88rem;
+            border-top: 1px solid var(--border-color);
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <div class="header-content">
+            <span class="badge">DAY 57 OF 60</span>
+            <h1>Streaming Responses</h1>
+            <p>Deliver real-time token-by-token output for snappy, responsive AI applications</p>
+        </div>
+    </header>
+
+    <main class="container">
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <ul>
+                <li>Understand why streaming improves UX and reduces perceived latency</li>
+                <li>Implement streaming with the OpenAI SDK using async generators</li>
+                <li>Build a streaming endpoint with FastAPI and Server-Sent Events (SSE)</li>
+                <li>Consume streaming responses on the frontend with EventSource</li>
+                <li>Handle partial JSON output for structured streaming</li>
+                <li>Implement robust error handling during active streams</li>
+                <li>Choose between token-by-token and chunk-based streaming strategies</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: Why Streaming -->
+        <div class="section">
+            <h2>⚡ Why Streaming Matters</h2>
+            <p>Traditional request-response patterns force users to wait for the entire LLM generation to complete before seeing any output. Streaming eliminates this "blank screen" problem by delivering tokens as they are generated.</p>
+
+            <h3>User Experience Benefits</h3>
+            <ul>
+                <li><strong>Lower perceived latency</strong> — users see the first token in ~200ms instead of waiting 5-15 seconds for the full response</li>
+                <li><strong>Progressive disclosure</strong> — content appears naturally, mimicking human typing</li>
+                <li><strong>Early cancellation</strong> — users can stop generation if the response goes off-track</li>
+                <li><strong>Engagement</strong> — watching tokens appear keeps users engaged rather than staring at a spinner</li>
+            </ul>
+
+            <h3>Technical Benefits</h3>
+            <ul>
+                <li><strong>Memory efficiency</strong> — process tokens incrementally instead of buffering entire responses</li>
+                <li><strong>Timeout avoidance</strong> — long generations won't hit HTTP timeout limits</li>
+                <li><strong>Backpressure</strong> — clients can signal slow-down if they can't keep up</li>
+            </ul>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <span class="callout-content">ChatGPT, Claude, and Gemini all use streaming by default in their web UIs. Users now <em>expect</em> progressive token delivery as the standard interaction pattern.</span>
+            </div>
+        </div>
+
+        <!-- Section 3: How Streaming Works -->
+        <div class="section">
+            <h2>🔧 How Streaming Works</h2>
+            <p>Streaming LLM responses relies on a combination of HTTP protocols and async programming patterns:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Mechanism</th>
+                        <th>Description</th>
+                        <th>Use Case</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Server-Sent Events (SSE)</strong></td>
+                        <td>Unidirectional server-to-client stream over HTTP</td>
+                        <td>LLM token streaming to browsers</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Chunked Transfer Encoding</strong></td>
+                        <td>HTTP/1.1 transfer without Content-Length</td>
+                        <td>Backend-to-backend streaming</td>
+                    </tr>
+                    <tr>
+                        <td><strong>WebSockets</strong></td>
+                        <td>Full-duplex bidirectional channel</td>
+                        <td>Chat with user interrupts</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Async Generators</strong></td>
+                        <td>Python <code>async for</code> pattern</td>
+                        <td>Consuming streaming SDK responses</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content">SSE is the most common choice for LLM streaming — it's simple, works with standard HTTP infrastructure, auto-reconnects, and is natively supported by browsers via <code>EventSource</code>.</span>
+            </div>
+        </div>
+
+        <!-- Section 4: Basic Streaming with OpenAI -->
+        <div class="section">
+            <h2>🐍 Basic Streaming with OpenAI</h2>
+            <p>The OpenAI SDK supports streaming via the <code>stream=True</code> parameter. Each chunk contains a delta with partial content:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+from openai import AsyncOpenAI
+
+client = AsyncOpenAI()
+
+async def stream_completion(prompt: str) -> None:
+    """Stream a chat completion token by token."""
+    stream = await client.chat.completions.create(
+        model="gpt-4o",
+        messages=[{"role": "user", "content": prompt}],
+        stream=True,
+    )
+
+    full_response = ""
+    async for chunk in stream:
+        delta = chunk.choices[0].delta
+        if delta.content:
+            print(delta.content, end="", flush=True)
+            full_response += delta.content
+
+    print()  # newline after streaming completes
+    return full_response
+
+# Run it
+asyncio.run(stream_completion("Explain streaming in 3 sentences."))</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <span class="callout-content">Always check <code>delta.content</code> for <code>None</code> — the first and last chunks often contain only role or finish_reason metadata without content.</span>
+            </div>
+        </div>
+
+        <!-- Section 5: Streaming with Pydantic AI -->
+        <div class="section">
+            <h2>🤖 Streaming with Pydantic AI</h2>
+            <p>Pydantic AI provides a high-level streaming interface via <code>agent.run_stream()</code> that handles the complexity of delta accumulation:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>from pydantic_ai import Agent
+
+agent = Agent(
+    "openai:gpt-4o",
+    system_prompt="You are a helpful coding assistant.",
+)
+
+async def stream_with_pydantic_ai(user_input: str):
+    """Stream using Pydantic AI's run_stream context manager."""
+    async with agent.run_stream(user_input) as result:
+        # Stream text deltas
+        async for text in result.stream():
+            print(text, end="", flush=True)
+
+    print()
+    # After streaming, access the final result
+    print(f"\nTokens used: {result.usage().total_tokens}")
+
+# Alternative: stream structured output
+from pydantic import BaseModel
+
+class CodeReview(BaseModel):
+    summary: str
+    issues: list[str]
+    score: int
+
+typed_agent = Agent(
+    "openai:gpt-4o",
+    result_type=CodeReview,
+    system_prompt="Review the provided code.",
+)
+
+async def stream_structured():
+    async with typed_agent.run_stream("Review: def add(a,b): return a+b") as result:
+        async for partial in result.stream_structured():
+            print(f"Partial: {partial}")
+        final = await result.get_data()
+        print(f"Final: {final}")</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <span class="callout-content">Pydantic AI's <code>stream()</code> yields accumulated text by default. Use <code>stream(delta=True)</code> if you only want the new tokens in each iteration.</span>
+            </div>
+        </div>
+
+        <!-- Section 6: SSE with FastAPI -->
+        <div class="section">
+            <h2>🌐 Server-Sent Events with FastAPI</h2>
+            <p>FastAPI's <code>StreamingResponse</code> combined with an async generator creates a production-ready SSE endpoint:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import json
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+from openai import AsyncOpenAI
+
+app = FastAPI()
+client = AsyncOpenAI()
+
+async def generate_stream(prompt: str):
+    """Async generator that yields SSE-formatted events."""
+    stream = await client.chat.completions.create(
+        model="gpt-4o",
+        messages=[{"role": "user", "content": prompt}],
+        stream=True,
+    )
+
+    async for chunk in stream:
+        delta = chunk.choices[0].delta
+        if delta.content:
+            # SSE format: "data: {json}\n\n"
+            event_data = json.dumps({"content": delta.content})
+            yield f"data: {event_data}\n\n"
+
+    # Signal stream completion
+    yield "data: [DONE]\n\n"
+
+@app.post("/api/chat/stream")
+async def chat_stream(request: dict):
+    prompt = request.get("message", "")
+    return StreamingResponse(
+        generate_stream(prompt),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",  # Disable nginx buffering
+        },
+    )</code></pre>
+            </div>
+
+            <div class="callout callout-warn">
+                <span class="callout-icon">⚠️</span>
+                <span class="callout-content">Set <code>X-Accel-Buffering: no</code> to prevent reverse proxies (nginx, Cloudflare) from buffering your stream. Without this header, tokens accumulate and arrive in bursts.</span>
+            </div>
+        </div>
+
+        <!-- Section 7: Frontend Consumption -->
+        <div class="section">
+            <h2>🖥️ Frontend Consumption (JavaScript)</h2>
+            <p>Use the <code>fetch</code> API with a readable stream reader for POST-based SSE, or <code>EventSource</code> for GET endpoints:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">JavaScript</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>// Method 1: fetch() with ReadableStream (supports POST)
+async function streamChat(message) {
+  const response = await fetch("/api/chat/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message }),
+  });
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  const outputEl = document.getElementById("output");
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    const text = decoder.decode(value, { stream: true });
+    // Parse SSE lines
+    const lines = text.split("\n");
+    for (const line of lines) {
+      if (line.startsWith("data: ")) {
+        const data = line.slice(6);
+        if (data === "[DONE]") return;
+        const parsed = JSON.parse(data);
+        outputEl.textContent += parsed.content;
+      }
+    }
+  }
+}
+
+// Method 2: EventSource (GET only, auto-reconnect)
+function streamWithEventSource(query) {
+  const source = new EventSource(`/api/stream?q=${encodeURIComponent(query)}`);
+  const outputEl = document.getElementById("output");
+
+  source.onmessage = (event) => {
+    if (event.data === "[DONE]") {
+      source.close();
+      return;
+    }
+    const parsed = JSON.parse(event.data);
+    outputEl.textContent += parsed.content;
+  };
+
+  source.onerror = () => {
+    source.close();
+    console.error("Stream connection lost");
+  };
+}</code></pre>
+            </div>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content">The <code>fetch()</code> + <code>ReadableStream</code> approach is preferred for LLM chat because it supports POST requests with message bodies. <code>EventSource</code> only works with GET.</span>
+            </div>
+        </div>
+
+        <!-- Section 8: Streaming Structured Output -->
+        <div class="section">
+            <h2>📦 Streaming Structured Output</h2>
+            <p>Streaming JSON responses requires careful handling of partial data. Here's a pattern for progressive parsing:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import json
+from openai import AsyncOpenAI
+from pydantic import BaseModel
+
+client = AsyncOpenAI()
+
+class AnalysisResult(BaseModel):
+    sentiment: str
+    confidence: float
+    key_phrases: list[str]
+    summary: str
+
+async def stream_structured_output(text: str):
+    """Stream JSON output and parse progressively."""
+    stream = await client.chat.completions.create(
+        model="gpt-4o",
+        messages=[
+            {"role": "system", "content": "Return valid JSON matching the schema."},
+            {"role": "user", "content": f"Analyze: {text}"},
+        ],
+        response_format={"type": "json_object"},
+        stream=True,
+    )
+
+    accumulated = ""
+    async for chunk in stream:
+        delta = chunk.choices[0].delta
+        if delta.content:
+            accumulated += delta.content
+            # Try partial parse for progressive UI updates
+            try:
+                partial = json.loads(accumulated)
+                yield {"status": "partial", "data": partial}
+            except json.JSONDecodeError:
+                # Not valid JSON yet — emit raw progress
+                yield {"status": "accumulating", "chars": len(accumulated)}
+
+    # Final parse with validation
+    final = AnalysisResult.model_validate_json(accumulated)
+    yield {"status": "complete", "data": final.model_dump()}</code></pre>
+            </div>
+
+            <div class="callout callout-info">
+                <span class="callout-icon">💡</span>
+                <span class="callout-content">Libraries like <code>partial-json-parser</code> can parse incomplete JSON objects, letting you display fields as they complete rather than waiting for the entire object.</span>
+            </div>
+        </div>
+
+        <!-- Section 9: Error Handling During Streams -->
+        <div class="section">
+            <h2>🛡️ Error Handling During Streams</h2>
+            <p>Streams can fail mid-response due to network issues, rate limits, or model errors. Robust error handling is essential:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>import asyncio
+import json
+from openai import AsyncOpenAI, APIError, RateLimitError
+
+client = AsyncOpenAI()
+
+async def resilient_stream(prompt: str, max_retries: int = 3):
+    """Stream with retry logic and error recovery."""
+    for attempt in range(max_retries):
+        accumulated = ""
+        try:
+            stream = await client.chat.completions.create(
+                model="gpt-4o",
+                messages=[{"role": "user", "content": prompt}],
+                stream=True,
+            )
+
+            async for chunk in stream:
+                delta = chunk.choices[0].delta
+                if delta.content:
+                    accumulated += delta.content
+                    yield {"type": "token", "content": delta.content}
+
+            yield {"type": "done", "full_text": accumulated}
+            return  # Success — exit retry loop
+
+        except RateLimitError:
+            wait_time = 2 ** attempt
+            yield {"type": "error", "message": f"Rate limited. Retrying in {wait_time}s..."}
+            await asyncio.sleep(wait_time)
+
+        except APIError as e:
+            yield {"type": "error", "message": f"API error: {e.message}"}
+            if attempt == max_retries - 1:
+                yield {"type": "fatal", "partial": accumulated}
+                return
+
+        except Exception as e:
+            yield {"type": "fatal", "message": str(e), "partial": accumulated}
+            return
+
+async def stream_sse_with_errors(prompt: str):
+    """FastAPI generator with error events."""
+    async for event in resilient_stream(prompt):
+        event_data = json.dumps(event)
+        yield f"data: {event_data}\n\n"</code></pre>
+            </div>
+
+            <div class="callout callout-danger">
+                <span class="callout-icon">🚨</span>
+                <span class="callout-content">Never silently swallow stream errors. Always emit an error event to the client so the UI can display an appropriate message and offer retry options.</span>
+            </div>
+        </div>
+
+        <!-- Section 10: Token-by-Token vs Chunk Streaming -->
+        <div class="section">
+            <h2>📊 Token-by-Token vs Chunk Streaming</h2>
+            <p>Choose the right streaming granularity based on your use case:</p>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>Token-by-Token</th>
+                        <th>Chunk Streaming</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Granularity</strong></td>
+                        <td>1-4 characters per event</td>
+                        <td>Sentence or paragraph per event</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Latency to first byte</strong></td>
+                        <td>~200ms (minimal)</td>
+                        <td>~1-5s (waits for chunk)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Network overhead</strong></td>
+                        <td>High (many small events)</td>
+                        <td>Low (fewer, larger events)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>UX feel</strong></td>
+                        <td>Typewriter effect</td>
+                        <td>Paragraph-at-a-time reveal</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Best for</strong></td>
+                        <td>Chat UIs, conversational apps</td>
+                        <td>Document generation, batch processing</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Client complexity</strong></td>
+                        <td>Simple append</td>
+                        <td>May need markdown re-render</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code># Chunk-based streaming: buffer tokens and emit by sentence
+async def chunk_stream(prompt: str, delimiter: str = "."):
+    """Buffer tokens and yield complete sentences."""
+    stream = await client.chat.completions.create(
+        model="gpt-4o",
+        messages=[{"role": "user", "content": prompt}],
+        stream=True,
+    )
+
+    buffer = ""
+    async for chunk in stream:
+        delta = chunk.choices[0].delta
+        if delta.content:
+            buffer += delta.content
+            # Emit when we hit a sentence boundary
+            while delimiter in buffer:
+                sentence, buffer = buffer.split(delimiter, 1)
+                yield sentence + delimiter
+
+    # Emit any remaining content
+    if buffer.strip():
+        yield buffer</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 11: Full Streaming Pipeline -->
+        <div class="section">
+            <h2>🚀 Full Streaming Pipeline</h2>
+            <p>A complete implementation combining FastAPI backend, streaming logic, and frontend consumer:</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">Python</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code># streaming_app.py — Complete FastAPI streaming server
+import json
+import time
+import asyncio
+from fastapi import FastAPI, Request
+from fastapi.responses import StreamingResponse, HTMLResponse
+from fastapi.middleware.cors import CORSMiddleware
+from openai import AsyncOpenAI
+from pydantic import BaseModel
+
+app = FastAPI(title="Streaming Chat API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+client = AsyncOpenAI()
+
+class ChatRequest(BaseModel):
+    message: str
+    model: str = "gpt-4o"
+    temperature: float = 0.7
+
+async def token_generator(request: ChatRequest):
+    """Generate SSE events with metadata."""
+    start_time = time.time()
+    token_count = 0
+
+    # Send start event
+    yield f"data: {json.dumps({'type': 'start', 'model': request.model})}\n\n"
+
+    try:
+        stream = await client.chat.completions.create(
+            model=request.model,
+            messages=[{"role": "user", "content": request.message}],
+            temperature=request.temperature,
+            stream=True,
+            stream_options={"include_usage": True},
+        )
+
+        async for chunk in stream:
+            if chunk.choices and chunk.choices[0].delta.content:
+                content = chunk.choices[0].delta.content
+                token_count += 1
+                event = {"type": "token", "content": content}
+                yield f"data: {json.dumps(event)}\n\n"
+
+            # Final chunk with usage stats
+            if chunk.usage:
+                usage_event = {
+                    "type": "usage",
+                    "prompt_tokens": chunk.usage.prompt_tokens,
+                    "completion_tokens": chunk.usage.completion_tokens,
+                }
+                yield f"data: {json.dumps(usage_event)}\n\n"
+
+    except Exception as e:
+        error_event = {"type": "error", "message": str(e)}
+        yield f"data: {json.dumps(error_event)}\n\n"
+
+    # Send completion event
+    elapsed = time.time() - start_time
+    done_event = {
+        "type": "done",
+        "tokens": token_count,
+        "elapsed_seconds": round(elapsed, 2),
+    }
+    yield f"data: {json.dumps(done_event)}\n\n"
+
+@app.post("/api/stream")
+async def stream_endpoint(request: ChatRequest):
+    return StreamingResponse(
+        token_generator(request),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+@app.get("/health")
+async def health():
+    return {"status": "ok"}</code></pre>
+            </div>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span class="code-lang">HTML / JavaScript</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <pre><code>&lt;!-- Minimal streaming chat frontend --&gt;
+&lt;div id="chat-output" style="white-space:pre-wrap; font-family:monospace;"&gt;&lt;/div&gt;
+&lt;input id="input" placeholder="Ask something..." /&gt;
+&lt;button onclick="sendMessage()"&gt;Send&lt;/button&gt;
+&lt;div id="stats"&gt;&lt;/div&gt;
+
+&lt;script&gt;
+async function sendMessage() {
+  const input = document.getElementById("input");
+  const output = document.getElementById("chat-output");
+  const stats = document.getElementById("stats");
+
+  output.textContent = "";
+  stats.textContent = "";
+
+  const response = await fetch("/api/stream", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: input.value }),
+  });
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+
+    const text = decoder.decode(value, { stream: true });
+    for (const line of text.split("\n")) {
+      if (!line.startsWith("data: ")) continue;
+      const data = JSON.parse(line.slice(6));
+
+      switch (data.type) {
+        case "token":
+          output.textContent += data.content;
+          break;
+        case "done":
+          stats.textContent = `${data.tokens} tokens in ${data.elapsed_seconds}s`;
+          break;
+        case "error":
+          output.textContent += `\n[ERROR: ${data.message}]`;
+          break;
+      }
+    }
+  }
+}
+&lt;/script&gt;</code></pre>
+            </div>
+        </div>
+
+        <!-- Section 12: Common Mistakes -->
+        <div class="section">
+            <h2>❌ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>🚫 Buffering the Entire Response</h4>
+                    <p>Accumulating all tokens before sending defeats the purpose of streaming.</p>
+                    <div class="card-detail">Ensure your web server, reverse proxy, and middleware all have buffering disabled. Check for response compression middleware that may buffer — use <code>X-Accel-Buffering: no</code> for nginx and disable gzip on SSE routes.</div>
+                </div>
+                <div class="card">
+                    <h4>🚫 Missing Error Events</h4>
+                    <p>Streams that silently fail leave users staring at incomplete output.</p>
+                    <div class="card-detail">Always wrap your streaming generator in try/except and yield an error event before returning. On the frontend, implement <code>onerror</code> handlers and display a retry button when the stream disconnects unexpectedly.</div>
+                </div>
+                <div class="card">
+                    <h4>🚫 No Cancellation Support</h4>
+                    <p>Users cannot stop a runaway generation if you don't handle disconnects.</p>
+                    <div class="card-detail">Check for client disconnection in your async generator using <code>await request.is_disconnected()</code> in FastAPI. On the frontend, call <code>reader.cancel()</code> or <code>source.close()</code> and abort the fetch with an <code>AbortController</code>.</div>
+                </div>
+                <div class="card">
+                    <h4>🚫 Ignoring Backpressure</h4>
+                    <p>Sending tokens faster than the client can render causes memory bloat.</p>
+                    <div class="card-detail">The <code>ReadableStream</code> API naturally provides backpressure — the server pauses when the client's buffer is full. However, if you're using WebSockets, implement explicit flow control with acknowledgment messages from the client.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>📝 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <h4>🎯 SSE Is the Standard</h4>
+                    <p>Server-Sent Events over HTTP is the dominant protocol for LLM streaming.</p>
+                    <div class="card-detail">SSE works through firewalls, load balancers, and CDNs without special configuration. It auto-reconnects on failure and uses a simple text-based protocol that's easy to debug with curl or browser DevTools.</div>
+                </div>
+                <div class="card">
+                    <h4>⚡ First Token Matters Most</h4>
+                    <p>Time-to-first-token (TTFT) is the most critical UX metric for streaming.</p>
+                    <div class="card-detail">Users perceive a response as "fast" based on when the first token appears, not when the last token arrives. Optimize for low TTFT by minimizing preprocessing, using streaming-optimized models, and keeping your server close to the LLM endpoint.</div>
+                </div>
+                <div class="card">
+                    <h4>🛡️ Plan for Failure</h4>
+                    <p>Every stream will eventually disconnect — build resilience from the start.</p>
+                    <div class="card-detail">Implement retry logic with exponential backoff, emit structured error events, preserve partial output so users don't lose completed text, and provide a "Continue generating" button for interrupted long-form content.</div>
+                </div>
+                <div class="card">
+                    <h4>🔄 Match Granularity to Use Case</h4>
+                    <p>Token-by-token for chat, sentence-buffered for documents.</p>
+                    <div class="card-detail">Chat interfaces benefit from the typewriter effect of individual tokens. Document generators should buffer by sentence or paragraph to reduce re-renders and allow proper markdown formatting between chunks.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📋 Assignment</h2>
+            <h3>Build a Streaming Chat Application</h3>
+            <p>Create a full-stack streaming chat app with the following requirements:</p>
+            <ol>
+                <li><strong>Backend (FastAPI):</strong> Create a <code>/api/chat</code> SSE endpoint that streams OpenAI responses with proper event types (start, token, usage, done, error)</li>
+                <li><strong>Frontend:</strong> Build a simple HTML/JS chat interface that displays tokens as they arrive with a typewriter effect</li>
+                <li><strong>Cancellation:</strong> Add a "Stop" button that aborts the stream using <code>AbortController</code></li>
+                <li><strong>Error recovery:</strong> Implement retry logic that preserves partial output and offers a "Retry" button</li>
+                <li><strong>Metrics display:</strong> Show tokens/second and total generation time after each response</li>
+            </ol>
+
+            <div class="callout callout-tip">
+                <span class="callout-icon">✅</span>
+                <span class="callout-content"><strong>Bonus:</strong> Add sentence-buffered streaming mode toggle so users can switch between "typewriter" (token-by-token) and "paragraph" (sentence-buffered) display modes.</span>
+            </div>
+
+            <h3>Acceptance Criteria</h3>
+            <ul>
+                <li>First token appears in the UI within 500ms of sending</li>
+                <li>Clicking "Stop" immediately halts token display and closes the connection</li>
+                <li>Simulated network errors display a clear error message with retry option</li>
+                <li>Partial output is preserved after errors — users don't lose completed text</li>
+                <li>Generation stats (tokens, time, tokens/sec) display after completion</li>
+            </ul>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-56/day-56-teaching.html">← Day 56: Demo Day Prep</a>
+            <a href="../day-58/day-58-teaching.html">Day 58: Multi-Modal AI →</a>
+        </div>
+    </main>
+
+    <footer>
+        <p>GenAI 60-Day Course &copy; 2025. Day 57 of 60 — Streaming Responses.</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const code = btn.closest('.code-block').querySelector('code').textContent;
+            navigator.clipboard.writeText(code).then(() => {
+                btn.textContent = 'Copied!';
+                setTimeout(() => btn.textContent = 'Copy', 2000);
+            });
+        }
+
+        // Card expand/collapse
+        document.querySelectorAll('.card').forEach(card => {
+            card.addEventListener('click', () => {
+                card.classList.toggle('expanded');
+            });
+        });
+    </script>
+</body>
+</html>

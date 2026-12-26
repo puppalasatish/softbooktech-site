@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 6 — Pydantic Fundamentals for AI | 60-Day GenAI Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-card: #ffffff;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1),
+                0 2px 4px -2px rgba(0, 0, 0, 0.1);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1),
+                0 4px 6px -4px rgba(0, 0, 0, 0.1);
+            --radius: 12px;
+            --code-bg: #1e1e2e;
+            --code-text: #cdd6f4;
+            --code-header-bg: #313244;
+            --callout-tip-bg: #f0fdf4;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #eff6ff;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #fffbeb;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #fef2f2;
+            --callout-danger-border: #ef4444;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-card: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4),
+                0 2px 4px -2px rgba(0, 0, 0, 0.3);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4),
+                0 4px 6px -4px rgba(0, 0, 0, 0.3);
+            --code-bg: #11111b;
+            --code-header-bg: #1e1e2e;
+            --callout-tip-bg: #052e16;
+            --callout-tip-border: #22c55e;
+            --callout-info-bg: #172554;
+            --callout-info-border: #3b82f6;
+            --callout-warning-bg: #451a03;
+            --callout-warning-border: #f59e0b;
+            --callout-danger-bg: #450a0a;
+            --callout-danger-border: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-secondary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        .header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            color: white;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%),
+                radial-gradient(circle at 80% 50%, rgba(255, 255, 255, 0.08) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .header-badge {
+            display: inline-block;
+            background: rgba(255, 255, 255, 0.2);
+            backdrop-filter: blur(10px);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: 800;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-subtitle {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            margin-bottom: 1.5rem;
+            font-weight: 300;
+        }
+
+        .meta-row {
+            display: flex;
+            justify-content: center;
+            gap: 2rem;
+            flex-wrap: wrap;
+            font-size: 0.9rem;
+            opacity: 0.9;
+        }
+
+        .meta-item {
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .theme-toggle {
+            position: fixed;
+            top: 1rem;
+            right: 1rem;
+            z-index: 1000;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 50px;
+            padding: 0.6rem;
+            cursor: pointer;
+            box-shadow: var(--shadow-md);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            font-size: 1.3rem;
+            width: 44px;
+            height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .theme-toggle:hover {
+            transform: scale(1.1);
+            box-shadow: var(--shadow-lg);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        .section {
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .section:hover {
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .section h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .section h3 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            color: var(--text-primary);
+        }
+
+        .section p {
+            color: var(--text-secondary);
+            margin-bottom: 1rem;
+        }
+
+        .section ul,
+        .section ol {
+            color: var(--text-secondary);
+            padding-left: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .section li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            border-radius: var(--radius);
+            overflow: hidden;
+            margin: 1.5rem 0;
+            border: 1px solid var(--border-color);
+        }
+
+        .code-header {
+            background: var(--code-header-bg);
+            padding: 0.6rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.8rem;
+            color: #a6adc8;
+        }
+
+        .code-header span {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-weight: 500;
+        }
+
+        .copy-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #a6adc8;
+            padding: 0.3rem 0.7rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #cdd6f4;
+        }
+
+        .code-body {
+            background: var(--code-bg);
+            padding: 1.2rem;
+            overflow-x: auto;
+        }
+
+        .code-body pre {
+            margin: 0;
+            font-family: 'SF Mono', 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.85rem;
+            line-height: 1.6;
+            color: var(--code-text);
+        }
+
+        .callout {
+            border-left: 4px solid;
+            border-radius: var(--radius);
+            padding: 1.2rem 1.5rem;
+            margin: 1.5rem 0;
+        }
+
+        .callout.tip {
+            background: var(--callout-tip-bg);
+            border-color: var(--callout-tip-border);
+        }
+
+        .callout.info {
+            background: var(--callout-info-bg);
+            border-color: var(--callout-info-border);
+        }
+
+        .callout.warning {
+            background: var(--callout-warning-bg);
+            border-color: var(--callout-warning-border);
+        }
+
+        .callout.danger {
+            background: var(--callout-danger-bg);
+            border-color: var(--callout-danger-border);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout p {
+            margin: 0;
+            color: var(--text-secondary);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1rem;
+            margin: 1.5rem 0;
+        }
+
+        .concept-card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            cursor: pointer;
+        }
+
+        .concept-card:hover {
+            transform: translateY(-3px);
+            box-shadow: var(--shadow-md);
+        }
+
+        .concept-card h4 {
+            font-size: 1rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .concept-card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin: 0;
+        }
+
+        .concept-card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .concept-card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.5rem 0;
+            font-size: 0.9rem;
+        }
+
+        th,
+        td {
+            padding: 0.75rem 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        th {
+            background: var(--bg-secondary);
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        td {
+            color: var(--text-secondary);
+        }
+
+        tr:hover td {
+            background: var(--bg-secondary);
+        }
+
+        code {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 0.85em;
+            background: var(--bg-secondary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            border: 1px solid var(--border-color);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 2rem;
+            padding: 1.5rem 0;
+            border-top: 1px solid var(--border-color);
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.25rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius);
+            color: var(--text-primary);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .nav-footer a:hover {
+            border-color: var(--gradient-start);
+            box-shadow: var(--shadow-md);
+            transform: translateY(-1px);
+        }
+
+        .footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 1.8rem;
+            }
+
+            .header-subtitle {
+                font-size: 1rem;
+            }
+
+            .meta-row {
+                gap: 1rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .section {
+                padding: 1.5rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+
+    <header class="header">
+        <div class="header-badge">DAY 6 OF 60</div>
+        <h1>Pydantic Fundamentals for AI</h1>
+        <p class="header-subtitle">Master data validation with Pydantic — the foundation for structured AI outputs, tool definitions, and type-safe agent development</p>
+        <div class="meta-row">
+            <span class="meta-item">⏱️ 50 minutes</span>
+            <span class="meta-item">📅 Week 1: Foundations</span>
+            <span class="meta-item">🧩 Core Concept</span>
+        </div>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <div class="section">
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of this lesson, you will be able to:</p>
+            <ul>
+                <li>Create Pydantic <code>BaseModel</code> classes with type annotations and default values</li>
+                <li>Use <code>Field()</code> with descriptions, constraints, and metadata for AI-friendly schemas</li>
+                <li>Write <code>field_validator</code> and <code>model_validator</code> for custom validation logic</li>
+                <li>Build nested model hierarchies representing complex data structures</li>
+                <li>Understand how Pydantic's type coercion makes LLM outputs reliable</li>
+                <li>Explain why Pydantic is the backbone of every major AI framework (PydanticAI, LangChain, OpenAI SDK)</li>
+            </ul>
+        </div>
+
+        <!-- Section 2: What is Pydantic & Why AI Devs Need It -->
+        <div class="section">
+            <h2>🏭 What is Pydantic & Why AI Devs Need It</h2>
+            <p>Pydantic is a <strong>data validation library</strong> that uses Python type annotations to enforce data shapes at runtime. Think of it as a <strong>quality inspector at the factory gate</strong> — every piece of data must pass inspection before it enters your system.</p>
+
+            <div class="callout info">
+                <div class="callout-title">🏭 The Factory Analogy</div>
+                <p>Your AI application is a factory. Raw materials (LLM outputs, user inputs, API responses) arrive at the gate. Without Pydantic, broken parts slip through and crash your assembly line. With Pydantic, the inspector checks every item's shape, size, and type — rejecting defects immediately with clear error messages.</p>
+            </div>
+
+            <h3>Why Every AI Framework Uses Pydantic</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Framework</th>
+                        <th>How It Uses Pydantic</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>PydanticAI</td>
+                        <td>Structured outputs, tool parameter schemas, result validation</td>
+                    </tr>
+                    <tr>
+                        <td>OpenAI SDK</td>
+                        <td><code>response_format</code> uses Pydantic models for JSON mode</td>
+                    </tr>
+                    <tr>
+                        <td>LangChain</td>
+                        <td>Tool definitions, output parsers, structured LLM responses</td>
+                    </tr>
+                    <tr>
+                        <td>FastAPI</td>
+                        <td>Request/response models, automatic API documentation</td>
+                    </tr>
+                    <tr>
+                        <td>Instructor</td>
+                        <td>Patches LLM clients to return validated Pydantic objects</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Without Validation</div>
+                <p>LLMs return strings. Without Pydantic, you're writing endless <code>if/else</code> chains, <code>try/except</code> blocks, and manual type checks. One malformed JSON response crashes your entire pipeline. Pydantic eliminates this class of bugs entirely.</p>
+            </div>
+        </div>
+
+        <!-- Section 3: BaseModel Basics -->
+        <div class="section">
+            <h2>📐 BaseModel Basics</h2>
+            <p>Every Pydantic model inherits from <code>BaseModel</code>. Fields are declared as class attributes with type annotations. That's it — Pydantic handles validation, serialization, and documentation automatically.</p>
+
+            <h3>Key Concepts</h3>
+            <ul>
+                <li><strong>Required fields</strong> — Type annotation with no default value: <code>name: str</code></li>
+                <li><strong>Optional fields</strong> — With a default: <code>bio: str = "No bio provided"</code></li>
+                <li><strong>Optional/None fields</strong> — <code>nickname: str | None = None</code></li>
+                <li><strong>Immutability</strong> — Models are immutable by default (use <code>model_config</code> to change)</li>
+            </ul>
+
+            <h3>What You Get for Free</h3>
+            <ul>
+                <li><code>.model_dump()</code> — Convert to dictionary</li>
+                <li><code>.model_json_schema()</code> — Generate JSON Schema (used by LLMs!)</li>
+                <li><code>.model_validate(data)</code> — Create instance from dict with validation</li>
+                <li>Clear error messages when validation fails</li>
+            </ul>
+        </div>
+
+        <!-- Section 4: Code — First Pydantic Model -->
+        <div class="section">
+            <h2>💻 Code: First Pydantic Model</h2>
+            <p>Let's create a <code>UserProfile</code> model that validates user data — the kind of structured output you'd ask an LLM to generate.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>user_profile.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel
+
+class UserProfile(BaseModel):
+    """A validated user profile — could be LLM-generated."""
+    name: str
+    age: int
+    email: str
+    bio: str = "No bio provided"
+    is_active: bool = True
+
+# ✅ Valid data — works perfectly
+user = UserProfile(
+    name="Alice Chen",
+    age=28,
+    email="alice@example.com",
+    bio="AI engineer passionate about agents"
+)
+
+print(user)
+# name='Alice Chen' age=28 email='alice@example.com' bio='AI engineer...' is_active=True
+
+print(user.model_dump())
+# {'name': 'Alice Chen', 'age': 28, 'email': 'alice@example.com', ...}
+
+# ✅ Type coercion — Pydantic converts "30" to int
+user2 = UserProfile(name="Bob", age="30", email="bob@test.com")
+print(user2.age, type(user2.age))  # 30 &lt;class 'int'&gt;
+
+# ❌ Invalid data — raises ValidationError
+try:
+    bad_user = UserProfile(name="Eve", age="not a number", email="eve@test.com")
+except Exception as e:
+    print(f"Validation Error:\n{e}")
+    # Input should be a valid integer, unable to parse string as an integer</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Key Takeaway</div>
+                <p>Notice how <code>age="30"</code> (a string) was silently converted to <code>int</code>. This is Pydantic's type coercion — critical for LLM outputs that often return numbers as strings. But <code>"not a number"</code> fails with a clear error.</p>
+            </div>
+        </div>
+
+        <!-- Section 5: Field Metadata & Constraints -->
+        <div class="section">
+            <h2>🏷️ Field Metadata & Constraints</h2>
+            <p>The <code>Field()</code> function adds metadata and constraints to model fields. This is especially important for AI because <strong>field descriptions become part of the JSON Schema</strong> that LLMs use to understand what to generate.</p>
+
+            <h3>Common Field Parameters</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Parameter</th>
+                        <th>Purpose</th>
+                        <th>Example</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>description</code></td>
+                        <td>Describes the field (used in JSON Schema for LLMs)</td>
+                        <td><code>Field(description="User's full name")</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>min_length</code></td>
+                        <td>Minimum string length</td>
+                        <td><code>Field(min_length=1)</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>max_length</code></td>
+                        <td>Maximum string length</td>
+                        <td><code>Field(max_length=500)</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>ge</code></td>
+                        <td>Greater than or equal (numbers)</td>
+                        <td><code>Field(ge=0)</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>le</code></td>
+                        <td>Less than or equal (numbers)</td>
+                        <td><code>Field(le=100)</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>pattern</code></td>
+                        <td>Regex pattern for strings</td>
+                        <td><code>Field(pattern=r"^\d{3}-\d{4}$")</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>default</code></td>
+                        <td>Default value</td>
+                        <td><code>Field(default="N/A")</code></td>
+                    </tr>
+                    <tr>
+                        <td><code>examples</code></td>
+                        <td>Example values (documentation)</td>
+                        <td><code>Field(examples=["alice@test.com"])</code></td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Why Descriptions Matter for AI</div>
+                <p>When you pass a Pydantic model to an LLM as a structured output format, the <code>description</code> fields become instructions. A field with <code>description="A 2-3 sentence summary of the article"</code> tells the LLM exactly what to generate. Better descriptions = better LLM outputs.</p>
+            </div>
+        </div>
+
+        <!-- Section 6: Code — Product Model with Constraints -->
+        <div class="section">
+            <h2>💻 Code: Product Model with Field Constraints</h2>
+            <p>Here's a real-world model with constraints — the kind you'd use to validate LLM-generated product data.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>product_model.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field
+
+class Product(BaseModel):
+    """A product listing with validated constraints."""
+    name: str = Field(
+        min_length=2,
+        max_length=100,
+        description="Product name, 2-100 characters"
+    )
+    price: float = Field(
+        gt=0,
+        description="Price in USD, must be positive"
+    )
+    rating: float = Field(
+        ge=1.0,
+        le=5.0,
+        description="Customer rating from 1.0 to 5.0"
+    )
+    category: str = Field(
+        description="Product category (e.g., Electronics, Books, Clothing)"
+    )
+    in_stock: bool = Field(
+        default=True,
+        description="Whether the product is currently available"
+    )
+    description: str = Field(
+        max_length=500,
+        description="Brief product description, max 500 characters"
+    )
+
+# ✅ Valid product
+laptop = Product(
+    name="MacBook Pro M4",
+    price=2499.99,
+    rating=4.8,
+    category="Electronics",
+    description="Latest Apple laptop with M4 chip and 24GB unified memory"
+)
+print(laptop.model_dump())
+
+# ❌ Price must be positive
+try:
+    bad = Product(
+        name="Free Item",
+        price=-10.0,  # Fails: gt=0
+        rating=3.0,
+        category="Test",
+        description="This won't work"
+    )
+except Exception as e:
+    print(f"Error: {e}")
+    # Input should be greater than 0
+
+# ❌ Rating out of range
+try:
+    bad = Product(
+        name="Overhyped",
+        price=9.99,
+        rating=6.0,  # Fails: le=5.0
+        category="Test",
+        description="This won't work either"
+    )
+except Exception as e:
+    print(f"Error: {e}")
+    # Input should be less than or equal to 5.0
+
+# 🔍 See the JSON Schema (this is what LLMs receive!)
+import json
+print(json.dumps(Product.model_json_schema(), indent=2))</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Try This</div>
+                <p>Run <code>Product.model_json_schema()</code> and examine the output. You'll see how your field descriptions, constraints, and types translate into a JSON Schema that LLMs understand natively. This is exactly what gets sent to the model when you use structured outputs.</p>
+            </div>
+        </div>
+
+        <!-- Section 7: Validators -->
+        <div class="section">
+            <h2>🔍 Validators — Custom Validation Logic</h2>
+            <p>Sometimes built-in constraints aren't enough. Pydantic's <code>field_validator</code> and <code>model_validator</code> let you write custom validation logic that runs automatically when data is created.</p>
+
+            <h3>Validator Types</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Validator</th>
+                        <th>Scope</th>
+                        <th>Use Case</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>@field_validator</code></td>
+                        <td>Single field</td>
+                        <td>Transform or validate one field's value</td>
+                    </tr>
+                    <tr>
+                        <td><code>@model_validator</code></td>
+                        <td>Entire model</td>
+                        <td>Cross-field validation (field A depends on field B)</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Validator Modes</h3>
+            <ul>
+                <li><strong><code>mode="before"</code></strong> — Runs before Pydantic's type conversion. Good for parsing/transforming raw input.</li>
+                <li><strong><code>mode="after"</code></strong> — Runs after type conversion. Good for validating the final typed value.</li>
+            </ul>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Important Rule</div>
+                <p>Validators must either return the (possibly modified) value or raise a <code>ValueError</code>. If you forget to return the value, the field will be set to <code>None</code> and you'll get confusing bugs.</p>
+            </div>
+        </div>
+
+        <!-- Section 8: Code — Validators in Action -->
+        <div class="section">
+            <h2>💻 Code: Validators in Action</h2>
+            <p>Three practical validator patterns: email normalization, date parsing, and cross-field validation.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>validators_demo.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from datetime import date, datetime
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+class ContactForm(BaseModel):
+    """Demonstrates field validators for data cleaning."""
+    name: str = Field(min_length=1, description="Contact name")
+    email: str = Field(description="Email address")
+    phone: str | None = Field(default=None, description="Optional phone")
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        """Normalize and validate email format."""
+        v = v.strip().lower()
+        if "@" not in v or "." not in v.split("@")[-1]:
+            raise ValueError("Invalid email format")
+        return v
+
+    @field_validator("name")
+    @classmethod
+    def normalize_name(cls, v: str) -> str:
+        """Title-case the name."""
+        return v.strip().title()
+
+# ✅ Email gets normalized
+contact = ContactForm(name="  alice chen  ", email="  ALICE@Example.COM  ")
+print(contact.name)   # "Alice Chen"
+print(contact.email)  # "alice@example.com"
+
+
+class Event(BaseModel):
+    """Demonstrates model_validator for cross-field validation."""
+    title: str
+    start_date: date
+    end_date: date
+
+    @field_validator("start_date", "end_date", mode="before")
+    @classmethod
+    def parse_date(cls, v):
+        """Accept string dates and convert to date objects."""
+        if isinstance(v, str):
+            return datetime.strptime(v, "%Y-%m-%d").date()
+        return v
+
+    @model_validator(mode="after")
+    def check_dates(self):
+        """Ensure end_date is after start_date."""
+        if self.end_date &lt; self.start_date:
+            raise ValueError(
+                f"end_date ({self.end_date}) must be after "
+                f"start_date ({self.start_date})"
+            )
+        return self
+
+# ✅ String dates get parsed, cross-field validation passes
+event = Event(
+    title="AI Conference",
+    start_date="2025-03-15",
+    end_date="2025-03-17"
+)
+print(event.start_date)  # date(2025, 3, 15)
+
+# ❌ Cross-field validation catches invalid date range
+try:
+    bad_event = Event(
+        title="Backwards Event",
+        start_date="2025-03-17",
+        end_date="2025-03-15"  # Before start!
+    )
+except Exception as e:
+    print(f"Error: {e}")
+    # end_date (2025-03-15) must be after start_date (2025-03-17)</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Why This Matters for AI</div>
+                <p>LLMs often return dates as strings, emails in random cases, and names with extra whitespace. Validators automatically clean and normalize LLM outputs so your downstream code never has to worry about data quality.</p>
+            </div>
+        </div>
+
+        <!-- Section 9: Nested Models & Complex Structures -->
+        <div class="section">
+            <h2>🏗️ Nested Models & Complex Structures</h2>
+            <p>Real-world data is rarely flat. Pydantic models can contain other models, lists of models, and optional nested structures. This is how you represent complex AI outputs like multi-step plans, hierarchical data, or structured tool results.</p>
+
+            <h3>Nesting Patterns</h3>
+            <ul>
+                <li><strong>Model inside model</strong> — <code>address: Address</code> (embedded object)</li>
+                <li><strong>List of models</strong> — <code>items: list[OrderItem]</code> (array of objects)</li>
+                <li><strong>Optional nested</strong> — <code>metadata: Metadata | None = None</code></li>
+                <li><strong>Dict of models</strong> — <code>configs: dict[str, ServerConfig]</code></li>
+            </ul>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Design Principle</div>
+                <p>Start with small, focused models and compose them. A <code>Product</code> model and an <code>OrderItem</code> model combine into an <code>Order</code> model. This mirrors how LLMs think about structured data — building complex outputs from simple, well-defined components.</p>
+            </div>
+        </div>
+
+        <!-- Section 10: Code — Nested Order System -->
+        <div class="section">
+            <h2>💻 Code: Nested Order System</h2>
+            <p>A complete example showing models containing other models — exactly how you'd structure an LLM output for an e-commerce agent.</p>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>nested_models.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel, Field, model_validator
+
+class Product(BaseModel):
+    """A product in the catalog."""
+    name: str = Field(description="Product name")
+    price: float = Field(gt=0, description="Unit price in USD")
+    sku: str = Field(description="Stock keeping unit identifier")
+
+class OrderItem(BaseModel):
+    """A single item in an order."""
+    product: Product
+    quantity: int = Field(ge=1, description="Quantity ordered")
+
+    @property
+    def subtotal(self) -> float:
+        return self.product.price * self.quantity
+
+class ShippingAddress(BaseModel):
+    """Delivery address."""
+    street: str
+    city: str
+    state: str = Field(min_length=2, max_length=2, description="2-letter state code")
+    zip_code: str = Field(pattern=r"^\d{5}$", description="5-digit ZIP code")
+
+class Order(BaseModel):
+    """A complete order with nested items and address."""
+    order_id: str = Field(description="Unique order identifier")
+    customer_name: str
+    items: list[OrderItem] = Field(min_length=1, description="At least one item")
+    shipping: ShippingAddress
+    notes: str | None = Field(default=None, description="Optional delivery notes")
+
+    @property
+    def total(self) -> float:
+        return sum(item.subtotal for item in self.items)
+
+    @model_validator(mode="after")
+    def check_order_value(self):
+        """Warn if order seems unusually large."""
+        if self.total > 10000:
+            # In production, you might flag this for review
+            pass
+        return self
+
+# ✅ Build a complete nested order
+order = Order(
+    order_id="ORD-2025-001",
+    customer_name="Alice Chen",
+    items=[
+        OrderItem(
+            product=Product(name="GPU Server", price=4999.99, sku="GPU-A100"),
+            quantity=2
+        ),
+        OrderItem(
+            product=Product(name="Ethernet Cable", price=12.99, sku="NET-CAT6"),
+            quantity=5
+        ),
+    ],
+    shipping=ShippingAddress(
+        street="123 AI Boulevard",
+        city="San Francisco",
+        state="CA",
+        zip_code="94105"
+    ),
+    notes="Leave at front desk"
+)
+
+print(f"Order {order.order_id}: ${order.total:.2f}")
+# Order ORD-2025-001: $10064.93
+
+print(f"Items: {len(order.items)}")
+for item in order.items:
+    print(f"  - {item.product.name} x{item.quantity} = ${item.subtotal:.2f}")
+
+# 🔍 Full JSON Schema for LLM consumption
+import json
+schema = Order.model_json_schema()
+print(json.dumps(schema, indent=2))
+# Shows the complete nested schema with $defs for sub-models</pre>
+                </div>
+            </div>
+
+            <div class="callout info">
+                <div class="callout-title">💡 Schema Composition</div>
+                <p>When you call <code>Order.model_json_schema()</code>, Pydantic generates a complete JSON Schema with <code>$defs</code> for nested models. LLMs receive this entire schema and know exactly how to structure their response — including nested objects and arrays.</p>
+            </div>
+        </div>
+
+        <!-- Section 11: Type Coercion -->
+        <div class="section">
+            <h2>🔄 Type Coercion — Making LLM Outputs Reliable</h2>
+            <p>LLMs return everything as strings in JSON. Pydantic's type coercion silently converts compatible types, making your code resilient to the inherent looseness of LLM outputs.</p>
+
+            <h3>Coercion Rules</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Input</th>
+                        <th>Target Type</th>
+                        <th>Result</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>"123"</code></td>
+                        <td><code>int</code></td>
+                        <td><code>123</code> ✅</td>
+                    </tr>
+                    <tr>
+                        <td><code>"3.14"</code></td>
+                        <td><code>float</code></td>
+                        <td><code>3.14</code> ✅</td>
+                    </tr>
+                    <tr>
+                        <td><code>"true"</code></td>
+                        <td><code>bool</code></td>
+                        <td><code>True</code> ✅</td>
+                    </tr>
+                    <tr>
+                        <td><code>1</code></td>
+                        <td><code>bool</code></td>
+                        <td><code>True</code> ✅</td>
+                    </tr>
+                    <tr>
+                        <td><code>"2025-01-15"</code></td>
+                        <td><code>date</code></td>
+                        <td><code>date(2025, 1, 15)</code> ✅</td>
+                    </tr>
+                    <tr>
+                        <td><code>"hello"</code></td>
+                        <td><code>int</code></td>
+                        <td>❌ ValidationError</td>
+                    </tr>
+                    <tr>
+                        <td><code>[1, 2, 3]</code></td>
+                        <td><code>str</code></td>
+                        <td>❌ ValidationError (strict mode)</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="code-block">
+                <div class="code-header">
+                    <span>coercion_demo.py</span>
+                    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                </div>
+                <div class="code-body">
+<pre>from pydantic import BaseModel
+
+class LLMResponse(BaseModel):
+    """Simulates parsing an LLM's JSON output."""
+    temperature: float
+    max_tokens: int
+    stream: bool
+    top_p: float
+
+# LLM returns everything as strings in JSON — Pydantic handles it!
+raw_llm_output = {
+    "temperature": "0.7",    # string → float
+    "max_tokens": "4096",    # string → int
+    "stream": "true",        # string → bool
+    "top_p": "0.9",          # string → float
+}
+
+parsed = LLMResponse.model_validate(raw_llm_output)
+print(parsed.temperature)  # 0.7 (float, not str)
+print(parsed.max_tokens)   # 4096 (int, not str)
+print(parsed.stream)       # True (bool, not str)
+
+# This is why Pydantic + LLMs work so well together!</pre>
+                </div>
+            </div>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Strict Mode</div>
+                <p>If you want to disable coercion and require exact types, use <code>model_config = ConfigDict(strict=True)</code>. In strict mode, <code>"123"</code> would NOT be accepted for an <code>int</code> field. For AI applications, you almost always want coercion enabled (the default).</p>
+            </div>
+        </div>
+
+        <!-- Section 12: Common Mistakes -->
+        <div class="section">
+            <h2>⚠️ Common Mistakes</h2>
+            <p>These are the pitfalls that trip up developers learning Pydantic. Avoid them from the start.</p>
+
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Forgetting Type Annotations</h4>
+                    <p>Class attributes without annotations are NOT Pydantic fields.</p>
+                    <div class="card-detail">Writing <code>name = "default"</code> without a type annotation creates a class variable, not a validated field. Always write <code>name: str = "default"</code>. Pydantic relies entirely on annotations to discover fields — without them, the attribute is invisible to validation.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Mutable Default Values</h4>
+                    <p>Never use <code>list</code> or <code>dict</code> as default — use <code>Field(default_factory=list)</code>.</p>
+                    <div class="card-detail">Writing <code>tags: list[str] = []</code> works in Pydantic (it handles this correctly), but <code>Field(default_factory=list)</code> is more explicit and avoids confusion. The real danger is with complex mutable defaults — always use <code>default_factory</code> for dicts, sets, or custom objects to ensure each instance gets its own copy.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Validator Doesn't Return Value</h4>
+                    <p>Forgetting <code>return v</code> in a validator silently sets the field to <code>None</code>.</p>
+                    <div class="card-detail">Every <code>@field_validator</code> function must return the value (possibly modified). If you write validation logic but forget the return statement, Python returns <code>None</code> implicitly, and Pydantic sets the field to <code>None</code>. This creates subtle bugs that are hard to track down. Always end validators with <code>return v</code>.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>❌ Over-Validating</h4>
+                    <p>Don't add validators for things Pydantic already handles.</p>
+                    <div class="card-detail">If you need "integer greater than 0", use <code>Field(gt=0)</code> — don't write a custom validator for it. Pydantic's built-in constraints cover most cases: <code>min_length</code>, <code>max_length</code>, <code>ge</code>, <code>le</code>, <code>pattern</code>. Only write custom validators for logic that can't be expressed with Field parameters, like cross-field dependencies or complex transformations.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 13: Key Takeaways -->
+        <div class="section">
+            <h2>🧠 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🏭 Pydantic = Data Quality Gate</h4>
+                    <p>Every piece of data entering your AI pipeline gets validated automatically.</p>
+                    <div class="card-detail">Pydantic acts as the quality inspector between the messy outside world (LLM outputs, user inputs, API responses) and your clean internal logic. By defining models upfront, you catch data issues at the boundary rather than deep in your processing pipeline where bugs are harder to diagnose.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🏷️ Descriptions = LLM Instructions</h4>
+                    <p>Field descriptions in your schema directly guide LLM output generation.</p>
+                    <div class="card-detail">When you pass a Pydantic model as a structured output format, every <code>Field(description=...)</code> becomes an instruction to the LLM. Writing clear, specific descriptions is one of the highest-leverage things you can do for structured output quality. Think of descriptions as mini-prompts for each field.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🧩 Compose Small Models</h4>
+                    <p>Build complex structures from simple, reusable model components.</p>
+                    <div class="card-detail">Instead of one massive model with 30 fields, create focused models (<code>Address</code>, <code>Product</code>, <code>OrderItem</code>) and compose them. This makes schemas easier for LLMs to understand, enables reuse across different prompts, and keeps validation logic isolated and testable.</div>
+                </div>
+                <div class="concept-card" onclick="this.classList.toggle('expanded')">
+                    <h4>🔄 Coercion is Your Friend</h4>
+                    <p>Pydantic's type coercion handles the looseness of LLM JSON outputs gracefully.</p>
+                    <div class="card-detail">LLMs don't always output perfect types — numbers might be strings, booleans might be "true"/"false" strings. Pydantic's default coercion mode handles all of this automatically. You get typed Python objects regardless of the LLM's formatting quirks, making your downstream code clean and reliable.</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section 14: Assignment -->
+        <div class="section">
+            <h2>📝 Assignment</h2>
+            <p>Complete these 4 tasks to solidify your Pydantic fundamentals. You'll use these patterns extensively starting from Day 7 with PydanticAI.</p>
+
+            <h3>Task 1: Movie Review Model</h3>
+            <p>Create a <code>MovieReview</code> model with fields: <code>title</code> (required, 1-200 chars), <code>rating</code> (float, 1.0 to 10.0), <code>review_text</code> (max 1000 chars, with description for LLMs), <code>genres</code> (list of strings, at least 1), and <code>spoiler_free</code> (bool, default True). Add a field_validator that title-cases the movie title.</p>
+
+            <h3>Task 2: Nested Resume Model</h3>
+            <p>Build a nested model hierarchy: <code>Resume</code> containing <code>PersonalInfo</code>, a list of <code>Experience</code> (each with company, role, start_date, end_date), and a list of <code>Skill</code> (name + proficiency 1-5). Add a model_validator that ensures no experience has end_date before start_date.</p>
+
+            <h3>Task 3: JSON Schema Exploration</h3>
+            <p>Take your Resume model and call <code>.model_json_schema()</code>. Save the output to a JSON file. Examine how nested models appear as <code>$defs</code>, how Field descriptions show up, and how constraints map to JSON Schema keywords. Write 3 observations as comments in your code.</p>
+
+            <h3>Task 4: Validation Error Handling</h3>
+            <p>Write a function <code>safe_parse(model_class, data: dict)</code> that attempts to validate data with a given model. On success, return the model instance. On <code>ValidationError</code>, return a user-friendly dict with the field name, error message, and the invalid value for each error. Test it with intentionally bad data for your MovieReview model.</p>
+
+            <div class="callout tip">
+                <div class="callout-title">✅ Success Criteria</div>
+                <p>Your MovieReview should reject ratings outside 1-10. Your Resume model_validator should catch backwards date ranges. Your <code>safe_parse</code> function should return structured error info, not raw exception text. All models should have meaningful <code>description</code> fields on every field.</p>
+            </div>
+        </div>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-05/day-05-teaching.html">← Day 5: Python Environment</a>
+            <a href="../day-07/day-07-teaching.html">Day 7: Introduction to Pydantic AI →</a>
+        </div>
+    </div>
+
+    <footer class="footer">
+        <p>60-Day GenAI Course — Week 1: Foundations — Day 6 of 60</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        // Load saved theme
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                document.querySelector('.theme-toggle').textContent = saved === 'dark' ? '☀️' : '🌙';
+            }
+        })();
+
+        function copyCode(btn) {
+            const codeBody = btn.closest('.code-block').querySelector('.code-body pre');
+            navigator.clipboard.writeText(codeBody.textContent).then(() => {
+                const original = btn.textContent;
+                btn.textContent = 'Copied!';
+                setTimeout(() => { btn.textContent = original; }, 2000);
+            });
+        }
+    </script>
+</body>
+</html>

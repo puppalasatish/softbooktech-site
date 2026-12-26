@@ -1,0 +1,1349 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 16 — Building Tools in Pydantic AI | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 16 OF 60</span>
+        <h1>Building Tools in Pydantic AI</h1>
+        <p>Week 3: Tools &amp; Function Calling — from theory to building real tools with decorators</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>1. Learning Objectives</h2>
+            <p>By the end of today, you will be able to:</p>
+            <ul>
+                <li>Define tools using the <code>@agent.tool</code> decorator in Pydantic AI</li>
+                <li>Write tool functions with proper type hints so the LLM knows what arguments to pass</li>
+                <li>Craft effective docstrings that serve as tool descriptions for the model</li>
+                <li>Build real-world tools: calculators, database queries, and web search</li>
+                <li>Register multiple tools on a single agent and understand tool selection</li>
+                <li>Handle tool errors gracefully so the agent can recover</li>
+                <li>Test tools independently outside of the agent loop</li>
+            </ul>
+
+            <div class="callout">
+                <div class="callout-title">🎯 Building on Day 15</div>
+                <p>Yesterday we learned <em>what</em> tools are and how function calling works conceptually. Today we get hands-on — you'll write real tool functions using Pydantic AI's decorator pattern and see them invoked by the LLM in a live agent.</p>
+            </div>
+        </section>
+
+        <!-- Section 2: The @agent.tool Decorator -->
+        <section>
+            <h2>2. The @agent.tool Decorator</h2>
+            <p>Pydantic AI uses a clean decorator pattern to register tools on an agent. The <code>@agent.tool</code> decorator transforms a regular Python function into a tool the LLM can call.</p>
+
+            <h3>Basic Syntax</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from pydantic_ai import Agent
+
+agent = Agent('openai:gpt-4o', system_prompt='You are a helpful assistant.')
+
+@agent.tool
+async def get_current_time(ctx) -&gt; str:
+    """Get the current date and time."""
+    from datetime import datetime
+    return datetime.now().strftime('%Y-%m-%d %H:%M:%S')</pre>
+            </div>
+
+            <p>That's it. Three things happened:</p>
+            <ol>
+                <li>The function <code>get_current_time</code> is registered as a tool on the agent</li>
+                <li>The docstring becomes the tool's description (what the LLM reads to decide when to use it)</li>
+                <li>The function signature (parameters + types) becomes the tool's input schema</li>
+            </ol>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Key Rule</div>
+                <p>Every tool function's <strong>first parameter</strong> must be <code>ctx</code> (the RunContext). This gives your tool access to runtime information like dependencies and the model being used. Even if you don't use it, it must be there.</p>
+            </div>
+
+            <h3>Plain Tools (No Context Needed)</h3>
+            <p>If you don't need runtime context, you can use <code>@agent.tool_plain</code> which doesn't require the <code>ctx</code> parameter:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+@agent.tool_plain
+async def add_numbers(a: int, b: int) -&gt; str:
+    """Add two numbers together and return the result."""
+    return str(a + b)</pre>
+            </div>
+        </section>
+
+        <!-- Section 3: Tool Parameters & Type Hints -->
+        <section>
+            <h2>3. Tool Parameters &amp; Type Hints</h2>
+            <p>The LLM uses your function's type hints to understand what arguments it should pass. Pydantic AI automatically converts the function signature into a JSON schema that the model reads.</p>
+
+            <h3>How Parameter Mapping Works</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Python Type</th>
+                        <th>JSON Schema Type</th>
+                        <th>LLM Sees</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><code>str</code></td>
+                        <td>string</td>
+                        <td>A text argument</td>
+                    </tr>
+                    <tr>
+                        <td><code>int</code></td>
+                        <td>integer</td>
+                        <td>A whole number</td>
+                    </tr>
+                    <tr>
+                        <td><code>float</code></td>
+                        <td>number</td>
+                        <td>A decimal number</td>
+                    </tr>
+                    <tr>
+                        <td><code>bool</code></td>
+                        <td>boolean</td>
+                        <td>True or false</td>
+                    </tr>
+                    <tr>
+                        <td><code>list[str]</code></td>
+                        <td>array of strings</td>
+                        <td>A list of text values</td>
+                    </tr>
+                    <tr>
+                        <td><code>Optional[str]</code></td>
+                        <td>string (nullable)</td>
+                        <td>Optional text, can be null</td>
+                    </tr>
+                    <tr>
+                        <td><code>Literal["a", "b"]</code></td>
+                        <td>enum</td>
+                        <td>Must be one of the listed values</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <h3>Example with Rich Type Hints</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from typing import Literal, Optional
+
+@agent.tool_plain
+async def search_products(
+    query: str,
+    category: Literal['electronics', 'clothing', 'books', 'food'],
+    max_price: Optional[float] = None,
+    in_stock_only: bool = True
+) -&gt; str:
+    """Search for products in the catalog.
+
+    Args:
+        query: Search keywords to find products.
+        category: Product category to search within.
+        max_price: Maximum price filter (optional).
+        in_stock_only: If True, only return items currently in stock.
+    """
+    # The LLM will pass: query="wireless headphones", category="electronics", etc.
+    results = await product_db.search(query, category, max_price, in_stock_only)
+    return f"Found {len(results)} products: {results}"</pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Type Hints Are Required</div>
+                <p>Every parameter (except <code>ctx</code>) <strong>must</strong> have a type annotation. Without type hints, Pydantic AI cannot generate the JSON schema and the tool registration will fail. If you need a flexible input, use <code>str</code> and parse it yourself.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Tool Descriptions via Docstrings -->
+        <section>
+            <h2>4. Tool Descriptions (Docstrings)</h2>
+            <p>The docstring is the single most important factor in whether the LLM calls your tool correctly. It's the <strong>only</strong> natural language description the model reads to decide: "Should I use this tool? What should I pass to it?"</p>
+
+            <h3>What Makes a Good Tool Description</h3>
+            <ul>
+                <li><strong>First line:</strong> Clear, concise statement of what the tool does</li>
+                <li><strong>When to use:</strong> Describe scenarios where this tool is appropriate</li>
+                <li><strong>What it returns:</strong> What the LLM can expect in the response</li>
+                <li><strong>Args section:</strong> Describe each parameter's purpose and constraints</li>
+            </ul>
+
+            <h3>Good vs Bad Descriptions</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+# ❌ BAD — vague, no context for the LLM
+@agent.tool_plain
+async def lookup(q: str) -&gt; str:
+    """Look up stuff."""
+    ...
+
+# ✅ GOOD — specific, tells LLM exactly when and how to use it
+@agent.tool_plain
+async def lookup_employee(employee_id: str) -&gt; str:
+    """Look up an employee's details by their ID.
+
+    Use this when the user asks about a specific employee's information
+    such as their department, role, start date, or contact details.
+    Returns a JSON string with employee name, department, role, and email.
+    Returns 'Employee not found' if the ID doesn't exist.
+
+    Args:
+        employee_id: The unique employee identifier (format: EMP-XXXX).
+    """
+    ...</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Pro Tip</div>
+                <p>If the LLM isn't calling your tool when it should, the problem is almost always the description. Make it more specific. If it's calling the wrong tool, add a "Do NOT use this for..." clarification in the docstring.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: Simple Calculator Tool -->
+        <section>
+            <h2>5. Simple Calculator Tool — Complete Example</h2>
+            <p>Let's build a complete working example from scratch. A calculator tool is perfect because LLMs notoriously fail at arithmetic, but our tool can compute precisely.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from pydantic_ai import Agent
+from typing import Literal
+
+agent = Agent(
+    'openai:gpt-4o',
+    system_prompt='You are a math assistant. Use the calculator tool for all arithmetic.'
+)
+
+@agent.tool_plain
+async def calculator(
+    operation: Literal['add', 'subtract', 'multiply', 'divide', 'power'],
+    a: float,
+    b: float
+) -&gt; str:
+    """Perform a mathematical calculation.
+
+    Use this tool whenever you need to compute arithmetic operations.
+    Do NOT attempt mental math — always use this tool for accuracy.
+
+    Args:
+        operation: The math operation to perform.
+        a: The first number (left operand).
+        b: The second number (right operand).
+    """
+    match operation:
+        case 'add':
+            result = a + b
+        case 'subtract':
+            result = a - b
+        case 'multiply':
+            result = a * b
+        case 'divide':
+            if b == 0:
+                return "Error: Division by zero is not allowed."
+            result = a / b
+        case 'power':
+            result = a ** b
+
+    return f"{a} {operation} {b} = {result}"
+
+
+# Run the agent
+async def main():
+    response = await agent.run("What is 1847 * 293 + 56?")
+    print(response.data)
+    # The LLM will call calculator twice:
+    # 1. calculator(operation='multiply', a=1847, b=293) → 541171
+    # 2. calculator(operation='add', a=541171, b=56) → 541227
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Why This Works</div>
+                <p>The system prompt tells the model to <em>always</em> use the calculator. The <code>Literal</code> type restricts operations to valid choices. The docstring tells the LLM exactly when to use it. The return is a clear string the LLM can incorporate into its answer.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Database Query Tool -->
+        <section>
+            <h2>6. Database Query Tool — SQL Example</h2>
+            <p>A common real-world tool pattern: let the LLM query a database. Here we build a tool that executes read-only SQL against a SQLite database.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+import sqlite3
+import json
+from pydantic_ai import Agent
+
+agent = Agent(
+    'openai:gpt-4o',
+    system_prompt="""You are a data analyst assistant.
+You have access to a database with tables: users, orders, products.
+Use the query_database tool to answer questions about the data.
+Always use SELECT queries only — never modify data."""
+)
+
+@agent.tool_plain
+async def query_database(sql: str) -&gt; str:
+    """Execute a read-only SQL query against the application database.
+
+    Available tables:
+    - users (id, name, email, created_at)
+    - orders (id, user_id, product_id, quantity, total_price, order_date)
+    - products (id, name, category, price, stock_count)
+
+    Use this to answer questions about users, orders, and products.
+    Only SELECT statements are allowed. Returns results as JSON.
+
+    Args:
+        sql: A valid SQLite SELECT query. Must start with SELECT.
+    """
+    # Security: only allow SELECT statements
+    cleaned = sql.strip().upper()
+    if not cleaned.startswith('SELECT'):
+        return "Error: Only SELECT queries are allowed for safety."
+
+    # Block dangerous keywords
+    dangerous = ['DROP', 'DELETE', 'INSERT', 'UPDATE', 'ALTER', 'CREATE']
+    for keyword in dangerous:
+        if keyword in cleaned:
+            return f"Error: {keyword} operations are not permitted."
+
+    try:
+        conn = sqlite3.connect('app.db')
+        conn.row_factory = sqlite3.Row
+        cursor = conn.execute(sql)
+        rows = [dict(row) for row in cursor.fetchall()]
+        conn.close()
+        return json.dumps(rows[:50], default=str)  # Limit to 50 rows
+    except Exception as e:
+        return f"Query error: {str(e)}"
+
+
+async def main():
+    result = await agent.run("How many orders were placed last month?")
+    print(result.data)
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout danger">
+                <div class="callout-title">🔒 Security Note</div>
+                <p>This example includes basic SQL injection prevention (SELECT-only check, keyword blocking). In production, use parameterized queries, a read-only database user, row limits, and query timeouts. Never give LLM-generated SQL direct write access to your database.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: Web Search Tool -->
+        <section>
+            <h2>7. Web Search Tool — httpx Example</h2>
+            <p>Give your agent access to real-time information by building a web search tool using httpx for async HTTP requests.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+import httpx
+from pydantic_ai import Agent
+
+agent = Agent(
+    'openai:gpt-4o',
+    system_prompt="""You are a research assistant with web search access.
+Use the web_search tool to find current information.
+Always cite the source of information you find."""
+)
+
+@agent.tool_plain
+async def web_search(query: str, num_results: int = 5) -&gt; str:
+    """Search the web for current information on any topic.
+
+    Use this when the user asks about recent events, current data,
+    or anything that might have changed after your training cutoff.
+    Returns a list of search results with titles and snippets.
+
+    Args:
+        query: The search query string.
+        num_results: Number of results to return (1-10, default 5).
+    """
+    num_results = max(1, min(10, num_results))  # Clamp to 1-10
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        try:
+            # Example using a search API (replace with your actual API)
+            response = await client.get(
+                'https://api.search-provider.com/search',
+                params={'q': query, 'count': num_results},
+                headers={'Authorization': 'Bearer YOUR_API_KEY'}
+            )
+            response.raise_for_status()
+            data = response.json()
+
+            # Format results for the LLM
+            results = []
+            for item in data.get('results', []):
+                results.append(
+                    f"Title: {item['title']}\n"
+                    f"URL: {item['url']}\n"
+                    f"Snippet: {item['snippet']}\n"
+                )
+            return "\n---\n".join(results) if results else "No results found."
+
+        except httpx.TimeoutException:
+            return "Error: Search request timed out. Try a simpler query."
+        except httpx.HTTPStatusError as e:
+            return f"Error: Search API returned status {e.response.status_code}."
+        except Exception as e:
+            return f"Error: Search failed — {str(e)}"
+
+
+async def main():
+    result = await agent.run("What happened in tech news today?")
+    print(result.data)
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Timeout &amp; Error Handling</div>
+                <p>Network tools <em>must</em> have timeouts and error handling. The LLM needs to receive a clean error message it can reason about, not a raw Python traceback. Notice how each exception returns a user-friendly string.</p>
+            </div>
+        </section>
+
+        <!-- Section 8: Multiple Tools on One Agent -->
+        <section>
+            <h2>8. Multiple Tools on One Agent</h2>
+            <p>Real agents have multiple tools. The LLM reads all tool descriptions and <strong>decides which one to use</strong> (or multiple) based on the user's query. Here's an agent with three tools working together:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+from pydantic_ai import Agent
+from datetime import datetime
+import json
+
+agent = Agent(
+    'openai:gpt-4o',
+    system_prompt="""You are a personal assistant with access to:
+- A calculator for math
+- A todo list for task management
+- A weather service for forecasts
+Choose the right tool based on what the user asks."""
+)
+
+# --- Tool 1: Calculator ---
+@agent.tool_plain
+async def calculate(expression: str) -&gt; str:
+    """Evaluate a mathematical expression.
+
+    Use for any arithmetic, percentages, or unit conversions.
+    Supports: +, -, *, /, **, (), sqrt, abs.
+
+    Args:
+        expression: A mathematical expression like '(15 + 7) * 3'.
+    """
+    allowed_chars = set('0123456789+-*/.()**% ')
+    if not all(c in allowed_chars for c in expression):
+        return "Error: Expression contains invalid characters."
+    try:
+        result = eval(expression)  # Safe due to character whitelist above
+        return f"Result: {expression} = {result}"
+    except Exception as e:
+        return f"Error evaluating expression: {e}"
+
+
+# --- Tool 2: Todo List ---
+todos: list[dict] = []
+
+@agent.tool_plain
+async def manage_todo(
+    action: str,
+    task: str = '',
+    task_id: int = 0
+) -&gt; str:
+    """Manage the user's todo list.
+
+    Use when the user wants to add, remove, or view tasks.
+
+    Args:
+        action: One of 'add', 'remove', 'list'.
+        task: The task description (required for 'add').
+        task_id: The task number to remove (required for 'remove').
+    """
+    if action == 'add' and task:
+        todos.append({'id': len(todos) + 1, 'task': task, 'done': False})
+        return f"Added task #{len(todos)}: {task}"
+    elif action == 'remove' and task_id:
+        todos[:] = [t for t in todos if t['id'] != task_id]
+        return f"Removed task #{task_id}"
+    elif action == 'list':
+        if not todos:
+            return "Todo list is empty."
+        return json.dumps(todos, indent=2)
+    return "Error: Invalid action or missing parameters."
+
+
+# --- Tool 3: Weather ---
+@agent.tool_plain
+async def get_weather(city: str) -&gt; str:
+    """Get the current weather for a city.
+
+    Use when the user asks about weather, temperature, or forecasts.
+
+    Args:
+        city: The city name (e.g., 'London', 'New York').
+    """
+    # Simulated weather data (replace with real API)
+    import random
+    temp = random.randint(5, 35)
+    conditions = random.choice(['sunny', 'cloudy', 'rainy', 'partly cloudy'])
+    return f"Weather in {city}: {temp}°C, {conditions}"
+
+
+async def main():
+    # The LLM chooses the right tool for each query
+    r1 = await agent.run("What's 15% of 2400?")
+    print(r1.data)  # Uses calculate
+
+    r2 = await agent.run("Add 'Buy groceries' to my todo list")
+    print(r2.data)  # Uses manage_todo
+
+    r3 = await agent.run("What's the weather in Paris?")
+    print(r3.data)  # Uses get_weather
+
+import asyncio
+asyncio.run(main())</pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ How Tool Selection Works</div>
+                <p>The LLM receives ALL tool descriptions in its context. For each user message, it evaluates which tool (if any) is most relevant. Clear, distinct descriptions prevent confusion. If tools overlap in purpose, the LLM may pick the wrong one — keep tool responsibilities distinct.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: Tool Return Types -->
+        <section>
+            <h2>9. Tool Return Types</h2>
+            <p>Tools always return data back to the LLM so it can incorporate the result into its response. Here's what you can return and best practices for each:</p>
+
+            <h3>String Returns (Most Common)</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+@agent.tool_plain
+async def get_stock_price(symbol: str) -&gt; str:
+    """Get the current stock price for a ticker symbol."""
+    price = await fetch_price(symbol)
+    return f"The current price of {symbol} is ${price:.2f}"</pre>
+            </div>
+
+            <h3>Structured Data as JSON Strings</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+import json
+
+@agent.tool_plain
+async def get_user_profile(user_id: str) -&gt; str:
+    """Retrieve a user's complete profile."""
+    profile = await db.get_user(user_id)
+    return json.dumps({
+        'name': profile.name,
+        'email': profile.email,
+        'plan': profile.subscription_plan,
+        'member_since': profile.created_at.isoformat()
+    })</pre>
+            </div>
+
+            <h3>Returning Multiple Items</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+@agent.tool_plain
+async def search_docs(query: str) -&gt; str:
+    """Search the documentation for relevant pages."""
+    results = await doc_search(query, limit=5)
+    formatted = []
+    for doc in results:
+        formatted.append(f"- [{doc.title}]({doc.url}): {doc.summary}")
+    return "\n".join(formatted)</pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Return Type Must Be str</div>
+                <p>In Pydantic AI, tools should return <code>str</code>. If you need to return structured data, serialize it to JSON. The LLM reads the string and extracts what it needs. Returning non-string types may cause serialization errors.</p>
+            </div>
+
+            <h3>Return Type Summary</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Pattern</th>
+                        <th>When to Use</th>
+                        <th>Example</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Plain string</td>
+                        <td>Simple, single-value answers</td>
+                        <td><code>"The temperature is 22°C"</code></td>
+                    </tr>
+                    <tr>
+                        <td>JSON string</td>
+                        <td>Structured data with multiple fields</td>
+                        <td><code>json.dumps({"name": "...", ...})</code></td>
+                    </tr>
+                    <tr>
+                        <td>Formatted list</td>
+                        <td>Multiple results or items</td>
+                        <td><code>"- Item 1\n- Item 2\n..."</code></td>
+                    </tr>
+                    <tr>
+                        <td>Error string</td>
+                        <td>When the tool encounters a problem</td>
+                        <td><code>"Error: User not found"</code></td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 10: Tool Error Handling -->
+        <section>
+            <h2>10. Tool Error Handling</h2>
+            <p>Tools interact with the real world — networks fail, databases go down, inputs are invalid. How you handle errors determines whether your agent gracefully recovers or crashes.</p>
+
+            <h3>The Two Approaches</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+# Approach 1: Return error as string (LLM can reason about it)
+@agent.tool_plain
+async def fetch_page(url: str) -&gt; str:
+    """Fetch the contents of a web page."""
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get(url)
+            resp.raise_for_status()
+            return resp.text[:5000]  # Truncate for context limits
+    except httpx.TimeoutException:
+        return "Error: Request timed out after 5 seconds."
+    except httpx.HTTPStatusError as e:
+        return f"Error: HTTP {e.response.status_code} — page not accessible."
+    except Exception:
+        return "Error: Could not fetch the page. URL may be invalid."</pre>
+            </div>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+# Approach 2: Raise ModelRetry to ask LLM to try different arguments
+from pydantic_ai import ModelRetry
+
+@agent.tool_plain
+async def get_order(order_id: str) -&gt; str:
+    """Look up an order by its ID (format: ORD-XXXXX)."""
+    import re
+    if not re.match(r'^ORD-\d{5}$', order_id):
+        raise ModelRetry(
+            "Invalid order ID format. Must be 'ORD-' followed by 5 digits. "
+            "Example: ORD-12345. Please try again with the correct format."
+        )
+    order = await db.get_order(order_id)
+    if not order:
+        raise ModelRetry(
+            f"Order {order_id} not found. Double-check the ID and try again."
+        )
+    return json.dumps(order.to_dict())</pre>
+            </div>
+
+            <h3>When to Use Each Approach</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Approach</th>
+                        <th>When to Use</th>
+                        <th>Effect</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><strong>Return error string</strong></td>
+                        <td>External failures (network, API down)</td>
+                        <td>LLM informs user of the issue</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Raise ModelRetry</strong></td>
+                        <td>LLM passed bad arguments</td>
+                        <td>LLM retries with corrected args</td>
+                    </tr>
+                </tbody>
+            </table>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Best Practice</div>
+                <p>Use <code>ModelRetry</code> when the LLM made a mistake it can fix (wrong format, invalid enum). Return an error string when the problem is external and retrying won't help (API down, item doesn't exist). The error message should always explain <em>what went wrong</em> and <em>what to do differently</em>.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Testing Tools Independently -->
+        <section>
+            <h2>11. Testing Tools Independently</h2>
+            <p>You don't need to run the full agent to test your tools. Since tools are just async functions, you can call them directly in tests:</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+import pytest
+import asyncio
+
+# Test the calculator tool directly
+@pytest.mark.asyncio
+async def test_calculator_add():
+    result = await calculator(operation='add', a=5, b=3)
+    assert result == "5.0 add 3.0 = 8.0"
+
+@pytest.mark.asyncio
+async def test_calculator_divide_by_zero():
+    result = await calculator(operation='divide', a=10, b=0)
+    assert "Error" in result
+    assert "Division by zero" in result
+
+@pytest.mark.asyncio
+async def test_database_query_rejects_delete():
+    result = await query_database("DELETE FROM users WHERE id = 1")
+    assert "Error" in result
+    assert "Only SELECT" in result
+
+@pytest.mark.asyncio
+async def test_database_query_valid():
+    result = await query_database("SELECT COUNT(*) as total FROM users")
+    import json
+    data = json.loads(result)
+    assert isinstance(data, list)
+    assert 'total' in data[0]
+
+
+# Run without pytest
+async def quick_test():
+    """Quick manual smoke test for all tools."""
+    print("Testing calculator...")
+    print(await calculator(operation='multiply', a=7, b=8))
+
+    print("\nTesting todo...")
+    print(await manage_todo(action='add', task='Test task'))
+    print(await manage_todo(action='list'))
+
+    print("\nTesting weather...")
+    print(await get_weather(city='Tokyo'))
+
+asyncio.run(quick_test())</pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Testing Strategy</div>
+                <p>Test each tool for: (1) happy path — valid inputs produce correct output, (2) edge cases — boundary values, empty strings, zeros, (3) error cases — invalid inputs return clean error messages, not exceptions. This ensures your tools are robust before the LLM ever touches them.</p>
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>12. Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <div class="card-icon">❌</div>
+                    <h4>Forgetting the ctx Parameter</h4>
+                    <p>Using <code>@agent.tool</code> without <code>ctx</code> as the first parameter causes a runtime error. Either add <code>ctx</code> or switch to <code>@agent.tool_plain</code> if you don't need context.</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon">📝</div>
+                    <h4>Missing or Vague Docstrings</h4>
+                    <p>Tools without docstrings have no description — the LLM won't know when to use them. Always write clear, specific docstrings explaining purpose, inputs, and expected output.</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon">🔢</div>
+                    <h4>No Type Annotations</h4>
+                    <p>Parameters without type hints can't be converted to JSON schema. The tool registration fails silently or the LLM sends wrong types. Always annotate every parameter.</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon">💥</div>
+                    <h4>Unhandled Exceptions</h4>
+                    <p>Letting raw exceptions propagate crashes the agent loop. Always wrap tool logic in try/except and return a clean error string so the LLM can respond gracefully to the user.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>13. Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card">
+                    <div class="card-icon">🎨</div>
+                    <h4>Decorator Pattern</h4>
+                    <p>Use <code>@agent.tool</code> (with ctx) or <code>@agent.tool_plain</code> (without ctx) to register tools. The function signature becomes the tool's JSON schema automatically.</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon">📋</div>
+                    <h4>Docstrings Are Critical</h4>
+                    <p>The docstring is your tool's "instruction manual" for the LLM. Be specific about what it does, when to use it, and what it returns. Vague descriptions = wrong tool calls.</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon">🛡️</div>
+                    <h4>Always Handle Errors</h4>
+                    <p>Tools touch the real world. Networks fail. Use try/except to return clean error strings. Use <code>ModelRetry</code> when the LLM should try different arguments.</p>
+                </div>
+                <div class="card">
+                    <div class="card-icon">🧪</div>
+                    <h4>Test Tools in Isolation</h4>
+                    <p>Tools are just async functions — test them directly with pytest before connecting them to an agent. This catches bugs before the LLM adds complexity.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>14. Assignment</h2>
+            <p>Build an agent with <strong>three custom tools</strong> that work together to solve a real problem:</p>
+
+            <h3>Requirements</h3>
+            <ol>
+                <li><strong>Create an agent</strong> with an appropriate system prompt</li>
+                <li><strong>Build Tool 1: Unit Converter</strong> — converts between units (km↔miles, kg↔lbs, °C↔°F). Use <code>Literal</code> types for valid conversion pairs.</li>
+                <li><strong>Build Tool 2: Note Taker</strong> — saves and retrieves notes by category. Supports 'save', 'list', and 'search' actions.</li>
+                <li><strong>Build Tool 3: Date Calculator</strong> — computes days between dates, adds/subtracts days from a date, or returns the day of the week for a given date.</li>
+                <li><strong>Add proper docstrings</strong> to each tool with Args documentation</li>
+                <li><strong>Add error handling</strong> — use <code>ModelRetry</code> for invalid inputs, return error strings for impossible operations</li>
+                <li><strong>Write tests</strong> — at least 2 test cases per tool (happy path + error case)</li>
+            </ol>
+
+            <div class="callout">
+                <div class="callout-title">💡 Bonus Challenge</div>
+                <p>Add a fourth tool that combines data from the other tools. For example: "How many days until my next appointment?" could use the note taker to find the appointment date and the date calculator to compute the difference. This tests multi-tool orchestration.</p>
+            </div>
+
+            <h3>Expected Output</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre>
+# Example interactions your agent should handle:
+
+# Uses unit_converter tool
+await agent.run("Convert 100 kilometers to miles")
+# → "100 km = 62.14 miles"
+
+# Uses note_taker tool
+await agent.run("Save a note in 'meetings': Team standup moved to 10am")
+# → "Note saved in 'meetings' category."
+
+# Uses date_calculator tool
+await agent.run("How many days between March 1 and July 15, 2025?")
+# → "There are 136 days between March 1, 2025 and July 15, 2025."
+
+# Multi-tool interaction
+await agent.run("I have a meeting in 45 days. What date is that? Save it.")
+# → Uses date_calculator, then note_taker</pre>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+            <a href="../day-15/day-15-teaching.html">← Day 15: What Are Tools</a>
+            <a href="../day-17/day-17-teaching.html">Day 17: RunContext &amp; Runtime Info →</a>
+        </div>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course — Day 16 of 60 | Week 3: Tools &amp; Function Calling</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            updateToggleButton(next);
+        }
+
+        function updateToggleButton(theme) {
+            const btn = document.querySelector('.theme-toggle');
+            btn.textContent = theme === 'dark' ? '☀️' : '🌙';
+        }
+
+        function copyCode(btn) {
+            const pre = btn.nextElementSibling;
+            const text = pre.textContent;
+            navigator.clipboard.writeText(text).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        // Initialize theme from localStorage
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                updateToggleButton(saved);
+            }
+        })();
+    </script>
+</body>
+</html>

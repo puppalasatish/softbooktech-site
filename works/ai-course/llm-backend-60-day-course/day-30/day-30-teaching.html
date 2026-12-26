@@ -1,0 +1,842 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 30 - DPO (Direct Preference Optimization) | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 30 of 60 — Week 5: Alignment & Evaluation</div>
+<h1>DPO: Direct Preference Optimization</h1>
+<div class="subtitle">RLHF Without the RL — Aligning Models with a Simple Supervised Loss</div>
+<div class="progress-bar"><div class="progress-fill" style="width:50%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Yesterday we learned RLHF requires 4 models, PPO is unstable, and the whole pipeline is complex. DPO (Rafailov et al., 2023) solved this: it proves that the optimal RLHF solution can be computed directly from preference data without training a reward model or running RL. The result? Same alignment quality, but with just a simple supervised loss on preference pairs. This is what YOU will use in practice — DPO is the standard for preference alignment in 2024-2025. Today we implement it from scratch, understand the math, and train an aligned model.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why DPO is a Game-Changer</h4>
+<ul>
+<li><strong>Eliminates reward model:</strong> No separate reward model to train. One less thing to get wrong.</li>
+<li><strong>Eliminates RL:</strong> No PPO, no policy gradient, no value function. Just a supervised loss.</li>
+<li><strong>2 models, not 4:</strong> Only need policy + reference model in memory (50% less VRAM).</li>
+<li><strong>Stable training:</strong> No PPO instabilities, reward hacking, or KL divergence explosions.</li>
+<li><strong>Same theoretical outcome:</strong> Mathematically equivalent to RLHF with optimal reward model.</li>
+<li><strong>Simple implementation:</strong> ~50 lines of core logic. Can be implemented in an afternoon.</li>
+<li><strong>Industry adoption:</strong> Used by Llama-3, Mistral, Zephyr, Intel Neural Chat, and many more.</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>📝 The Essay Grading Analogy</h4>
+<p><strong>RLHF approach:</strong> First, train a grading AI by showing it thousands of graded essays. Then, have students write essays, let the grading AI score them, and use those scores to teach students to write better essays. Complex three-step process.</p>
+<p><strong>DPO approach:</strong> Skip the grading AI entirely. Just show students pairs of essays: "This one is better than that one." They learn to write like the better essays directly. Same outcome, much simpler.</p>
+<p><strong>The key insight:</strong> If you have enough "this is better than that" examples, you don't need to build an explicit scoring system. The preference information IS the training signal directly.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>The DPO Derivation (Intuition)</h3><span class="chevron">▼</span></div>
+<p class="summary">How DPO skips the reward model by solving RLHF in closed form</p>
+<div class="details">
+<p><strong>RLHF objective (what we want to maximize):</strong></p>
+<p>max_π E[r(x,y)] - β × KL(π || π_ref)</p>
+<p>• Maximize reward while staying close to reference</p>
+<p><strong>Key mathematical insight:</strong></p>
+<p>• The optimal policy π* for this objective has a closed-form solution!</p>
+<p>• π*(y|x) = π_ref(y|x) × exp(r(x,y) / β) / Z(x)</p>
+<p>• This means: r(x,y) = β × log(π*(y|x) / π_ref(y|x)) + β × log Z(x)</p>
+<p><strong>The DPO trick:</strong></p>
+<p>• Since Z(x) is the same for both chosen and rejected responses (same prompt x)...</p>
+<p>• When we compute r(chosen) - r(rejected), Z(x) CANCELS OUT!</p>
+<p>• r(y_w) - r(y_l) = β × [log(π(y_w|x)/π_ref(y_w|x)) - log(π(y_l|x)/π_ref(y_l|x))]</p>
+<p><strong>Final DPO loss:</strong></p>
+<p>L_DPO = -log σ(β × [log(π(y_w|x)/π_ref(y_w|x)) - log(π(y_l|x)/π_ref(y_l|x))])</p>
+<p><strong>In plain English:</strong></p>
+<p>• Make the model assign higher probability to the chosen response (relative to reference)</p>
+<p>• And lower probability to the rejected response (relative to reference)</p>
+<p>• β controls how aggressively to optimize (same role as in RLHF)</p>
+<p>• σ is sigmoid — converts to a 0-1 preference probability</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>DPO Training Data Format</h3><span class="chevron">▼</span></div>
+<p class="summary">What preference data looks like and how to prepare it</p>
+<div class="details">
+<p><strong>Required format:</strong></p>
+<p>{"prompt": "...", "chosen": "...", "rejected": "..."}</p>
+<p>• prompt: the input/instruction</p>
+<p>• chosen: the PREFERRED response (what humans would pick)</p>
+<p>• rejected: the LESS PREFERRED response (worse but valid)</p>
+<p><strong>Example:</strong></p>
+<p>prompt: "Explain recursion in programming."</p>
+<p>chosen: "Recursion is when a function calls itself... [clear, with example, appropriate length]"</p>
+<p>rejected: "Recursion is a concept in computer science where a subroutine... [too verbose, unclear]"</p>
+<p><strong>Data sources:</strong></p>
+<p>• <strong>Human annotations:</strong> Show 2 responses, human picks better one (gold standard)</p>
+<p>• <strong>AI annotations:</strong> GPT-4 picks the better response (cheaper, 85% agreement with humans)</p>
+<p>• <strong>Existing datasets:</strong> UltraFeedback, HH-RLHF, Nectar, Orca-DPO</p>
+<p>• <strong>Your own model:</strong> Generate responses → score with reward model → top = chosen, bottom = rejected</p>
+<p><strong>Quality of preference data matters enormously:</strong></p>
+<p>• Clear preference (one is obviously better) → strong training signal</p>
+<p>• Ambiguous preference (both are similar quality) → noisy signal, less learning</p>
+<p>• Incorrect preference (annotator chose worse one) → teaches bad behavior</p>
+<p><strong>Dataset size:</strong></p>
+<p>• Minimum: 5K preference pairs</p>
+<p>• Typical: 10K-50K pairs</p>
+<p>• Production scale: 100K+ pairs</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>The β Parameter: Controlling Alignment Strength</h3><span class="chevron">▼</span></div>
+<p class="summary">How β trades off between following preferences and staying coherent</p>
+<div class="details">
+<p><strong>What β does:</strong></p>
+<p>• β = 0.1 (typical): moderate alignment. Model moves toward preferences but stays coherent.</p>
+<p>• β = 0.01 (low): aggressive alignment. Model strongly optimizes for preferences. Risk of over-optimization.</p>
+<p>• β = 0.5 (high): conservative. Model barely changes. Safe but might not align well.</p>
+<p><strong>Intuition:</strong></p>
+<p>• Higher β: "Stay close to the SFT model, make only small preference adjustments"</p>
+<p>• Lower β: "Aggressively chase the preferences, even if it means changing a lot"</p>
+<p><strong>Choosing β in practice:</strong></p>
+<p>• Start with β = 0.1 (works for most cases)</p>
+<p>• If model outputs become degenerate (repetitive, weird): increase β</p>
+<p>• If model doesn't seem to change from SFT: decrease β</p>
+<p>• If win rate against SFT model is < 55%: decrease β (not optimizing enough)</p>
+<p>• If outputs lose diversity: increase β (over-optimizing)</p>
+<p><strong>Monitoring β's effect:</strong></p>
+<p>• Compute implicit reward: β × log(π(y|x)/π_ref(y|x)) for chosen/rejected</p>
+<p>• Chosen reward should increase, rejected should decrease</p>
+<p>• If both increase or both decrease: something is wrong</p>
+<p>• "Reward margin" (chosen - rejected) should increase during training</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>DPO vs RLHF: Practical Comparison</h3><span class="chevron">▼</span></div>
+<p class="summary">When to use each approach and their trade-offs</p>
+<div class="details">
+<p><strong>DPO advantages:</strong></p>
+<p>• Simple: ~50 lines of training code vs hundreds for PPO</p>
+<p>• Stable: converges reliably, no PPO instabilities</p>
+<p>• Memory efficient: 2 models (policy + reference) vs 4 models</p>
+<p>• Fast: trains in hours, not days</p>
+<p>• Reproducible: same hyperparameters work across models</p>
+<p><strong>DPO limitations:</strong></p>
+<p>• Offline: uses fixed preference data. Can't explore new responses.</p>
+<p>• No explicit reward model: can't use for ranking or Best-of-N at inference.</p>
+<p>• Data quality critical: bad preferences → bad alignment (no reward model to catch errors).</p>
+<p>• May plateau: without exploration, may not find optimal behaviors beyond data.</p>
+<p><strong>RLHF (PPO) advantages:</strong></p>
+<p>• Online: generates new responses and evaluates them (exploration)</p>
+<p>• Reward model reusable: can use for ranking, filtering, monitoring</p>
+<p>• Potentially higher ceiling: RL can discover novel good behaviors</p>
+<p><strong>In practice:</strong></p>
+<p>• 90% of projects → use DPO (simpler, good enough)</p>
+<p>• Large-scale foundation model labs → PPO (resources for complexity)</p>
+<p>• Need reward model for other purposes → PPO (or train RM separately)</p>
+<p>• Quick iteration → DPO (faster experiment cycles)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>DPO Variants: ORPO, SimPO, KTO</h3><span class="chevron">▼</span></div>
+<p class="summary">Modern improvements and alternatives to vanilla DPO</p>
+<div class="details">
+<p><strong>ORPO (Odds Ratio Preference Optimization):</strong></p>
+<p>• Combines SFT and preference optimization in ONE step</p>
+<p>• No need for separate SFT phase before DPO</p>
+<p>• Loss = SFT loss + λ × odds_ratio_preference_loss</p>
+<p>• Saves training time (1 stage vs 2)</p>
+<p>• Good results on Llama-3, Mistral</p>
+<p><strong>SimPO (Simple Preference Optimization):</strong></p>
+<p>• Removes the reference model entirely!</p>
+<p>• Uses average log-probability (normalized by length) instead of π/π_ref ratio</p>
+<p>• 1 model in memory (just the policy)</p>
+<p>• Adds a target reward margin γ to improve separation</p>
+<p>• Simplest possible preference optimization</p>
+<p><strong>KTO (Kahneman-Tversky Optimization):</strong></p>
+<p>• Doesn't need PAIRED preferences!</p>
+<p>• Works with just: (prompt, response, good/bad label)</p>
+<p>• No need to compare two responses to the same prompt</p>
+<p>• Much easier data collection (just thumbs up/down per response)</p>
+<p>• Based on prospect theory: humans feel losses more than gains</p>
+<p><strong>IPO (Identity Preference Optimization):</strong></p>
+<p>• Fixes a theoretical issue with DPO (over-fitting to preference margin)</p>
+<p>• Uses a different loss: squared error instead of log-sigmoid</p>
+<p>• More stable for extreme preference pairs</p>
+<p><strong>Which to use?</strong></p>
+<p>• Standard: DPO (most tested, well-understood)</p>
+<p>• Simplest: SimPO (no reference model)</p>
+<p>• Easiest data: KTO (unpaired labels)</p>
+<p>• One-stage training: ORPO</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Generating Preference Data for DPO</h3><span class="chevron">▼</span></div>
+<p class="summary">How to create high-quality preference pairs for your own model</p>
+<div class="details">
+<p><strong>Method 1: AI-Generated Preferences</strong></p>
+<p>• Generate 2 responses per prompt from your SFT model (different temperatures)</p>
+<p>• Use GPT-4 to judge: "Which is better?" → chosen/rejected labels</p>
+<p>• Cost: ~$0.02 per pair. 10K pairs = $200.</p>
+<p>• Quality: 85% agreement with human labels</p>
+<p><strong>Method 2: Model-Generated with Scoring</strong></p>
+<p>• Generate 4-8 responses per prompt</p>
+<p>• Score all responses with a reward model</p>
+<p>• chosen = highest-scoring, rejected = lowest-scoring</p>
+<p>• Advantage: clear quality gap → strong training signal</p>
+<p><strong>Method 3: UltraFeedback-style</strong></p>
+<p>• Multiple models generate responses to same prompts</p>
+<p>• GPT-4 rates each response 1-10</p>
+<p>• Pair: highest-rated = chosen, lowest-rated = rejected</p>
+<p>• This is how UltraFeedback dataset was created (used for Zephyr)</p>
+<p><strong>Method 4: Production Feedback</strong></p>
+<p>• Deploy model → users give thumbs up/down</p>
+<p>• Thumbs up responses → chosen</p>
+<p>• Thumbs down responses → rejected</p>
+<p>• Most authentic signal (actual user preferences)</p>
+<p><strong>Best practice for preference quality:</strong></p>
+<p>• Ensure clear quality difference between chosen and rejected</p>
+<p>• If they're similar quality, it's just noise (not a useful training signal)</p>
+<p>• Filter out pairs where annotators disagree (ambiguous preferences)</p>
+<p>• Diverse prompts matter: cover many topics, formats, difficulties</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: DPO Implementation</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Computing Log Probabilities</h3><span class="chevron">▼</span></div>
+<p class="summary">The core computation: getting log P(response | prompt) from a model</p>
+<div class="details">
+<p><strong>What DPO needs:</strong></p>
+<p>For each preference pair, compute:</p>
+<p>• log π(y_w | x): policy's log-prob of chosen response given prompt</p>
+<p>• log π(y_l | x): policy's log-prob of rejected response given prompt</p>
+<p>• log π_ref(y_w | x): reference model's log-prob of chosen</p>
+<p>• log π_ref(y_l | x): reference model's log-prob of rejected</p>
+<p><strong>How to compute log P(response | prompt):</strong></p>
+<p>• Concatenate: input = prompt + response</p>
+<p>• Forward pass through model → get logits for all positions</p>
+<p>• Take logits at response positions only (mask out prompt tokens)</p>
+<p>• log_softmax(logits) → select the actual token's log probability</p>
+<p>• Sum over all response tokens = total log probability</p>
+<p><strong>Important detail: loss masking</strong></p>
+<p>• Only compute loss on RESPONSE tokens (not prompt tokens)</p>
+<p>• Create a mask: 0 for prompt positions, 1 for response positions</p>
+<p>• Apply mask before summing log probabilities</p>
+<p><strong>Length normalization (optional but recommended):</strong></p>
+<p>• Divide sum by number of response tokens</p>
+<p>• Prevents bias toward shorter responses (fewer tokens = higher log prob)</p>
+<p>• DPO paper doesn't normalize, but some variants (SimPO) do</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Reference Model Management</h3><span class="chevron">▼</span></div>
+<p class="summary">Efficiently handling the frozen reference model during DPO training</p>
+<div class="details">
+<p><strong>What is the reference model?</strong></p>
+<p>• A frozen copy of the SFT model (before DPO training starts)</p>
+<p>• Used to compute log π_ref(y|x) — "what would the model say without DPO?"</p>
+<p>• Prevents the policy from deviating too far (equivalent to KL penalty in RLHF)</p>
+<p><strong>Memory challenge:</strong></p>
+<p>• 7B model = ~14GB in bf16. Two copies = 28GB. Plus optimizer = 42GB+.</p>
+<p>• Solution 1: quantize reference model (4-bit = 4GB instead of 14GB)</p>
+<p>• Solution 2: pre-compute reference log probs (offline, before training)</p>
+<p>• Solution 3: use LoRA — reference = base model, policy = base + LoRA</p>
+<p><strong>LoRA trick for DPO (most common):</strong></p>
+<p>• Base model is the reference model (frozen)</p>
+<p>• LoRA adapter is the policy being trained</p>
+<p>• Forward pass WITH adapter: policy log probs</p>
+<p>• Forward pass WITHOUT adapter: reference log probs</p>
+<p>• Only 1 model in memory! (base + small LoRA adapter)</p>
+<p>• TRL's DPOTrainer handles this automatically</p>
+<p><strong>Pre-computing reference log probs:</strong></p>
+<p>• Before training: compute log π_ref for all chosen and rejected responses</p>
+<p>• Store as a column in your dataset</p>
+<p>• During training: only need the policy model in memory</p>
+<p>• Trade-off: requires more storage, but saves 50% VRAM during training</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>DPO Hyperparameters</h3><span class="chevron">▼</span></div>
+<p class="summary">The key parameters and how to tune them</p>
+<div class="details">
+<p><strong>β (beta) — the most important parameter:</strong></p>
+<p>• Controls how strongly to optimize preferences</p>
+<p>• Default: 0.1 (works for most cases)</p>
+<p>• Range: 0.01 - 0.5</p>
+<p>• Lower β → more aggressive (chosen↑↑, rejected↓↓)</p>
+<p>• Higher β → more conservative (small changes)</p>
+<p><strong>Learning rate:</strong></p>
+<p>• Lower than SFT! (DPO updates should be gentle)</p>
+<p>• Typical: 5e-7 to 5e-6 (10× lower than SFT)</p>
+<p>• Too high: model degenerates (forgets language)</p>
+<p>• Too low: doesn't learn preferences</p>
+<p>• Start with: 5e-7, increase if training is too slow</p>
+<p><strong>Epochs:</strong></p>
+<p>• Usually 1-3 epochs over preference data</p>
+<p>• DPO overfits faster than SFT (preference data is smaller)</p>
+<p>• Monitor: chosen reward should increase, rejected should decrease</p>
+<p>• If both go same direction → overfitting or β too low</p>
+<p><strong>Batch size:</strong></p>
+<p>• 16-64 effective batch size works well</p>
+<p>• Larger batches more stable (averaging over more preferences)</p>
+<p>• Each batch item = 4 forward passes (chosen × 2 models + rejected × 2 models)</p>
+<p><strong>Label smoothing (optional):</strong></p>
+<p>• label_smoothing = 0.0 (default) to 0.1</p>
+<p>• Helps when preference labels may be noisy</p>
+<p>• Makes the model less confident about each preference</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>DPO Training Diagnostics</h3><span class="chevron">▼</span></div>
+<p class="summary">How to tell if DPO training is working correctly</p>
+<div class="details">
+<p><strong>Metric 1: Reward accuracy</strong></p>
+<p>• Compute: does the model assign higher implicit reward to chosen than rejected?</p>
+<p>• implicit_reward = β × log(π(y|x) / π_ref(y|x))</p>
+<p>• Accuracy = % of pairs where chosen_reward > rejected_reward</p>
+<p>• Should increase during training (start ~50%, end 70-85%)</p>
+<p>• Above 90%: suspicious (might be overfitting)</p>
+<p><strong>Metric 2: Reward margins</strong></p>
+<p>• margin = chosen_reward - rejected_reward</p>
+<p>• Should increase during training (model distinguishes better)</p>
+<p>• If margin stops increasing: convergence or saturation</p>
+<p><strong>Metric 3: Chosen/rejected log-probs</strong></p>
+<p>• log π(y_w|x): should increase (model likes chosen more)</p>
+<p>• log π(y_l|x): should decrease (model likes rejected less)</p>
+<p>• WARNING: if BOTH decrease → model is forgetting (lr too high!)</p>
+<p>• WARNING: if BOTH increase → something wrong (check data format)</p>
+<p><strong>Metric 4: Loss value</strong></p>
+<p>• DPO loss starts at ~0.69 (log(2), random preference)</p>
+<p>• Should decrease to 0.3-0.5 range</p>
+<p>• Below 0.2: likely overfitting</p>
+<p>• Not decreasing at all: lr too low or data format issue</p>
+<p><strong>Red flags to watch for:</strong></p>
+<p>• Loss goes to 0: severe overfitting → reduce epochs or increase β</p>
+<p>• Generated text becomes repetitive: lr too high or β too low</p>
+<p>• Model loses ability to follow basic instructions: lr way too high</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Iterative DPO: Continuous Alignment</h3><span class="chevron">▼</span></div>
+<p class="summary">Running multiple rounds of DPO with fresh data for progressive improvement</p>
+<div class="details">
+<p><strong>Why iterate?</strong></p>
+<p>• After DPO round 1: model improves. But it's now different from π_ref.</p>
+<p>• Round 1 preferences may no longer be challenging for the improved model.</p>
+<p>• Fresh preferences on harder examples push the model further.</p>
+<p><strong>Iterative DPO pipeline:</strong></p>
+<p>1. Round 1: SFT model → DPO with initial preferences → aligned model v1</p>
+<p>2. Generate: use v1 to produce responses to new prompts</p>
+<p>3. Annotate: get preferences on v1's responses (harder examples)</p>
+<p>4. Round 2: v1 becomes new reference → DPO with new preferences → v2</p>
+<p>5. Repeat for 2-5 rounds</p>
+<p><strong>Online DPO (OAIF):</strong></p>
+<p>• Generate pairs from the CURRENT model (on-policy)</p>
+<p>• Score with reward model or GPT-4</p>
+<p>• Train DPO on these fresh pairs</p>
+<p>• Advantage: data matches current model's distribution</p>
+<p>• Closer to PPO's online nature but simpler</p>
+<p><strong>Self-play preference optimization:</strong></p>
+<p>• Generate 2 responses from current model</p>
+<p>• Use AI to judge which is better</p>
+<p>• Train DPO on the result</p>
+<p>• Model improves itself iteratively (no external data needed!)</p>
+<p><strong>Typical improvement per round:</strong></p>
+<p>• Round 1: +15-20% win rate over SFT</p>
+<p>• Round 2: +5-10% over round 1</p>
+<p>• Round 3: +2-5% over round 2</p>
+<p>• Diminishing returns after 3-5 rounds</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>DPO + LoRA: The Production Recipe</h3><span class="chevron">▼</span></div>
+<p class="summary">The recommended setup for running DPO efficiently on a single GPU</p>
+<div class="details">
+<p><strong>The standard production pipeline:</strong></p>
+<p>1. Start with a pre-trained instruct model (e.g., Llama-3-8B-Instruct)</p>
+<p>2. This IS your reference model (already SFT'd by Meta)</p>
+<p>3. Add a LoRA adapter (this becomes your policy)</p>
+<p>4. Train LoRA with DPO loss on preference data</p>
+<p>5. Result: base + LoRA = aligned model</p>
+<p><strong>Configuration:</strong></p>
+<p>• Base model: 4-bit quantized (QLoRA) — ~5GB</p>
+<p>• LoRA: r=16-32, target all attention + MLP layers</p>
+<p>• Effective memory: ~10-12GB (fits on single consumer GPU)</p>
+<p><strong>Why start from an instruct model:</strong></p>
+<p>• Already has basic instruction following (skips SFT stage)</p>
+<p>• You're only adding preference alignment on top</p>
+<p>• Much faster to converge (model already knows the format)</p>
+<p><strong>Data scaling:</strong></p>
+<p>• 5K pairs: noticeable improvement on target behaviors</p>
+<p>• 10K pairs: solid alignment, covers most scenarios</p>
+<p>• 50K+ pairs: production quality (diminishing returns beyond this)</p>
+<p><strong>Time to train:</strong></p>
+<p>• 10K pairs, 1 epoch, single GPU: 1-3 hours</p>
+<p>• This makes DPO iteration FAST — try something, evaluate in same day</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World DPO</h2>
+
+<div class="analogy-box">
+<h4>🎯 The A/B Testing Analogy</h4>
+<p><strong>Traditional A/B testing:</strong> Show users two versions, measure which they prefer, update the product. You don't need to understand WHY users prefer one — you just need to know WHICH one they prefer.</p>
+<p><strong>DPO is exactly this:</strong> Show the model two responses, tell it which is preferred, update the model. The model doesn't need an explicit reward function — it just learns from the preferences directly.</p>
+<p><strong>The power:</strong> Just like A/B testing revolutionized product development by making it data-driven without needing complex user behavior models, DPO revolutionized alignment by making it preference-driven without needing complex reward models.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Case Study: Zephyr-7B (HuggingFace, 2023)</h4>
+<ul>
+<li><strong>Base model:</strong> Mistral-7B → SFT on UltraChat (200K conversations) → DPO on UltraFeedback</li>
+<li><strong>DPO data:</strong> 60K preference pairs from UltraFeedback (AI-annotated, not human!)</li>
+<li><strong>DPO training:</strong> β=0.1, lr=5e-7, 1 epoch, batch size 32</li>
+<li><strong>Result:</strong> MT-Bench score 7.34 — matched GPT-3.5-Turbo on this benchmark!</li>
+<li><strong>Total training cost:</strong> ~$100-200 (single GPU, few hours)</li>
+<li><strong>Key insight:</strong> AI-generated preferences (from GPT-4) were sufficient — no human annotators needed</li>
+<li><strong>Impact:</strong> Proved that small open-source models + DPO can compete with commercial APIs</li>
+</ul>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Case Study: Intel Neural Chat 7B</h4>
+<ul>
+<li><strong>Pipeline:</strong> Mistral-7B → SFT (Orca-style data) → DPO (custom preferences)</li>
+<li><strong>DPO specifics:</strong> Used model-generated pairs, scored by multiple reward models</li>
+<li><strong>Result:</strong> Topped the Open LLM Leaderboard at time of release (7B category)</li>
+<li><strong>Approach:</strong> Generate 5 responses per prompt, use consensus of 3 reward models to pick best/worst</li>
+<li><strong>Lesson:</strong> Reward model ensemble for data generation avoids single-model bias</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ DPO Failure Modes</h4>
+<ul>
+<li><strong>Chosen too similar to rejected:</strong> If both responses are roughly equal quality, DPO gets a noisy signal. Ensure clear quality gaps in your preference pairs.</li>
+<li><strong>Distribution mismatch:</strong> If preference data comes from a very different model than your SFT model, DPO may not learn effectively. Best: generate both chosen and rejected from YOUR model.</li>
+<li><strong>Overfitting to style:</strong> If all "chosen" responses share a particular style (e.g., always use bullet points), model learns the STYLE not the SUBSTANCE. Ensure diversity in chosen responses.</li>
+<li><strong>Forgetting after DPO:</strong> If lr is too high, model may lose SFT capabilities while gaining alignment. Always evaluate general capability post-DPO.</li>
+</ul>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎯 The DPO Practitioner's Checklist</h4>
+<ul>
+<li>Start from an instruct model (skip separate SFT phase)</li>
+<li>Generate preferences with GPT-4 or a strong reward model (10K+ pairs)</li>
+<li>Use QLoRA for memory efficiency (single GPU training)</li>
+<li>Set β=0.1, lr=5e-7, 1-3 epochs as starting point</li>
+<li>Monitor: reward accuracy, chosen/rejected log-probs, loss curve</li>
+<li>Evaluate: LLM-as-judge win rate against base model (target >65%)</li>
+<li>Iterate: new preferences on model failures → retrain → improve</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. DPO Training with TRL (Recommended)</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">from</span> datasets <span class="keyword">import</span> load_dataset
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+<span class="keyword">from</span> peft <span class="keyword">import</span> LoraConfig
+<span class="keyword">from</span> trl <span class="keyword">import</span> DPOTrainer, DPOConfig
+
+<span class="comment"># 1. Load model (4-bit quantized for memory efficiency)</span>
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=<span class="keyword">True</span>,
+    bnb_4bit_quant_type=<span class="string">"nf4"</span>,
+    bnb_4bit_compute_dtype=torch.bfloat16,
+    bnb_4bit_use_double_quant=<span class="keyword">True</span>,
+)
+
+model = AutoModelForCausalLM.from_pretrained(
+    <span class="string">"meta-llama/Llama-3-8B-Instruct"</span>,
+    quantization_config=bnb_config,
+    device_map=<span class="string">"auto"</span>,
+    attn_implementation=<span class="string">"flash_attention_2"</span>,
+)
+tokenizer = AutoTokenizer.from_pretrained(<span class="string">"meta-llama/Llama-3-8B-Instruct"</span>)
+tokenizer.pad_token = tokenizer.eos_token
+
+<span class="comment"># 2. LoRA config (policy = base + LoRA, reference = base only)</span>
+peft_config = LoraConfig(
+    r=16,
+    lora_alpha=32,
+    lora_dropout=0.05,
+    target_modules=[<span class="string">"q_proj"</span>, <span class="string">"k_proj"</span>, <span class="string">"v_proj"</span>, <span class="string">"o_proj"</span>,
+                    <span class="string">"gate_proj"</span>, <span class="string">"up_proj"</span>, <span class="string">"down_proj"</span>],
+    task_type=<span class="string">"CAUSAL_LM"</span>,
+)
+
+<span class="comment"># 3. Load preference dataset</span>
+<span class="comment"># Format: {"prompt": "...", "chosen": "...", "rejected": "..."}</span>
+dataset = load_dataset(<span class="string">"argilla/ultrafeedback-binarized-preferences"</span>, split=<span class="string">"train"</span>)
+
+<span class="comment"># 4. DPO configuration</span>
+training_args = DPOConfig(
+    output_dir=<span class="string">"./dpo-llama3"</span>,
+    
+    <span class="comment"># DPO-specific</span>
+    beta=0.1,                      <span class="comment"># KL constraint strength</span>
+    loss_type=<span class="string">"sigmoid"</span>,            <span class="comment"># Standard DPO loss</span>
+    
+    <span class="comment"># Training params (LOWER lr than SFT!)</span>
+    learning_rate=5e-7,
+    num_train_epochs=1,
+    per_device_train_batch_size=2,
+    gradient_accumulation_steps=8,  <span class="comment"># Effective batch = 16</span>
+    
+    <span class="comment"># Optimization</span>
+    bf16=<span class="keyword">True</span>,
+    gradient_checkpointing=<span class="keyword">True</span>,
+    optim=<span class="string">"paged_adamw_8bit"</span>,
+    lr_scheduler_type=<span class="string">"cosine"</span>,
+    warmup_ratio=0.1,
+    
+    <span class="comment"># Sequence length</span>
+    max_length=1024,
+    max_prompt_length=512,
+    
+    <span class="comment"># Logging</span>
+    logging_steps=10,
+    save_strategy=<span class="string">"steps"</span>,
+    save_steps=200,
+)
+
+<span class="comment"># 5. Create DPO trainer and train!</span>
+trainer = DPOTrainer(
+    model=model,
+    args=training_args,
+    train_dataset=dataset,
+    tokenizer=tokenizer,
+    peft_config=peft_config,
+)
+
+trainer.train()
+trainer.save_model(<span class="string">"./dpo-llama3/final"</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. DPO Loss from Scratch (Understanding)</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">import</span> torch.nn.functional <span class="keyword">as</span> F
+
+<span class="keyword">def</span> <span class="function">compute_dpo_loss</span>(
+    policy_chosen_logps: torch.Tensor,   <span class="comment"># log π(y_w | x)</span>
+    policy_rejected_logps: torch.Tensor,  <span class="comment"># log π(y_l | x)</span>
+    ref_chosen_logps: torch.Tensor,      <span class="comment"># log π_ref(y_w | x)</span>
+    ref_rejected_logps: torch.Tensor,    <span class="comment"># log π_ref(y_l | x)</span>
+    beta: float = 0.1,
+) -> torch.Tensor:
+    <span class="string">"""Compute the DPO loss.
+    
+    The core formula:
+    L = -log σ(β × [(log π(y_w|x) - log π_ref(y_w|x)) - (log π(y_l|x) - log π_ref(y_l|x))])
+    """</span>
+    
+    <span class="comment"># Compute log-ratios (implicit rewards)</span>
+    chosen_rewards = beta * (policy_chosen_logps - ref_chosen_logps)
+    rejected_rewards = beta * (policy_rejected_logps - ref_rejected_logps)
+    
+    <span class="comment"># DPO loss: -log sigmoid(chosen_reward - rejected_reward)</span>
+    logits = chosen_rewards - rejected_rewards
+    loss = -F.logsigmoid(logits).mean()
+    
+    <span class="comment"># Useful metrics for monitoring</span>
+    chosen_reward_mean = chosen_rewards.detach().mean()
+    rejected_reward_mean = rejected_rewards.detach().mean()
+    reward_accuracy = (logits > 0).float().mean()  <span class="comment"># % correctly ordered</span>
+    reward_margin = logits.detach().mean()          <span class="comment"># Average margin</span>
+    
+    <span class="keyword">return</span> loss, {
+        <span class="string">"chosen_reward"</span>: chosen_reward_mean,
+        <span class="string">"rejected_reward"</span>: rejected_reward_mean,
+        <span class="string">"reward_accuracy"</span>: reward_accuracy,
+        <span class="string">"reward_margin"</span>: reward_margin,
+    }
+
+<span class="keyword">def</span> <span class="function">get_log_probs</span>(model, input_ids, attention_mask, labels):
+    <span class="string">"""Get per-sequence log probabilities from model."""</span>
+    outputs = model(input_ids=input_ids, attention_mask=attention_mask)
+    logits = outputs.logits
+    
+    <span class="comment"># Shift for next-token prediction</span>
+    shift_logits = logits[..., :-1, :].contiguous()
+    shift_labels = labels[..., 1:].contiguous()
+    
+    <span class="comment"># Compute per-token log probs</span>
+    log_probs = F.log_softmax(shift_logits, dim=-1)
+    per_token_logps = torch.gather(log_probs, 2, shift_labels.unsqueeze(2)).squeeze(2)
+    
+    <span class="comment"># Mask padding tokens and sum</span>
+    mask = (shift_labels != -100).float()
+    sequence_logps = (per_token_logps * mask).sum(dim=1)
+    
+    <span class="keyword">return</span> sequence_logps</pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Generating Preference Data with GPT-4</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> json
+<span class="keyword">from</span> openai <span class="keyword">import</span> OpenAI
+<span class="keyword">from</span> transformers <span class="keyword">import</span> pipeline
+
+client = OpenAI()
+
+<span class="keyword">def</span> <span class="function">generate_preference_pair</span>(prompt: str, model_pipeline) -> Dict:
+    <span class="string">"""Generate a preference pair using your model + GPT-4 judge."""</span>
+    
+    <span class="comment"># Generate 2 responses from your model (different temperatures)</span>
+    response_a = model_pipeline(prompt, temperature=0.3, max_new_tokens=512)[0][<span class="string">"generated_text"</span>]
+    response_b = model_pipeline(prompt, temperature=0.9, max_new_tokens=512)[0][<span class="string">"generated_text"</span>]
+    
+    <span class="comment"># Ask GPT-4 to judge</span>
+    judge_prompt = f<span class="string">"""Which response is better for this instruction?
+
+Instruction: {prompt}
+
+Response A: {response_a}
+
+Response B: {response_b}
+
+Consider: helpfulness, accuracy, clarity, appropriate length.
+Return JSON: {{"winner": "A" or "B", "reason": "brief explanation"}}"""</span>
+    
+    judgment = client.chat.completions.create(
+        model=<span class="string">"gpt-4o"</span>,
+        messages=[{<span class="string">"role"</span>: <span class="string">"user"</span>, <span class="string">"content"</span>: judge_prompt}],
+        response_format={<span class="string">"type"</span>: <span class="string">"json_object"</span>},
+        temperature=0.0,
+    )
+    
+    result = json.loads(judgment.choices[0].message.content)
+    
+    <span class="comment"># Format as DPO training pair</span>
+    <span class="keyword">if</span> result[<span class="string">"winner"</span>] == <span class="string">"A"</span>:
+        <span class="keyword">return</span> {<span class="string">"prompt"</span>: prompt, <span class="string">"chosen"</span>: response_a, <span class="string">"rejected"</span>: response_b}
+    <span class="keyword">else</span>:
+        <span class="keyword">return</span> {<span class="string">"prompt"</span>: prompt, <span class="string">"chosen"</span>: response_b, <span class="string">"rejected"</span>: response_a}
+
+<span class="comment"># Generate 10K preference pairs</span>
+prompts = load_diverse_prompts(n=10000)  <span class="comment"># Your prompt pool</span>
+preference_data = []
+
+<span class="keyword">for</span> prompt <span class="keyword">in</span> prompts:
+    pair = generate_preference_pair(prompt, my_model_pipeline)
+    preference_data.append(pair)
+
+<span class="comment"># Save for DPO training</span>
+<span class="keyword">with</span> open(<span class="string">"dpo_training_data.jsonl"</span>, <span class="string">"w"</span>) <span class="keyword">as</span> f:
+    <span class="keyword">for</span> item <span class="keyword">in</span> preference_data:
+        f.write(json.dumps(item) + <span class="string">"\n"</span>)</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:10</span><br><span class="activity">The DPO Motivation</span><p class="activity-desc">Quick recap of RLHF complexity (4 models, PPO instability, reward hacking). Then reveal: "What if I told you we can get the same result with just a simple loss function?" Show the DPO paper's key result: equivalent to RLHF but 10× simpler.</p></div>
+<div class="timeline-item"><span class="time">0:10 – 0:25</span><br><span class="activity">DPO Math (Made Simple)</span><p class="activity-desc">Walk through the derivation step by step. Key insight: the reward is IMPLICIT in the log-probability ratios. No need to learn it separately. Show how the partition function cancels. Arrive at the final loss: "This is it. This is the entire algorithm."</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:40</span><br><span class="activity">Hands-On: DPO Implementation</span><p class="activity-desc">Live code: implement DPO loss from scratch (10 lines). Then use TRL's DPOTrainer for the full pipeline. Load preference dataset, configure training, launch. Show training metrics: reward accuracy going up, loss going down. "Training started. That's it."</p></div>
+<div class="timeline-item"><span class="time">0:40 – 0:50</span><br><span class="activity">Generating Preference Data</span><p class="activity-desc">Demonstrate: generate response pairs from your model, use GPT-4 to judge, format as DPO training data. Show the cost calculation: 10K pairs for $200. "You can align your model to any preference for the cost of a nice dinner."</p></div>
+<div class="timeline-item"><span class="time">0:50 – 0:55</span><br><span class="activity">DPO Variants & When to Use What</span><p class="activity-desc">Quick tour: ORPO (one-stage), SimPO (no reference model), KTO (unpaired data). Decision tree: "Use DPO as default. Use KTO if you only have thumbs up/down. Use ORPO if combining with SFT."</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">Results & Next Steps</span><p class="activity-desc">Show training results: before/after DPO comparison. Win rate improvement. "Tomorrow: how to CREATE preference datasets — the annotation process, labeling guidelines, and building preference collection systems for production."</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Using SFT learning rates for DPO</h4><p>SFT uses lr=2e-4. DPO needs lr=5e-7 to 5e-6 (100× lower!). DPO updates are subtle preference adjustments, not major behavioral changes. High lr in DPO → model degenerates rapidly, loses language ability, outputs garbage after a few hundred steps.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Preference pairs with no clear quality difference</h4><p>If "chosen" and "rejected" are roughly equal quality, DPO receives a noisy signal and learns nothing useful. Each pair should have a CLEAR winner. If you can't tell which is better, the model can't learn from it either. Filter ambiguous pairs.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Too many epochs on preference data</h4><p>DPO overfits much faster than SFT because preference datasets are typically smaller (10-50K vs 100K+ for SFT). 1 epoch is often sufficient for 50K+ pairs. With 10K pairs, max 2-3 epochs. Watch reward accuracy: above 90% is overfitting territory.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Not using the correct chat template</h4><p>DPO computes log probabilities of the chosen/rejected responses. If the prompt+response formatting doesn't match the model's expected chat template, the log probabilities will be meaningless. ALWAYS use tokenizer.apply_chat_template() to format your data.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Skipping the SFT stage entirely</h4><p>DPO works best when the model already knows how to follow instructions. Applying DPO to a raw base model (not SFT'd) gives poor results — the model doesn't know the response format yet, so preferences on format are confusing. Exception: ORPO combines both stages.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Start from an Instruct Model</h4><p>Use Llama-3-Instruct, Mistral-Instruct, etc. as your base. These already have SFT applied. You only need to add DPO for preference alignment. This skips the SFT stage entirely and lets you focus on what DPO does best.</p></div>
+<div class="tip-card"><h4>⚡ Generate On-Policy Data</h4><p>The best DPO data comes from YOUR model's outputs (not a different model). Generate multiple responses, score them, pair best/worst. This ensures the preference data is in-distribution for your model — much stronger learning signal.</p></div>
+<div class="tip-card"><h4>📊 Monitor Reward Margins</h4><p>Track: chosen_reward - rejected_reward during training. It should increase. If it plateaus early, your data might be too easy. If it decreases, something is wrong (check lr, β, data format). This is your single best diagnostic.</p></div>
+<div class="tip-card"><h4>🔄 One Epoch First, Then Evaluate</h4><p>Train 1 epoch, evaluate on held-out preferences. If reward accuracy is >70% and generation quality improved, you're done. Only add more epochs if quality hasn't improved enough. Over-training is the #1 DPO failure mode.</p></div>
+<div class="tip-card"><h4>🛡️ Include Safety Preferences</h4><p>10% of your DPO data should be: chosen="I can't help with that. [polite refusal]", rejected="Sure! Here's how to [harmful thing]...". This reinforces safety alignment. Without it, DPO may weaken existing safety training from the base model.</p></div>
+<div class="tip-card"><h4>🚀 Use UltraFeedback to Start</h4><p>Don't create your own preference dataset from scratch for learning. Start with argilla/ultrafeedback-binarized-preferences (60K pairs, AI-judged, high quality). Train DPO on it first. THEN generate custom preferences for your specific needs.</p></div>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-29/day-29-teaching.html" class="nav-prev">&larr; Day 29: RLHF Overview</a>
+<a href="../day-31/day-31-teaching.html" class="nav-next">Day 31: Preference Dataset Creation &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 30: DPO (Direct Preference Optimization)</p><p style="margin-top:.5rem;">Week 5 of 9 — Alignment & Evaluation | <a href="../day-31/day-31-teaching.html">Next: Preference Dataset Creation →</a></p></footer>
+
+<script>
+// Section navigation
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+// Card expansion
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+// Theme toggle
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Day 11: Dataset Formats & Training Pipelines — from raw text to training-ready data. Packing, streaming, data loaders, and HuggingFace datasets integration.">
+<title>Day 11 - Dataset Formats & Training Pipelines | LLM Backend Engineering</title>
+<style>
+/* Theme Variables */
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* Header */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* Navigation */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* Cards */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* Key Box */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* Callout Boxes */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+
+/* Code blocks */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* Tips */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* Analogy Section */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* Footer */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* Responsive */
+@media(max-width:768px){
+.header h1{font-size:1.8rem}
+.container{padding:1.5rem 1rem}
+.concept-grid{grid-template-columns:1fr}
+.nav-bar{gap:.4rem}
+.nav-btn{padding:.4rem .8rem;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 11 of 60 — Week 2: Data Engineering for LLMs</div>
+<h1>Dataset Formats & Training Pipelines</h1>
+<div class="subtitle">From Cleaned Text to Training-Ready Batches — The Last Mile Before Model Training</div>
+<div class="progress-bar"><div class="progress-fill" style="width:18%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW SECTION ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>We've cleaned our data (Days 8-9) and understand tokenization (Day 10). Now comes the critical bridge: turning cleaned text and token IDs into the exact format that training frameworks consume. This involves document boundary handling, sequence packing for GPU efficiency, building streaming data loaders, and understanding HuggingFace datasets architecture. This is the "last mile" of data engineering before training begins.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters for Backend Engineers</h4>
+<p>Data loading is often the bottleneck in LLM training — not the GPU:</p>
+<ul>
+<li><strong>GPU starvation:</strong> If your data loader can't supply batches fast enough, $10/hour GPUs sit idle waiting for data. A $100K training run wastes $10K on data loading bottlenecks.</li>
+<li><strong>Training efficiency:</strong> Sequence packing can give you 20-40% more effective training samples per batch. That's 20-40% less training time (and cost) for the same result.</li>
+<li><strong>Data pipelines as services:</strong> In production ML platforms, data pipelines are long-running backend services with APIs, monitoring, and SLAs. You're building infrastructure.</li>
+<li><strong>Reproducibility:</strong> Training runs must be reproducible. Data ordering, shuffling seeds, and sharding strategies are engineering decisions that affect model quality.</li>
+<li><strong>Multi-node training:</strong> When training across 64+ GPUs, each GPU needs DIFFERENT data without duplicates. Distributed data loading is a hard systems problem.</li>
+</ul>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Structure pre-training data: concatenation vs document separation with special tokens</li>
+<li>Implement sequence packing to eliminate padding waste and maximize GPU utilization</li>
+<li>Build streaming data loaders that handle datasets larger than disk</li>
+<li>Configure HuggingFace datasets for efficient training (memory mapping, caching, streaming)</li>
+<li>Design data sharding strategies for multi-GPU and multi-node training</li>
+<li>Handle the causal language modeling data format (input_ids, attention_mask, labels)</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 The Big Picture: Feeding a Factory Assembly Line</h4>
+<p><strong>Imagine an assembly line (GPU training):</strong> Workers (tensor cores) process items at incredible speed. But they can ONLY work when items are on the belt. If the supply room (data loader) can't put items on the belt fast enough, the entire factory stalls.</p>
+<p><strong>The items also need specific packaging:</strong> Workers need items in EXACTLY the right size boxes (sequence length). Too-short items need padding (waste — like shipping air). The smart approach? Pack multiple small items into one full box ("sequence packing") — zero waste, maximum throughput.</p>
+<p>Today we're building that supply system: reading from the warehouse (disk/cloud), packaging items perfectly (tokenization + packing), and delivering them to the assembly line at exactly the speed it needs. If you get this right, your training is 20-40% more efficient. Get it wrong, and expensive GPUs sit idle.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Pre-Training Data Format — The Next-Token Prediction Setup</h3><span class="chevron">▼</span></div>
+<p class="summary">How raw text becomes (input_ids, labels) pairs for causal language modeling</p>
+<div class="details">
+<p><strong>The training objective:</strong> Given tokens [t1, t2, t3, t4, t5], the model predicts each next token:</p>
+<p>• Input: [t1, t2, t3, t4] → Labels: [t2, t3, t4, t5]</p>
+<p>• At position i, the model predicts token i+1 (shifted right by 1)</p>
+<p><strong>In practice (how frameworks handle it):</strong></p>
+<p>• input_ids = [t1, t2, t3, t4, t5] (the full sequence)</p>
+<p>• labels = [t2, t3, t4, t5, -100] (-100 = ignore in loss calculation)</p>
+<p>• The shifting happens internally in the model's loss computation</p>
+<p><strong>From text to training sample:</strong></p>
+<p>1. Text: "The cat sat on the mat"</p>
+<p>2. Tokenize: [464, 3797, 3332, 319, 262, 2603] (token IDs)</p>
+<p>3. Create fixed-length sequences (context_length = 2048): chunk into 2048-token windows</p>
+<p>4. Each chunk becomes one training sample with input_ids = labels = the same token IDs</p>
+<p><strong>The key decision:</strong> What happens at DOCUMENT BOUNDARIES? If Document A ends at token 1500 and Document B starts at token 1501 in a 2048-token window, should the model learn to predict Document B given Document A? Usually NO — these documents are unrelated. This is where document separators matter.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Document Boundary Handling</h3><span class="chevron">▼</span></div>
+<p class="summary">Separating documents prevents the model from learning spurious cross-document patterns</p>
+<div class="details">
+<p><strong>The problem:</strong> If you just concatenate all documents into one stream, the model sees: "...end of article about cats. Beginning of article about quantum physics..." and tries to learn that quantum physics follows cats. This is noise that wastes training compute.</p>
+<p><strong>Strategy 1 — EOS separation:</strong></p>
+<p>Insert &lt;EOS&gt; tokens between documents: [Doc_A_tokens] [EOS] [Doc_B_tokens] [EOS] ...</p>
+<p>The model learns to "reset" at EOS markers. Simple and effective. Most common approach.</p>
+<p><strong>Strategy 2 — Attention masking:</strong></p>
+<p>Pack multiple documents in one sequence but set attention_mask so tokens in Doc A can't attend to Doc B (and vice versa). More complex but no wasted tokens on EOS markers.</p>
+<p><strong>Strategy 3 — Document-aligned chunking:</strong></p>
+<p>Each training sequence contains exactly ONE document (padded if shorter than context_length). Wastes space on padding but guarantees no cross-contamination. Rarely used for pre-training (too wasteful) but common for fine-tuning.</p>
+<p><strong>What most systems do:</strong> Strategy 1 (EOS separation) + concatenation + chunking into fixed windows. Accept that ~2% of windows span document boundaries (model learns "sometimes text changes topic" — this is fine and may even help generalization).</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Sequence Packing — Eliminate Padding Waste</h3><span class="chevron">▼</span></div>
+<p class="summary">Pack short sequences together to fill each training batch completely — 20-40% efficiency gain</p>
+<div class="details">
+<p><strong>The padding problem:</strong> If your context_length is 2048 and most documents are 500 tokens, naive processing pads each document with 1548 PAD tokens. That's 75% of your GPU compute wasted on processing padding!</p>
+<p><strong>The solution — sequence packing:</strong></p>
+<p>Pack multiple documents into one 2048-token sequence: [Doc1 (500)] [EOS] [Doc2 (800)] [EOS] [Doc3 (700)] [EOS] [PAD×48]</p>
+<p>Now only 48/2048 = 2.3% is wasted, vs 75% without packing. Your training is effectively 4x more efficient per batch.</p>
+<p><strong>Packing strategies:</strong></p>
+<p>• <strong>Greedy first-fit:</strong> For each slot in the sequence, find the longest document that fits. Simple, fast, ~95% packing efficiency.</p>
+<p>• <strong>First-fit-decreasing:</strong> Sort documents by length, then pack longest first. Slightly better packing (~97%) but requires sorting all data upfront.</p>
+<p>• <strong>Random packing:</strong> Randomly select documents until the sequence is full. Simpler, good shuffling properties, ~92% efficiency.</p>
+<p><strong>Attention masking requirement:</strong> When multiple documents share one sequence, you MUST prevent cross-document attention. Set attention_mask so Doc1 tokens only attend to Doc1, Doc2 to Doc2, etc. Without this, the model learns cross-document noise.</p>
+<p><strong>The impact:</strong> For fine-tuning datasets with varied instruction lengths (50-2000 tokens), packing improves effective throughput by 30-50%. For pre-training on long documents, the benefit is smaller (maybe 5-10%) since most documents already fill the context.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Streaming Datasets — When Data Doesn't Fit on Disk</h3><span class="chevron">▼</span></div>
+<p class="summary">Process petabyte datasets by streaming from remote storage without downloading everything first</p>
+<div class="details">
+<p><strong>The scale problem:</strong> RedPajama (1.2T tokens) = ~5TB on disk. The Pile = 800GB. Common Crawl = 100TB+. You might not have enough disk space to store the full dataset, let alone RAM to load it.</p>
+<p><strong>Streaming mode (HuggingFace datasets):</strong></p>
+<p>ds = load_dataset("allenai/c4", split="train", streaming=True)</p>
+<p>This doesn't download anything upfront! It creates an iterator that fetches data on-demand from HuggingFace Hub (backed by S3). You iterate through examples one at a time, processing on the fly.</p>
+<p><strong>How it works under the hood:</strong></p>
+<p>1. Dataset stored as sharded Parquet files on cloud storage</p>
+<p>2. Streaming mode downloads ONE shard at a time</p>
+<p>3. Processes all examples in that shard, then discards and fetches next</p>
+<p>4. Memory usage stays constant regardless of dataset size</p>
+<p><strong>Limitations of streaming:</strong></p>
+<p>• No random access (can't jump to example #1,000,000 instantly)</p>
+<p>• No efficient shuffling (can only shuffle within a buffer window)</p>
+<p>• Network latency can stall training if bandwidth is insufficient</p>
+<p>• Can't easily resume from exact position after crash</p>
+<p><strong>Buffer shuffling:</strong> Keep a buffer of N examples. When training needs the next example, randomly sample from the buffer and refill from the stream. Larger buffer = better shuffling but more RAM. Typically N=10,000 to 100,000.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Data Sharding for Multi-GPU Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Each GPU must get different data with no duplicates — requires careful coordination</p>
+<div class="details">
+<p><strong>The requirement:</strong> Training on 8 GPUs means 8 parallel processes. Each must see DIFFERENT data every step. If two GPUs process the same batch, you've wasted 50% of compute (seeing the same data twice is useless).</p>
+<p><strong>Shard-based splitting:</strong></p>
+<p>Split dataset into N shards (where N = number of GPUs or multiple thereof). Each GPU reads only its assigned shards: GPU 0 reads shards [0, 8, 16, ...], GPU 1 reads [1, 9, 17, ...], etc.</p>
+<p><strong>PyTorch DistributedSampler:</strong></p>
+<p>Automatically handles this! Splits indices across GPUs. Each process gets indices [rank, rank+world_size, rank+2*world_size, ...]. Guarantees no overlap. Most common approach.</p>
+<p><strong>Challenges at scale:</strong></p>
+<p>• <strong>64+ GPUs across multiple nodes:</strong> Network bandwidth for data loading becomes critical. Each node should have data on local NVMe, not loading from shared NFS.</p>
+<p>• <strong>Epoch boundaries:</strong> When all GPUs finish an epoch, reshuffle assignments. Each GPU sees different data in epoch 2 than epoch 1.</p>
+<p>• <strong>Dynamic batch sizes:</strong> With gradient accumulation, effective batch size = per_gpu_batch × n_gpus × accumulation_steps. Data sharding must account for this.</p>
+<p><strong>Data parallel vs model parallel:</strong> Data parallel = each GPU has full model, processes different data (sharding needed). Model parallel = model split across GPUs, same data (sharding NOT needed for this dimension). Most training uses both.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>HuggingFace Datasets Architecture</h3><span class="chevron">▼</span></div>
+<p class="summary">Memory-mapped Arrow files, lazy processing, and the dataset → dataloader path</p>
+<div class="details">
+<p><strong>Under the hood:</strong> HuggingFace datasets stores everything as Apache Arrow files. When you load_dataset(), it downloads Arrow files and memory-maps them. Your 50GB dataset "loads instantly" because you're not actually loading it into RAM — you're creating a virtual view.</p>
+<p><strong>Key features that matter:</strong></p>
+<p>• <strong>Memory mapping:</strong> Access any row instantly without loading the whole dataset. 100GB dataset with 16GB RAM? Works fine.</p>
+<p>• <strong>.map() transforms:</strong> Apply functions to every example. Lazy by default — doesn't process until you access. Results are cached to disk (Arrow format). Run once, reuse forever.</p>
+<p>• <strong>Column format:</strong> Store data in columns (like Parquet). Reading just "input_ids" column is fast — doesn't touch other columns. Great for training (only need input_ids and attention_mask).</p>
+<p><strong>The loading path:</strong></p>
+<p>1. load_dataset("name") → downloads Arrow/Parquet from Hub</p>
+<p>2. .map(tokenize_function) → tokenizes, caches result as new Arrow file</p>
+<p>3. .with_format("torch") → returns PyTorch tensors when indexed</p>
+<p>4. DataLoader(dataset, batch_size=8) → creates training batches</p>
+<p><strong>Caching strategy:</strong> Every .map() / .filter() operation creates a cached Arrow file (named by hash of the function + data). If you re-run the same code, it loads from cache instantly. Clear cache with dataset.cleanup_cache_files().</p>
+<p><strong>For production training:</strong> Pre-process ONCE, save as Arrow/Parquet, then load from local disk during training. Never tokenize on-the-fly during training — it's too slow and unpredictable.</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p><strong>Data format and loading strategy directly determine training efficiency.</strong> A naive setup wastes 30-50% of GPU compute on padding, data loading bottlenecks, or poor sharding. The techniques here — packing, streaming, proper sharding, pre-tokenization — are the difference between a training run that costs $100K and one that costs $60K for the same result.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 Advanced Training Data Topics</h3>
+<p>This section covers the nuances that separate hobby training from production training: data mixing ratios, curriculum learning, pre-tokenization strategies, and the specific file formats used by major training frameworks.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Data Mixing Ratios — The Secret Sauce</h3><span class="chevron">▼</span></div>
+<p class="summary">How to blend web data, books, code, and Wikipedia for optimal training</p>
+<div class="details">
+<p><strong>Why mixing matters:</strong> A model trained only on web data writes like Reddit comments. One trained only on books writes verbose prose. The mix of data sources determines the model's capabilities and style.</p>
+<p><strong>Notable mixing ratios:</strong></p>
+<p>• <strong>LLaMA-1:</strong> 67% Common Crawl, 15% C4, 4.5% GitHub, 4.5% Wikipedia, 4.5% Books, 2.5% ArXiv, 2% StackExchange</p>
+<p>• <strong>Dolma (OLMo):</strong> 86% web, 5% code, 4% Reddit, 2% books, 2% papers, 1% Wikipedia</p>
+<p>• <strong>Chinchilla observation:</strong> More Wikipedia/books in the mix → better factuality but less diversity. More web → more diverse but more noise.</p>
+<p><strong>How to set ratios:</strong></p>
+<p>• Start with dataset sizes (natural distribution)</p>
+<p>• Upsample high-quality sources (Wikipedia 5x, books 3x)</p>
+<p>• Downsample noisy sources (web to 50% of natural frequency)</p>
+<p>• The "10% code" rule: always include code — improves reasoning even for non-code tasks</p>
+<p><strong>Implementation:</strong> During training, each batch is sampled from sources according to their mixing weights. If web_weight=0.6 and code_weight=0.1, then 60% of each batch comes from web data, 10% from code. Frameworks like Megatron-LM support this natively.</p>
+<p><strong>How to tune:</strong> Train small models (1B params) with different ratios for 50B tokens. Evaluate on benchmarks. The ratio that works best at 1B usually transfers to 7B-70B. This is much cheaper than tuning on the full-size model.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Pre-Tokenization and Token File Formats</h3><span class="chevron">▼</span></div>
+<p class="summary">Tokenize once, train many times — the most important optimization for training speed</p>
+<div class="details">
+<p><strong>The problem with on-the-fly tokenization:</strong> Tokenizing text takes ~10ms per document. For a training step that takes 50ms on GPU, spending 10ms tokenizing means 17% overhead. At scale with billions of documents, this adds days to training.</p>
+<p><strong>The solution — pre-tokenize:</strong></p>
+<p>1. Run tokenization on the full dataset ONCE (cheap CPU job)</p>
+<p>2. Save as binary token ID files (numpy arrays, memory-mapped)</p>
+<p>3. During training, load pre-tokenized data directly (zero tokenization overhead)</p>
+<p><strong>Common formats for pre-tokenized data:</strong></p>
+<p>• <strong>.bin (raw binary):</strong> uint16 or uint32 arrays of token IDs. Fastest to read. Used by Megatron-LM and nanoGPT. File = just the raw bytes of token IDs, nothing else.</p>
+<p>• <strong>.npy (NumPy):</strong> NumPy array files. Slightly more overhead than raw binary but portable and easy to inspect.</p>
+<p>• <strong>Memory-mapped:</strong> np.memmap() on .bin files. Access any token position without loading the full file. Essential for 100GB+ token files.</p>
+<p>• <strong>Arrow/Parquet:</strong> HuggingFace datasets format. More overhead per read but supports metadata, filtering, and easy distribution via Hub.</p>
+<p><strong>Index files:</strong> Alongside the token file, store an index that maps document_id → (offset, length). This lets you randomly access any document without reading the whole file. Megatron-LM uses .idx files for this.</p>
+<p><strong>Size estimation:</strong> 1 trillion tokens × 2 bytes (uint16) = 2TB of token data. With 128K vocabulary, you need uint32 (4 bytes) → 4TB. This is why efficient formats matter!</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>DataLoader Architecture for Training</h3><span class="chevron">▼</span></div>
+<p class="summary">The PyTorch DataLoader with prefetching, workers, and pinned memory for maximum GPU feeding speed</p>
+<div class="details">
+<p><strong>The goal:</strong> GPU must NEVER wait for data. While GPU processes batch N, the CPU should be preparing batch N+1 (and ideally N+2, N+3).</p>
+<p><strong>PyTorch DataLoader configuration:</strong></p>
+<p>• <strong>num_workers:</strong> Number of CPU processes preparing data in parallel. Typically 4-8 per GPU. Too many = CPU contention. Too few = GPU starvation.</p>
+<p>• <strong>prefetch_factor:</strong> How many batches each worker prepares ahead. Default 2. Higher = more memory but less risk of stalling.</p>
+<p>• <strong>pin_memory=True:</strong> Pre-allocates memory in page-locked (pinned) RAM. Makes CPU→GPU transfer faster (DMA instead of staged copy). Always use for GPU training.</p>
+<p>• <strong>persistent_workers=True:</strong> Keep workers alive between epochs. Eliminates worker startup overhead (significant for many small files).</p>
+<p><strong>The data loading pipeline:</strong></p>
+<p>Worker thread: read from disk → transform → collate batch → put in queue</p>
+<p>Main thread: take batch from queue → pin_memory → copy to GPU → forward pass</p>
+<p><strong>Diagnosing data loading bottlenecks:</strong></p>
+<p>• If GPU utilization < 80%: you're likely data-starved. Increase num_workers.</p>
+<p>• If CPU usage maxed: tokenization or augmentation is too slow. Pre-tokenize!</p>
+<p>• If disk I/O maxed: move data to faster storage (NVMe SSD) or use fewer, larger files.</p>
+<p>• Profile with PyTorch profiler (torch.profiler) — shows exactly where time is spent.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Curriculum Learning and Data Ordering</h3><span class="chevron">▼</span></div>
+<p class="summary">The ORDER you present data matters — start easy, increase difficulty</p>
+<div class="details">
+<p><strong>The intuition:</strong> Humans learn better going from simple to complex. Models might too. Instead of random shuffling, present "easier" examples first and gradually increase complexity.</p>
+<p><strong>What "easy" means for LLMs:</strong></p>
+<p>• Shorter documents (less context to track)</p>
+<p>• Lower perplexity text (more predictable, clearer patterns)</p>
+<p>• Higher quality sources first (Wikipedia, books), web data later</p>
+<p>• Common language patterns before specialized jargon</p>
+<p><strong>Evidence:</strong> Research shows mixed results. Some papers show curriculum helps (especially for small models). Others show random order works just as well for large models that train long enough. The safest approach: random within each epoch, but control the MIXTURE (start with more high-quality data, gradually add web data).</p>
+<p><strong>What definitely helps — data quality schedule:</strong></p>
+<p>• Phase 1 (first 70% of training): Diverse mix including noisy web data. Builds broad knowledge.</p>
+<p>• Phase 2 (next 20%): Higher quality only (filtered web + books + papers). Refines capabilities.</p>
+<p>• Phase 3 (last 10%): Highest quality + domain-specific data. Polishes for target use case.</p>
+<p>This is called "annealing" and is used by LLaMA and many production models.</p>
+<p><strong>The practical approach:</strong> Don't overthink ordering for pre-training. Do ensure shuffling is truly random (reproducible with seed). For fine-tuning, ordering can matter more — start with easier instructions and build to complex ones.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Collation and Batch Construction</h3><span class="chevron">▼</span></div>
+<p class="summary">Turning variable-length sequences into fixed-size tensors for GPU processing</p>
+<div class="details">
+<p><strong>The problem:</strong> Documents have variable lengths. GPUs need fixed-size tensors. How to convert?</p>
+<p><strong>Strategy 1 — Pad to max length:</strong></p>
+<p>All sequences padded to context_length (e.g., 2048). Simple. Very wasteful for short documents.</p>
+<p>• Attention mask: 1 for real tokens, 0 for padding. Model ignores padding.</p>
+<p>• Labels: -100 for padding positions (ignored in loss).</p>
+<p><strong>Strategy 2 — Pad to batch max:</strong></p>
+<p>Pad all sequences to the longest in the current batch. Less waste than pad-to-max. But batch processing time varies (long-sequence batches take longer).</p>
+<p><strong>Strategy 3 — Packing (best):</strong></p>
+<p>Combine multiple sequences into one context_length chunk. Minimal padding. Requires attention mask to prevent cross-document attention.</p>
+<p><strong>Dynamic batching (for fine-tuning):</strong></p>
+<p>Sort sequences by length, batch similar lengths together. This minimizes padding within each batch. Combined with packing, achieves 95%+ utilization. Used by all efficient fine-tuning frameworks (axolotl, etc.).</p>
+<p><strong>The collate function:</strong> In PyTorch, the collate_fn converts a list of examples into a batch tensor. Custom collate functions handle: padding, attention masks, label creation, and any batch-level processing. This is where packing logic lives.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Reproducibility and Deterministic Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Same data + same order + same seed = same model. Critical for debugging and compliance.</p>
+<div class="details">
+<p><strong>Why reproducibility matters:</strong></p>
+<p>• Debug training issues (is it data-dependent or random?)</p>
+<p>• Regulatory compliance (can you prove what data trained the model?)</p>
+<p>• A/B testing (compare two configs with same data ordering)</p>
+<p>• Resume from checkpoint (must continue with exact same data sequence)</p>
+<p><strong>Sources of non-determinism:</strong></p>
+<p>• Data shuffling without fixed seed</p>
+<p>• Non-deterministic data loading order (multi-worker race conditions)</p>
+<p>• Different data on different training runs</p>
+<p>• Random augmentations without controlled seeds</p>
+<p><strong>How to ensure reproducibility:</strong></p>
+<p>• Set seeds everywhere: random.seed(42), np.random.seed(42), torch.manual_seed(42)</p>
+<p>• Use deterministic DataLoader (shuffle with generator=torch.Generator().manual_seed(42))</p>
+<p>• Save the data ordering/indices alongside checkpoints</p>
+<p>• Log the exact dataset version (commit hash for HF datasets)</p>
+<p>• Use datasets with deterministic iteration order (Arrow files, not streaming from random S3 listing)</p>
+<p><strong>Resume from checkpoint:</strong> When loading a checkpoint at step 1000, the data loader must skip the first 1000 × batch_size examples to continue from the right position. This is called "fast-forwarding" the dataloader. Some implementations track the state in the checkpoint; others recompute (slower but simpler).</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD EXAMPLES ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>📦 Sequence Packing = Tetris for Training</h4>
+<p><strong>Imagine you're playing Tetris, but the pieces are training documents of different lengths.</strong> Without packing, each document gets its own row — short documents leave huge gaps (padding). Your Tetris board is 75% empty space!</p>
+<p>With packing, you rotate and fit documents together perfectly: a 200-token doc fits next to a 500-token doc next to a 300-token doc = exactly 1000 tokens (full row!). No gaps. Maximum efficiency. Your "score" (training throughput) skyrockets.</p>
+<p>The attention mask is the "boundary" that keeps different pieces from interacting — even though they share a row, each piece remains independent.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🏪 Data Loading = Grocery Store Restocking</h4>
+<p><strong>A grocery store (GPU) sells items (processes batches) at a fixed rate.</strong> The stockroom (RAM) has limited space. The warehouse (disk) is huge but far away. The delivery truck (I/O) has limited capacity.</p>
+<p>Best strategy: pre-order (prefetch) tomorrow's deliveries today. Keep the stockroom exactly full — not overflowing (OOM) and not empty (GPU starvation). Multiple delivery trucks (num_workers) working in parallel ensure continuous supply. The fastest-selling items (frequently needed data) stay closest to the counter (pinned memory = fastest GPU transfer).</p>
+<p>If you only order when shelves are empty, customers wait. If you order too much, the stockroom overflows. The DataLoader configuration is about finding this exact balance for your specific "store."</p>
+</div>
+
+<div class="analogy-box">
+<h4>🎵 Data Mixing = Creating a Music Playlist</h4>
+<p><strong>Imagine training a musician by having them listen to music 24/7 for a year.</strong> If you play ONLY classical, they become a classicist but can't improvise jazz. Only rock? They shred guitar but can't read sheet music. The MIX determines what kind of musician they become.</p>
+<p>LLM data mixing is the same: 67% web (broad world knowledge, informal style), 5% code (logical reasoning, structure), 5% Wikipedia (factual accuracy, formal writing), 5% books (long-form coherence, storytelling). The ratio creates the model's "personality" and capabilities. Change the mix, change the model.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Real Production Scenario: Training Data Pipeline for a 7B Model</h4>
+<p><strong>Setup:</strong> Training a 7B parameter model on 1T tokens across 64 A100 GPUs for 2 weeks.</p>
+<ul>
+<li><strong>Data preparation (one-time, ~24 hours):</strong> Tokenize all data with target tokenizer. Save as 1024 sharded .bin files (each ~4GB). Create index files mapping document boundaries.</li>
+<li><strong>Data loading config:</strong> Each GPU reads from 16 assigned shards (1024/64). DataLoader with 4 workers per GPU, prefetch_factor=4, pin_memory=True.</li>
+<li><strong>Sequence construction:</strong> Concatenate documents with EOS separators. Chunk into 4096-token sequences. No packing needed (pre-training with long docs).</li>
+<li><strong>Shuffling:</strong> Shuffle shard assignments each epoch. Within each shard, documents are pre-shuffled.</li>
+<li><strong>Monitoring:</strong> Track GPU utilization (target >95%). If below 90%, increase workers or move data to faster storage.</li>
+<li><strong>Checkpoint resume:</strong> Save dataloader state (current shard, position within shard) alongside model checkpoint. Resume reads from exact same position.</li>
+</ul>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ Backend Engineering Implication</h4>
+<p>Building training data pipelines is building a high-throughput data service:</p>
+<ul>
+<li><strong>Throughput SLA:</strong> Data loader must sustain >10GB/s to keep 64 GPUs fed. This is a systems engineering challenge.</li>
+<li><strong>Storage architecture:</strong> NVMe SSDs for hot data (current epoch), network storage for cold (future epochs). Same tiered storage pattern as any high-throughput backend.</li>
+<li><strong>Monitoring:</strong> Prometheus metrics on read latency, queue depth, worker utilization. Grafana dashboards for real-time visibility.</li>
+<li><strong>Fault tolerance:</strong> Worker crash? Must not stall training. Data corruption? Skip and log. Same patterns as reliable message queues.</li>
+<li><strong>Versioning:</strong> Every training run references a specific dataset version (hash). This is your "database migration" for ML — you must know exactly what data produced which model.</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation: Training Data Pipeline</h2>
+
+<div class="callout callout-info">
+<h4>💻 Complete Pipeline Code</h4>
+<p>From raw text to GPU-ready batches. These implementations show the full path that production training systems follow.</p>
+</div>
+
+<h3 style="margin-top:1.5rem;">1. Pre-Tokenize Dataset and Save Efficiently</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> numpy <span class="keyword">as</span> np
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoTokenizer
+<span class="keyword">from</span> pathlib <span class="keyword">import</span> Path
+<span class="keyword">import</span> json
+
+<span class="keyword">def</span> <span class="function">pretokenize_dataset</span>(
+    input_files: list,
+    output_path: str,
+    tokenizer_name: str = <span class="string">"meta-llama/Llama-2-7b-hf"</span>,
+    eos_between_docs: bool = <span class="keyword">True</span>
+):
+    <span class="string">"""Pre-tokenize a dataset and save as binary for fast training.
+    
+    Converts raw text to token IDs and saves as memory-mapped file.
+    Also creates an index file for document boundary tracking.
+    """</span>
+    tokenizer = AutoTokenizer.from_pretrained(tokenizer_name)
+    eos_token_id = tokenizer.eos_token_id
+    
+    output_path = Path(output_path)
+    output_path.mkdir(parents=<span class="keyword">True</span>, exist_ok=<span class="keyword">True</span>)
+    
+    all_tokens = []
+    doc_boundaries = []  <span class="comment"># (start_idx, length) for each document</span>
+    current_pos = 0
+    
+    <span class="keyword">for</span> file_path <span class="keyword">in</span> input_files:
+        <span class="keyword">with</span> open(file_path) <span class="keyword">as</span> f:
+            <span class="keyword">for</span> line <span class="keyword">in</span> f:
+                doc = json.loads(line)
+                text = doc[<span class="string">"text"</span>]
+                
+                <span class="comment"># Tokenize document</span>
+                token_ids = tokenizer.encode(text, add_special_tokens=<span class="keyword">False</span>)
+                
+                <span class="keyword">if</span> eos_between_docs:
+                    token_ids.append(eos_token_id)
+                
+                <span class="comment"># Track document boundary</span>
+                doc_boundaries.append((current_pos, len(token_ids)))
+                current_pos += len(token_ids)
+                
+                all_tokens.extend(token_ids)
+    
+    <span class="comment"># Save tokens as binary (uint16 if vocab &lt; 65536, else uint32)</span>
+    dtype = np.uint16 <span class="keyword">if</span> tokenizer.vocab_size < 65536 <span class="keyword">else</span> np.uint32
+    token_array = np.array(all_tokens, dtype=dtype)
+    token_array.tofile(output_path / <span class="string">"tokens.bin"</span>)
+    
+    <span class="comment"># Save index for document boundaries</span>
+    index_array = np.array(doc_boundaries, dtype=np.int64)
+    index_array.tofile(output_path / <span class="string">"index.bin"</span>)
+    
+    print(f<span class="string">"Saved {len(all_tokens):,} tokens ({len(doc_boundaries):,} documents)"</span>)
+    print(f<span class="string">"File size: {token_array.nbytes / 1e9:.2f} GB"</span>)
+
+<span class="comment"># Usage</span>
+pretokenize_dataset(
+    input_files=[<span class="string">"clean_data_shard_00.jsonl"</span>, <span class="string">"clean_data_shard_01.jsonl"</span>],
+    output_path=<span class="string">"./tokenized_data/"</span>,
+)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. Memory-Mapped Dataset for Training</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">from</span> torch.utils.data <span class="keyword">import</span> Dataset, DataLoader
+<span class="keyword">import</span> numpy <span class="keyword">as</span> np
+
+<span class="keyword">class</span> <span class="function">PreTokenizedDataset</span>(Dataset):
+    <span class="string">"""Memory-mapped dataset for pre-tokenized training data.
+    
+    Loads tokens from binary files using memory mapping — 
+    zero RAM overhead regardless of dataset size.
+    Returns fixed-length chunks for causal LM training.
+    """</span>
+    
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, data_path: str, context_length: int = 2048):
+        self.context_length = context_length
+        
+        <span class="comment"># Memory-map the token file (no RAM usage!)</span>
+        self.tokens = np.memmap(
+            data_path,
+            dtype=np.uint16,
+            mode=<span class="string">"r"</span>  <span class="comment"># Read-only</span>
+        )
+        
+        <span class="comment"># Calculate number of complete sequences</span>
+        self.n_sequences = len(self.tokens) // context_length
+        print(f<span class="string">"Dataset: {len(self.tokens):,} tokens → {self.n_sequences:,} sequences"</span>)
+    
+    <span class="keyword">def</span> <span class="function">__len__</span>(self):
+        <span class="keyword">return</span> self.n_sequences
+    
+    <span class="keyword">def</span> <span class="function">__getitem__</span>(self, idx: int) -> dict:
+        <span class="string">"""Return one training sequence (input_ids = labels for CLM)."""</span>
+        start = idx * self.context_length
+        end = start + self.context_length
+        
+        <span class="comment"># Read tokens from memory-mapped file</span>
+        chunk = self.tokens[start:end].astype(np.int64)
+        
+        <span class="comment"># For causal LM: input_ids and labels are the same sequence</span>
+        <span class="comment"># The model internally shifts for next-token prediction</span>
+        input_ids = torch.from_numpy(chunk)
+        
+        <span class="keyword">return</span> {
+            <span class="string">"input_ids"</span>: input_ids,
+            <span class="string">"labels"</span>: input_ids.clone(),  <span class="comment"># Labels = input (shifted in model)</span>
+            <span class="string">"attention_mask"</span>: torch.ones_like(input_ids),  <span class="comment"># All 1s (no padding)</span>
+        }
+
+<span class="comment"># Create dataset and dataloader</span>
+dataset = PreTokenizedDataset(<span class="string">"./tokenized_data/tokens.bin"</span>, context_length=2048)
+dataloader = DataLoader(
+    dataset,
+    batch_size=8,
+    shuffle=<span class="keyword">True</span>,
+    num_workers=4,
+    pin_memory=<span class="keyword">True</span>,
+    persistent_workers=<span class="keyword">True</span>,
+    prefetch_factor=4,
+)
+
+<span class="comment"># Training loop (simplified)</span>
+<span class="keyword">for</span> batch <span class="keyword">in</span> dataloader:
+    input_ids = batch[<span class="string">"input_ids"</span>].to(<span class="string">"cuda"</span>)
+    labels = batch[<span class="string">"labels"</span>].to(<span class="string">"cuda"</span>)
+    <span class="comment"># outputs = model(input_ids=input_ids, labels=labels)</span>
+    <span class="comment"># loss = outputs.loss</span>
+    <span class="keyword">break</span>  <span class="comment"># Demo: just one batch</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Sequence Packing Implementation</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> typing <span class="keyword">import</span> List, Dict
+<span class="keyword">import</span> torch
+
+<span class="keyword">def</span> <span class="function">pack_sequences</span>(
+    examples: List[List[int]],
+    max_length: int = 2048,
+    eos_token_id: int = 2,
+    pad_token_id: int = 0,
+) -> List[Dict[str, torch.Tensor]]:
+    <span class="string">"""Pack multiple short sequences into max_length chunks.
+    
+    Implements greedy first-fit packing with proper attention masks
+    to prevent cross-document attention.
+    
+    Returns packed sequences with:
+    - input_ids: packed token IDs
+    - attention_mask: prevents cross-doc attention (1=attend, 0=ignore)
+    - labels: -100 for padding positions
+    """</span>
+    packed_results = []
+    current_ids = []
+    current_doc_boundaries = []  <span class="comment"># Track where each doc starts/ends</span>
+    
+    <span class="keyword">for</span> tokens <span class="keyword">in</span> examples:
+        <span class="comment"># If adding this doc would exceed max_length, finalize current pack</span>
+        <span class="keyword">if</span> len(current_ids) + len(tokens) + 1 > max_length:
+            <span class="keyword">if</span> current_ids:
+                packed_results.append(
+                    _finalize_pack(current_ids, current_doc_boundaries,
+                                   max_length, pad_token_id)
+                )
+            current_ids = []
+            current_doc_boundaries = []
+        
+        <span class="comment"># Add document to current pack</span>
+        start_pos = len(current_ids)
+        current_ids.extend(tokens)
+        current_ids.append(eos_token_id)  <span class="comment"># Separator between docs</span>
+        current_doc_boundaries.append((start_pos, len(current_ids)))
+    
+    <span class="comment"># Don't forget the last pack</span>
+    <span class="keyword">if</span> current_ids:
+        packed_results.append(
+            _finalize_pack(current_ids, current_doc_boundaries,
+                           max_length, pad_token_id)
+        )
+    
+    <span class="keyword">return</span> packed_results
+
+<span class="keyword">def</span> <span class="function">_finalize_pack</span>(ids, boundaries, max_length, pad_token_id):
+    <span class="string">"""Create the final packed tensor with attention mask."""</span>
+    <span class="comment"># Pad to max_length</span>
+    padding_needed = max_length - len(ids)
+    padded_ids = ids + [pad_token_id] * padding_needed
+    
+    <span class="comment"># Create attention mask (1 for real tokens, 0 for padding)</span>
+    attention_mask = [1] * len(ids) + [0] * padding_needed
+    
+    <span class="comment"># Labels: real tokens keep their ID, padding gets -100</span>
+    labels = ids + [-100] * padding_needed
+    
+    <span class="keyword">return</span> {
+        <span class="string">"input_ids"</span>: torch.tensor(padded_ids, dtype=torch.long),
+        <span class="string">"attention_mask"</span>: torch.tensor(attention_mask, dtype=torch.long),
+        <span class="string">"labels"</span>: torch.tensor(labels, dtype=torch.long),
+    }
+
+<span class="comment"># Example: pack 5 short documents into fewer sequences</span>
+documents = [
+    [101, 202, 303, 404, 505],          <span class="comment"># 5 tokens</span>
+    [601, 702, 803],                     <span class="comment"># 3 tokens</span>
+    [901, 1002, 1103, 1204, 1305, 1406], <span class="comment"># 6 tokens</span>
+    [1501, 1602],                        <span class="comment"># 2 tokens</span>
+    [1701, 1802, 1903, 2004],            <span class="comment"># 4 tokens</span>
+]
+packed = pack_sequences(documents, max_length=16)
+print(f<span class="string">"Packed {len(documents)} docs into {len(packed)} sequences"</span>)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">4. HuggingFace Datasets Pipeline</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> datasets <span class="keyword">import</span> load_dataset
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoTokenizer
+<span class="keyword">from</span> itertools <span class="keyword">import</span> chain
+
+<span class="keyword">def</span> <span class="function">prepare_training_dataset</span>(
+    dataset_name: str = <span class="string">"allenai/c4"</span>,
+    tokenizer_name: str = <span class="string">"meta-llama/Llama-2-7b-hf"</span>,
+    context_length: int = 2048,
+    streaming: bool = <span class="keyword">True</span>,
+):
+    <span class="string">"""Full HuggingFace pipeline: load → tokenize → chunk → ready for training.
+    
+    This is the standard approach for preparing pre-training data
+    using HuggingFace ecosystem tools.
+    """</span>
+    <span class="comment"># Load tokenizer</span>
+    tokenizer = AutoTokenizer.from_pretrained(tokenizer_name)
+    
+    <span class="comment"># Load dataset (streaming for large datasets)</span>
+    dataset = load_dataset(dataset_name, split=<span class="string">"train"</span>, streaming=streaming)
+    
+    <span class="comment"># Step 1: Tokenize all text</span>
+    <span class="keyword">def</span> <span class="function">tokenize</span>(examples):
+        <span class="keyword">return</span> tokenizer(
+            examples[<span class="string">"text"</span>],
+            truncation=<span class="keyword">False</span>,
+            add_special_tokens=<span class="keyword">False</span>,
+            return_attention_mask=<span class="keyword">False</span>,
+        )
+    
+    tokenized = dataset.map(
+        tokenize,
+        batched=<span class="keyword">True</span>,
+        remove_columns=dataset.column_names <span class="keyword">if not</span> streaming <span class="keyword">else</span> [<span class="string">"text"</span>],
+    )
+    
+    <span class="comment"># Step 2: Chunk into fixed-length sequences</span>
+    <span class="keyword">def</span> <span class="function">chunk_sequences</span>(examples):
+        <span class="comment"># Concatenate all tokens from the batch</span>
+        concatenated = list(chain(*examples[<span class="string">"input_ids"</span>]))
+        
+        <span class="comment"># Split into context_length chunks</span>
+        total_length = (len(concatenated) // context_length) * context_length
+        chunks = [
+            concatenated[i:i + context_length]
+            <span class="keyword">for</span> i <span class="keyword">in</span> range(0, total_length, context_length)
+        ]
+        
+        <span class="keyword">return</span> {
+            <span class="string">"input_ids"</span>: chunks,
+            <span class="string">"labels"</span>: chunks,  <span class="comment"># Same as input for CLM</span>
+        }
+    
+    chunked = tokenized.map(
+        chunk_sequences,
+        batched=<span class="keyword">True</span>,
+        remove_columns=[<span class="string">"input_ids"</span>],
+    )
+    
+    <span class="keyword">return</span> chunked
+
+<span class="comment"># Prepare and use</span>
+train_dataset = prepare_training_dataset(streaming=<span class="keyword">False</span>)
+train_dataset.set_format(<span class="string">"torch"</span>)  <span class="comment"># Return PyTorch tensors</span>
+print(f<span class="string">"Ready: {len(train_dataset)} training sequences of 2048 tokens each"</span>)</pre>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Code Takeaway</h4>
+<p>The full data path is: raw text → tokenize (once) → save binary → memory-map for training → chunk into fixed lengths → batch with DataLoader → GPU. Each step has a clear purpose: tokenize eliminates repeated work, memory-mapping enables large datasets, chunking creates uniform training samples, and DataLoader with workers ensures GPUs never starve. Master this pipeline and you can efficiently feed any size model.</p>
+</div>
+</section>
+
+<!-- ============ TIMELINE SECTION ============ -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 – 0:10</span><br>
+<span class="activity">From Text to Tensors — The Training Data Journey</span>
+<p class="activity-desc">Show the full pipeline visually: text → tokens → binary → memory-map → DataLoader → GPU. Explain why each step exists. Motivate with GPU utilization numbers: "Without optimization, your $100K training run wastes $30K on data loading."</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:10 – 0:20</span><br>
+<span class="activity">Pre-Tokenization — Do the Work Once</span>
+<p class="activity-desc">Live demo: tokenize a 1GB dataset, save as .bin file. Show size comparison (JSONL vs binary tokens). Show read speed comparison (parsing JSON: slow; reading numpy: instant). This single optimization often 10x speeds up training data loading.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:20 – 0:35</span><br>
+<span class="activity">Sequence Packing — The 30% Free Speedup</span>
+<p class="activity-desc">Visualize packing: show a batch with padding (75% waste), then the same data packed (2% waste). Implement the packing algorithm. Show training speed comparison: unpacked vs packed. Students see a tangible speedup they can use today in any fine-tuning job.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:35 – 0:45</span><br>
+<span class="activity">DataLoader Configuration — Feeding the GPU</span>
+<p class="activity-desc">Profile a training run with different num_workers. Show GPU utilization graphs: 1 worker (60% GPU util) → 4 workers (85%) → 8 workers (95%). Explain pin_memory, prefetch_factor, persistent_workers. Show the PyTorch profiler trace.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:45 – 0:52</span><br>
+<span class="activity">Multi-GPU Data Sharding</span>
+<p class="activity-desc">Show how DistributedSampler splits data across GPUs. Explain the failure mode: all GPUs reading same shard from network storage (I/O bottleneck). Solution: local shards on NVMe per node. Show configuration for a 8-GPU training setup.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:52 – 1:00</span><br>
+<span class="activity">HuggingFace Datasets and Data Mixing</span>
+<p class="activity-desc">Demo the full HF pipeline: load_dataset → map(tokenize) → chunk → train. Show streaming mode for large datasets. Explain data mixing ratios and their effect on model behavior. Preview Day 12: Instruction Dataset Creation.</p>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES SECTION ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes & Misconceptions</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: Tokenizing during training instead of pre-tokenizing</h4>
+<p><strong>The error:</strong> The training loop calls tokenizer.encode() on raw text every single step. Each epoch re-tokenizes the ENTIRE dataset from scratch.</p>
+<p><strong>The impact:</strong> Tokenization takes 10-50ms per document. With millions of documents per epoch, this adds HOURS to each training epoch. GPU sits idle waiting for the next batch while CPU tokenizes.</p>
+<p><strong>The fix:</strong> Tokenize the entire dataset ONCE as a preprocessing step. Save token IDs as binary files. During training, load pre-tokenized data (integer arrays) directly. This reduces data loading from milliseconds to microseconds per sample.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: Not using sequence packing for fine-tuning</h4>
+<p><strong>The error:</strong> Each instruction/response pair is padded to max_length individually. Average instruction is 200 tokens, max_length is 2048. That's 90% padding — 90% wasted compute!</p>
+<p><strong>The numbers:</strong> A fine-tuning dataset with average length 300 tokens and max_length 2048 wastes 85% of GPU FLOPS on processing padding tokens. Packing would give you ~6x more effective training for the same compute budget.</p>
+<p><strong>The fix:</strong> Use packing (combine multiple short examples into one max_length sequence with proper attention masking). Libraries like axolotl and trl support this with a single configuration flag. There's no reason NOT to use packing for fine-tuning.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: Setting num_workers=0 in DataLoader</h4>
+<p><strong>The error:</strong> Using default DataLoader with no parallel workers. All data loading happens in the main training process, blocking GPU computation.</p>
+<p><strong>The symptom:</strong> GPU utilization oscillates: 100% during forward/backward, 0% during data loading. Overall utilization might be only 50-60% — meaning half your GPU cost is wasted.</p>
+<p><strong>The fix:</strong> Set num_workers=4 (or more, up to number of CPU cores). Add pin_memory=True, persistent_workers=True, prefetch_factor=2-4. Profile to find the optimal settings for your hardware. Target >90% GPU utilization.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: Random shuffling without fixed seeds (non-reproducible training)</h4>
+<p><strong>The error:</strong> Using shuffle=True without specifying a random seed. Two training runs on the same data see data in different orders. Results vary. Can't debug data-order-dependent issues.</p>
+<p><strong>The consequences:</strong> Cannot reproduce training results. Cannot fairly compare two model configurations (different data order confounds the comparison). Cannot resume training from checkpoint with same data sequence.</p>
+<p><strong>The fix:</strong> Always set a seed: DataLoader(..., generator=torch.Generator().manual_seed(42)). Log the seed. Save data iterator state alongside model checkpoints for exact resume capability.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: Ignoring document boundaries in pre-training data</h4>
+<p><strong>The error:</strong> Concatenating all documents into one long stream without ANY separator. The model learns "after discussing climate change, the next sentence starts a recipe for chocolate cake" — because that happened to be the document boundary in the training data.</p>
+<p><strong>Why it matters:</strong> Without EOS tokens between documents, the model learns spurious cross-document patterns. These don't hurt MUCH (the model eventually learns they're random), but they waste training signal on learning noise rather than useful language patterns.</p>
+<p><strong>The fix:</strong> Insert EOS tokens between documents. The model quickly learns "EOS means topic change" and doesn't try to predict the first token of the next document from the previous document's context. Simple change, small but real quality improvement.</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Data Loading Performance Checklist</h4>
+<ul>
+<li>Pre-tokenized data (not tokenizing on the fly)? ☐</li>
+<li>Memory-mapped or streaming (not loading all into RAM)? ☐</li>
+<li>Multiple DataLoader workers (not single-threaded)? ☐</li>
+<li>pin_memory=True for GPU training? ☐</li>
+<li>Sequence packing for variable-length data? ☐</li>
+<li>GPU utilization >90%? ☐</li>
+<li>Data on local NVMe (not network storage)? ☐</li>
+<li>Proper sharding for multi-GPU? ☐</li>
+</ul>
+<p>If any box is unchecked, you're likely wasting significant training compute. Address these before increasing model size or training longer — they're free performance.</p>
+</div>
+</section>
+
+<!-- ============ TIPS SECTION ============ -->
+<section id="tips" class="section">
+<h2>Teaching Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>📊 Profile Before and After</h4>
+<p>Show PyTorch profiler output: before optimization (GPU idle 40% of the time) vs after (GPU busy 95%). The visual profiler trace makes data loading bottlenecks viscerally obvious. Students SEE the wasted time as empty gaps in the timeline.</p>
+</div>
+
+<div class="tip-card">
+<h4>🎮 Packing Visualization</h4>
+<p>Create a visual grid showing sequences packed like Tetris blocks. Color each document differently. Show padding as gray empty space. Compare "naive" (mostly gray) vs "packed" (colorful, minimal gray). The visual difference is dramatic and immediately communicates the efficiency gain.</p>
+</div>
+
+<div class="tip-card">
+<h4>💰 Cost Impact Calculation</h4>
+<p>"8 A100s at $2/GPU/hr = $16/hr. If data loading wastes 30% of GPU time, that's $4.80/hr wasted. Over a 2-week training run, that's $1,612 burned on waiting for data." Real dollar amounts motivate students to optimize data loading before increasing compute.</p>
+</div>
+
+<div class="tip-card">
+<h4>🔧 Hands-On: Build the Full Pipeline</h4>
+<p>Give students a small corpus (1GB text). Have them: (1) tokenize and save as binary, (2) build the memory-mapped Dataset, (3) configure DataLoader with workers, (4) measure throughput. Then challenge: "can you feed 1000 batches/second?" Gamifies the optimization.</p>
+</div>
+
+<div class="tip-card">
+<h4>🌐 Connect to Backend Patterns</h4>
+<p>Point out: "This is the same as a message queue feeding workers. DataLoader = message broker. Workers = consumers. pin_memory = zero-copy networking. prefetch = read-ahead buffering." Backend engineers already KNOW these patterns — they just need to recognize them in the ML context.</p>
+</div>
+
+<div class="tip-card">
+<h4>📈 Show HuggingFace Datasets Magic</h4>
+<p>Load a 50GB dataset on a 16GB RAM machine. Show htop — RAM stays low! Explain memory mapping. Then show .map() caching: run a slow transform, see it cached, re-run instantly. Students appreciate the engineering behind the library they'll use daily.</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎓 End-of-Day Summary</h4>
+<p>Today you built the bridge between cleaned data and model training. You can now:</p>
+<ul>
+<li>✅ Pre-tokenize datasets for zero-overhead training data loading</li>
+<li>✅ Implement sequence packing for 20-40% more effective training</li>
+<li>✅ Configure DataLoaders that keep GPUs at 95%+ utilization</li>
+<li>✅ Handle document boundaries with EOS tokens to prevent cross-doc noise</li>
+<li>✅ Use HuggingFace datasets for efficient streaming and caching</li>
+<li>✅ Design data sharding for multi-GPU distributed training</li>
+</ul>
+<p><strong>Tomorrow (Day 12):</strong> Instruction Dataset Creation — we'll shift from pre-training data (raw text) to fine-tuning data (instruction/response pairs), covering Alpaca format, ShareGPT format, chat templates, and synthetic data generation.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-10/day-10-teaching.html" class="nav-prev">&larr; Day 10: Tokenization Deep Dive</a>
+<a href="../day-12/day-12-teaching.html" class="nav-next">Day 12: Instruction Dataset Creation &rarr;</a>
+</div>
+<footer class="footer">
+<p>LLM Backend Engineering Course — Day 11: Dataset Formats & Training Pipelines</p>
+<p style="margin-top:.5rem;">Week 2 of 9 — Data Engineering for LLMs</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Day 2: Feed-Forward Networks, Layer Normalization, Residual Connections — completing the transformer block that powers every modern LLM.">
+<title>Day 2 - Feed-Forward Networks & Layer Normalization | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+
+/* Header */
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+
+/* Navigation */
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+
+/* Container */
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+
+/* Typography */
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+
+/* Cards */
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+
+/* Key Box */
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+
+/* Callout Boxes */
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}
+.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}
+.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}
+.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}
+.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}
+.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}
+.callout-info h4{color:var(--info)}
+
+/* Code blocks */
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}
+.code-block .keyword{color:#c084fc}
+.code-block .string{color:#34d399}
+.code-block .function{color:#60a5fa}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+
+/* Tips */
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+
+/* Analogy Section */
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+
+/* Footer */
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+
+/* Responsive */
+@media(max-width:768px){
+.header h1{font-size:1.8rem}
+.container{padding:1.5rem 1rem}
+.concept-grid{grid-template-columns:1fr}
+.nav-bar{gap:.4rem}
+.nav-btn{padding:.4rem .8rem;font-size:.8rem}
+}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 2 of 60 — Week 1: Transformer Architecture</div>
+<h1>Feed-Forward Networks & Layer Normalization</h1>
+<div class="subtitle">Completing the Transformer Block — The Building Brick of Every LLM</div>
+<div class="progress-bar"><div class="progress-fill" style="width:3%"></div></div>
+</div>
+
+<nav class="nav-bar" role="navigation" aria-label="Section navigation">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" title="Toggle dark/light mode" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- ============ OVERVIEW SECTION ============ -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Yesterday we learned how <strong>attention</strong> lets words communicate with each other. Today we learn the OTHER half of the transformer block: the <strong>Feed-Forward Network (FFN)</strong> that does the actual thinking, <strong>Layer Normalization</strong> that keeps numbers stable, and <strong>residual connections</strong> that allow stacking 100+ layers. Together with attention, these complete the transformer block — the building block stacked dozens of times to create LLMs.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why This Matters</h4>
+<p><strong>Attention gets all the fame, but FFN does most of the work.</strong> Here's a surprising fact: in a model like GPT-3, the FFN layers contain about <strong>two-thirds (66%) of all parameters</strong>. Research shows that factual knowledge ("Paris is the capital of France") is stored IN the FFN layers, not in attention.</p>
+<p><strong>As a backend engineer:</strong> Understanding FFN size helps you calculate model memory requirements. Understanding normalization helps you debug training instabilities. Understanding residual connections explains why some model architectures train better than others. When a model outputs NaN or garbage during fine-tuning, knowing these components lets you diagnose and fix the problem in minutes instead of days.</p>
+</div>
+
+<div class="callout callout-info">
+<h4>📋 Learning Objectives</h4>
+<ul>
+<li>Understand what the Feed-Forward Network does (and why it's separate from attention)</li>
+<li>Learn the "expand then compress" pattern (why the hidden dimension is 4× larger)</li>
+<li>Understand activation functions: ReLU → GELU → SwiGLU evolution and the "why" behind each change</li>
+<li>Implement Layer Normalization and RMSNorm from scratch — understand why they stabilize training</li>
+<li>Understand residual connections — the "highway" that enables impossibly deep networks</li>
+<li>Assemble the complete transformer block (the exact architecture used in LLaMA, GPT, and Mistral)</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>🌍 Simple Explanation: The Complete Transformer Block</h4>
+<p><strong>Think of a transformer block like an office worker's day:</strong></p>
+<p><strong>Step 1 — Meeting (Attention):</strong> You attend a team meeting. You listen to everyone, take notes on what's relevant to YOUR work. You now have gathered information from colleagues.</p>
+<p><strong>Step 2 — Deep Work (FFN):</strong> You go back to your desk and DO THE ACTUAL WORK with the information you gathered. You think, compute, process, and produce results. This is where the real "thinking" happens.</p>
+<p><strong>Step 3 — Sanity Check (Layer Norm):</strong> Before sharing your work, you normalize it — make sure the numbers aren't too big or too small, so the next person can work with them easily.</p>
+<p><strong>Step 4 — Building on Previous Work (Residual):</strong> Your final output = your NEW work + everything you already knew before the meeting. You never throw away what you already know.</p>
+<p>This cycle repeats for each "layer" (like each day at work). After 32-96 repetitions, the model has deeply processed the input. <strong>That's it — that's the entire architecture of every LLM.</strong></p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>Position-wise Feed-Forward Network</h3><span class="chevron">▼</span></div>
+<p class="summary">Two linear layers with activation — the transformer's thinking engine</p>
+<div class="details">
+<p><strong>What it does:</strong> Takes each token's representation, expands it to 4× the size, applies a non-linear activation, then compresses it back down. This "expand-think-compress" pattern gives the model space to compute complex functions.</p>
+<p><strong>Architecture:</strong> Input(512) → Linear(512→2048) → Activation → Linear(2048→512) → Output(512)</p>
+<p><strong>Key insight — "Position-wise":</strong> The FFN processes each token INDEPENDENTLY. Unlike attention (which mixes tokens together), FFN works on one token at a time. It's the same transformation applied to every token position. Think of it as: attention is the meeting (social), FFN is the individual desk work (personal).</p>
+<p><strong>Why the 4× expansion?</strong> Think of it like scratch paper. If you're solving a complex math problem, you need more space to write intermediate steps than the final answer takes. The expanded dimension is the "scratch space" for computation. In the same way, the FFN needs more room to compute complex nonlinear functions before compressing back down to the model dimension.</p>
+<p><strong>Parameter count:</strong> Each FFN has 2 matrices: (d_model × 4·d_model) + (4·d_model × d_model) = 8·d_model² parameters. For d_model=4096 (like LLaMA-7B), that's about 134 MILLION parameters per FFN layer! Multiply by 32 layers and FFN alone accounts for ~4.3 BILLION parameters.</p>
+<p><strong>Why this matters for serving:</strong> When you quantize a model from FP16 to INT4, you're mostly compressing these FFN weight matrices. Since FFN is 2/3 of parameters, effective FFN compression = effective model compression.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Activation Functions: ReLU → GELU → SwiGLU</h3><span class="chevron">▼</span></div>
+<p class="summary">The non-linearity that gives neural networks their power — and its evolution</p>
+<div class="details">
+<p><strong>Why do we need activations?</strong> Without them, stacking linear layers just produces another linear layer (math fact: matrix × matrix = matrix). Activations add the "curves" that let networks learn complex patterns. Without activations, a 100-layer network would be no more powerful than a single layer. It's like trying to draw a circle using only straight lines — you need curves.</p>
+<p><strong>ReLU — The Classic (2017 Transformer):</strong> max(0, x). Simple: if positive, keep it; if negative, make it 0. Problem: "dead neurons" — once a neuron outputs 0, it might never activate again (gradients become 0 forever). Imagine a worker who stops doing tasks because they got one negative review — they become permanently inactive.</p>
+<p><strong>GELU — The Smooth Upgrade (GPT-2, BERT):</strong> x × Φ(x) where Φ is the Gaussian CDF. Smooth curve that allows tiny negative values through. Better gradient flow = smoother training = better final quality. It's like a door that mostly closes for negative values but lets a tiny draft through — keeping the possibility of recovery alive.</p>
+<p><strong>SwiGLU — The Modern Standard (LLaMA, Mistral, Qwen):</strong> Combines Swish activation with a gating mechanism. The "gate" learns which dimensions to activate. Like having a smart bouncer at a club who doesn't just check if you're tall enough (ReLU's binary check) but evaluates multiple criteria and lets the right people through in the right proportions.</p>
+<p><strong>Evolution summary:</strong> ReLU (simple but flawed) → GELU (smooth but ungated) → SwiGLU (smooth AND gated = best quality). Each step gave 1-2% improvement in model benchmarks at same compute budget. That 1-2% translates to noticeably better text generation when scaled to billions of parameters.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Layer Normalization</h3><span class="chevron">▼</span></div>
+<p class="summary">Keeping numbers in a healthy range so training stays stable across 96+ layers</p>
+<div class="details">
+<p><strong>The Problem Without Normalization:</strong> As data flows through many layers, numbers can grow HUGE or shrink to near-zero. Imagine a telephone game where each person doubles the volume — after 32 people, you're deafened. Or halves it — after 32, you hear nothing. That's exactly what happens to tensor values without normalization.</p>
+<p><strong>What LayerNorm does:</strong> For each token, it says: "I don't care how big or small your numbers are — I'm going to normalize you to have mean=0 and standard deviation=1." Then it adds learnable scale/shift parameters so the model can still express different magnitudes if needed. Think of it as a universal adapter that converts any plug to work in any outlet.</p>
+<p><strong>Simple math:</strong> LayerNorm(x) = γ × (x - mean(x)) / √(variance(x) + ε) + β, where γ (scale) and β (shift) are learnable. The ε (epsilon, usually 1e-6) prevents division by zero.</p>
+<p><strong>RMSNorm (LLaMA, Mistral) — The Faster Version:</strong> A simplified version that skips the mean subtraction. Just divides by the root-mean-square value. About 7% faster and works equally well in practice. RMSNorm(x) = x / √(mean(x²) + ε) × γ. No β parameter needed.</p>
+<p><strong>Why not BatchNorm?</strong> BatchNorm normalizes across different samples in a batch. This is terrible for language because: (1) sentences have different lengths, (2) batch size 1 at inference makes it meaningless, (3) it creates weird dependencies between unrelated sentences. LayerNorm normalizes within each token independently — no cross-sample dependencies.</p>
+<p><strong>Backend relevance:</strong> When you see "RMSNorm" in a model config, you know it's slightly faster than LayerNorm. Some inference engines (vLLM, TensorRT-LLM) have hand-optimized CUDA kernels specifically for RMSNorm that fuse it with the next operation for even more speed.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Pre-LN vs Post-LN: Where to Normalize</h3><span class="chevron">▼</span></div>
+<p class="summary">The placement of normalization determines training stability — and this subtle choice has huge consequences</p>
+<div class="details">
+<p><strong>Post-LN (Original 2017 Paper):</strong> output = LayerNorm(x + Sublayer(x)). Normalize AFTER adding the residual. This was the original approach, but it requires very careful learning rate warmup and often becomes unstable for large models. Many early training runs failed because of this choice.</p>
+<p><strong>Pre-LN (Modern Standard):</strong> output = x + Sublayer(LayerNorm(x)). Normalize BEFORE the sublayer. Much more stable — just works without special tricks. Used by GPT-2, GPT-3, LLaMA, Mistral, and essentially ALL modern LLMs.</p>
+<p><strong>Why Pre-LN wins — The Highway Analogy:</strong> Imagine a highway with toll booths. Post-LN puts a toll booth (normalization) ON the highway — every car must stop, even those just passing through. Pre-LN puts the toll booth on the on-ramp only — the highway itself is clear. With Pre-LN, the residual connection creates a "gradient highway" — a direct path from the output back to the input with NO obstacles. Gradients flow freely through any number of layers.</p>
+<p><strong>With Post-LN:</strong> the gradient must pass through normalization on every layer. This can cause gradient issues in very deep networks and requires careful warmup to avoid instability. It's like adding speed bumps every mile on a highway — manageable for 10 miles, catastrophic for 96 miles.</p>
+<p><strong>Practical impact:</strong> If you're training or fine-tuning a model and it's unstable (loss spikes, NaN values), check if it's using Post-LN. Switching to Pre-LN often fixes the problem immediately. This single insight can save you weeks of debugging.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>Residual Connections (Skip Connections)</h3><span class="chevron">▼</span></div>
+<p class="summary">The secret ingredient that enables networks with 100+ layers — without it, deep learning wouldn't exist</p>
+<div class="details">
+<p><strong>The formula:</strong> output = x + Sublayer(x). The original input is ADDED to the sublayer output. Simple addition — yet this is one of the most important innovations in deep learning history.</p>
+<p><strong>Analogy — Track Changes in a Document:</strong> Imagine editing a document. Without residuals: you only see the final version, losing track of what was there before. WITH residuals: you see the original PLUS all tracked changes. You never lose the original information. After 96 editors, the original text is still there with all modifications layered on top.</p>
+<p><strong>Why it works — Gradient Flow:</strong> During training, gradients need to flow backward through all layers. Without residuals, after 96 layers of multiplication, gradients vanish (become ~0). The math: if each layer multiplies gradients by 0.99, after 96 layers: 0.99^96 ≈ 0.38. If each is 0.95: 0.95^96 ≈ 0.006. With residuals, there's always a direct additive path with gradient = 1.0. The network can always learn.</p>
+<p><strong>Another benefit — Easy Learning:</strong> If a layer doesn't know what to do yet, it can output ~0, and the input passes through unchanged. The layer only needs to learn the DIFFERENCE (residual) from the input. Learning "what to add" is much easier than learning "everything from scratch." It's like asking "what would you change about this document?" vs "write a completely new document."</p>
+<p><strong>Historical impact:</strong> The 2015 ResNet paper (He et al.) demonstrated this with image recognition — they trained a 152-layer network when the previous best was ~20 layers. Without residuals, training deeper than ~20 layers is extremely difficult. With residuals, models with 96 layers (GPT-3) or 200+ layers train successfully. This single idea enabled the entire deep learning revolution.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>The Complete Transformer Block</h3><span class="chevron">▼</span></div>
+<p class="summary">Putting it all together: attention + FFN + norm + residuals — the entire architecture of every LLM</p>
+<div class="details">
+<p><strong>The full block (Pre-LN style):</strong></p>
+<p>1. h = x + MultiHeadAttention(LayerNorm(x)) — Gather info from other words</p>
+<p>2. output = h + FFN(LayerNorm(h)) — Process the gathered info</p>
+<p><strong>That's it!</strong> Two sub-blocks: attention (communicate) and FFN (compute), each wrapped with normalization (stabilize) and residuals (preserve). This elegant design is the ENTIRE architecture of every LLM you use.</p>
+<p><strong>Stacking — How Models Grow:</strong> A GPT-style model is just N identical blocks stacked:</p>
+<p>• GPT-2 Small: 12 blocks (117M params)</p>
+<p>• GPT-2 Large: 36 blocks (774M params)</p>
+<p>• GPT-3: 96 blocks (175B params)</p>
+<p>• LLaMA-7B: 32 blocks (7B params)</p>
+<p>• LLaMA-70B: 80 blocks (70B params)</p>
+<p><strong>What each layer does (emerging understanding):</strong> Early layers (1-10) handle basic syntax and local relationships. Middle layers (10-50) build up semantic understanding and store factual knowledge. Later layers (50+) handle complex reasoning and output prediction. This isn't hard-coded — it emerges naturally from training.</p>
+<p><strong>Counting components:</strong> Each block has: 1 attention mechanism, 1 FFN, 2 layer norms, 2 residual connections. That's the full recipe. The magic comes from stacking and scale, not complexity.</p>
+</div>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Key Takeaway</h4>
+<p>The transformer block has two halves: <strong>Attention</strong> (communication between words) and <strong>FFN</strong> (computation within each word). Layer Normalization keeps training stable, and residual connections enable deep stacking. This simple block, repeated 32-96 times, is the entire architecture of every modern LLM. The FFN stores most of the model's knowledge and accounts for 2/3 of its parameters — making it the primary target for compression and the key to understanding model memory requirements.</p>
+</div>
+</section>
+
+<!-- ============ CONCEPTS DEEP DIVE ============ -->
+<section id="concepts" class="section">
+<h2>Key Concepts Deep Dive</h2>
+
+<div class="key-box">
+<h3>🧠 Going Deeper</h3>
+<p>Now let's explore the details that matter for production: where knowledge lives in the model, how activations evolved, why depth beats width, and the specific architectural choices that separate good models from great ones.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>FFN as Knowledge Storage</h3><span class="chevron">▼</span></div>
+<p class="summary">Research reveals factual knowledge lives in specific FFN neurons — and you can edit it</p>
+<div class="details">
+<p><strong>The Discovery:</strong> Researchers found that specific neurons in FFN layers activate for specific facts. When the model "knows" that "Paris is the capital of France," specific neurons in middle-layer FFNs fire. These are called "knowledge neurons." You can literally trace a factual answer back to individual neurons.</p>
+<p><strong>Analogy — Filing Cabinet:</strong> Think of FFN layers as a massive filing cabinet. Each neuron is a drawer labeled with a specific topic. When you ask "What's the capital of France?", the model opens the right drawer (neuron fires), reads the answer (value), and returns "Paris." Different facts live in different drawers across different layers.</p>
+<p><strong>Practical implication — Model Editing:</strong> Techniques like ROME (Rank-One Model Editing) can UPDATE a model's knowledge by directly modifying FFN weights. Example: Change "Paris is the capital of France" to "Lyon is the capital of France" by editing just a few neurons. No retraining needed! This is active research and increasingly used in production for fixing specific model errors.</p>
+<p><strong>Why this matters for backend engineers:</strong></p>
+<p>• <strong>Model size planning:</strong> Need more knowledge? Need bigger FFN. That's why larger models "know" more facts.</p>
+<p>• <strong>Fine-tuning target:</strong> When fine-tuning for domain knowledge, FFN layers are often the most impactful to update (LoRA on FFN projections).</p>
+<p>• <strong>Compression trade-offs:</strong> Aggressively compressing FFN layers might cause the model to "forget" facts. Monitor knowledge benchmarks after quantization.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Why Depth Beats Width</h3><span class="chevron">▼</span></div>
+<p class="summary">More layers generally outperform wider layers at the same parameter count</p>
+<div class="details">
+<p><strong>Compositionality — Building Understanding Layer by Layer:</strong></p>
+<p>• Layer 1-5: Recognizes words and simple patterns ("this is a noun," "this is a verb")</p>
+<p>• Layer 5-15: Builds phrases and local structures ("the big red ball" is a noun phrase)</p>
+<p>• Layer 15-30: Understands sentence meaning and context ("the bank" means riverbank vs financial institution)</p>
+<p>• Layer 30-50: Does complex reasoning and draws conclusions (multi-step logic)</p>
+<p>• Layer 50+: Makes final predictions with full understanding (generates the right next word)</p>
+<p><strong>Analogy — Building a House:</strong> You can't skip floors. You need foundation → first floor → second floor → roof. Each layer builds on the previous one. Making a single floor 10× wider doesn't give you a second floor's capabilities. A 1-story mansion is still only 1 story — you can't see the view from upstairs no matter how wide it is.</p>
+<p><strong>Scaling laws (Chinchilla):</strong> For a given compute budget, there's an optimal depth-to-width ratio. Going too shallow wastes parameters (layers aren't deep enough to compose). Going too deep wastes compute (diminishing returns past ~100 layers for current architectures). This is why the Chinchilla paper was so influential — it told us the optimal ratio.</p>
+<p><strong>Current sweet spot:</strong> 32-80 layers for models ranging from 7B to 70B parameters. LLaMA-3-8B has 32 layers; LLaMA-3-70B has 80 layers.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Gradient Flow — The Math Behind Stability</h3><span class="chevron">▼</span></div>
+<p class="summary">How residuals and normalization prevent training collapse — with concrete numbers</p>
+<div class="details">
+<p><strong>The Vanishing Gradient Problem (Without Residuals):</strong></p>
+<p>gradient at layer 1 = gradient_at_output × (layer_96_factor × layer_95_factor × ... × layer_1_factor)</p>
+<p>If each factor is 0.99: gradient = 0.99^96 ≈ 0.38 (weak but usable)</p>
+<p>If each is 0.95: gradient = 0.95^96 ≈ 0.006 (practically zero — model can't learn!)</p>
+<p>If each is 0.90: gradient = 0.90^96 ≈ 0.0000003 (completely dead)</p>
+<p><strong>With residuals:</strong> The gradient always has an additive component of 1.0 passing through the skip connection. Even if sublayer gradients vanish, the skip connection ensures: gradient ≥ 1.0. Training is always possible. It's like having an express elevator alongside the stairs — even if the stairs are broken, you can still reach every floor.</p>
+<p><strong>The Exploding Gradient Problem:</strong> The opposite extreme — if factors are 1.05: 1.05^96 ≈ 107. Gradients explode to infinity, causing NaN values. Normalization prevents this by keeping values in a bounded range.</p>
+<p><strong>Pre-LN advantage:</strong> In Pre-LN, the residual path is COMPLETELY CLEAN — no normalization or other operations in the highway. Gradient flows with zero modification. Like a highway with no toll booths, no speed limits, no construction — just clear road.</p>
+<p><strong>Practical test:</strong> If you're training and see loss suddenly spike to NaN, it's often because gradients exploded. Switching to Pre-LN with gradient clipping (max_grad_norm=1.0) usually fixes this. This is a common issue backend engineers encounter when training or fine-tuning models.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>SwiGLU Deep Dive</h3><span class="chevron">▼</span></div>
+<p class="summary">The activation function used in LLaMA, Mistral, and every modern LLM — how and why</p>
+<div class="details">
+<p><strong>The idea in simple terms:</strong> Instead of one transformation, SwiGLU does TWO and multiplies them together. One path computes "what" (the actual values) and the other computes "how much to let through" (the gate). It's like a smart valve that controls both what flows and how much.</p>
+<p><strong>Formula:</strong> SwiGLU(x) = (x × W₁) × σ(x × W_gate) × W₂</p>
+<p>Where σ is the SiLU/Swish function: σ(x) = x × sigmoid(x). This gives a smooth, non-monotonic curve that can output small negative values near zero — unlike ReLU which hard-clips to zero.</p>
+<p><strong>Analogy — Airport Security:</strong> Regular activation (ReLU): everyone gets the same check — you're either through (positive) or rejected (negative). Gated activation (SwiGLU): there's a separate system that decides WHO gets let through and how thoroughly. A VIP might sail through with minimal checking (high gate value), while someone flagged gets extra scrutiny (low gate value). The "gate" learns which dimensions of information are useful and blocks the rest.</p>
+<p><strong>Trade-off:</strong> SwiGLU needs 3 weight matrices instead of 2 (extra cost). To keep total parameters the same, the hidden dimension is reduced from 4× to about 2.67× (8/3 × d_model). Despite fewer hidden units, the gating makes it MORE effective. Quality wins over raw width.</p>
+<p><strong>Impact:</strong> LLaMA's use of SwiGLU (instead of GELU) gave approximately 1-2% improvement on benchmarks at the same model size. That sounds small, but at scale it's the difference between "good" and "great" text generation. Every modern model has adopted SwiGLU.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>RMSNorm — The Faster Alternative</h3><span class="chevron">▼</span></div>
+<p class="summary">Simpler normalization that's now the de facto standard in all modern LLMs</p>
+<div class="details">
+<p><strong>LayerNorm does two things:</strong></p>
+<p>1. Subtracts the mean (centers at 0) — the "re-centering" step</p>
+<p>2. Divides by standard deviation (normalizes scale) — the "re-scaling" step</p>
+<p><strong>RMSNorm does only ONE thing:</strong></p>
+<p>Divides by root-mean-square (normalizes scale only) — skips re-centering entirely.</p>
+<p><strong>Why skip the mean subtraction?</strong> Research showed that the scale normalization (dividing by RMS) does most of the stabilization work. The mean subtraction adds computation without much benefit. It's like having both a belt AND suspenders — you really only need one to keep your pants up. Removing the mean computation saves about 7% of normalization compute.</p>
+<p><strong>Formula:</strong> RMSNorm(x) = x / √(mean(x²) + ε) × γ</p>
+<p><strong>Used by:</strong> LLaMA 1/2/3, Mistral, Mixtral, Qwen, DeepSeek, Phi-3 — essentially every model released after 2023.</p>
+<p><strong>For backend engineers:</strong> When you see "RMSNorm" in a model config, you know it's slightly faster than LayerNorm but functionally equivalent. Some inference engines (vLLM, TensorRT-LLM) have optimized CUDA kernels specifically for RMSNorm that fuse multiple operations together.</p>
+<p><strong>Kernel fusion opportunity:</strong> RMSNorm is simple enough that it can be fused with the subsequent linear layer into a single GPU kernel call. This eliminates a memory read/write cycle and can speed up inference by 5-10% per layer. This is a real optimization that production serving systems implement.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Parameter Counting — How Big is This?</h3><span class="chevron">▼</span></div>
+<p class="summary">Understanding where model size comes from — essential for memory planning</p>
+<div class="details">
+<p><strong>For one transformer block (LLaMA-7B style, d_model=4096):</strong></p>
+<p>• Attention: W_Q + W_K + W_V + W_O = 4 × (4096 × 4096) = 67M params</p>
+<p>• FFN: W₁ + W_gate + W₂ = 3 × (4096 × 11008) ≈ 135M params</p>
+<p>• Norms: negligible (just γ vectors) ≈ 8K params</p>
+<p>• <strong>Total per block:</strong> ~202M parameters</p>
+<p>• <strong>32 blocks:</strong> 32 × 202M ≈ 6.5B parameters</p>
+<p>• <strong>Plus embeddings:</strong> vocab_size × d_model = 32000 × 4096 ≈ 0.5B</p>
+<p>• <strong>Grand total:</strong> ~7B ← this is where "7B" comes from!</p>
+<p><strong>Key insight:</strong> FFN is 67% of each block's parameters (135M out of 202M). If you need to save memory (quantization, pruning), FFN is where most of the opportunity lies. Quantizing FFN from FP16 to INT4 saves about 9.6GB on a 7B model.</p>
+<p><strong>Memory at runtime:</strong> 7B params × 2 bytes (FP16) = 14GB just to LOAD the model. Add KV cache (grows with context length), activations (grows with batch size), and CUDA overhead → need at least 16-20GB GPU memory for inference.</p>
+<p><strong>Quick reference:</strong> 1B params ≈ 2GB (FP16) ≈ 1GB (INT8) ≈ 0.5GB (INT4). Memorize this conversion and you can estimate memory needs for any model instantly.</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- ============ REAL-WORLD EXAMPLES ============ -->
+<section id="realworld" class="section">
+<h2>Real-World Examples & Analogies</h2>
+
+<div class="analogy-box">
+<h4>🏭 FFN is Like a Factory Processing Line</h4>
+<p><strong>Imagine a car factory:</strong> Raw materials come in (input, 512 dimensions). They get spread out onto a wide conveyor belt with room for detailed work (expanded to 2048 dimensions). Workers perform transformations — welding, painting, assembly (activation function). Then everything is compressed back into a finished car (back to 512 dimensions).</p>
+<p>The wide conveyor belt is the "4× expansion" — you need more working space to build complex things. But the final output is compact (same size as input). You wouldn't try to assemble a car in a closet — you need the factory floor. Similarly, the FFN needs that expanded space to compute complex nonlinear functions.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🎚️ Layer Normalization is Like a Sound Engineer</h4>
+<p><strong>Imagine recording a podcast with 32 guests:</strong> Some speakers talk loudly, others whisper. Some microphones are too close, others too far. Without normalization, the audio levels are all over the place — some parts clip (too loud, causing distortion) and others are inaudible (too quiet, lost in noise).</p>
+<p><strong>LayerNorm is like automatic gain control:</strong> It ensures every token's "volume" is consistent — not too loud (which causes overflow/NaN), not too quiet (which causes vanishing gradients). The result is a clean, stable signal that the next layer can work with. The sound engineer doesn't change WHAT the guests say — only HOW LOUD it is. Similarly, LayerNorm doesn't change the meaning of the data, only its scale.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🏗️ Residual Connections are Like Track Changes in Word</h4>
+<p><strong>Imagine editing a document with track changes ON:</strong></p>
+<p>• <strong>Without residuals:</strong> Each editor replaces the previous version completely. After 96 editors, you have NO idea what the original said. Important context might be lost. Each editor might overwrite something valuable the previous editor wrote.</p>
+<p>• <strong>With residuals:</strong> Each editor ADDS their changes to the original. You always have: original + edit_1 + edit_2 + ... + edit_96. Nothing is ever lost. If an editor makes a bad change, the original still flows through. And you can always trace back to see what was there before.</p>
+<p>This is exactly what residual connections do: output = original + changes. The original information is ALWAYS preserved. It's the reason 96-layer networks can be trained — without it, information from early layers would be completely overwritten long before reaching the output.</p>
+</div>
+
+<div class="analogy-box">
+<h4>🧪 SwiGLU is Like a Lab with Two Approval Steps</h4>
+<p><strong>Imagine a pharmaceutical lab testing drug compounds:</strong> In a simple lab (ReLU), compounds are either approved (positive) or rejected (negative). There's no nuance — it's binary.</p>
+<p>In the SwiGLU lab, there are TWO parallel evaluation tracks: Track A evaluates the compound's properties (W₁ path). Track B independently evaluates whether this type of compound should even be considered (gate path). The final decision is the PRODUCT of both: only compounds that score well on BOTH tracks make it through. This double-check system produces far more accurate results than a simple pass/fail filter.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Production Example: Model Memory Calculation</h4>
+<p>As a backend engineer, you'll frequently need to answer: "How much GPU memory do I need for this model?" Here's the complete calculation:</p>
+<ul>
+<li><strong>Model weights:</strong> num_params × bytes_per_param (7B × 2 bytes FP16 = 14GB)</li>
+<li><strong>KV Cache per request:</strong> 2 × layers × kv_heads × d_head × seq_len × bytes (grows linearly with context length!)</li>
+<li><strong>Activation memory:</strong> batch_size × seq_len × d_model × layers × bytes (during training/fine-tuning only)</li>
+<li><strong>CUDA/Framework overhead:</strong> ~10-20% for runtime, kernels, and memory fragmentation</li>
+</ul>
+<p><strong>Quick rule of thumb:</strong> For FP16 inference, you need roughly 2× the parameter count in GB. So a 7B model needs ~14GB, a 13B needs ~26GB, and a 70B needs ~140GB (that's 2× A100-80GB GPUs).</p>
+<p>Understanding that FFN is 2/3 of parameters tells you where to focus quantization efforts for maximum memory savings. Quantizing FFN layers from FP16 to INT4 gives you the biggest bang for your buck.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔧 Production Example: Why Models Sometimes Output Garbage</h4>
+<p>If you ever see a model suddenly producing nonsensical text or NaN values during fine-tuning, the cause is often one of the components we studied today:</p>
+<ul>
+<li><strong>Exploding activations:</strong> Without proper normalization, values grow exponentially through layers → NaN after softmax</li>
+<li><strong>Learning rate too high:</strong> Post-LN architectures are especially sensitive. A learning rate of 2e-4 might work for Pre-LN but blow up Post-LN</li>
+<li><strong>Missing residual connections:</strong> Gradients vanish, model stops learning, outputs become random noise</li>
+<li><strong>Dead neurons (ReLU):</strong> If using ReLU, neurons can permanently die during training, reducing effective model capacity over time</li>
+</ul>
+<p>This is why understanding FFN + Norm + Residuals isn't just theory — it directly helps you debug production issues that would otherwise take days to diagnose.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>🏗️ Backend Engineering Implication</h4>
+<p>Understanding the transformer block decomposition helps you answer critical production questions:</p>
+<ul>
+<li><strong>"Why is my INT4 model worse than FP16?"</strong> → FFN stores knowledge in precise weight values. Aggressive quantization corrupts these values, causing the model to "forget" facts.</li>
+<li><strong>"Why does LoRA fine-tuning work so well?"</strong> → LoRA adds small trainable matrices to FFN projections. Since FFN stores knowledge, even small updates can inject significant new information.</li>
+<li><strong>"How do I estimate serving cost?"</strong> → Compute is proportional to parameters (dominated by FFN). Memory is model weights + KV cache. You can now calculate both.</li>
+<li><strong>"Why do larger models feel smarter?"</strong> → More FFN parameters = more knowledge storage. More layers = more composition. It's not magic — it's bigger filing cabinets with more drawers.</li>
+</ul>
+</div>
+</section>
+
+<!-- ============ CODE SECTION ============ -->
+<section id="code" class="section">
+<h2>Implementation: The Complete Transformer Block</h2>
+
+<div class="callout callout-info">
+<h4>💻 Building Block by Block</h4>
+<p>We'll implement each component separately, then assemble them into the complete transformer block. This is the exact same structure used in LLaMA, GPT, and all modern LLMs. Every line is commented so you can follow along even if you're new to PyTorch.</p>
+</div>
+
+<h3 style="margin-top:1.5rem;">RMSNorm (Used in LLaMA, Mistral, Qwen)</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">import</span> torch.nn <span class="keyword">as</span> nn
+
+<span class="keyword">class</span> <span class="function">RMSNorm</span>(nn.Module):
+    <span class="string">"""
+    Root Mean Square Normalization.
+    Simpler and faster than LayerNorm — used in all modern LLMs.
+    
+    What it does: Divides by RMS to keep values in a stable range.
+    Think of it as: making sure no token's numbers get too big or small.
+    """</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_model, eps=1e-6):
+        super().__init__()
+        self.eps = eps  <span class="comment"># Small number to prevent division by zero</span>
+        self.weight = nn.Parameter(torch.ones(d_model))  <span class="comment"># Learnable scale (gamma)</span>
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x):
+        <span class="comment"># Calculate RMS: root mean square of the values</span>
+        rms = torch.sqrt(torch.mean(x ** 2, dim=-1, keepdim=True) + self.eps)
+        <span class="comment"># Normalize: divide by RMS, then scale by learned parameter</span>
+        <span class="keyword">return</span> (x / rms) * self.weight
+
+<span class="comment"># Compare with standard LayerNorm:</span>
+<span class="comment"># LayerNorm = (x - mean) / std * gamma + beta  (2 stats + 2 params)</span>
+<span class="comment"># RMSNorm   = x / rms * gamma                   (1 stat  + 1 param)</span>
+<span class="comment"># Result: ~7% faster, same quality. That's why everyone switched.</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">Feed-Forward Network with SwiGLU Activation</h3>
+<div class="code-block">
+<pre><span class="keyword">class</span> <span class="function">FeedForward</span>(nn.Module):
+    <span class="string">"""
+    Feed-Forward Network with SwiGLU activation.
+    This is where the model stores knowledge and does computation.
+    
+    Pattern: expand → activate → gate → compress
+    Contains 2/3 of all model parameters!
+    """</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_model=4096, hidden_dim=11008):
+        super().__init__()
+        <span class="comment"># Three projections for SwiGLU (instead of 2 for GELU)</span>
+        self.w1 = nn.Linear(d_model, hidden_dim, bias=False)  <span class="comment"># Up projection</span>
+        self.w2 = nn.Linear(hidden_dim, d_model, bias=False)  <span class="comment"># Down projection</span>
+        self.w3 = nn.Linear(d_model, hidden_dim, bias=False)  <span class="comment"># Gate projection</span>
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x):
+        <span class="comment"># SwiGLU: gate controls which information passes through</span>
+        <span class="comment"># w1(x) computes the actual values to process</span>
+        <span class="comment"># silu(w3(x)) computes the gate (0 to 1, decides what to keep)</span>
+        <span class="comment"># Multiply them: only gated values survive</span>
+        <span class="keyword">return</span> self.w2(
+            nn.functional.silu(self.w3(x)) * self.w1(x)
+        )
+
+<span class="comment"># Parameter count for LLaMA-7B:</span>
+<span class="comment"># w1: 4096 × 11008 = 45M params</span>
+<span class="comment"># w2: 11008 × 4096 = 45M params</span>
+<span class="comment"># w3: 4096 × 11008 = 45M params</span>
+<span class="comment"># Total per FFN: ~135M params (vs ~67M for attention)</span>
+<span class="comment"># That's 2x more parameters than attention!</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">Complete Transformer Block (LLaMA Architecture)</h3>
+<div class="code-block">
+<pre><span class="keyword">class</span> <span class="function">TransformerBlock</span>(nn.Module):
+    <span class="string">"""
+    One complete transformer block = attention + FFN + norms + residuals.
+    Stack 32-96 of these to create a full LLM.
+    
+    This is the EXACT architecture used in LLaMA, Mistral, etc.
+    Pre-LN variant: normalize BEFORE sublayers (modern standard).
+    """</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, d_model=4096, num_heads=32, hidden_dim=11008):
+        super().__init__()
+        <span class="comment"># Pre-LN: normalize BEFORE attention and FFN</span>
+        self.norm1 = RMSNorm(d_model)  <span class="comment"># Norm before attention</span>
+        self.norm2 = RMSNorm(d_model)  <span class="comment"># Norm before FFN</span>
+        <span class="comment"># The two sub-layers that do the actual work</span>
+        self.attention = MultiHeadAttention(d_model, num_heads)
+        self.ffn = FeedForward(d_model, hidden_dim)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, x, mask=None):
+        <span class="comment"># Sub-block 1: Attention (gather info from other tokens)</span>
+        <span class="comment"># Pre-LN: normalize first, then attend, then ADD residual</span>
+        h = x + self.attention(self.norm1(x), mask)
+        
+        <span class="comment"># Sub-block 2: FFN (process info within each token)</span>
+        <span class="comment"># Pre-LN: normalize first, then compute, then ADD residual</span>
+        output = h + self.ffn(self.norm2(h))
+        
+        <span class="keyword">return</span> output
+
+<span class="comment"># ============================================================</span>
+<span class="comment"># Stack blocks to create a full GPT-style model</span>
+<span class="comment"># ============================================================</span>
+<span class="keyword">class</span> <span class="function">MiniGPT</span>(nn.Module):
+    <span class="string">"""A complete (mini) GPT architecture. Scale up the numbers and
+    this IS LLaMA / Mistral / GPT."""</span>
+    <span class="keyword">def</span> <span class="function">__init__</span>(self, vocab_size=32000, d_model=512, num_layers=6, num_heads=8):
+        super().__init__()
+        self.embedding = nn.Embedding(vocab_size, d_model)
+        self.blocks = nn.ModuleList([
+            TransformerBlock(d_model, num_heads, d_model * 4)
+            <span class="keyword">for</span> _ <span class="keyword">in</span> range(num_layers)
+        ])
+        self.norm = RMSNorm(d_model)        <span class="comment"># Final normalization</span>
+        self.output_head = nn.Linear(d_model, vocab_size, bias=False)
+    
+    <span class="keyword">def</span> <span class="function">forward</span>(self, tokens):
+        x = self.embedding(tokens)       <span class="comment"># Token IDs → embeddings</span>
+        <span class="keyword">for</span> block <span class="keyword">in</span> self.blocks:         <span class="comment"># Pass through all blocks</span>
+            x = block(x)
+        x = self.norm(x)                 <span class="comment"># Final normalization</span>
+        logits = self.output_head(x)     <span class="comment"># Predict next token probabilities</span>
+        <span class="keyword">return</span> logits
+
+<span class="comment"># Quick test — verify shapes</span>
+model = MiniGPT()
+tokens = torch.randint(0, 32000, (2, 128))  <span class="comment"># batch=2, seq_len=128</span>
+output = model(tokens)
+print(f<span class="string">"Input: {tokens.shape}"</span>)    <span class="comment"># (2, 128)</span>
+print(f<span class="string">"Output: {output.shape}"</span>)   <span class="comment"># (2, 128, 32000) — probability over vocab</span>
+print(f<span class="string">"Total params: {sum(p.numel() for p in model.parameters()):,}"</span>)
+
+<span class="comment"># That's a complete GPT architecture!</span>
+<span class="comment"># LLaMA-7B = same code, just: d_model=4096, num_layers=32,</span>
+<span class="comment"># num_heads=32, hidden_dim=11008, vocab_size=32000</span></pre>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🔑 Code Takeaway</h4>
+<p>The full GPT architecture is surprisingly simple: <strong>embed → [norm → attention → add → norm → FFN → add] × N → norm → predict</strong>. Every LLM you use follows this exact pattern. The only differences between models are: how many blocks (depth), how wide (d_model), what activation (SwiGLU vs GELU), and what normalization (RMSNorm vs LayerNorm). You now have the complete blueprint.</p>
+</div>
+</section>
+
+<!-- ============ TIMELINE SECTION ============ -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+
+<div class="callout callout-info">
+<h4>⏱️ Session Plan (60 minutes)</h4>
+<p>This session builds on Day 1's attention mechanism. By the end, you'll have the complete transformer block — the only architectural component needed to build any LLM.</p>
+</div>
+
+<div class="timeline">
+<div class="timeline-item">
+<span class="time">0:00 – 0:10</span><br>
+<span class="activity">FFN: The Thinking Engine</span>
+<p class="activity-desc">Start with the "meeting vs desk work" analogy. Explain the expand-compress pattern using the "scratch paper" analogy. Show that FFN has 2/3 of parameters — this always surprises students. Discuss the "knowledge neurons" research — facts live in FFN layers, and you can edit them.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:10 – 0:22</span><br>
+<span class="activity">Activation Functions: Evolution and Why</span>
+<p class="activity-desc">Show ReLU, GELU, and SwiGLU as graphs on a whiteboard. Demonstrate "dead neurons" with a simple ReLU example. Explain why gating helps using the "bouncer at a club" analogy. Implement SwiGLU in PyTorch and compare: same model with ReLU vs SwiGLU — show the quality difference on a toy task.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:22 – 0:35</span><br>
+<span class="activity">Layer Normalization Deep Dive</span>
+<p class="activity-desc">Use the "sound engineer" analogy. Show what happens WITHOUT normalization (numbers explode after 10 layers — print tensor stats at each layer). Implement both LayerNorm and RMSNorm from scratch. Show Pre-LN vs Post-LN training stability comparison — train two identical tiny models and watch Post-LN spike.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:35 – 0:48</span><br>
+<span class="activity">Residual Connections and Gradient Flow</span>
+<p class="activity-desc">Use "track changes" analogy. Show mathematically why gradients vanish without residuals (0.99^96 ≈ 0.38, 0.95^96 ≈ 0.006). Prove that with residuals, gradient is always ≥ 1.0. Show a training experiment: 50-layer network with vs without residuals — the residual version trains, the other doesn't.</p>
+</div>
+
+<div class="timeline-item">
+<span class="time">0:48 – 1:00</span><br>
+<span class="activity">Assemble the Complete Transformer Block</span>
+<p class="activity-desc">Code the full TransformerBlock class live. Stack 6 blocks to make a MiniGPT. Verify shapes. Do a forward pass with random tokens. Show how this exact structure scales to GPT-3 (just change the numbers). Do the parameter counting exercise: "How many params in LLaMA-7B?" Students calculate it themselves. Preview Day 3: Positional Encoding — how models know word order.</p>
+</div>
+</div>
+</section>
+
+<!-- ============ COMMON MISTAKES SECTION ============ -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes & Misconceptions</h2>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #1: "FFN and attention do the same thing"</h4>
+<p><strong>Reality:</strong> They serve completely different purposes and are complementary.</p>
+<ul>
+<li><strong>Attention:</strong> Communication — lets tokens share information with each other (inter-token). It's the team meeting.</li>
+<li><strong>FFN:</strong> Computation — processes each token independently, applying complex transformations (intra-token). It's the desk work.</li>
+</ul>
+<p>Removing one but keeping the other produces terrible results. Both are essential — attention routes information, FFN processes it. It's like having a phone (communication) without a brain (processing) or vice versa.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #2: "Bigger hidden dimension always means better model"</h4>
+<p><strong>Reality:</strong> There's an optimal ratio between d_model and FFN hidden_dim. Making FFN hidden_dim extremely large while keeping d_model small doesn't work — the model can't USE the extra capacity because the attention layer (working at d_model size) becomes a bottleneck.</p>
+<p><strong>Analogy:</strong> It's like having a 100-lane highway that feeds into a 1-lane bridge. The bridge becomes the bottleneck no matter how wide the highway is.</p>
+<p>Standard ratios: hidden_dim = 4 × d_model (original), or hidden_dim ≈ 2.67 × d_model with SwiGLU (LLaMA uses 11008 for d_model=4096).</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #3: "Skip connections just make training easier, they don't affect the final model"</h4>
+<p><strong>Reality:</strong> Residual connections fundamentally change what the model learns. Without residuals, each layer must learn the COMPLETE transformation from scratch. With residuals, each layer only needs to learn the DELTA (what to add or change). This is easier AND produces better representations because information from all previous layers is preserved.</p>
+<p><strong>The math shows it clearly:</strong> With residuals, the output of layer N is: x + f₁(x) + f₂(x + f₁(x)) + ... All previous layers' contributions are still present. Without residuals: f_N(f_{N-1}(...f₁(x)...)). Early layers' information is completely transformed and potentially lost.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #4: "Post-LN is bad and should never be used"</h4>
+<p><strong>Reality:</strong> Post-LN can sometimes produce BETTER final quality than Pre-LN — it just requires much more careful training (warmup, lower learning rate, gradient clipping). Some recent research explores combining both approaches (Sandwich Norm, DeepNorm).</p>
+<p>But for practical purposes: if you're not sure, use Pre-LN. It's what 95% of modern models use because it just works — no special tricks needed. Save Post-LN experimentation for when you have a research team and ablation budget.</p>
+</div>
+
+<div class="callout callout-mistake">
+<h4>❌ Mistake #5: "Quantizing all layers equally is optimal"</h4>
+<p><strong>Reality:</strong> Different layers and components have different sensitivity to quantization. FFN layers are generally MORE tolerant of quantization than attention layers. First and last layers are MORE sensitive than middle layers. The output head (final linear) is very sensitive and often kept at higher precision.</p>
+<p><strong>Best practice:</strong> Use mixed-precision quantization — aggressive quantization (INT4) for FFN middle layers, gentler quantization (INT8 or FP16) for attention and edge layers. This preserves quality while maximizing compression.</p>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ Common Production Issue: Memory Calculation Errors</h4>
+<p>When deploying models, engineers often make these calculation mistakes:</p>
+<ul>
+<li>Thinking "7B model = 7GB memory" (wrong! It's 14GB for FP16, because each parameter is 2 bytes)</li>
+<li>Not accounting for the 4× expansion in FFN when calculating activation memory during training</li>
+<li>Forgetting that each transformer block has TWO large operations (attention AND FFN), not just one</li>
+<li>Ignoring KV cache memory, which grows linearly with context length and can exceed model weight memory for long contexts</li>
+</ul>
+<p><strong>Rule of thumb:</strong> Memory = 2 × num_params (for FP16) + KV cache + overhead. Always add 20% buffer for fragmentation and runtime overhead.</p>
+</div>
+</section>
+
+<!-- ============ TIPS SECTION ============ -->
+<section id="tips" class="section">
+<h2>Teaching Tips & Best Practices</h2>
+
+<div class="tips-grid">
+<div class="tip-card">
+<h4>🎭 Start with the Meeting vs Desk Work Analogy</h4>
+<p>"Attention = the team meeting (gathering info from colleagues). FFN = going back to your desk (doing the actual work with that info)." This immediately establishes that both components are essential and complementary. Students never forget this framing.</p>
+</div>
+
+<div class="tip-card">
+<h4>📐 Draw the Block Diagram on the Board</h4>
+<p>Have students draw: Input → Norm → Attention → Add → Norm → FFN → Add → Output. With residual arrows drawn as bypasses. This diagram becomes their mental model for the ENTIRE course. Pin it to the wall or save it as a reference card. Every future topic maps back to this diagram.</p>
+</div>
+
+<div class="tip-card">
+<h4>📊 The Parameter Counting Exercise</h4>
+<p>Give students d_model=4096, hidden=11008, num_heads=32. Have them calculate parameters per block. The reveal: FFN dominates at 67%! This builds intuition for model sizing. "Now multiply by 32 blocks and add embeddings — that's LLaMA-7B!" Students love that they can derive the 7B number themselves.</p>
+</div>
+
+<div class="tip-card">
+<h4>🧪 Live Training Stability Demo</h4>
+<p>Train two tiny models: one Pre-LN, one Post-LN, same hyperparameters. Post-LN will likely spike or diverge. Pre-LN trains smoothly. Nothing makes the concept stick like seeing it fail in real-time. "This is why Pre-LN is the modern standard — because it just works."</p>
+</div>
+
+<div class="tip-card">
+<h4>🔗 Connect to Real Model Cards</h4>
+<p>Show a real model card (e.g., LLaMA-2 on HuggingFace). Point out: "See hidden_size=4096, intermediate_size=11008, num_hidden_layers=32? Those are exactly the components we built today. You now understand every config parameter."</p>
+</div>
+
+<div class="tip-card">
+<h4>💰 Connect to Business Reality</h4>
+<p>"If FFN is 2/3 of parameters, and model size determines GPU cost... then FFN is responsible for 2/3 of your inference bill. This is why quantization techniques that compress FFN weights save the most money. Understanding where parameters live = understanding where your cloud bill comes from."</p>
+</div>
+</div>
+
+<div class="callout callout-takeaway">
+<h4>🎓 End-of-Day Summary for Students</h4>
+<p>Today you completed the transformer block — the building brick of ALL LLMs. You can now:</p>
+<ul>
+<li>✅ Explain FFN as the computation engine (expand → activate → compress, stores factual knowledge)</li>
+<li>✅ Trace the activation function evolution: ReLU → GELU → SwiGLU (each one better for training)</li>
+<li>✅ Implement LayerNorm AND RMSNorm from scratch — and explain why RMSNorm won</li>
+<li>✅ Explain residual connections as the enabler of deep networks (preserves information flow)</li>
+<li>✅ Assemble the complete Pre-LN block: norm → attention → add → norm → FFN → add</li>
+<li>✅ Calculate model memory requirements for any architecture (parameter counting + memory estimation)</li>
+</ul>
+<p><strong>Tomorrow (Day 3):</strong> Positional Encoding — how models know word order. We'll explore sinusoidal, learned, RoPE, and ALiBi methods, and understand why the choice of position encoding determines your model's maximum context length.</p>
+</div>
+</section>
+
+</div>
+
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-01/day-01-teaching.html" class="nav-prev">&larr; Day 1: Attention Mechanism Fundamentals</a>
+<a href="../day-03/day-03-teaching.html" class="nav-next">Day 3: Positional Encoding Deep Dive &rarr;</a>
+</div>
+<footer class="footer">
+<p>LLM Backend Engineering Course — Day 2: Feed-Forward Networks & Layer Normalization</p>
+<p style="margin-top:.5rem;">Week 1 of 9 — Transformer Architecture</p>
+</footer>
+
+<script>
+function showSection(id) {
+    document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+    event.currentTarget.classList.add('active');
+}
+
+function toggleCard(card) {
+    card.classList.toggle('expanded');
+}
+
+function toggleTheme() {
+    const html = document.documentElement;
+    const btn = document.querySelector('.theme-toggle');
+    if (html.getAttribute('data-theme') === 'dark') {
+        html.setAttribute('data-theme', 'light');
+        btn.innerHTML = '☀️';
+        localStorage.setItem('theme', 'light');
+    } else {
+        html.setAttribute('data-theme', 'dark');
+        btn.innerHTML = '🌙';
+        localStorage.setItem('theme', 'dark');
+    }
+}
+
+// Load saved theme
+(function() {
+    const saved = localStorage.getItem('theme');
+    if (saved === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.addEventListener('DOMContentLoaded', function() {
+            const btn = document.querySelector('.theme-toggle');
+            if (btn) btn.innerHTML = '☀️';
+        });
+    }
+})();
+</script>
+</body>
+</html>

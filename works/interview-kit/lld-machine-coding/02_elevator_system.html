@@ -1,0 +1,331 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>elevator system</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: Elevator System</h1>
+<h2>Problem Statement</h2>
+<p>Design an elevator system for a building with N floors and M elevators:</p>
+<ul>
+<li>Handle up/down requests from floors</li>
+<li>Handle floor selection from inside elevator</li>
+<li>Optimize movement (minimize wait time)</li>
+<li>Handle multiple scheduling algorithms</li>
+</ul>
+<h2>Class Diagram</h2>
+<pre><code>┌────────────────────────┐          ┌────────────────────────┐
+│   ElevatorSystem       │          │   ElevatorController   │
+├────────────────────────┤          ├────────────────────────┤
+│ - elevators: List      │ 1     1 │ - scheduler: Scheduler │
+│ - controller: Controller│────────▶│ - pendingRequests: PQ  │
+├────────────────────────┤          ├────────────────────────┤
+│ + requestElevator()    │          │ + assignElevator()     │
+│ + getStatus()          │          │ + processRequests()    │
+└────────────────────────┘          └────────────────────────┘
+                                              │
+                                              ▼
+┌────────────────────────┐          ┌────────────────────────┐
+│   Request              │          │   Elevator             │
+├────────────────────────┤          ├────────────────────────┤
+│ - sourceFloor: int     │          │ - id: int              │
+│ - destFloor: int       │          │ - currentFloor: int    │
+│ - direction: Direction │          │ - direction: Direction │
+│ - timestamp: long      │          │ - state: State         │
+├────────────────────────┤          │ - stops: TreeSet&lt;int&gt;  │
+│ + getDirection()       │          │ - capacity: int        │
+└────────────────────────┘          │ - currentLoad: int     │
+                                    ├────────────────────────┤
+                                    │ + addStop(floor)       │
+                                    │ + move()               │
+                                    │ + openDoor()           │
+                                    │ + closeDoor()          │
+                                    └────────────────────────┘
+
+┌────────────────────────┐
+│  SchedulingStrategy    │
+│  &lt;&lt;interface&gt;&gt;         │
+├────────────────────────┤
+│ + selectElevator()     │
+└────────────────────────┘
+    ▲         ▲         ▲
+    │         │         │
+┌───┴───┐ ┌──┴────┐ ┌──┴──────┐
+│ FCFS  │ │ SCAN  │ │ LOOK    │
+│Strategy│ │Strategy│ │Strategy │
+└───────┘ └───────┘ └─────────┘</code></pre>
+<h2>Enums</h2>
+<pre><code class="language-java">enum Direction {
+    UP, DOWN, IDLE
+}
+
+enum ElevatorState {
+    MOVING, STOPPED, DOOR_OPEN, MAINTENANCE
+}
+
+enum DoorState {
+    OPEN, CLOSED, OPENING, CLOSING
+}</code></pre>
+<h2>Core Implementation</h2>
+<pre><code class="language-java">public class Elevator {
+    private final int id;
+    private int currentFloor;
+    private Direction direction;
+    private ElevatorState state;
+    private DoorState doorState;
+    private final int maxCapacity;
+    private int currentLoad;
+    
+    // TreeSet maintains sorted order — efficient for finding next stop
+    private TreeSet&lt;Integer&gt; upStops;    // stops when going up
+    private TreeSet&lt;Integer&gt; downStops;  // stops when going down
+    
+    public Elevator(int id, int maxCapacity) {
+        this.id = id;
+        this.currentFloor = 0;
+        this.direction = Direction.IDLE;
+        this.state = ElevatorState.STOPPED;
+        this.doorState = DoorState.CLOSED;
+        this.maxCapacity = maxCapacity;
+        this.currentLoad = 0;
+        this.upStops = new TreeSet&lt;&gt;();
+        this.downStops = new TreeSet&lt;&gt;();
+    }
+    
+    public synchronized void addStop(int floor) {
+        if (floor &gt; currentFloor) {
+            upStops.add(floor);
+        } else if (floor &lt; currentFloor) {
+            downStops.add(floor);
+        }
+        // If idle, determine direction
+        if (direction == Direction.IDLE) {
+            direction = floor &gt; currentFloor ? Direction.UP : Direction.DOWN;
+        }
+    }
+    
+    public void move() {
+        if (direction == Direction.UP) {
+            moveUp();
+        } else if (direction == Direction.DOWN) {
+            moveDown();
+        }
+    }
+    
+    private void moveUp() {
+        if (upStops.isEmpty()) {
+            if (downStops.isEmpty()) {
+                direction = Direction.IDLE;
+                state = ElevatorState.STOPPED;
+            } else {
+                direction = Direction.DOWN;
+                moveDown();
+            }
+            return;
+        }
+        
+        int nextStop = upStops.first();
+        currentFloor = nextStop;
+        upStops.remove(nextStop);
+        arrivedAtFloor();
+    }
+    
+    private void moveDown() {
+        if (downStops.isEmpty()) {
+            if (upStops.isEmpty()) {
+                direction = Direction.IDLE;
+                state = ElevatorState.STOPPED;
+            } else {
+                direction = Direction.UP;
+                moveUp();
+            }
+            return;
+        }
+        
+        int nextStop = downStops.last(); // highest floor in down direction
+        currentFloor = nextStop;
+        downStops.remove(nextStop);
+        arrivedAtFloor();
+    }
+    
+    private void arrivedAtFloor() {
+        state = ElevatorState.STOPPED;
+        openDoor();
+        // Wait for passengers
+        closeDoor();
+        state = ElevatorState.MOVING;
+    }
+    
+    public boolean hasCapacity() {
+        return currentLoad &lt; maxCapacity;
+    }
+    
+    public int getDistanceTo(int floor) {
+        return Math.abs(currentFloor - floor);
+    }
+    
+    public boolean isMovingTowards(int floor) {
+        if (direction == Direction.UP) return floor &gt;= currentFloor;
+        if (direction == Direction.DOWN) return floor &lt;= currentFloor;
+        return true; // IDLE can go anywhere
+    }
+}</code></pre>
+<pre><code class="language-java">public class ElevatorController {
+    private List&lt;Elevator&gt; elevators;
+    private SchedulingStrategy strategy;
+    private Queue&lt;Request&gt; pendingRequests;
+    
+    public ElevatorController(List&lt;Elevator&gt; elevators, SchedulingStrategy strategy) {
+        this.elevators = elevators;
+        this.strategy = strategy;
+        this.pendingRequests = new ConcurrentLinkedQueue&lt;&gt;();
+    }
+    
+    public void requestElevator(int floor, Direction direction) {
+        Request request = new Request(floor, direction);
+        Elevator assigned = strategy.selectElevator(request, elevators);
+        
+        if (assigned != null) {
+            assigned.addStop(floor);
+        } else {
+            pendingRequests.add(request);
+        }
+    }
+    
+    public void selectFloor(int elevatorId, int floor) {
+        Elevator elevator = getElevator(elevatorId);
+        elevator.addStop(floor);
+    }
+    
+    // Called periodically or on elevator state change
+    public void processPendingRequests() {
+        Iterator&lt;Request&gt; it = pendingRequests.iterator();
+        while (it.hasNext()) {
+            Request req = it.next();
+            Elevator assigned = strategy.selectElevator(req, elevators);
+            if (assigned != null) {
+                assigned.addStop(req.getSourceFloor());
+                it.remove();
+            }
+        }
+    }
+}</code></pre>
+<h2>Scheduling Algorithms</h2>
+<pre><code class="language-java">// LOOK Algorithm (most common in real elevators)
+public class LOOKStrategy implements SchedulingStrategy {
+    
+    @Override
+    public Elevator selectElevator(Request request, List&lt;Elevator&gt; elevators) {
+        Elevator best = null;
+        int minCost = Integer.MAX_VALUE;
+        
+        for (Elevator elevator : elevators) {
+            if (!elevator.hasCapacity()) continue;
+            
+            int cost = calculateCost(elevator, request);
+            if (cost &lt; minCost) {
+                minCost = cost;
+                best = elevator;
+            }
+        }
+        return best;
+    }
+    
+    private int calculateCost(Elevator elevator, Request request) {
+        int floor = request.getSourceFloor();
+        
+        // Case 1: Elevator is idle
+        if (elevator.getDirection() == Direction.IDLE) {
+            return elevator.getDistanceTo(floor);
+        }
+        
+        // Case 2: Elevator is moving toward request and same direction
+        if (elevator.isMovingTowards(floor) &amp;&amp; 
+            elevator.getDirection() == request.getDirection()) {
+            return elevator.getDistanceTo(floor); // Just pick up on the way
+        }
+        
+        // Case 3: Elevator needs to reverse first
+        // Cost = complete current direction + come back
+        return Integer.MAX_VALUE / 2; // Lower priority
+    }
+}
+
+// SCAN Algorithm (elevator algorithm)
+public class SCANStrategy implements SchedulingStrategy {
+    @Override
+    public Elevator selectElevator(Request request, List&lt;Elevator&gt; elevators) {
+        // Prefer: 
+        // 1. Elevator going same direction and passing through floor
+        // 2. Nearest idle elevator
+        // 3. Any elevator (will get there eventually)
+        
+        return elevators.stream()
+            .filter(Elevator::hasCapacity)
+            .min(Comparator.comparingInt(e -&gt; calculateSCANCost(e, request)))
+            .orElse(null);
+    }
+}</code></pre>
+<h2>State Machine (Elevator)</h2>
+<pre><code>┌──────────┐     move()     ┌──────────┐
+│  STOPPED │───────────────▶│  MOVING  │
+└──────────┘                └──────────┘
+     ▲                           │
+     │ closeDoor()               │ arrivedAtFloor()
+     │                           ▼
+┌──────────┐               ┌──────────┐
+│DOOR_CLOSE│◀──────────────│DOOR_OPEN │
+└──────────┘   timeout     └──────────┘</code></pre>
+<h2>Key Interview Points</h2>
+<ul>
+<li><strong>LOOK vs SCAN:</strong> LOOK reverses at last request, SCAN goes to end of shaft</li>
+<li><strong>Thread safety:</strong> Each elevator's stop list must be synchronized</li>
+<li><strong>Priority:</strong> Emergency/VIP floors get priority in queue</li>
+<li><strong>Optimization:</strong> Minimize average wait time vs minimize max wait time</li>
+<li><strong>Edge cases:</strong> Overweight, door obstruction, power failure, fire mode</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

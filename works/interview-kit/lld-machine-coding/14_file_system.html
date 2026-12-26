@@ -1,0 +1,301 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>file system</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>LLD: In-Memory File System</h1>
+<h2>Problem Statement</h2>
+<p>Design an in-memory file system supporting:</p>
+<ul>
+<li>Create/delete files and directories</li>
+<li>Read/write file content</li>
+<li>List directory contents</li>
+<li>Navigate paths (absolute and relative)</li>
+<li>Support <code class="inline">ls</code>, <code class="inline">mkdir</code>, <code class="inline">cat</code>, <code class="inline">echo</code> style operations</li>
+</ul>
+<h2>Implementation</h2>
+<pre><code class="language-java">public abstract class FileSystemEntry {
+    protected String name;
+    protected Directory parent;
+    protected final LocalDateTime createdAt;
+    protected LocalDateTime modifiedAt;
+    
+    public FileSystemEntry(String name, Directory parent) {
+        this.name = name;
+        this.parent = parent;
+        this.createdAt = LocalDateTime.now();
+        this.modifiedAt = this.createdAt;
+    }
+    
+    public String getPath() {
+        if (parent == null) return &quot;/&quot;; // root
+        String parentPath = parent.getPath();
+        return parentPath.equals(&quot;/&quot;) ? &quot;/&quot; + name : parentPath + &quot;/&quot; + name;
+    }
+    
+    public abstract int getSize();
+}
+
+public class File extends FileSystemEntry {
+    private StringBuilder content;
+    
+    public File(String name, Directory parent) {
+        super(name, parent);
+        this.content = new StringBuilder();
+    }
+    
+    public String read() { return content.toString(); }
+    
+    public void write(String data) {
+        content = new StringBuilder(data);
+        modifiedAt = LocalDateTime.now();
+    }
+    
+    public void append(String data) {
+        content.append(data);
+        modifiedAt = LocalDateTime.now();
+    }
+    
+    @Override
+    public int getSize() { return content.length(); }
+}
+
+public class Directory extends FileSystemEntry {
+    private final Map&lt;String, FileSystemEntry&gt; children;
+    
+    public Directory(String name, Directory parent) {
+        super(name, parent);
+        this.children = new TreeMap&lt;&gt;(); // sorted by name
+    }
+    
+    public void addEntry(FileSystemEntry entry) {
+        if (children.containsKey(entry.getName())) {
+            throw new FileAlreadyExistsException(entry.getName());
+        }
+        children.put(entry.getName(), entry);
+        modifiedAt = LocalDateTime.now();
+    }
+    
+    public void removeEntry(String name) {
+        if (!children.containsKey(name)) throw new FileNotFoundException(name);
+        children.remove(name);
+        modifiedAt = LocalDateTime.now();
+    }
+    
+    public FileSystemEntry getChild(String name) { return children.get(name); }
+    public List&lt;FileSystemEntry&gt; listContents() { return new ArrayList&lt;&gt;(children.values()); }
+    public boolean hasChild(String name) { return children.containsKey(name); }
+    
+    @Override
+    public int getSize() {
+        return children.values().stream().mapToInt(FileSystemEntry::getSize).sum();
+    }
+}
+
+public class FileSystem {
+    private final Directory root;
+    
+    public FileSystem() {
+        this.root = new Directory(&quot;&quot;, null); // root directory
+    }
+    
+    // ─── Path Resolution ───
+    
+    private FileSystemEntry resolve(String path) {
+        if (path.equals(&quot;/&quot;)) return root;
+        
+        String[] parts = path.split(&quot;/&quot;);
+        FileSystemEntry current = root;
+        
+        for (int i = 1; i &lt; parts.length; i++) { // skip empty first element
+            if (!(current instanceof Directory dir)) {
+                throw new NotADirectoryException(current.getName());
+            }
+            current = dir.getChild(parts[i]);
+            if (current == null) throw new FileNotFoundException(path);
+        }
+        return current;
+    }
+    
+    private Directory resolveDirectory(String path) {
+        FileSystemEntry entry = resolve(path);
+        if (!(entry instanceof Directory dir)) throw new NotADirectoryException(path);
+        return dir;
+    }
+    
+    // ─── Operations ───
+    
+    public void mkdir(String path) {
+        String[] parts = path.split(&quot;/&quot;);
+        Directory current = root;
+        
+        for (int i = 1; i &lt; parts.length; i++) {
+            String part = parts[i];
+            FileSystemEntry child = current.getChild(part);
+            if (child == null) {
+                Directory newDir = new Directory(part, current);
+                current.addEntry(newDir);
+                current = newDir;
+            } else if (child instanceof Directory dir) {
+                current = dir;
+            } else {
+                throw new NotADirectoryException(part);
+            }
+        }
+    }
+    
+    public void createFile(String path) {
+        String parentPath = getParentPath(path);
+        String fileName = getFileName(path);
+        Directory parent = resolveDirectory(parentPath);
+        parent.addEntry(new File(fileName, parent));
+    }
+    
+    public void writeFile(String path, String content) {
+        FileSystemEntry entry = resolve(path);
+        if (!(entry instanceof File file)) throw new NotAFileException(path);
+        file.write(content);
+    }
+    
+    public String readFile(String path) {
+        FileSystemEntry entry = resolve(path);
+        if (!(entry instanceof File file)) throw new NotAFileException(path);
+        return file.read();
+    }
+    
+    public List&lt;String&gt; ls(String path) {
+        FileSystemEntry entry = resolve(path);
+        if (entry instanceof File) return List.of(entry.getName());
+        Directory dir = (Directory) entry;
+        return dir.listContents().stream()
+            .map(e -&gt; e.getName() + (e instanceof Directory ? &quot;/&quot; : &quot;&quot;))
+            .collect(Collectors.toList());
+    }
+    
+    public void delete(String path) {
+        if (path.equals(&quot;/&quot;)) throw new IllegalArgumentException(&quot;Cannot delete root&quot;);
+        FileSystemEntry entry = resolve(path);
+        entry.getParent().removeEntry(entry.getName());
+    }
+    
+    public void move(String srcPath, String destPath) {
+        FileSystemEntry src = resolve(srcPath);
+        Directory destDir = resolveDirectory(destPath);
+        
+        src.getParent().removeEntry(src.getName());
+        src.setParent(destDir);
+        destDir.addEntry(src);
+    }
+    
+    public List&lt;String&gt; find(String path, String pattern) {
+        Directory dir = resolveDirectory(path);
+        List&lt;String&gt; results = new ArrayList&lt;&gt;();
+        findRecursive(dir, pattern, results);
+        return results;
+    }
+    
+    private void findRecursive(Directory dir, String pattern, List&lt;String&gt; results) {
+        for (FileSystemEntry entry : dir.listContents()) {
+            if (entry.getName().matches(pattern)) results.add(entry.getPath());
+            if (entry instanceof Directory subDir) findRecursive(subDir, pattern, results);
+        }
+    }
+    
+    // ─── Helpers ───
+    
+    private String getParentPath(String path) {
+        int lastSlash = path.lastIndexOf(&#39;/&#39;);
+        return lastSlash &lt;= 0 ? &quot;/&quot; : path.substring(0, lastSlash);
+    }
+    
+    private String getFileName(String path) {
+        return path.substring(path.lastIndexOf(&#39;/&#39;) + 1);
+    }
+}</code></pre>
+<h2>Usage</h2>
+<pre><code class="language-java">FileSystem fs = new FileSystem();
+fs.mkdir(&quot;/home/user/documents&quot;);
+fs.createFile(&quot;/home/user/documents/notes.txt&quot;);
+fs.writeFile(&quot;/home/user/documents/notes.txt&quot;, &quot;Hello World&quot;);
+System.out.println(fs.readFile(&quot;/home/user/documents/notes.txt&quot;)); // &quot;Hello World&quot;
+System.out.println(fs.ls(&quot;/home/user&quot;)); // [&quot;documents/&quot;]</code></pre>
+<h2>Key Design Decisions</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Reasoning</th>
+</tr></thead><tbody>
+<tr>
+<td>Composite pattern</td>
+<td>File & Directory share base class, Directory contains children</td>
+</tr>
+<tr>
+<td>TreeMap for children</td>
+<td>Sorted directory listings (like real <code class="inline">ls</code>)</td>
+</tr>
+<tr>
+<td>Path resolution via split</td>
+<td>Simple string parsing, handles absolute paths</td>
+</tr>
+<tr>
+<td>StringBuilder for content</td>
+<td>Efficient appends, mutable content</td>
+</tr>
+<tr>
+<td>Parent reference</td>
+<td>Enables path reconstruction and move operations</td>
+</tr>
+</tbody></table></div>
+<h2>Key Interview Points</h2>
+<ul>
+<li><strong>Composite Pattern</strong>: Directory is a composite containing FileSystemEntry nodes</li>
+<li><strong>Thread safety</strong>: For concurrent access, use <code class="inline">ReadWriteLock</code> on each Directory</li>
+<li><strong>Extensibility</strong>: Add symlinks (new FileSystemEntry subclass pointing to another entry)</li>
+<li><strong>LeetCode variant</strong>: Design In-Memory File System (LC 588) — simplified version of this</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

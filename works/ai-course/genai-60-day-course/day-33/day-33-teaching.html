@@ -1,0 +1,1499 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Day 33 — Building a Complete RAG Pipeline | GenAI 60-Day Course</title>
+    <style>
+        :root {
+            --gradient-start: #7c3aed;
+            --gradient-end: #ec4899;
+            --bg-primary: #ffffff;
+            --bg-secondary: #f8fafc;
+            --bg-tertiary: #f1f5f9;
+            --text-primary: #1e293b;
+            --text-secondary: #475569;
+            --text-muted: #64748b;
+            --border-color: #e2e8f0;
+            --card-bg: #ffffff;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.1), 0 1px 2px rgba(0, 0, 0, 0.06);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.1), 0 4px 6px rgba(0, 0, 0, 0.05);
+            --code-bg: #1e293b;
+            --code-text: #e2e8f0;
+            --callout-bg: #f0f9ff;
+            --callout-border: #7c3aed;
+            --callout-text: #1e40af;
+            --success-bg: #f0fdf4;
+            --success-border: #22c55e;
+            --success-text: #166534;
+            --warning-bg: #fffbeb;
+            --warning-border: #f59e0b;
+            --warning-text: #92400e;
+            --danger-bg: #fef2f2;
+            --danger-border: #ef4444;
+            --danger-text: #991b1b;
+            --nav-bg: #f8fafc;
+            --badge-bg: rgba(255, 255, 255, 0.2);
+            --badge-text: #ffffff;
+            --table-header-bg: #f1f5f9;
+            --table-border: #e2e8f0;
+            --table-stripe: #f8fafc;
+            --link-color: #7c3aed;
+            --transition-speed: 0.3s;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --bg-tertiary: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --text-muted: #94a3b8;
+            --border-color: #334155;
+            --card-bg: #1e293b;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.3), 0 1px 2px rgba(0, 0, 0, 0.2);
+            --card-shadow-hover: 0 10px 15px rgba(0, 0, 0, 0.3), 0 4px 6px rgba(0, 0, 0, 0.2);
+            --code-bg: #0f172a;
+            --code-text: #e2e8f0;
+            --callout-bg: #1e1b4b;
+            --callout-border: #a78bfa;
+            --callout-text: #c4b5fd;
+            --success-bg: #052e16;
+            --success-border: #22c55e;
+            --success-text: #86efac;
+            --warning-bg: #451a03;
+            --warning-border: #f59e0b;
+            --warning-text: #fcd34d;
+            --danger-bg: #450a0a;
+            --danger-border: #ef4444;
+            --danger-text: #fca5a5;
+            --nav-bg: #1e293b;
+            --badge-bg: rgba(255, 255, 255, 0.15);
+            --badge-text: #ffffff;
+            --table-header-bg: #334155;
+            --table-border: #475569;
+            --table-stripe: #1e293b;
+            --link-color: #a78bfa;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.7;
+            transition: background-color var(--transition-speed), color var(--transition-speed);
+        }
+
+        header {
+            background: linear-gradient(135deg, var(--gradient-start), var(--gradient-end));
+            padding: 3rem 2rem;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: radial-gradient(circle at 20% 50%, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
+            pointer-events: none;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--badge-bg);
+            color: var(--badge-text);
+            padding: 0.4rem 1rem;
+            border-radius: 50px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            margin-bottom: 1rem;
+            backdrop-filter: blur(4px);
+        }
+
+        header h1 {
+            color: #ffffff;
+            font-size: 2.2rem;
+            font-weight: 700;
+            margin-bottom: 0.5rem;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        header p {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 1.1rem;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .theme-toggle {
+            position: absolute;
+            top: 1.5rem;
+            right: 1.5rem;
+            background: rgba(255, 255, 255, 0.2);
+            border: none;
+            color: #ffffff;
+            width: 44px;
+            height: 44px;
+            border-radius: 50%;
+            cursor: pointer;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-speed), transform var(--transition-speed);
+            backdrop-filter: blur(4px);
+        }
+
+        .theme-toggle:hover {
+            background: rgba(255, 255, 255, 0.3);
+            transform: scale(1.1);
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+        }
+
+        section {
+            margin-bottom: 2.5rem;
+            padding: 2rem;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            box-shadow: var(--card-shadow);
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed), background-color var(--transition-speed);
+        }
+
+        section:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-2px);
+        }
+
+        h2 {
+            font-size: 1.6rem;
+            font-weight: 700;
+            margin-bottom: 1rem;
+            color: var(--text-primary);
+            padding-bottom: 0.5rem;
+            border-bottom: 2px solid var(--border-color);
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            margin: 1.5rem 0 0.75rem;
+            color: var(--text-primary);
+        }
+
+        p {
+            margin-bottom: 1rem;
+            color: var(--text-secondary);
+        }
+
+        ul,
+        ol {
+            margin: 0.75rem 0 1.25rem 1.5rem;
+            color: var(--text-secondary);
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .code-block {
+            position: relative;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-block pre {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            overflow-x: auto;
+            font-family: 'Fira Code', 'Cascadia Code', 'JetBrains Mono', monospace;
+            font-size: 0.875rem;
+            line-height: 1.6;
+            border-radius: 8px;
+        }
+
+        .copy-btn {
+            position: absolute;
+            top: 0.75rem;
+            right: 0.75rem;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: #94a3b8;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.75rem;
+            font-weight: 500;
+            transition: all var(--transition-speed);
+        }
+
+        .copy-btn:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+
+        .copy-btn.copied {
+            background: rgba(34, 197, 94, 0.2);
+            color: #22c55e;
+            border-color: rgba(34, 197, 94, 0.3);
+        }
+
+        .callout {
+            padding: 1.25rem 1.5rem;
+            border-radius: 8px;
+            margin: 1.25rem 0;
+            border-left: 4px solid var(--callout-border);
+            background: var(--callout-bg);
+            color: var(--callout-text);
+        }
+
+        .callout-title {
+            font-weight: 700;
+            margin-bottom: 0.4rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .callout.success {
+            background: var(--success-bg);
+            border-color: var(--success-border);
+            color: var(--success-text);
+        }
+
+        .callout.warning {
+            background: var(--warning-bg);
+            border-color: var(--warning-border);
+            color: var(--warning-text);
+        }
+
+        .callout.danger {
+            background: var(--danger-bg);
+            border-color: var(--danger-border);
+            color: var(--danger-text);
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 1.25rem;
+            margin: 1.25rem 0;
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1.5rem;
+            transition: box-shadow var(--transition-speed), transform var(--transition-speed);
+            cursor: pointer;
+        }
+
+        .card:hover {
+            box-shadow: var(--card-shadow-hover);
+            transform: translateY(-3px);
+        }
+
+        .card-icon {
+            font-size: 1.8rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .card h4 {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.5rem;
+            color: var(--text-primary);
+        }
+
+        .card p {
+            font-size: 0.9rem;
+            color: var(--text-muted);
+            margin-bottom: 0;
+        }
+
+        .card .card-detail {
+            display: none;
+            margin-top: 0.75rem;
+            padding-top: 0.75rem;
+            border-top: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.6;
+        }
+
+        .card.expanded .card-detail {
+            display: block;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1.25rem 0;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--table-border);
+        }
+
+        th {
+            background: var(--table-header-bg);
+            padding: 0.85rem 1rem;
+            text-align: left;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+            color: var(--text-primary);
+            border-bottom: 2px solid var(--table-border);
+        }
+
+        td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--table-border);
+            color: var(--text-secondary);
+            font-size: 0.9rem;
+        }
+
+        tr:nth-child(even) {
+            background: var(--table-stripe);
+        }
+
+        .nav-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.5rem 2rem;
+            background: var(--nav-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            margin: 2rem 0;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .nav-footer a {
+            color: var(--link-color);
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.95rem;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            transition: background var(--transition-speed);
+        }
+
+        .nav-footer a:hover {
+            background: var(--bg-tertiary);
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-family: 'Fira Code', monospace;
+            font-size: 0.85em;
+            color: var(--gradient-start);
+        }
+
+        strong {
+            color: var(--text-primary);
+        }
+
+        a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        a:hover {
+            text-decoration: underline;
+        }
+
+        .ascii-art {
+            background: var(--code-bg);
+            color: var(--code-text);
+            padding: 1.5rem;
+            border-radius: 8px;
+            font-family: 'Fira Code', 'Cascadia Code', monospace;
+            font-size: 0.8rem;
+            line-height: 1.4;
+            overflow-x: auto;
+            white-space: pre;
+        }
+
+        @media (max-width: 768px) {
+            header {
+                padding: 2rem 1rem;
+            }
+
+            header h1 {
+                font-size: 1.6rem;
+            }
+
+            section {
+                padding: 1.25rem;
+            }
+
+            .card-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .nav-footer {
+                flex-direction: column;
+                text-align: center;
+            }
+
+            .theme-toggle {
+                top: 1rem;
+                right: 1rem;
+                width: 38px;
+                height: 38px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+        <span class="badge">DAY 33 OF 60</span>
+        <h1>Building a Complete RAG Pipeline</h1>
+        <p>Week 5: RAG & Knowledge Systems — From documents to intelligent answers, end to end</p>
+    </header>
+
+    <div class="container">
+
+        <!-- Section 1: Learning Objectives -->
+        <section>
+            <h2>🎯 Learning Objectives</h2>
+            <p>By the end of today's lesson, you will be able to:</p>
+            <ul>
+                <li>Describe the full end-to-end RAG pipeline architecture and data flow</li>
+                <li>Implement document loading for multiple file formats (PDF, text, markdown)</li>
+                <li>Build chunking with overlap to preserve context boundaries</li>
+                <li>Generate embeddings and index them into a vector store (ChromaDB)</li>
+                <li>Implement retrieval with similarity search and top-k selection</li>
+                <li>Assemble retrieved context into structured LLM prompts</li>
+                <li>Generate answers using Pydantic AI with retrieved context</li>
+                <li>Combine all steps into a reusable RAG pipeline class</li>
+            </ul>
+        </section>
+
+        <!-- Section 2: RAG Pipeline Architecture -->
+        <section>
+            <h2>🏗️ RAG Pipeline Architecture</h2>
+            <p>A complete RAG (Retrieval-Augmented Generation) pipeline connects document ingestion to intelligent answer generation. Here's the end-to-end flow:</p>
+
+            <div class="ascii-art">
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        RAG PIPELINE — END-TO-END FLOW                       │
+├─────────────────────────────────────────────────────────────────────────────┤
+│                                                                             │
+│  ┌──────────┐    ┌──────────┐    ┌───────────┐    ┌──────────────────┐     │
+│  │ Documents │───▶│  Chunker │───▶│ Embedder  │───▶│  Vector Store    │     │
+│  │ (PDF/TXT/ │    │ (split + │    │ (text →   │    │  (ChromaDB)      │     │
+│  │  MD)      │    │  overlap)│    │  vectors) │    │  [index & store] │     │
+│  └──────────┘    └──────────┘    └───────────┘    └────────┬─────────┘     │
+│                                                             │               │
+│                          INGESTION PHASE                    │               │
+│  ═══════════════════════════════════════════════════════════╪═══════════     │
+│                          QUERY PHASE                        │               │
+│                                                             ▼               │
+│  ┌──────────┐    ┌──────────┐    ┌───────────┐    ┌──────────────────┐     │
+│  │  Answer  │◀───│   LLM    │◀───│  Context  │◀───│   Retriever      │     │
+│  │ (final   │    │ (generate│    │  Assembly │    │   (query →       │     │
+│  │  output) │    │  answer) │    │  (format) │    │    top-k chunks) │     │
+│  └──────────┘    └──────────┘    └───────────┘    └──────────────────┘     │
+│                                                             ▲               │
+│                                                             │               │
+│                                                    ┌────────┴───────┐       │
+│                                                    │  User Query    │       │
+│                                                    │  (embedded)    │       │
+│                                                    └────────────────┘       │
+└─────────────────────────────────────────────────────────────────────────────┘</div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Key Insight</div>
+                <p>The pipeline has two distinct phases: <strong>Ingestion</strong> (done once per document set) processes and indexes documents, while the <strong>Query</strong> phase (done per user question) retrieves relevant context and generates answers. Separating these phases allows you to pre-process documents and serve queries with low latency.</p>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Step</th>
+                        <th>Input</th>
+                        <th>Output</th>
+                        <th>Key Library</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>Document Loading</td>
+                        <td>File paths</td>
+                        <td>Raw text strings</td>
+                        <td>pathlib, PyPDF2</td>
+                    </tr>
+                    <tr>
+                        <td>Chunking</td>
+                        <td>Raw text</td>
+                        <td>Overlapping text chunks</td>
+                        <td>Custom splitter</td>
+                    </tr>
+                    <tr>
+                        <td>Embedding</td>
+                        <td>Text chunks</td>
+                        <td>Float vectors (1536-d)</td>
+                        <td>OpenAI / sentence-transformers</td>
+                    </tr>
+                    <tr>
+                        <td>Indexing</td>
+                        <td>Vectors + metadata</td>
+                        <td>Searchable vector store</td>
+                        <td>ChromaDB</td>
+                    </tr>
+                    <tr>
+                        <td>Retrieval</td>
+                        <td>Query vector</td>
+                        <td>Top-k relevant chunks</td>
+                        <td>ChromaDB</td>
+                    </tr>
+                    <tr>
+                        <td>Context Assembly</td>
+                        <td>Retrieved chunks</td>
+                        <td>Formatted prompt</td>
+                        <td>String formatting</td>
+                    </tr>
+                    <tr>
+                        <td>Generation</td>
+                        <td>Prompt + context</td>
+                        <td>Final answer</td>
+                        <td>Pydantic AI</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Section 3: Document Loading -->
+        <section>
+            <h2>📄 Step 1: Document Loading</h2>
+            <p>The first step loads documents from various formats into plain text. We support PDF, plain text, and markdown files with a unified loader interface.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pathlib import Path
+from typing import List, Dict
+import re
+
+
+class DocumentLoader:
+    """Load documents from various file formats into text."""
+
+    def load_file(self, file_path: str) -&gt; Dict[str, str]:
+        """Load a single file and return its content with metadata."""
+        path = Path(file_path)
+
+        if not path.exists():
+            raise FileNotFoundError(f"File not found: {file_path}")
+
+        ext = path.suffix.lower()
+
+        if ext == ".pdf":
+            text = self._load_pdf(path)
+        elif ext == ".txt":
+            text = self._load_text(path)
+        elif ext in (".md", ".markdown"):
+            text = self._load_markdown(path)
+        else:
+            raise ValueError(f"Unsupported format: {ext}")
+
+        return {
+            "text": text,
+            "source": str(path),
+            "filename": path.name,
+            "format": ext
+        }
+
+    def load_directory(self, dir_path: str, extensions: List[str] = None) -&gt; List[Dict]:
+        """Load all supported files from a directory."""
+        if extensions is None:
+            extensions = [".pdf", ".txt", ".md"]
+
+        directory = Path(dir_path)
+        documents = []
+
+        for ext in extensions:
+            for file_path in directory.rglob(f"*{ext}"):
+                try:
+                    doc = self.load_file(str(file_path))
+                    documents.append(doc)
+                except Exception as e:
+                    print(f"Warning: Failed to load {file_path}: {e}")
+
+        return documents
+
+    def _load_pdf(self, path: Path) -&gt; str:
+        """Extract text from PDF using PyPDF2."""
+        from PyPDF2 import PdfReader
+
+        reader = PdfReader(str(path))
+        pages = []
+        for page in reader.pages:
+            text = page.extract_text()
+            if text:
+                pages.append(text)
+        return "\n\n".join(pages)
+
+    def _load_text(self, path: Path) -&gt; str:
+        """Load plain text file."""
+        return path.read_text(encoding="utf-8")
+
+    def _load_markdown(self, path: Path) -&gt; str:
+        """Load markdown and strip formatting."""
+        content = path.read_text(encoding="utf-8")
+        # Remove markdown headers but keep text
+        content = re.sub(r"^#{1,6}\s+", "", content, flags=re.MULTILINE)
+        # Remove bold/italic markers
+        content = re.sub(r"\*{1,2}(.*?)\*{1,2}", r"\1", content)
+        return content</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Best Practice</div>
+                <p>Always return metadata alongside text content. Knowing the source file, page number, and format enables better citation in final answers and debugging retrieval quality.</p>
+            </div>
+        </section>
+
+        <!-- Section 4: Chunking with Overlap -->
+        <section>
+            <h2>✂️ Step 2: Chunking with Overlap</h2>
+            <p>Chunking splits documents into manageable pieces that fit within embedding model context windows. Overlap ensures that no meaning is lost at chunk boundaries.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from typing import List, Dict
+
+
+class TextChunker:
+    """Split text into overlapping chunks for embedding."""
+
+    def __init__(self, chunk_size: int = 512, chunk_overlap: int = 50):
+        self.chunk_size = chunk_size
+        self.chunk_overlap = chunk_overlap
+
+    def chunk_text(self, text: str, metadata: Dict = None) -&gt; List[Dict]:
+        """Split text into overlapping chunks with metadata."""
+        if metadata is None:
+            metadata = {}
+
+        # Clean whitespace
+        text = text.strip()
+        if not text:
+            return []
+
+        chunks = []
+        start = 0
+        chunk_index = 0
+
+        while start &lt; len(text):
+            end = start + self.chunk_size
+
+            # Try to break at sentence boundary
+            if end &lt; len(text):
+                # Look for sentence end near the chunk boundary
+                search_start = max(end - 100, start)
+                last_period = text.rfind(". ", search_start, end)
+                last_newline = text.rfind("\n", search_start, end)
+                break_point = max(last_period, last_newline)
+
+                if break_point &gt; start:
+                    end = break_point + 1
+
+            chunk_text = text[start:end].strip()
+
+            if chunk_text:
+                chunks.append({
+                    "text": chunk_text,
+                    "chunk_index": chunk_index,
+                    "start_char": start,
+                    "end_char": end,
+                    **metadata
+                })
+                chunk_index += 1
+
+            # Move start forward by (chunk_size - overlap)
+            start = end - self.chunk_overlap
+            if start &lt;= chunks[-1]["start_char"] if chunks else 0:
+                start = end  # Prevent infinite loop
+
+        return chunks
+
+    def chunk_documents(self, documents: List[Dict]) -&gt; List[Dict]:
+        """Chunk multiple documents, preserving source metadata."""
+        all_chunks = []
+        for doc in documents:
+            metadata = {k: v for k, v in doc.items() if k != "text"}
+            chunks = self.chunk_text(doc["text"], metadata)
+            all_chunks.extend(chunks)
+        return all_chunks
+
+
+# Usage
+chunker = TextChunker(chunk_size=512, chunk_overlap=50)
+# chunks = chunker.chunk_documents(documents)</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Overlap Trade-off</div>
+                <p>Too much overlap wastes storage and slows indexing; too little loses context at boundaries. A good rule of thumb: <strong>overlap = 10-20% of chunk_size</strong>. For 512-char chunks, use 50-100 char overlap.</p>
+            </div>
+        </section>
+
+        <!-- Section 5: Embedding Generation -->
+        <section>
+            <h2>🔢 Step 3: Embedding Generation</h2>
+            <p>Embeddings convert text chunks into dense vector representations that capture semantic meaning. Similar texts produce vectors that are close in vector space.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from openai import OpenAI
+from typing import List
+import numpy as np
+
+
+class EmbeddingGenerator:
+    """Generate embeddings using OpenAI's API."""
+
+    def __init__(self, model: str = "text-embedding-3-small"):
+        self.client = OpenAI()
+        self.model = model
+        self.dimensions = 1536  # Default for text-embedding-3-small
+
+    def embed_text(self, text: str) -&gt; List[float]:
+        """Generate embedding for a single text."""
+        response = self.client.embeddings.create(
+            input=text,
+            model=self.model
+        )
+        return response.data[0].embedding
+
+    def embed_batch(self, texts: List[str], batch_size: int = 100) -&gt; List[List[float]]:
+        """Generate embeddings for multiple texts in batches."""
+        all_embeddings = []
+
+        for i in range(0, len(texts), batch_size):
+            batch = texts[i:i + batch_size]
+            response = self.client.embeddings.create(
+                input=batch,
+                model=self.model
+            )
+            # Sort by index to maintain order
+            batch_embeddings = [item.embedding for item in
+                               sorted(response.data, key=lambda x: x.index)]
+            all_embeddings.extend(batch_embeddings)
+
+        return all_embeddings
+
+    def embed_chunks(self, chunks: List[dict]) -&gt; List[dict]:
+        """Add embeddings to chunk dictionaries."""
+        texts = [chunk["text"] for chunk in chunks]
+        embeddings = self.embed_batch(texts)
+
+        for chunk, embedding in zip(chunks, embeddings):
+            chunk["embedding"] = embedding
+
+        return chunks
+
+
+# Usage
+embedder = EmbeddingGenerator(model="text-embedding-3-small")
+# embedded_chunks = embedder.embed_chunks(chunks)</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Cost Tip</div>
+                <p><code>text-embedding-3-small</code> costs ~$0.02 per 1M tokens — embedding 1,000 chunks of 512 chars costs less than $0.01. Batch requests reduce API calls and latency.</p>
+            </div>
+        </section>
+
+        <!-- Section 6: Vector Store Indexing -->
+        <section>
+            <h2>🗄️ Step 4: Vector Store Indexing (ChromaDB)</h2>
+            <p>ChromaDB is a lightweight, open-source vector database perfect for local RAG development. It handles storage, indexing, and similarity search.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import chromadb
+from typing import List, Dict
+
+
+class VectorStore:
+    """Manage vector storage and retrieval with ChromaDB."""
+
+    def __init__(self, collection_name: str = "rag_documents",
+                 persist_directory: str = "./chroma_db"):
+        self.client = chromadb.PersistentClient(path=persist_directory)
+        self.collection = self.client.get_or_create_collection(
+            name=collection_name,
+            metadata={"hnsw:space": "cosine"}  # Use cosine similarity
+        )
+
+    def add_chunks(self, chunks: List[Dict]) -&gt; None:
+        """Index chunks with embeddings into the vector store."""
+        ids = []
+        embeddings = []
+        documents = []
+        metadatas = []
+
+        for i, chunk in enumerate(chunks):
+            chunk_id = f"chunk_{chunk.get('source', 'unknown')}_{chunk.get('chunk_index', i)}"
+            ids.append(chunk_id)
+            embeddings.append(chunk["embedding"])
+            documents.append(chunk["text"])
+            metadatas.append({
+                "source": chunk.get("source", ""),
+                "chunk_index": chunk.get("chunk_index", i),
+                "filename": chunk.get("filename", ""),
+            })
+
+        # Add in batches (ChromaDB limit is 41666 per batch)
+        batch_size = 5000
+        for i in range(0, len(ids), batch_size):
+            self.collection.add(
+                ids=ids[i:i + batch_size],
+                embeddings=embeddings[i:i + batch_size],
+                documents=documents[i:i + batch_size],
+                metadatas=metadatas[i:i + batch_size]
+            )
+
+        print(f"Indexed {len(ids)} chunks into '{self.collection.name}'")
+
+    def get_stats(self) -&gt; Dict:
+        """Get collection statistics."""
+        return {
+            "name": self.collection.name,
+            "count": self.collection.count(),
+        }
+
+    def clear(self) -&gt; None:
+        """Delete all documents from the collection."""
+        self.client.delete_collection(self.collection.name)
+        self.collection = self.client.get_or_create_collection(
+            name=self.collection.name,
+            metadata={"hnsw:space": "cosine"}
+        )
+
+
+# Usage
+store = VectorStore(collection_name="my_docs", persist_directory="./db")
+# store.add_chunks(embedded_chunks)</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Persistence</div>
+                <p>Using <code>PersistentClient</code> saves the database to disk. Your indexed documents survive between Python sessions — no need to re-embed on every run.</p>
+            </div>
+        </section>
+
+        <!-- Section 7: Retrieval -->
+        <section>
+            <h2>🔍 Step 5: Retrieval (Query → Top-k Chunks)</h2>
+            <p>Retrieval finds the most relevant chunks for a user query by comparing the query embedding against all stored vectors using cosine similarity.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from typing import List, Dict
+
+
+class Retriever:
+    """Retrieve relevant chunks from vector store for a query."""
+
+    def __init__(self, vector_store: VectorStore, embedder: EmbeddingGenerator):
+        self.vector_store = vector_store
+        self.embedder = embedder
+
+    def retrieve(self, query: str, top_k: int = 5,
+                 score_threshold: float = 0.0) -&gt; List[Dict]:
+        """Find top-k most relevant chunks for a query."""
+        # Embed the query
+        query_embedding = self.embedder.embed_text(query)
+
+        # Search the vector store
+        results = self.vector_store.collection.query(
+            query_embeddings=[query_embedding],
+            n_results=top_k,
+            include=["documents", "metadatas", "distances"]
+        )
+
+        # Format results
+        retrieved_chunks = []
+        for i in range(len(results["ids"][0])):
+            distance = results["distances"][0][i]
+            # ChromaDB returns distances; convert to similarity for cosine
+            similarity = 1 - distance
+
+            if similarity &lt; score_threshold:
+                continue
+
+            retrieved_chunks.append({
+                "id": results["ids"][0][i],
+                "text": results["documents"][0][i],
+                "metadata": results["metadatas"][0][i],
+                "similarity": round(similarity, 4)
+            })
+
+        return retrieved_chunks
+
+    def retrieve_with_context(self, query: str, top_k: int = 5) -&gt; str:
+        """Retrieve and format chunks as a context string."""
+        chunks = self.retrieve(query, top_k)
+
+        if not chunks:
+            return "No relevant context found."
+
+        context_parts = []
+        for i, chunk in enumerate(chunks, 1):
+            source = chunk["metadata"].get("filename", "unknown")
+            context_parts.append(
+                f"[Source {i}: {source} | Relevance: {chunk['similarity']}]\n"
+                f"{chunk['text']}"
+            )
+
+        return "\n\n---\n\n".join(context_parts)
+
+
+# Usage
+retriever = Retriever(vector_store=store, embedder=embedder)
+# results = retriever.retrieve("What is attention mechanism?", top_k=3)</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Top-k Selection</div>
+                <p>Start with <strong>top_k=5</strong> as a default. Too few chunks risk missing relevant info; too many dilute the context and may confuse the LLM. Use <code>score_threshold</code> to filter out low-quality matches.</p>
+            </div>
+        </section>
+
+        <!-- Section 8: Context Assembly -->
+        <section>
+            <h2>📋 Step 6: Context Assembly</h2>
+            <p>Context assembly formats retrieved chunks into a structured prompt that guides the LLM to produce grounded, accurate answers with proper citations.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from typing import List, Dict
+
+
+class ContextAssembler:
+    """Format retrieved chunks into LLM-ready context."""
+
+    def __init__(self, max_context_length: int = 4000):
+        self.max_context_length = max_context_length
+
+    def assemble(self, query: str, retrieved_chunks: List[Dict]) -&gt; str:
+        """Build a complete prompt with context and instructions."""
+        context = self._format_context(retrieved_chunks)
+        prompt = self._build_prompt(query, context)
+        return prompt
+
+    def _format_context(self, chunks: List[Dict]) -&gt; str:
+        """Format chunks into numbered context blocks."""
+        if not chunks:
+            return "No relevant documents found."
+
+        context_parts = []
+        total_length = 0
+
+        for i, chunk in enumerate(chunks, 1):
+            source = chunk["metadata"].get("filename", "unknown")
+            entry = f"[Document {i} — {source}]\n{chunk['text']}"
+
+            # Respect max context length
+            if total_length + len(entry) &gt; self.max_context_length:
+                break
+
+            context_parts.append(entry)
+            total_length += len(entry)
+
+        return "\n\n".join(context_parts)
+
+    def _build_prompt(self, query: str, context: str) -&gt; str:
+        """Construct the final prompt with system instructions."""
+        return f"""Use the following context to answer the user's question.
+If the answer cannot be found in the context, say "I don't have enough information to answer this question."
+Always cite which document(s) you used.
+
+CONTEXT:
+{context}
+
+USER QUESTION: {query}
+
+ANSWER:"""
+
+    def assemble_with_history(self, query: str, retrieved_chunks: List[Dict],
+                              chat_history: List[Dict] = None) -&gt; str:
+        """Build prompt with conversation history for multi-turn RAG."""
+        context = self._format_context(retrieved_chunks)
+
+        history_str = ""
+        if chat_history:
+            for msg in chat_history[-3:]:  # Last 3 turns
+                role = msg["role"].upper()
+                history_str += f"{role}: {msg['content']}\n"
+
+        return f"""Use the following context to answer the user's question.
+If the answer cannot be found in the context, say "I don't have enough information."
+Cite your sources.
+
+CONTEXT:
+{context}
+
+CONVERSATION HISTORY:
+{history_str}
+
+CURRENT QUESTION: {query}
+
+ANSWER:"""</code></pre>
+            </div>
+
+            <div class="callout warning">
+                <div class="callout-title">⚠️ Context Window Management</div>
+                <p>Always set a <code>max_context_length</code> to prevent exceeding the LLM's context window. A good rule: reserve 50% of the model's context for the response and system prompt, use the other 50% for retrieved context.</p>
+            </div>
+        </section>
+
+        <!-- Section 9: LLM Generation with Context -->
+        <section>
+            <h2>🤖 Step 7: LLM Generation with Context</h2>
+            <p>The final generation step sends the assembled prompt to an LLM using Pydantic AI for structured, type-safe responses.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>from pydantic_ai import Agent
+from pydantic import BaseModel
+from typing import List
+
+
+class RAGResponse(BaseModel):
+    """Structured RAG response with citations."""
+    answer: str
+    sources_used: List[str]
+    confidence: str  # "high", "medium", "low"
+
+
+class RAGGenerator:
+    """Generate answers using Pydantic AI with retrieved context."""
+
+    def __init__(self, model: str = "openai:gpt-4o-mini"):
+        self.agent = Agent(
+            model,
+            system_prompt=(
+                "You are a helpful assistant that answers questions based on "
+                "provided context. Always cite your sources. If the context "
+                "doesn't contain enough information, say so honestly."
+            ),
+            result_type=RAGResponse
+        )
+
+    async def generate(self, assembled_prompt: str) -&gt; RAGResponse:
+        """Generate a structured response from the assembled prompt."""
+        result = await self.agent.run(assembled_prompt)
+        return result.data
+
+    async def generate_simple(self, query: str, context: str) -&gt; str:
+        """Generate a simple text response (no structured output)."""
+        simple_agent = Agent(
+            "openai:gpt-4o-mini",
+            system_prompt=(
+                "Answer the question using only the provided context. "
+                "Cite sources with [Document N] notation."
+            )
+        )
+        prompt = f"Context:\n{context}\n\nQuestion: {query}"
+        result = await simple_agent.run(prompt)
+        return result.data
+
+
+# Usage
+generator = RAGGenerator()
+# response = await generator.generate(prompt)</code></pre>
+            </div>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Structured Output</div>
+                <p>Using <code>RAGResponse</code> with Pydantic AI guarantees the LLM returns a parseable object with <code>answer</code>, <code>sources_used</code>, and <code>confidence</code>. This makes downstream processing reliable and testable.</p>
+            </div>
+        </section>
+
+        <!-- Section 10: Full RAG Pipeline Class -->
+        <section>
+            <h2>🔗 Full RAG Pipeline Class</h2>
+            <p>Here's the complete pipeline combining all seven steps into a single reusable class with both ingestion and query methods.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+from typing import List, Dict, Optional
+
+
+class RAGPipeline:
+    """Complete RAG pipeline: ingest documents and answer queries."""
+
+    def __init__(
+        self,
+        collection_name: str = "rag_pipeline",
+        persist_directory: str = "./rag_db",
+        chunk_size: int = 512,
+        chunk_overlap: int = 50,
+        embedding_model: str = "text-embedding-3-small",
+        llm_model: str = "openai:gpt-4o-mini",
+        top_k: int = 5
+    ):
+        # Initialize components
+        self.loader = DocumentLoader()
+        self.chunker = TextChunker(chunk_size, chunk_overlap)
+        self.embedder = EmbeddingGenerator(model=embedding_model)
+        self.store = VectorStore(collection_name, persist_directory)
+        self.retriever = Retriever(self.store, self.embedder)
+        self.assembler = ContextAssembler()
+        self.generator = RAGGenerator(model=llm_model)
+        self.top_k = top_k
+
+    def ingest_file(self, file_path: str) -&gt; int:
+        """Ingest a single file into the pipeline."""
+        # Step 1: Load
+        document = self.loader.load_file(file_path)
+
+        # Step 2: Chunk
+        chunks = self.chunker.chunk_text(
+            document["text"],
+            metadata={"source": document["source"],
+                      "filename": document["filename"]}
+        )
+
+        # Step 3: Embed
+        embedded_chunks = self.embedder.embed_chunks(chunks)
+
+        # Step 4: Index
+        self.store.add_chunks(embedded_chunks)
+
+        return len(chunks)
+
+    def ingest_directory(self, dir_path: str) -&gt; int:
+        """Ingest all supported files from a directory."""
+        documents = self.loader.load_directory(dir_path)
+        chunks = self.chunker.chunk_documents(documents)
+        embedded_chunks = self.embedder.embed_chunks(chunks)
+        self.store.add_chunks(embedded_chunks)
+        return len(chunks)
+
+    async def query(self, question: str,
+                    top_k: Optional[int] = None) -&gt; RAGResponse:
+        """Answer a question using the RAG pipeline."""
+        k = top_k or self.top_k
+
+        # Step 5: Retrieve
+        retrieved = self.retriever.retrieve(question, top_k=k)
+
+        # Step 6: Assemble context
+        prompt = self.assembler.assemble(question, retrieved)
+
+        # Step 7: Generate answer
+        response = await self.generator.generate(prompt)
+
+        return response
+
+    async def query_simple(self, question: str,
+                           top_k: Optional[int] = None) -&gt; str:
+        """Answer a question and return plain text."""
+        k = top_k or self.top_k
+        retrieved = self.retriever.retrieve(question, top_k=k)
+        context = self.retriever.retrieve_with_context(question, top_k=k)
+        return await self.generator.generate_simple(question, context)
+
+    def get_stats(self) -&gt; Dict:
+        """Get pipeline statistics."""
+        return {
+            "vector_store": self.store.get_stats(),
+            "config": {
+                "chunk_size": self.chunker.chunk_size,
+                "chunk_overlap": self.chunker.chunk_overlap,
+                "top_k": self.top_k,
+            }
+        }</code></pre>
+            </div>
+
+            <div class="callout">
+                <div class="callout-title">💡 Design Pattern</div>
+                <p>The pipeline class follows the <strong>Facade pattern</strong> — it provides a simple interface (<code>ingest_file</code>, <code>query</code>) while hiding the complexity of coordinating seven distinct components internally.</p>
+            </div>
+        </section>
+
+        <!-- Section 11: Testing the Pipeline -->
+        <section>
+            <h2>🧪 Testing the Pipeline</h2>
+            <p>Let's test the complete pipeline with sample documents and queries to verify each step works correctly.</p>
+
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>import asyncio
+from pathlib import Path
+
+
+async def test_rag_pipeline():
+    """Test the full RAG pipeline with sample documents."""
+
+    # --- Setup: Create sample documents ---
+    sample_dir = Path("./test_docs")
+    sample_dir.mkdir(exist_ok=True)
+
+    # Create sample documents
+    (sample_dir / "transformers.txt").write_text("""
+    Transformers are a neural network architecture introduced in the paper
+    "Attention Is All You Need" (2017). They use self-attention mechanisms
+    to process sequences in parallel, unlike RNNs which process sequentially.
+    The key components are: multi-head attention, positional encoding,
+    and feed-forward layers. Transformers are the foundation of GPT, BERT,
+    and most modern large language models.
+    """)
+
+    (sample_dir / "rag_overview.txt").write_text("""
+    Retrieval-Augmented Generation (RAG) combines information retrieval
+    with text generation. Instead of relying solely on the LLM's training
+    data, RAG retrieves relevant documents at query time and includes them
+    as context. This reduces hallucination, provides up-to-date information,
+    and allows grounding answers in specific source documents.
+    Key benefits: reduced hallucination, domain adaptation without
+    fine-tuning, and traceable citations.
+    """)
+
+    (sample_dir / "embeddings.txt").write_text("""
+    Text embeddings represent words or passages as dense vectors in
+    high-dimensional space. Similar texts have vectors that are close
+    together (high cosine similarity). OpenAI's text-embedding-3-small
+    produces 1536-dimensional vectors. Embeddings enable semantic search:
+    finding documents by meaning rather than exact keyword matching.
+    """)
+
+    # --- Initialize Pipeline ---
+    pipeline = RAGPipeline(
+        collection_name="test_collection",
+        persist_directory="./test_rag_db",
+        chunk_size=256,
+        chunk_overlap=30,
+        top_k=3
+    )
+
+    # --- Ingest Documents ---
+    total_chunks = pipeline.ingest_directory(str(sample_dir))
+    print(f"Ingested {total_chunks} chunks from {sample_dir}")
+    print(f"Stats: {pipeline.get_stats()}")
+
+    # --- Query the Pipeline ---
+    questions = [
+        "What are transformers and why are they important?",
+        "How does RAG reduce hallucination?",
+        "What are text embeddings used for?",
+    ]
+
+    for question in questions:
+        print(f"\n{'='*60}")
+        print(f"Q: {question}")
+        response = await pipeline.query(question)
+        print(f"A: {response.answer}")
+        print(f"Sources: {response.sources_used}")
+        print(f"Confidence: {response.confidence}")
+
+
+# Run the test
+# asyncio.run(test_rag_pipeline())</code></pre>
+            </div>
+
+            <h3>Expected Output</h3>
+            <div class="code-block">
+                <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+                <pre><code>Ingested 6 chunks from test_docs
+Stats: {'vector_store': {'name': 'test_collection', 'count': 6},
+        'config': {'chunk_size': 256, 'chunk_overlap': 30, 'top_k': 3}}
+
+============================================================
+Q: What are transformers and why are they important?
+A: Transformers are a neural network architecture introduced in "Attention
+   Is All You Need" (2017). They use self-attention to process sequences
+   in parallel. They're important because they form the foundation of
+   GPT, BERT, and most modern LLMs. [Document 1]
+Sources: ['transformers.txt']
+Confidence: high
+
+============================================================
+Q: How does RAG reduce hallucination?
+A: RAG reduces hallucination by retrieving relevant documents at query time
+   and including them as context for the LLM. Instead of relying solely on
+   training data, the model grounds its answers in specific source documents,
+   making responses more factual and traceable. [Document 1]
+Sources: ['rag_overview.txt']
+Confidence: high</code></pre>
+            </div>
+        </section>
+
+        <!-- Section 12: Common Mistakes -->
+        <section>
+            <h2>⚠️ Common Mistakes</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🧩</div>
+                    <h4>Chunks Too Large</h4>
+                    <p>Stuffing 2000+ chars per chunk dilutes relevance</p>
+                    <div class="card-detail">Using chunks larger than ~512 characters means each chunk contains multiple topics. When retrieved, the irrelevant portions confuse the LLM and reduce answer quality. The retriever may also miss narrow, specific information buried in large chunks. Keep chunks focused: 256-512 chars for most use cases.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔄</div>
+                    <h4>No Overlap Between Chunks</h4>
+                    <p>Sentences split mid-thought lose meaning</p>
+                    <div class="card-detail">Without overlap, important information that spans a chunk boundary is split across two chunks. Neither chunk contains the full context, so retrieval may return an incomplete fragment. Always use 10-20% overlap to ensure boundary sentences appear in both adjacent chunks.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🎯</div>
+                    <h4>Wrong top_k Value</h4>
+                    <p>Retrieving too many or too few chunks</p>
+                    <div class="card-detail">Setting top_k=1 risks missing relevant context spread across multiple chunks. Setting top_k=20 floods the LLM with mostly irrelevant text, causing it to ignore or hallucinate. Start with top_k=3-5 and use a score_threshold to filter low-similarity results dynamically.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📝</div>
+                    <h4>No Source Metadata</h4>
+                    <p>Cannot trace answers back to documents</p>
+                    <div class="card-detail">If you strip metadata during chunking, the LLM cannot cite sources and you cannot debug retrieval failures. Always propagate source filename, page number, and chunk index through every pipeline step. This enables "show me where you found that" functionality in production.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 13: Key Takeaways -->
+        <section>
+            <h2>🎯 Key Takeaways</h2>
+            <div class="card-grid">
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🏗️</div>
+                    <h4>7-Step Architecture</h4>
+                    <p>Load → Chunk → Embed → Index → Retrieve → Assemble → Generate</p>
+                    <div class="card-detail">Every RAG system follows this fundamental pipeline. Understanding each step's role lets you diagnose issues: poor answers might be a chunking problem, a retrieval problem, or a prompt problem. Isolating steps enables targeted optimization.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">⚡</div>
+                    <h4>Two-Phase Design</h4>
+                    <p>Ingestion (offline) vs Query (real-time) separation</p>
+                    <div class="card-detail">Ingestion is expensive (embedding API calls, indexing) but only done once per document. Query-time retrieval is fast (vector similarity search in milliseconds). This separation enables scaling: ingest millions of documents, serve queries in under a second.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">🔧</div>
+                    <h4>Modular Components</h4>
+                    <p>Each step is independently swappable and testable</p>
+                    <div class="card-detail">The pipeline uses composition: swap ChromaDB for Pinecone, swap OpenAI embeddings for sentence-transformers, swap GPT-4o for Claude. Each component has a clean interface. This lets you optimize one step without rewriting the entire system.</div>
+                </div>
+                <div class="card" onclick="this.classList.toggle('expanded')">
+                    <div class="card-icon">📊</div>
+                    <h4>Context Quality = Answer Quality</h4>
+                    <p>The LLM is only as good as the context it receives</p>
+                    <div class="card-detail">If retrieval returns irrelevant chunks, even GPT-4 will produce bad answers. Invest most optimization effort in chunking strategy and retrieval quality. The generation step is the easiest to get right once context is good. Tomorrow we'll cover RAG evaluation metrics to measure this.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 14: Assignment -->
+        <section>
+            <h2>📝 Assignment</h2>
+            <p>Build your own RAG pipeline from scratch and test it with real documents.</p>
+            <ol>
+                <li><strong>Set up the pipeline:</strong> Install dependencies (<code>pip install chromadb openai pydantic-ai PyPDF2</code>) and create a <code>RAGPipeline</code> class using the template above.</li>
+                <li><strong>Ingest 5+ documents:</strong> Use at least 3 different file formats. Include documents on a topic you know well (so you can verify answer correctness).</li>
+                <li><strong>Experiment with chunk sizes:</strong> Try chunk_size=128, 256, 512, and 1024. For each, run the same 3 queries and compare answer quality.</li>
+                <li><strong>Add a score threshold:</strong> Implement a minimum similarity score filter (e.g., 0.3) and test with both in-domain and out-of-domain questions. The pipeline should return "I don't know" for unrelated queries.</li>
+                <li><strong>Bonus — Multi-turn:</strong> Implement <code>query_with_history()</code> that includes the last 2 conversation turns in the prompt for follow-up questions.</li>
+            </ol>
+
+            <div class="callout success">
+                <div class="callout-title">✅ Success Criteria</div>
+                <p>Your pipeline should: (1) ingest documents without errors, (2) return relevant chunks for test queries (similarity &gt; 0.5), (3) generate grounded answers with source citations, and (4) gracefully handle out-of-domain questions.</p>
+            </div>
+        </section>
+
+        <!-- Navigation Footer -->
+        <nav class="nav-footer">
+            <a href="../day-32/day-32-teaching.html">← Day 32: Document Chunking</a>
+            <span style="color: var(--text-muted);">Day 33 of 60</span>
+            <a href="../day-34/day-34-teaching.html">Day 34: RAG Quality & Evaluation →</a>
+        </nav>
+    </div>
+
+    <footer>
+        <p>GenAI 60-Day Course © 2025 | Week 5: RAG & Knowledge Systems | Day 33: Building a Complete RAG Pipeline</p>
+    </footer>
+
+    <script>
+        function toggleTheme() {
+            const html = document.documentElement;
+            const current = html.getAttribute('data-theme');
+            const next = current === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', next);
+            localStorage.setItem('genai-theme', next);
+            document.querySelector('.theme-toggle').textContent = next === 'dark' ? '☀️' : '🌙';
+        }
+
+        (function() {
+            const saved = localStorage.getItem('genai-theme');
+            if (saved) {
+                document.documentElement.setAttribute('data-theme', saved);
+                if (saved === 'dark') {
+                    document.querySelector('.theme-toggle').textContent = '☀️';
+                }
+            }
+        })();
+
+        function copyCode(btn) {
+            const pre = btn.parentElement.querySelector('pre');
+            const code = pre.querySelector('code') || pre;
+            navigator.clipboard.writeText(code.textContent).then(() => {
+                btn.textContent = 'Copied!';
+                btn.classList.add('copied');
+                setTimeout(() => {
+                    btn.textContent = 'Copy';
+                    btn.classList.remove('copied');
+                }, 2000);
+            });
+        }
+
+        document.querySelectorAll('.card').forEach(card => {
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
+            card.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    card.classList.toggle('expanded');
+                }
+            });
+        });
+    </script>
+</body>
+</html>

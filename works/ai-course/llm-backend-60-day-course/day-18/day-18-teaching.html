@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Day 18 - Mixed Precision Training | LLM Backend Engineering</title>
+<style>
+:root,[data-theme="dark"]{--primary:#6366f1;--primary-dark:#4f46e5;--secondary:#06b6d4;--accent:#f59e0b;--bg:#0f172a;--surface:#1e293b;--surface-2:#334155;--text:#f1f5f9;--text-muted:#94a3b8;--success:#10b981;--warning:#f59e0b;--danger:#ef4444;--info:#3b82f6;--shadow:0 4px 20px rgba(0,0,0,.3);--card-hover:0 8px 25px rgba(99,102,241,.15);--radius:12px;--code-bg:#1a1a2e}
+[data-theme="light"]{--bg:#f8fafc;--surface:#ffffff;--surface-2:#e2e8f0;--text:#1e293b;--text-muted:#64748b;--shadow:0 4px 20px rgba(0,0,0,.08);--card-hover:0 8px 25px rgba(99,102,241,.1);--code-bg:#f1f5f9}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);line-height:1.8;min-height:100vh;transition:background .3s,color .3s}
+.header{background:linear-gradient(135deg,var(--primary-dark),#7c3aed,var(--secondary));padding:3rem 2rem 4rem;text-align:center;position:relative;overflow:hidden}
+.header::before{content:'';position:absolute;top:-50%;left:-50%;width:200%;height:200%;background:radial-gradient(circle,rgba(255,255,255,.05) 0%,transparent 70%);animation:pulse 4s ease-in-out infinite}
+.header::after{content:'';position:absolute;bottom:0;left:0;right:0;height:60px;background:linear-gradient(to top,var(--bg),transparent)}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.05)}}
+.header h1{font-size:2.5rem;margin-bottom:.5rem;position:relative;color:#fff;font-weight:800;letter-spacing:-0.5px}
+.header .subtitle{font-size:1.1rem;opacity:.9;position:relative;color:rgba(255,255,255,.9);font-weight:400}
+.day-badge{display:inline-block;background:rgba(255,255,255,.2);backdrop-filter:blur(10px);padding:.4rem 1.2rem;border-radius:20px;font-size:.85rem;margin-bottom:1rem;position:relative;color:#fff;border:1px solid rgba(255,255,255,.1)}
+.progress-bar{width:100%;height:6px;background:rgba(255,255,255,.2);border-radius:3px;margin:1.5rem auto 0;max-width:300px;position:relative}
+.progress-fill{height:100%;background:linear-gradient(90deg,#fff,rgba(255,255,255,.8));border-radius:3px;transition:width 1s}
+.nav-bar{background:var(--surface);padding:1rem;display:flex;justify-content:center;align-items:center;gap:.6rem;flex-wrap:wrap;border-bottom:1px solid var(--surface-2);position:sticky;top:0;z-index:100;backdrop-filter:blur(20px);transition:background .3s}
+.nav-btn{background:var(--surface-2);border:none;color:var(--text);padding:.5rem 1.2rem;border-radius:8px;cursor:pointer;font-size:.85rem;font-weight:500;transition:all .2s}
+.nav-btn:hover,.nav-btn.active{background:var(--primary);color:#fff;transform:translateY(-1px);box-shadow:0 4px 12px rgba(99,102,241,.3)}
+.theme-toggle{background:var(--surface-2);border:none;color:var(--text);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:1.1rem;display:flex;align-items:center;justify-content:center;transition:all .2s;margin-left:auto}
+.theme-toggle:hover{background:var(--primary);color:#fff;transform:rotate(20deg)}
+.container{max-width:1100px;margin:0 auto;padding:2rem 1.5rem}
+.section{display:none;animation:fadeIn .4s ease}.section.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(15px)}to{opacity:1;transform:translateY(0)}}
+h2{font-size:1.8rem;margin-bottom:1.5rem;font-weight:700;letter-spacing:-0.3px}
+h3{font-size:1.1rem;font-weight:600}
+h4{font-size:1rem;font-weight:600;margin-bottom:.5rem}
+.concept-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1.5rem;margin:1.5rem 0}
+.concept-card{background:var(--surface);border:1px solid var(--surface-2);border-radius:var(--radius);padding:1.5rem;transition:all .3s;position:relative;cursor:pointer}
+.concept-card:hover{border-color:var(--primary);transform:translateY(-3px);box-shadow:var(--card-hover)}
+.concept-card .card-header{display:flex;align-items:center;justify-content:space-between}
+.concept-card .num{width:30px;height:30px;background:linear-gradient(135deg,var(--primary),var(--secondary));border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:.75rem;font-weight:700;color:#fff;flex-shrink:0}
+.concept-card h3{font-size:.95rem;flex:1;margin:0 .8rem}
+.concept-card .chevron{transition:transform .3s;color:var(--text-muted);font-size:1.2rem}
+.concept-card.expanded .chevron{transform:rotate(180deg)}
+.concept-card .summary{color:var(--text-muted);font-size:.88rem;margin-top:.5rem;line-height:1.6}
+.concept-card .details{max-height:0;overflow:hidden;transition:max-height .5s ease,padding .3s;font-size:.9rem;line-height:1.8;color:var(--text-muted)}
+.concept-card.expanded .details{max-height:2000px;padding-top:1rem;border-top:1px solid var(--surface-2);margin-top:1rem}
+.concept-card .details p{margin-bottom:.8rem}
+.concept-card .details strong{color:var(--text)}
+.key-box{background:linear-gradient(135deg,rgba(99,102,241,.08),rgba(6,182,212,.08));border:1px solid rgba(99,102,241,.3);border-radius:var(--radius);padding:1.8rem;margin:1.5rem 0}
+.key-box h3{color:var(--primary);margin-bottom:.8rem;font-size:1.1rem}
+.key-box p{line-height:1.8;color:var(--text-muted)}
+.callout{border-radius:var(--radius);padding:1.5rem;margin:1.5rem 0;border-left:4px solid}
+.callout h4{margin-bottom:.5rem;display:flex;align-items:center;gap:.5rem}
+.callout p,.callout li{font-size:.92rem;line-height:1.8;color:var(--text-muted)}
+.callout ul{margin-top:.5rem;padding-left:1.5rem}
+.callout li{margin-bottom:.3rem}
+.callout-why{background:rgba(99,102,241,.08);border-color:var(--primary)}.callout-why h4{color:var(--primary)}
+.callout-example{background:rgba(16,185,129,.08);border-color:var(--success)}.callout-example h4{color:var(--success)}
+.callout-warning{background:rgba(245,158,11,.08);border-color:var(--warning)}.callout-warning h4{color:var(--warning)}
+.callout-mistake{background:rgba(239,68,68,.08);border-color:var(--danger)}.callout-mistake h4{color:var(--danger)}
+.callout-takeaway{background:rgba(6,182,212,.08);border-color:var(--secondary)}.callout-takeaway h4{color:var(--secondary)}
+.callout-info{background:rgba(59,130,246,.08);border-color:var(--info)}.callout-info h4{color:var(--info)}
+.code-block{background:var(--code-bg);border:1px solid var(--surface-2);border-radius:8px;padding:1.2rem 1.5rem;margin:1rem 0;overflow-x:auto;font-family:'Fira Code','Cascadia Code',monospace;font-size:.85rem;line-height:1.7;color:var(--text)}
+.code-block .comment{color:#6b7280}.code-block .keyword{color:#c084fc}.code-block .string{color:#34d399}.code-block .function{color:#60a5fa}
+.timeline{position:relative;padding-left:2.5rem;margin:1.5rem 0}
+.timeline::before{content:'';position:absolute;left:8px;top:0;bottom:0;width:3px;background:linear-gradient(to bottom,var(--primary),var(--secondary));border-radius:3px}
+.timeline-item{padding:1.2rem 0 1.2rem 1.5rem;border-bottom:1px solid var(--surface-2);position:relative}
+.timeline-item:last-child{border-bottom:none}
+.timeline-item::before{content:'';position:absolute;left:-2.15rem;top:1.5rem;width:14px;height:14px;background:var(--primary);border-radius:50%;border:3px solid var(--bg);box-shadow:0 0 0 3px rgba(99,102,241,.3)}
+.time{color:var(--accent);font-weight:700;font-size:.85rem;display:inline-block;background:rgba(245,158,11,.1);padding:.1rem .6rem;border-radius:4px}
+.activity{font-weight:600;margin-top:.3rem;font-size:1rem}
+.activity-desc{color:var(--text-muted);font-size:.88rem;margin-top:.4rem;line-height:1.7}
+.tips-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:1.5rem;margin:1.5rem 0}
+.tip-card{background:var(--surface);border-radius:var(--radius);padding:1.5rem;border-top:4px solid var(--accent);transition:all .3s}
+.tip-card:hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.tip-card h4{color:var(--accent);margin-bottom:.6rem;font-size:.95rem}
+.tip-card p{color:var(--text-muted);font-size:.9rem;line-height:1.7}
+.analogy-box{background:var(--surface);border:2px dashed var(--success);border-radius:var(--radius);padding:2rem;margin:1.5rem 0;position:relative}
+.analogy-box::before{content:'💡';position:absolute;top:-15px;left:20px;background:var(--bg);padding:0 .5rem;font-size:1.5rem}
+.analogy-box h4{color:var(--success);margin-bottom:1rem;font-size:1.05rem}
+.analogy-box p{color:var(--text-muted);font-size:.92rem;line-height:1.8;margin-bottom:.8rem}
+.footer{text-align:center;padding:2.5rem;color:var(--text-muted);border-top:1px solid var(--surface-2);margin-top:3rem;font-size:.85rem}
+.footer a{color:var(--primary);text-decoration:none}
+@media(max-width:768px){.header h1{font-size:1.8rem}.container{padding:1.5rem 1rem}.concept-grid{grid-template-columns:1fr}.nav-bar{gap:.4rem}.nav-btn{padding:.4rem .8rem;font-size:.8rem}}
+</style>
+</head>
+<body>
+<div class="header">
+<div class="day-badge">📅 Day 18 of 60 — Week 3: Training Fundamentals</div>
+<h1>Mixed Precision Training</h1>
+<div class="subtitle">FP32, FP16, BF16, and FP8 — How Reduced Precision Unlocks 2-15× Performance</div>
+<div class="progress-bar"><div class="progress-fill" style="width:30%"></div></div>
+</div>
+
+<nav class="nav-bar">
+<button class="nav-btn active" onclick="showSection('overview')">Overview</button>
+<button class="nav-btn" onclick="showSection('concepts')">Concepts</button>
+<button class="nav-btn" onclick="showSection('realworld')">Real-World</button>
+<button class="nav-btn" onclick="showSection('code')">Code</button>
+<button class="nav-btn" onclick="showSection('timeline')">Timeline</button>
+<button class="nav-btn" onclick="showSection('mistakes')">Mistakes</button>
+<button class="nav-btn" onclick="showSection('tips')">Tips</button>
+<button class="theme-toggle" onclick="toggleTheme()" aria-label="Toggle theme">🌙</button>
+</nav>
+
+<div class="container">
+
+<!-- OVERVIEW -->
+<section id="overview" class="section active">
+<h2>Session Overview</h2>
+<div class="key-box">
+<h3>🎯 Today's Focus</h3>
+<p>Yesterday we learned that Tensor Cores need low-precision data (BF16/FP16) to deliver 15× more compute than FP32. Today: HOW to train in mixed precision safely. We cover the number formats (FP32, FP16, BF16, FP8), loss scaling to prevent underflow, which operations need which precision, and practical implementation with PyTorch AMP. By the end, you'll know exactly why BF16 is the default for LLM training and when each format is appropriate.</p>
+</div>
+
+<div class="callout callout-why">
+<h4>💡 Why Mixed Precision Matters for Backend Engineers</h4>
+<ul>
+<li><strong>Training speed:</strong> 2-3× faster training with mixed precision (unlocks Tensor Cores)</li>
+<li><strong>Memory savings:</strong> BF16 parameters use half the memory of FP32 → larger batch sizes, longer sequences</li>
+<li><strong>Inference performance:</strong> BF16/FP16 inference is 2× faster and uses 2× less memory than FP32</li>
+<li><strong>Cost reduction:</strong> Same model trained in half the GPU-hours = half the cloud bill</li>
+<li><strong>Model serving:</strong> Understanding precision helps you choose: BF16 serving vs INT8 quantization vs FP8</li>
+</ul>
+</div>
+
+<div class="analogy-box">
+<h4>📏 Precision = Ruler Resolution</h4>
+<p><strong>FP32 (32-bit):</strong> A ruler with markings every 0.001mm. Extremely precise, but heavy to carry (4 bytes per number). Can represent huge and tiny numbers accurately.</p>
+<p><strong>FP16 (16-bit):</strong> A ruler with markings every 0.1mm. Lighter (2 bytes), but can only measure things between 0.00006 and 65,504. If your measurement is smaller than 0.00006, it reads as ZERO (underflow!). This is the "dangerous" format — needs loss scaling.</p>
+<p><strong>BF16 (16-bit):</strong> A ruler that's coarser (markings every 1mm) but can measure the same RANGE as the FP32 ruler. Same 2 bytes as FP16 but trades precision for range. Never underflows in normal training! This is why BF16 is preferred.</p>
+<p><strong>FP8 (8-bit):</strong> A ruler with very few markings but extremely light (1 byte). Needs careful calibration but gives 2× more speed than BF16. The cutting edge for H100/H200.</p>
+</div>
+
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>IEEE Number Formats Explained</h3><span class="chevron">▼</span></div>
+<p class="summary">Sign, exponent, mantissa — what determines range and precision of floating-point numbers</p>
+<div class="details">
+<p><strong>Floating-point structure: (-1)^sign × 2^exponent × (1 + mantissa)</strong></p>
+<p><strong>FP32 (float32):</strong> 1 sign + 8 exponent + 23 mantissa bits</p>
+<p>• Range: ±3.4 × 10³⁸ | Precision: ~7 decimal digits | Size: 4 bytes</p>
+<p>• The "gold standard" — no numerical issues, but slow and memory-hungry</p>
+<p><strong>FP16 (float16):</strong> 1 sign + 5 exponent + 10 mantissa bits</p>
+<p>• Range: ±65,504 | Precision: ~3 decimal digits | Size: 2 bytes</p>
+<p>• Problem: smallest positive number is ~6×10⁻⁵. Gradients often smaller → underflow to zero!</p>
+<p><strong>BF16 (bfloat16):</strong> 1 sign + 8 exponent + 7 mantissa bits</p>
+<p>• Range: ±3.4 × 10³⁸ (same as FP32!) | Precision: ~2 decimal digits | Size: 2 bytes</p>
+<p>• Same range as FP32 → no overflow/underflow in normal training. Less precise but that's OK for neural networks (they're robust to small errors).</p>
+<p><strong>FP8 E4M3:</strong> 1 sign + 4 exponent + 3 mantissa bits</p>
+<p>• Range: ±448 | Precision: ~1 decimal digit | Size: 1 byte</p>
+<p>• Used for forward pass activations on H100. Needs per-tensor scaling.</p>
+<p><strong>FP8 E5M2:</strong> 1 sign + 5 exponent + 2 mantissa bits</p>
+<p>• Range: ±57,344 | Precision: very low | Size: 1 byte</p>
+<p>• Used for gradients (needs range more than precision)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>BF16 — The LLM Default</h3><span class="chevron">▼</span></div>
+<p class="summary">Why bfloat16 won the precision war for large model training</p>
+<div class="details">
+<p><strong>Why BF16 beats FP16 for training:</strong></p>
+<p>• FP16 max value: 65,504. If a loss spike pushes values above this → infinity → NaN → training crash.</p>
+<p>• FP16 min positive: 6×10⁻⁵. Small gradients (common in deep networks) → underflow to zero → no learning.</p>
+<p>• BF16 max value: 3.4×10³⁸ (same as FP32!). Loss spikes? No problem.</p>
+<p>• BF16 min positive: same as FP32. No gradient underflow issues.</p>
+<p><strong>The tradeoff:</strong> BF16 has only 7 mantissa bits (vs FP16's 10). This means less precision — two numbers that differ by 0.1% may be represented as the same BF16 value. But for neural networks, this doesn't matter: weight updates are robust to small precision errors.</p>
+<p><strong>When BF16 can cause issues:</strong></p>
+<p>• Accumulation (summing many small numbers): always accumulate in FP32</p>
+<p>• Loss computation: compute in FP32 to avoid precision loss</p>
+<p>• Learning rate scheduling: compute in FP32 (small changes need precision)</p>
+<p><strong>Hardware support:</strong></p>
+<p>• A100, H100, H200: native BF16 Tensor Core support</p>
+<p>• V100: NO BF16 support (only FP16) — use loss scaling with FP16 on V100</p>
+<p>• TPUs: BF16 was invented by Google for TPU training</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Loss Scaling for FP16 Training</h3><span class="chevron">▼</span></div>
+<p class="summary">The technique that makes FP16 training possible by preventing gradient underflow</p>
+<div class="details">
+<p><strong>The problem:</strong> In deep networks, gradients can be very small (10⁻⁸). FP16 can't represent numbers smaller than 6×10⁻⁵. So gradients get rounded to ZERO. The network stops learning.</p>
+<p><strong>The solution — Loss Scaling:</strong></p>
+<p>1. Multiply the loss by a large factor (e.g., 1024) BEFORE backward pass</p>
+<p>2. All gradients are now 1024× larger → they don't underflow to zero in FP16</p>
+<p>3. After backward pass, DIVIDE gradients by 1024 to get true values</p>
+<p>4. Apply the (correct-magnitude) gradients to FP32 master weights</p>
+<p><strong>Dynamic loss scaling (what PyTorch AMP does):</strong></p>
+<p>• Start with a large scale factor (65536)</p>
+<p>• If gradients overflow (become INF): skip the step, HALVE the scale</p>
+<p>• If N steps pass without overflow: DOUBLE the scale</p>
+<p>• This automatically finds the sweet spot between underflow and overflow</p>
+<p><strong>With BF16, you usually DON'T need loss scaling</strong> because BF16 has the same range as FP32. But it doesn't hurt to use it — PyTorch handles it automatically.</p>
+<p><strong>The master weight copy pattern:</strong></p>
+<p>• Store weights in FP32 ("master copy") — 4 bytes per param</p>
+<p>• Cast to FP16/BF16 for forward/backward (fast computation)</p>
+<p>• Compute gradients in FP16/BF16 (fast)</p>
+<p>• Apply updates to FP32 master weights (full precision for accumulation)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Which Operations Need Which Precision</h3><span class="chevron">▼</span></div>
+<p class="summary">Not all operations can safely run in low precision — knowing the exceptions</p>
+<div class="details">
+<p><strong>Safe in BF16/FP16 (90% of compute):</strong></p>
+<p>• Matrix multiplications (linear layers, attention QKV) — the big expensive ones!</p>
+<p>• Convolutions (rare in LLMs but common in vision)</p>
+<p>• Most activations (ReLU, GELU, SwiGLU)</p>
+<p><strong>Must stay in FP32 (precision-sensitive):</strong></p>
+<p>• Loss computation (cross-entropy over large vocabulary)</p>
+<p>• Softmax (exponentials can overflow; sum of small values loses precision)</p>
+<p>• Layer normalization (variance computation needs precision)</p>
+<p>• Weight updates / optimizer step (small changes to large numbers)</p>
+<p>• Reduction operations (sum over many elements)</p>
+<p><strong>How AMP handles this:</strong></p>
+<p>PyTorch's autocast automatically selects precision per operation. You don't manually cast — you just wrap your forward pass in torch.autocast and PyTorch uses a built-in whitelist/blacklist:</p>
+<p>• Whitelisted (run in low precision): matmul, conv, linear, bmm</p>
+<p>• Blacklisted (stay in FP32): softmax, log_softmax, cross_entropy, layer_norm, batch_norm</p>
+<p>• Neutral (run in whatever precision their inputs are): relu, dropout, reshape</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>FP8 Training — The Next Frontier</h3><span class="chevron">▼</span></div>
+<p class="summary">H100's FP8 Tensor Cores deliver 2× more TFLOPS than BF16 — but require careful scaling</p>
+<div class="details">
+<p><strong>FP8 on H100:</strong> 1,979 TFLOPS vs 990 TFLOPS for BF16. Double the compute for free! But FP8 has very limited range and precision, so you need per-tensor scaling.</p>
+<p><strong>Two FP8 formats:</strong></p>
+<p>• <strong>E4M3 (4 exponent, 3 mantissa):</strong> Range [-448, 448]. Used for activations/weights in forward pass. More precision (3 mantissa bits).</p>
+<p>• <strong>E5M2 (5 exponent, 2 mantissa):</strong> Range [-57344, 57344]. Used for gradients in backward pass. More range (5 exponent bits).</p>
+<p><strong>Per-tensor scaling for FP8:</strong></p>
+<p>1. Compute the maximum absolute value in a tensor</p>
+<p>2. Choose a scale factor that maps this max to the FP8 representable range</p>
+<p>3. Multiply tensor by scale → quantize to FP8</p>
+<p>4. After computation, multiply result by inverse scale to restore magnitude</p>
+<p><strong>Current state (2024):</strong></p>
+<p>• NVIDIA Transformer Engine: handles FP8 automatically for supported architectures</p>
+<p>• HuggingFace: FP8 inference via bitsandbytes and quanto</p>
+<p>• Training in FP8: works for most LLM architectures with minimal quality loss (~0.1% perplexity increase)</p>
+<p>• Not yet the default (BF16 is), but becoming standard on H100 clusters</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Memory Savings from Mixed Precision</h3><span class="chevron">▼</span></div>
+<p class="summary">Quantifying the memory benefit — fitting bigger models on fewer GPUs</p>
+<div class="details">
+<p><strong>Training memory comparison for 7B model:</strong></p>
+<p><strong>Full FP32 training:</strong></p>
+<p>• Parameters: 28 GB (7B × 4 bytes)</p>
+<p>• Gradients: 28 GB</p>
+<p>• Adam optimizer: 56 GB (m + v, both FP32)</p>
+<p>• Total (just weights + optimizer): 112 GB ← doesn't fit on one A100!</p>
+<p><strong>BF16 mixed precision training:</strong></p>
+<p>• Parameters (BF16): 14 GB</p>
+<p>• Master copy (FP32): 28 GB</p>
+<p>• Gradients (BF16): 14 GB</p>
+<p>• Adam optimizer (FP32): 56 GB</p>
+<p>• Total: 112 GB ← same! (Adam still needs FP32)</p>
+<p><strong>Wait — where's the memory saving?</strong></p>
+<p>• Activations! Forward pass stores activations in BF16 (half size). For large batch/sequences, activations dominate memory. BF16 halves this.</p>
+<p>• Gradient communication (in distributed): half the bytes over NVLink/network</p>
+<p>• Effective savings: 20-40% total memory reduction (activation-dependent)</p>
+<p><strong>For inference (no optimizer, no gradients):</strong></p>
+<p>• FP32: 28 GB | BF16: 14 GB | INT8: 7 GB | INT4: 3.5 GB</p>
+<p>• This is where precision choice has MASSIVE impact on deployment</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- CONCEPTS -->
+<section id="concepts" class="section">
+<h2>Deep Dive: Precision in Practice</h2>
+<div class="concept-grid">
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">1</span><h3>PyTorch AMP — Automatic Mixed Precision</h3><span class="chevron">▼</span></div>
+<p class="summary">The standard way to enable mixed precision with minimal code changes</p>
+<div class="details">
+<p><strong>Three components:</strong></p>
+<p>1. <strong>torch.autocast:</strong> Context manager that automatically casts operations to the right precision</p>
+<p>2. <strong>GradScaler:</strong> Handles dynamic loss scaling (mainly for FP16; optional for BF16)</p>
+<p>3. <strong>Master weights:</strong> PyTorch maintains FP32 copies internally in the optimizer</p>
+<p><strong>How autocast works internally:</strong></p>
+<p>• Before each operation, checks if it's in the whitelist (use low precision) or blacklist (keep FP32)</p>
+<p>• Automatically inserts .to(dtype) casts where needed</p>
+<p>• Handles mixed-precision inputs (if one input is FP32 and another BF16, upcasts to FP32 for blacklisted ops)</p>
+<p><strong>BF16 vs FP16 in PyTorch:</strong></p>
+<p>• torch.autocast(device_type="cuda", dtype=torch.bfloat16) — preferred for A100/H100</p>
+<p>• torch.autocast(device_type="cuda", dtype=torch.float16) — use for V100 or older GPUs</p>
+<p>• BF16 autocast doesn't need GradScaler (no underflow risk)</p>
+<p>• FP16 autocast NEEDS GradScaler (gradient underflow is real)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">2</span><h3>Numerical Stability Issues</h3><span class="chevron">▼</span></div>
+<p class="summary">When low precision breaks training — and how to detect and fix it</p>
+<div class="details">
+<p><strong>Symptoms of precision problems:</strong></p>
+<p>• Loss becomes NaN or Inf suddenly</p>
+<p>• Loss plateaus and stops decreasing (gradients underflowing)</p>
+<p>• Model outputs all zeros or all the same value</p>
+<p>• Training diverges after a loss spike</p>
+<p><strong>Common causes:</strong></p>
+<p>• Large learning rates + FP16 → overflow in forward pass</p>
+<p>• Very deep networks + FP16 → gradient underflow in early layers</p>
+<p>• Large vocabulary softmax in FP16 → precision loss in probability computation</p>
+<p>• Accumulating many small values in BF16 → significant rounding errors</p>
+<p><strong>Diagnostic steps:</strong></p>
+<p>1. Check for NaN/Inf in gradients: torch.isnan(grad).any()</p>
+<p>2. Monitor gradient magnitudes: grad.abs().mean() per layer</p>
+<p>3. Check loss scale (if using FP16): if it drops very low, underflow is happening</p>
+<p>4. Try BF16 instead of FP16 (if hardware supports it)</p>
+<p><strong>Fixes:</strong></p>
+<p>• Switch from FP16 to BF16 (eliminates most issues)</p>
+<p>• Reduce learning rate (smaller updates = less overflow risk)</p>
+<p>• Force critical operations to FP32 (custom autocast exceptions)</p>
+<p>• Use gradient clipping (cap gradient magnitude before overflow)</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">3</span><h3>Mixed Precision in HuggingFace</h3><span class="chevron">▼</span></div>
+<p class="summary">How training frameworks implement mixed precision for you</p>
+<div class="details">
+<p><strong>HuggingFace Trainer:</strong></p>
+<p>• Set bf16=True in TrainingArguments → automatically enables BF16 autocast</p>
+<p>• Set fp16=True → enables FP16 with GradScaler</p>
+<p>• Never set both! Use bf16 on A100/H100, fp16 on older GPUs</p>
+<p><strong>What Trainer does internally:</strong></p>
+<p>1. Wraps forward pass in torch.autocast</p>
+<p>2. Creates GradScaler if fp16=True</p>
+<p>3. Handles gradient scaling, unscaling, and skipping on overflow</p>
+<p>4. Logs the current loss scale (useful for debugging)</p>
+<p><strong>Loading models in different precisions:</strong></p>
+<p>• model = AutoModel.from_pretrained("...", torch_dtype=torch.bfloat16) — loads weights directly in BF16</p>
+<p>• model = AutoModel.from_pretrained("...", torch_dtype=torch.float16) — FP16</p>
+<p>• model = AutoModel.from_pretrained("...", load_in_8bit=True) — INT8 quantization</p>
+<p>• model = AutoModel.from_pretrained("...", load_in_4bit=True) — INT4 (QLoRA)</p>
+<p><strong>Key detail:</strong> torch_dtype affects WEIGHT storage. Computation precision is controlled separately by autocast. You can have BF16 weights but FP32 computation for specific layers.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">4</span><h3>Precision for Inference vs Training</h3><span class="chevron">▼</span></div>
+<p class="summary">Different requirements — inference can go lower precision than training</p>
+<div class="details">
+<p><strong>Why inference tolerates lower precision:</strong></p>
+<p>• No gradient accumulation (no precision loss over time)</p>
+<p>• No optimizer states (no need for FP32 master weights)</p>
+<p>• Single forward pass (errors don't compound across steps)</p>
+<p>• Quality degradation is often imperceptible at INT8 or even INT4</p>
+<p><strong>Inference precision options:</strong></p>
+<p>• <strong>FP32:</strong> Maximum quality, 4 bytes/param, slowest. Rarely used for inference.</p>
+<p>• <strong>BF16:</strong> Negligible quality loss, 2 bytes/param, 2× faster than FP32. Default for serving.</p>
+<p>• <strong>FP8:</strong> Minimal quality loss, 1 byte/param, 4× faster than FP32. H100 only.</p>
+<p>• <strong>INT8:</strong> Very small quality loss, 1 byte/param, well supported. Great balance.</p>
+<p>• <strong>INT4:</strong> Noticeable but acceptable quality loss, 0.5 bytes/param, 8× faster. Used for large models on consumer GPUs.</p>
+<p><strong>Training precision options:</strong></p>
+<p>• <strong>BF16 mixed:</strong> The default. FP32 optimizer + BF16 compute. No quality loss vs FP32 training.</p>
+<p>• <strong>FP8 mixed:</strong> Emerging. Very slight quality impact. 2× faster than BF16. Requires H100.</p>
+<p>• <strong>Full FP32:</strong> Legacy. No reason to use on modern hardware unless debugging precision issues.</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">5</span><h3>NVIDIA Transformer Engine</h3><span class="chevron">▼</span></div>
+<p class="summary">NVIDIA's library for FP8 training with automatic per-tensor scaling</p>
+<div class="details">
+<p><strong>What it does:</strong></p>
+<p>Replaces standard nn.Linear and attention layers with FP8-aware versions that:</p>
+<p>1. Maintain per-tensor scaling factors (updated each iteration)</p>
+<p>2. Quantize inputs to FP8 just before Tensor Core operations</p>
+<p>3. Dequantize outputs back to BF16/FP32</p>
+<p>4. Use delayed scaling (scale based on PREVIOUS iteration's max value)</p>
+<p><strong>Integration:</strong></p>
+<p>• Works with PyTorch, JAX, PaddlePaddle</p>
+<p>• Drop-in replacement for nn.Linear: te.Linear(in, out) instead of nn.Linear(in, out)</p>
+<p>• Compatible with FSDP, DeepSpeed, Megatron-LM</p>
+<p><strong>Results:</strong></p>
+<p>• 25-40% speedup over BF16 training on H100</p>
+<p>• < 0.1% loss in final model quality for most architectures</p>
+<p>• Memory savings from smaller activation storage</p>
+<p><strong>Current adoption:</strong></p>
+<p>• Used by NVIDIA for Nemotron model training</p>
+<p>• Integrated into Megatron-LM and NeMo frameworks</p>
+<p>• HuggingFace partial support via accelerate</p>
+</div>
+</div>
+
+<div class="concept-card" onclick="toggleCard(this)">
+<div class="card-header"><span class="num">6</span><h3>Gradient Accumulation with Mixed Precision</h3><span class="chevron">▼</span></div>
+<p class="summary">How to simulate large batch sizes without OOM while maintaining numerical correctness</p>
+<div class="details">
+<p><strong>The technique:</strong></p>
+<p>• Can't fit batch_size=64? Use batch_size=8 with gradient_accumulation_steps=8</p>
+<p>• Forward/backward 8 times, accumulating gradients, then one optimizer step</p>
+<p>• Mathematically equivalent to batch_size=64 (same gradients)</p>
+<p><strong>Precision considerations:</strong></p>
+<p>• Gradients are computed in BF16 each micro-step</p>
+<p>• Accumulation (summing gradients) should happen in FP32 for accuracy</p>
+<p>• PyTorch handles this: optimizer.step() works on FP32 master weights</p>
+<p>• But manual gradient accumulation in BF16 can lose precision over many steps!</p>
+<p><strong>Correct pattern:</strong></p>
+<p>• Store accumulated gradients in FP32 (param.grad is automatically FP32)</p>
+<p>• Each micro-step's BF16 gradient is ADDED to FP32 accumulator</p>
+<p>• After all micro-steps: optimizer uses the FP32 accumulated gradient</p>
+<p><strong>HuggingFace Trainer handles this correctly:</strong></p>
+<p>gradient_accumulation_steps=8 in TrainingArguments automatically:</p>
+<p>• Accumulates in FP32</p>
+<p>• Averages gradients correctly</p>
+<p>• Applies loss scaling only at the optimizer step (not per micro-step)</p>
+</div>
+</div>
+</div>
+</section>
+
+<!-- REAL-WORLD -->
+<section id="realworld" class="section">
+<h2>Real-World Mixed Precision</h2>
+<div class="analogy-box">
+<h4>🎨 Precision as Image Quality</h4>
+<p><strong>FP32 = RAW photo (25MB):</strong> Perfect color accuracy, no artifacts. Overkill for Instagram.</p>
+<p><strong>BF16 = High-quality JPEG (12MB):</strong> Imperceptible quality loss. Right choice for 99% of use cases.</p>
+<p><strong>FP16 = Compressed JPEG (12MB):</strong> Same file size as BF16, but if the scene has very bright AND very dark areas simultaneously, you get banding artifacts (overflow/underflow). Need special processing (HDR = loss scaling).</p>
+<p><strong>INT8 = Optimized WebP (6MB):</strong> Noticeable compression on close inspection, but fine for serving. 2× smaller.</p>
+<p><strong>INT4 = Thumbnail (3MB):</strong> Visible quality loss, but you can fit 8× more images on your phone. Good enough for most purposes.</p>
+</div>
+
+<div class="callout callout-example">
+<h4>🔍 Case Study: Llama-3 Training Precision Strategy</h4>
+<ul>
+<li><strong>Weights stored in:</strong> BF16 (with FP32 master copy in optimizer)</li>
+<li><strong>Forward pass computation:</strong> BF16 (via autocast)</li>
+<li><strong>Attention softmax:</strong> FP32 (precision-sensitive)</li>
+<li><strong>Loss computation:</strong> FP32 (cross-entropy over 128K vocab needs precision)</li>
+<li><strong>Gradient computation:</strong> BF16</li>
+<li><strong>Gradient communication (across GPUs):</strong> BF16 (half the network traffic!)</li>
+<li><strong>Optimizer states:</strong> FP32 (Adam m and v)</li>
+<li><strong>Result:</strong> Same quality as FP32 training, ~2.5× faster, ~30% less memory</li>
+</ul>
+</div>
+
+<div class="callout callout-warning">
+<h4>⚠️ When Mixed Precision Goes Wrong</h4>
+<ul>
+<li><strong>Embedding layers with large vocab:</strong> Softmax over 128K+ tokens in FP16 can lose precision. Always compute loss in FP32.</li>
+<li><strong>Very deep models (100+ layers):</strong> Gradient magnitudes vary enormously across layers. FP16 may underflow in early layers while being fine in later ones. Use BF16 or per-layer scaling.</li>
+<li><strong>Custom CUDA kernels:</strong> If you write custom ops, they may not be covered by autocast. Manually handle precision in custom code.</li>
+</ul>
+</div>
+</section>
+
+<!-- CODE -->
+<section id="code" class="section">
+<h2>Implementation Guide</h2>
+
+<h3 style="margin-top:1.5rem;">1. PyTorch AMP — BF16 Training Loop</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+<span class="keyword">from</span> torch.cuda.amp <span class="keyword">import</span> autocast, GradScaler
+
+<span class="comment"># BF16 Training (A100/H100) — recommended</span>
+<span class="keyword">def</span> <span class="function">train_step_bf16</span>(model, batch, optimizer):
+    <span class="string">"""BF16 mixed precision training step.
+    
+    No GradScaler needed for BF16 (no underflow risk).
+    autocast handles precision per-operation automatically.
+    """</span>
+    optimizer.zero_grad()
+    
+    <span class="comment"># autocast: matmuls run in BF16, softmax/loss in FP32</span>
+    <span class="keyword">with</span> torch.autocast(device_type=<span class="string">"cuda"</span>, dtype=torch.bfloat16):
+        outputs = model(batch[<span class="string">"input_ids"</span>], labels=batch[<span class="string">"labels"</span>])
+        loss = outputs.loss
+    
+    <span class="comment"># Backward pass (gradients computed in BF16 where possible)</span>
+    loss.backward()
+    
+    <span class="comment"># Gradient clipping (in FP32 — grads are upcast automatically)</span>
+    torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+    
+    <span class="comment"># Optimizer step (updates FP32 master weights)</span>
+    optimizer.step()
+    
+    <span class="keyword">return</span> loss.item()
+
+
+<span class="comment"># FP16 Training (V100 or when BF16 not available)</span>
+<span class="keyword">def</span> <span class="function">train_step_fp16</span>(model, batch, optimizer, scaler):
+    <span class="string">"""FP16 mixed precision with loss scaling.
+    
+    GradScaler is REQUIRED for FP16 to prevent gradient underflow.
+    """</span>
+    optimizer.zero_grad()
+    
+    <span class="keyword">with</span> torch.autocast(device_type=<span class="string">"cuda"</span>, dtype=torch.float16):
+        outputs = model(batch[<span class="string">"input_ids"</span>], labels=batch[<span class="string">"labels"</span>])
+        loss = outputs.loss
+    
+    <span class="comment"># Scale loss UP before backward (prevents gradient underflow)</span>
+    scaler.scale(loss).backward()
+    
+    <span class="comment"># Unscale gradients for clipping (must unscale before clip)</span>
+    scaler.unscale_(optimizer)
+    torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=1.0)
+    
+    <span class="comment"># Step (skips if gradients overflowed)</span>
+    scaler.step(optimizer)
+    
+    <span class="comment"># Update scale factor for next iteration</span>
+    scaler.update()
+    
+    <span class="keyword">return</span> loss.item()
+
+<span class="comment"># Setup</span>
+scaler = GradScaler()  <span class="comment"># Only needed for FP16</span></pre>
+</div>
+
+<h3 style="margin-top:2rem;">2. HuggingFace Trainer Configuration</h3>
+<div class="code-block">
+<pre><span class="keyword">from</span> transformers <span class="keyword">import</span> TrainingArguments, Trainer
+
+<span class="comment"># BF16 training (recommended for A100/H100)</span>
+training_args = TrainingArguments(
+    output_dir=<span class="string">"./output"</span>,
+    per_device_train_batch_size=8,
+    gradient_accumulation_steps=4,  <span class="comment"># Effective batch = 8 * 4 = 32</span>
+    
+    <span class="comment"># Mixed precision — choose ONE</span>
+    bf16=<span class="keyword">True</span>,              <span class="comment"># BF16 (A100/H100) — preferred</span>
+    <span class="comment"># fp16=True,            # FP16 (V100/T4) — with auto loss scaling</span>
+    
+    <span class="comment"># BF16 specific optimizations</span>
+    bf16_full_eval=<span class="keyword">True</span>,    <span class="comment"># Also use BF16 for evaluation</span>
+    
+    <span class="comment"># Gradient management</span>
+    max_grad_norm=1.0,      <span class="comment"># Gradient clipping (in FP32)</span>
+    
+    learning_rate=2e-5,
+    num_train_epochs=3,
+    logging_steps=10,
+)
+
+<span class="comment"># Loading model in BF16 (saves memory from the start)</span>
+<span class="keyword">from</span> transformers <span class="keyword">import</span> AutoModelForCausalLM
+
+model = AutoModelForCausalLM.from_pretrained(
+    <span class="string">"meta-llama/Llama-3-8B"</span>,
+    torch_dtype=torch.bfloat16,  <span class="comment"># Load weights in BF16 (14GB vs 28GB)</span>
+    attn_implementation=<span class="string">"flash_attention_2"</span>,  <span class="comment"># Flash Attention needs BF16/FP16</span>
+)
+
+<span class="comment"># Trainer handles everything automatically:</span>
+<span class="comment"># - autocast for forward/backward</span>
+<span class="comment"># - FP32 gradient accumulation</span>
+<span class="comment"># - Loss scaling (if fp16=True)</span>
+<span class="comment"># - Proper eval precision</span>
+trainer = Trainer(
+    model=model,
+    args=training_args,
+    train_dataset=train_dataset,
+    eval_dataset=eval_dataset,
+)</pre>
+</div>
+
+<h3 style="margin-top:2rem;">3. Checking and Debugging Precision</h3>
+<div class="code-block">
+<pre><span class="keyword">import</span> torch
+
+<span class="keyword">def</span> <span class="function">check_model_precision</span>(model):
+    <span class="string">"""Report precision of all model parameters."""</span>
+    dtypes = {}
+    <span class="keyword">for</span> name, param <span class="keyword">in</span> model.named_parameters():
+        dtype_str = str(param.dtype)
+        dtypes[dtype_str] = dtypes.get(dtype_str, 0) + param.numel()
+    
+    total = sum(dtypes.values())
+    print(<span class="string">"Model precision breakdown:"</span>)
+    <span class="keyword">for</span> dtype, count <span class="keyword">in</span> sorted(dtypes.items()):
+        print(f<span class="string">"  {dtype}: {count/1e6:.1f}M params ({count/total*100:.1f}%)"</span>)
+    print(f<span class="string">"  Total memory: {sum(p.numel()*p.element_size() for p in model.parameters())/1e9:.2f} GB"</span>)
+
+<span class="keyword">def</span> <span class="function">detect_precision_issues</span>(model):
+    <span class="string">"""Check for NaN/Inf in model parameters and gradients."""</span>
+    issues = []
+    <span class="keyword">for</span> name, param <span class="keyword">in</span> model.named_parameters():
+        <span class="keyword">if</span> torch.isnan(param).any():
+            issues.append(f<span class="string">"NaN in param: {name}"</span>)
+        <span class="keyword">if</span> torch.isinf(param).any():
+            issues.append(f<span class="string">"Inf in param: {name}"</span>)
+        <span class="keyword">if</span> param.grad <span class="keyword">is not None</span>:
+            <span class="keyword">if</span> torch.isnan(param.grad).any():
+                issues.append(f<span class="string">"NaN in grad: {name}"</span>)
+            <span class="keyword">if</span> torch.isinf(param.grad).any():
+                issues.append(f<span class="string">"Inf in grad: {name}"</span>)
+            <span class="keyword">if</span> param.grad.abs().max() > 100:
+                issues.append(f<span class="string">"Large grad ({param.grad.abs().max():.1f}): {name}"</span>)
+    
+    <span class="keyword">if</span> issues:
+        print(f<span class="string">"⚠️ Found {len(issues)} precision issues:"</span>)
+        <span class="keyword">for</span> issue <span class="keyword">in</span> issues[:10]:
+            print(f<span class="string">"  {issue}"</span>)
+    <span class="keyword">else</span>:
+        print(<span class="string">"✅ No precision issues detected"</span>)
+    <span class="keyword">return</span> issues</pre>
+</div>
+</section>
+
+<!-- TIMELINE -->
+<section id="timeline" class="section">
+<h2>Session Timeline</h2>
+<div class="timeline">
+<div class="timeline-item"><span class="time">0:00 – 0:12</span><br><span class="activity">Number Formats Visualized</span><p class="activity-desc">Draw bit layouts of FP32, FP16, BF16, FP8. Show the exponent/mantissa tradeoff visually. Demonstrate: represent 0.0001 in FP16 (underflows!) vs BF16 (fine!) vs FP32 (perfect). Students SEE why BF16's range advantage matters.</p></div>
+<div class="timeline-item"><span class="time">0:12 – 0:25</span><br><span class="activity">Speed Benchmarks — Seeing Is Believing</span><p class="activity-desc">Run matrix multiplication in FP32, FP16, BF16, FP8. Show the TFLOPS achieved for each. FP32: ~60 TFLOPS. BF16: ~800 TFLOPS. FP8: ~1500 TFLOPS. Students see the 15× gap between FP32 and BF16 Tensor Cores. "You're leaving 93% of your GPU on the table without mixed precision."</p></div>
+<div class="timeline-item"><span class="time">0:25 – 0:35</span><br><span class="activity">AMP in Practice</span><p class="activity-desc">Live coding: take a simple training loop, add torch.autocast. Show it works identically. Measure: 2.3× speedup, 30% less memory. Then switch to FP16 WITHOUT loss scaling → show it diverges. Add GradScaler → stable again. "This is why BF16 is preferred — no scaling dance needed."</p></div>
+<div class="timeline-item"><span class="time">0:35 – 0:45</span><br><span class="activity">Debugging Precision Failures</span><p class="activity-desc">Deliberately cause precision issues: large LR + FP16, very deep network, accumulation in BF16. Show symptoms (NaN, plateaued loss, zero gradients). Demonstrate detection: check gradient magnitudes, monitor loss scale, inspect specific layers. Fix each issue live.</p></div>
+<div class="timeline-item"><span class="time">0:45 – 0:55</span><br><span class="activity">HuggingFace Integration</span><p class="activity-desc">Show TrainingArguments with bf16=True. Compare training curves and wall-clock time: FP32 vs BF16. Same final loss, half the time. Discuss: when to use fp16 vs bf16, how to check GPU support, what gradient_accumulation interacts with precision.</p></div>
+<div class="timeline-item"><span class="time">0:55 – 1:00</span><br><span class="activity">FP8 Preview and Tomorrow</span><p class="activity-desc">Brief demo of Transformer Engine FP8 (if H100 available). Show 25% speedup over BF16. Preview tomorrow: distributed training — how to split a model across multiple GPUs, how mixed precision interacts with gradient communication.</p></div>
+</div>
+</section>
+
+<!-- MISTAKES -->
+<section id="mistakes" class="section">
+<h2>Common Mistakes</h2>
+<div class="callout callout-mistake"><h4>❌ Mistake #1: Using fp16=True on A100/H100 instead of bf16=True</h4><p>FP16 requires loss scaling (adds complexity, can skip steps on overflow). BF16 on A100/H100 gives the same performance without any of these complications. Only use FP16 if your GPU doesn't support BF16 (V100, T4).</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #2: Computing loss in low precision</h4><p>Cross-entropy loss over a 32K-128K vocabulary involves log-softmax over many values. In BF16, the sum of exponentials loses precision, causing incorrect gradients. Always let autocast handle this — it automatically computes loss in FP32.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #3: Manual accumulation in BF16</h4><p>Writing `total_loss += loss` where total_loss is BF16: after 1000 steps, the accumulated value is so large that adding a small loss has no effect (BF16 can't represent the difference). Always accumulate scalars in FP32: `total_loss += loss.float()`.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #4: Forgetting to unscale before gradient clipping</h4><p>With FP16 + GradScaler, gradients are SCALED (multiplied by loss scale). If you clip gradients without unscaling first, you're clipping at the wrong magnitude. Always call scaler.unscale_(optimizer) BEFORE clip_grad_norm_.</p></div>
+<div class="callout callout-mistake"><h4>❌ Mistake #5: Assuming BF16 inference = same quality as FP32</h4><p>For most models, BF16 inference is indistinguishable from FP32. But for tasks requiring exact numerical output (scientific computing, financial calculations), BF16's low precision (7 mantissa bits ≈ 2 decimal digits) can cause visible differences. Always benchmark on YOUR task.</p></div>
+</section>
+
+<!-- TIPS -->
+<section id="tips" class="section">
+<h2>Tips & Best Practices</h2>
+<div class="tips-grid">
+<div class="tip-card"><h4>🎯 Default to BF16 on Modern GPUs</h4><p>If you have A100 or newer, always use bf16=True. No loss scaling needed, same quality as FP32, 2× memory savings on activations. There is literally no downside. Make it your default for all training and inference.</p></div>
+<div class="tip-card"><h4>📊 Monitor Loss Scale (FP16 only)</h4><p>If using FP16, log the GradScaler's current scale. If it drops below 1.0, you're having severe underflow and should switch to BF16 or reduce learning rate. A healthy scale stays between 256 and 65536.</p></div>
+<div class="tip-card"><h4>🔧 Test Precision Before Long Runs</h4><p>Before a multi-day training run, verify precision settings with 100 steps. Check: loss decreasing? No NaN? Gradients reasonable? This 5-minute check can save days of wasted compute on a diverged run.</p></div>
+<div class="tip-card"><h4>⚡ Profile Memory at Peak</h4><p>Memory usage peaks during backward pass (activations stored + gradients computed). Profile with torch.cuda.max_memory_allocated() after a few training steps to know your TRUE peak. Then choose the largest batch size that fits.</p></div>
+<div class="tip-card"><h4>🧮 Precision Hierarchy for Inference</h4><p>Start with BF16. If latency/cost matters: try INT8 quantization (usually <1% quality loss). If model is too large: try INT4 (GPTQ/AWQ). Only drop further if you've benchmarked quality on YOUR use case.</p></div>
+<div class="tip-card"><h4>🔮 Tomorrow: Distributed Training</h4><p>Mixed precision becomes even more important in distributed training: BF16 gradients = half the network communication volume. Tomorrow we cover FSDP, DeepSpeed ZeRO, and how they interact with precision settings.</p></div>
+</div>
+</section>
+
+</div>
+
+<div class="day-nav-footer" style="display:flex;justify-content:space-between;align-items:center;padding:1.5rem 2rem;margin:0 auto;max-width:1200px;gap:1rem;flex-wrap:wrap;">
+<a href="../day-17/day-17-teaching.html" class="nav-prev">&larr; Day 17: GPU Computing Fundamentals</a>
+<a href="../day-19/day-19-teaching.html" class="nav-next">Day 19: Distributed Training &rarr;</a>
+</div>
+<footer class="footer"><p>LLM Backend Engineering Course — Day 18: Mixed Precision Training</p><p style="margin-top:.5rem;">Week 3 of 9 — Training Fundamentals</p></footer>
+<script>
+function showSection(id){document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));document.getElementById(id).classList.add('active');event.currentTarget.classList.add('active')}
+function toggleCard(card){card.classList.toggle('expanded')}
+function toggleTheme(){const h=document.documentElement,b=document.querySelector('.theme-toggle');if(h.getAttribute('data-theme')==='dark'){h.setAttribute('data-theme','light');b.innerHTML='☀️';localStorage.setItem('theme','light')}else{h.setAttribute('data-theme','dark');b.innerHTML='🌙';localStorage.setItem('theme','dark')}}
+(function(){const s=localStorage.getItem('theme');if(s==='light'){document.documentElement.setAttribute('data-theme','light');document.addEventListener('DOMContentLoaded',function(){const b=document.querySelector('.theme-toggle');if(b)b.innerHTML='☀️'})}})();
+</script>
+</body>
+</html>

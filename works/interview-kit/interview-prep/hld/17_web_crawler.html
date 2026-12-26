@@ -1,0 +1,197 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>web crawler</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Web Crawler</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Crawl billions of web pages</li>
+<li>Handle various content types (HTML, PDF, images)</li>
+<li>Respect robots.txt and crawl-delay</li>
+<li>URL deduplication (don't re-crawl same page)</li>
+<li>Content deduplication (detect mirror sites)</li>
+<li>Prioritized crawling (important pages first)</li>
+<li>Incremental crawling (detect changes)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Scale: 1B pages/day</li>
+<li>Politeness: Max 1 request/second per domain</li>
+<li>Fault-tolerant: Resume after crashes</li>
+<li>Extensible: Easy to add new content processors</li>
+<li>Configurable: Different strategies per domain</li>
+</ul>
+<h2>2. Architecture</h2>
+<pre><code>┌─────────────────────────────────────────────────┐
+│                 URL FRONTIER                      │
+│  ┌───────────────┐  ┌────────────────────────┐  │
+│  │ Priority Queue │  │ Politeness Queue       │  │
+│  │ (by PageRank) │  │ (per-domain rate limit)│  │
+│  └───────────────┘  └────────────────────────┘  │
+└─────────────────────────────────────────────────┘
+                    │
+                    ▼
+┌─────────────────────────────────────────────────┐
+│              FETCHER CLUSTER                      │
+│  ┌────────┐ ┌────────┐ ┌────────┐              │
+│  │Fetch 1 │ │Fetch 2 │ │Fetch N │  (1000s)    │
+│  └────────┘ └────────┘ └────────┘              │
+└─────────────────────────────────────────────────┘
+                    │
+                    ▼
+┌─────────────────────────────────────────────────┐
+│           PROCESSING PIPELINE                    │
+│  DNS → Fetch → Parse → Dedup → Extract → Store │
+└─────────────────────────────────────────────────┘
+                    │
+          ┌─────────┴──────────┐
+          ▼                    ▼
+┌──────────────────┐  ┌──────────────────┐
+│ Content Store    │  │ New URLs → Back  │
+│ (for indexing)   │  │ to Frontier      │
+└──────────────────┘  └──────────────────┘</code></pre>
+<h2>3. URL Frontier Design</h2>
+<pre><code>Two-queue architecture:
+
+FRONT QUEUES (Priority):
+- Queue 1: High priority (news sites, top domains)
+- Queue 2: Medium priority (popular content)
+- Queue 3: Low priority (long tail)
+- Priority based on: PageRank, freshness needs, site importance
+- Router assigns URLs to priority queues
+
+BACK QUEUES (Politeness):
+- One queue per domain (or group of domains)
+- Worker pulls from back queue → waits for rate limit → fetches
+- Ensures max 1 request/second per domain
+- Per-domain heap for next-fetch-time
+
+Flow: URL → Priority queue → Back queue → Fetcher</code></pre>
+<h2>4. Key Challenges</h2>
+<h3>Duplicate Detection</h3>
+<pre><code>URL-level dedup:
+- Normalize URL (remove fragments, sort params, lowercase)
+- Bloom filter: 10B URLs &#215; 10 bits = 12.5 GB (fits in memory)
+- Check bloom filter before adding to frontier
+
+Content-level dedup:
+- SimHash: Generate 64-bit fingerprint from page content
+- Compare Hamming distance: &lt; 3 bits different = duplicate
+- Store fingerprints in hash table (8 bytes &#215; 10B = 80 GB)</code></pre>
+<h3>Crawler Trap Detection</h3>
+<pre><code>Traps: Infinite URLs generated dynamically (calendars, session IDs, etc.)
+Detection:
+- URL length limit (&gt; 256 chars → suspicious)
+- Depth limit (&gt; 15 levels deep → stop)
+- Pattern detection (repeating path segments)
+- Per-domain URL budget (max 100K URLs per domain)
+- Content similarity (if last 10 pages identical → stop)</code></pre>
+<h3>robots.txt Handling</h3>
+<pre><code>Cache robots.txt per domain (TTL: 24 hours)
+Parse and store:
+- Disallowed paths
+- Crawl-delay directive
+- Sitemap references
+
+Before each fetch:
+1. Check robots.txt cache for domain
+2. If not cached: Fetch robots.txt first
+3. Check if URL is allowed
+4. Apply crawl-delay (override politeness timer if longer)</code></pre>
+<h2>5. Scaling: 1B Pages/Day</h2>
+<pre><code>1B pages/day = 11,500 pages/sec
+
+Fetcher fleet: 
+- Each fetcher: ~50 concurrent connections
+- Effective rate: ~30 pages/sec/fetcher (due to politeness)
+- Need: 11,500 / 30 = ~400 fetcher machines
+
+DNS resolution:
+- Local DNS cache (TTL: 1 hour)
+- ~100K unique domains active at any time
+- Dedicated DNS resolvers to avoid external dependency
+
+Storage:
+- Raw HTML: 1B &#215; 100KB avg = 100 TB/day
+- Compressed: ~20 TB/day
+- Keep for 30 days: 600 TB
+
+Distribution:
+- Partition by domain hash → each fetcher owns domains
+- Ensures politeness without coordination
+- Consistent hashing for rebalancing on failure</code></pre>
+<h2>6. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>BFS vs DFS crawling</td>
+<td>Breadth coverage vs depth on important sites</td>
+</tr>
+<tr>
+<td>Politeness (1/sec) vs speed</td>
+<td>Respectful vs fast crawling</td>
+</tr>
+<tr>
+<td>Bloom filter vs exact dedup</td>
+<td>Memory efficiency vs false positives</td>
+</tr>
+<tr>
+<td>Re-crawl everything vs detect changes</td>
+<td>Freshness vs bandwidth</td>
+</tr>
+<tr>
+<td>Store raw HTML vs parsed text</td>
+<td>Flexibility vs storage cost</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

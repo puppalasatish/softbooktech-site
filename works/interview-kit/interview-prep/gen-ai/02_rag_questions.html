@@ -1,0 +1,811 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>rag questions</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>RAG (Retrieval-Augmented Generation) - Interview Questions & Answers</h1>
+<h2>Beginner Level (Questions 1-20)</h2>
+<h3>Q1: What is RAG and why is it important?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"RAG — Retrieval-Augmented Generation — is an architecture pattern that enhances LLMs by retrieving relevant information from external knowledge bases before generating responses. Instead of relying solely on what the model memorized during training, you ground its responses in actual documents. This solves three critical problems: hallucination (responses are based on real sources), knowledge freshness (update the database, not the model), and domain specificity (use your private enterprise data). It's the most widely adopted pattern for enterprise AI because it doesn't require expensive fine-tuning and gives you attribution capabilities."</p>
+<p><strong>RAG Pipeline:</strong></p>
+<pre><code>User Query → Query Embedding → Vector Search → Top-K Documents → Prompt Construction → LLM Generation → Response</code></pre>
+<hr>
+<h3>Q2: Describe the basic RAG architecture.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"A basic RAG system has two phases: Indexing (offline) and Retrieval+Generation (online). </p>
+<p>Indexing: Documents are loaded, chunked into manageable pieces, each chunk is embedded into a vector using an embedding model, and vectors are stored in a vector database with metadata.</p>
+<p>Retrieval+Generation: When a user queries, the query is embedded, similar vectors are found via approximate nearest neighbor search, corresponding text chunks are retrieved, they're inserted into a prompt template with the query, and the LLM generates an answer grounded in those chunks.</p>
+<p>This is the naive RAG pipeline. Production systems add query processing, re-ranking, response validation, and feedback loops."</p>
+<hr>
+<h3>Q3: What is chunking and what strategies exist?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Chunking is splitting documents into smaller pieces for embedding and retrieval. It's critical because chunk size directly affects retrieval quality. Strategies include:</p>
+<ul>
+<li><strong>Fixed-size chunking</strong>: Split every N tokens with overlap — simple but can break semantic units.</li>
+<li><strong>Semantic chunking</strong>: Split at natural boundaries (paragraphs, sections, sentences) — preserves meaning.</li>
+<li><strong>Recursive chunking</strong>: Try larger splits first, recursively break down if too large.</li>
+<li><strong>Document-structure aware</strong>: Use headings, sections, tables as split points.</li>
+<li><strong>Sliding window</strong>: Overlapping chunks to maintain context at boundaries.</li>
+</ul>
+<p>The sweet spot is typically 256-512 tokens with 10-20% overlap. Too small = lost context; too large = diluted relevance and higher cost."</p>
+<p><strong>Chunk Size Guidelines:</strong></p>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Use Case</th>
+<th>Chunk Size</th>
+<th>Why</th>
+</tr></thead><tbody>
+<tr>
+<td>Precise QA</td>
+<td>256-512 tokens</td>
+<td>Higher precision in retrieval</td>
+</tr>
+<tr>
+<td>Summarization</td>
+<td>1000-2000 tokens</td>
+<td>More context per chunk</td>
+</tr>
+<tr>
+<td>Code</td>
+<td>Function/class level</td>
+<td>Natural semantic units</td>
+</tr>
+<tr>
+<td>Legal docs</td>
+<td>Paragraph/clause</td>
+<td>Preserve legal meaning</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3>Q4: What are vector databases and how do they work?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Vector databases are specialized databases optimized for storing and searching high-dimensional vectors using approximate nearest neighbor (ANN) algorithms. They're the backbone of RAG systems. Key ANN algorithms include HNSW (Hierarchical Navigable Small World — graph-based, great recall), IVF (Inverted File Index — partition-based, good for large scale), and Product Quantization (compression for memory efficiency).</p>
+<p>Popular options: Pinecone (fully managed, easy), Weaviate (hybrid search), Qdrant (Rust-based, fast), Milvus (distributed, enterprise), Chroma (lightweight, dev-friendly), pgvector (Postgres extension, simple). I choose based on: scale, managed vs self-hosted, hybrid search needs, and existing infrastructure."</p>
+<hr>
+<h3>Q5: What is the difference between dense and sparse retrieval?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Dense retrieval uses neural embeddings — it captures semantic meaning, so 'automobile' matches 'car.' It's great for conceptual queries but struggles with exact keywords and rare terms. Sparse retrieval uses traditional methods like BM25/TF-IDF — it matches exact keywords and is excellent for precise term matching, proper nouns, and technical terminology.</p>
+<p>Hybrid retrieval combines both, typically by running both searches and merging results using Reciprocal Rank Fusion (RRF). In production, I almost always use hybrid because it covers both semantic and keyword matching. Most vector databases now support hybrid search natively."</p>
+<hr>
+<h3>Q6: What is an embedding model and how do you choose one?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Embedding models convert text into dense vectors that capture semantic meaning. Choosing the right one depends on: dimensions (higher = more expressive but more storage), quality (evaluated on MTEB benchmark), domain (general vs specialized), multilingual support, max input length, and cost.</p>
+<p>Top choices in 2025: OpenAI text-embedding-3-large (excellent quality, managed), Cohere embed-v3 (great for search), BGE/GTE (open-source, competitive), E5-mistral (instruction-tuned embedding). For cost-sensitive applications, smaller open-source models work well. Key: always evaluate on YOUR data — benchmark performance doesn't guarantee domain performance."</p>
+<p><strong>Comparison:</strong></p>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Model</th>
+<th>Dims</th>
+<th>MTEB Score</th>
+<th>Open Source</th>
+</tr></thead><tbody>
+<tr>
+<td>text-embedding-3-large</td>
+<td>3072</td>
+<td>High</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Cohere embed-v3</td>
+<td>1024</td>
+<td>High</td>
+<td>No</td>
+</tr>
+<tr>
+<td>BGE-large-en-v1.5</td>
+<td>1024</td>
+<td>Good</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>E5-mistral-7b</td>
+<td>4096</td>
+<td>Very High</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>GTE-large</td>
+<td>1024</td>
+<td>Good</td>
+<td>Yes</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h3>Q7: What is re-ranking and why is it used?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Re-ranking is a second-stage retrieval step where a cross-encoder model scores the relevance of each retrieved document against the original query. Initial retrieval (embedding similarity) is fast but imprecise — it uses independent encoding of query and document. Re-ranking uses a cross-encoder that processes the query and document together, giving much more accurate relevance scores but at higher computational cost.</p>
+<p>The pipeline: retrieve top-100 with fast vector search → re-rank with cross-encoder → take top-5. This gives you the speed of vector search with the accuracy of cross-encoders. Tools: Cohere Rerank, BGE-reranker, ColBERT, cross-encoder models on HuggingFace."</p>
+<hr>
+<h3>Q8: How do you evaluate a RAG system?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"RAG evaluation has two dimensions: retrieval quality and generation quality. </p>
+<p>Retrieval metrics: Precision@K (how many retrieved docs are relevant), Recall@K (how many relevant docs were retrieved), MRR (Mean Reciprocal Rank), NDCG.</p>
+<p>Generation metrics: Faithfulness (is the answer supported by retrieved context?), Answer Relevance (does it actually answer the question?), Context Relevance (are retrieved docs relevant?).</p>
+<p>I use frameworks like RAGAS which automates these with LLM-as-judge. Also, I maintain golden QA datasets for regression testing and track end-to-end metrics like answer correctness and user satisfaction. The key insight: evaluate retrieval and generation separately to identify where failures occur."</p>
+<p><strong>RAGAS Metrics:</strong></p>
+<ul>
+<li>Faithfulness: Answer grounded in context?</li>
+<li>Answer Relevance: Answer addresses the question?</li>
+<li>Context Precision: Retrieved docs relevant?</li>
+<li>Context Recall: All needed info retrieved?</li>
+</ul>
+<hr>
+<h3>Q9: What is query transformation and why does it matter?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Query transformation modifies the user's query before retrieval to improve results. Techniques include:</p>
+<ul>
+<li><strong>Query rewriting</strong>: Rephrase ambiguous queries for clarity</li>
+<li><strong>HyDE (Hypothetical Document Embeddings)</strong>: Generate a hypothetical answer first, embed THAT for retrieval (answer-to-answer matching is better than question-to-answer)</li>
+<li><strong>Query decomposition</strong>: Break complex queries into sub-queries, retrieve for each</li>
+<li><strong>Query expansion</strong>: Add synonyms or related terms</li>
+<li><strong>Step-back prompting</strong>: Abstract the query to retrieve broader context first</li>
+</ul>
+<p>These matter because user queries are often short, ambiguous, or differently worded than the source documents. Query transformation bridges this vocabulary gap."</p>
+<hr>
+<h3>Q10: What is the difference between naive RAG, advanced RAG, and modular RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Naive RAG is the basic pipeline: chunk → embed → retrieve → generate. It works for simple cases but has issues with complex queries, poor chunking, and no validation.</p>
+<p>Advanced RAG adds pre-retrieval and post-retrieval optimizations: query transformation, hybrid search, re-ranking, prompt compression, and answer validation. Most production systems are here.</p>
+<p>Modular RAG treats each component as a swappable module with routing — different queries might use different retrieval strategies, different chunk sizes, or even skip retrieval entirely. It's the most flexible but complex to build and maintain. Think of it as a RAG pipeline orchestrator where the pipeline itself is dynamic."</p>
+<hr>
+<h3>Q11: How do you handle multi-hop questions in RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Multi-hop questions require information from multiple documents that need to be chained together. For example: 'What is the revenue of the company that acquired Twitter?' requires finding who acquired Twitter, then finding that company's revenue.</p>
+<p>Approaches: Query decomposition (break into sub-questions, retrieve separately, synthesize), iterative retrieval (retrieve, generate intermediate answer, use that to retrieve more), graph-based RAG (knowledge graphs capture relationships between entities), and chain-of-thought retrieval (let the LLM reason about what to retrieve next). In production, I use a combination — decompose complex queries and implement a retrieval loop where the LLM can ask for more information."</p>
+<hr>
+<h3>Q12: What is metadata filtering in RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Metadata filtering narrows the search space before or during vector search using structured attributes like date, author, department, document type, or access level. Instead of searching all vectors, you filter to a relevant subset first. This is critical for enterprise RAG where you have millions of documents and need to respect access controls.</p>
+<p>Example: User asks about 'Q3 2024 revenue' → filter by document_type='financial_report' AND date BETWEEN '2024-07-01' AND '2024-09-30', THEN do vector search within that subset. Most vector databases support pre-filtering (filter then search) and post-filtering (search then filter). Pre-filtering is usually better for highly selective filters."</p>
+<hr>
+<h3>Q13: How do you handle tables and structured data in RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Tables are notoriously hard for RAG because: they lose structure when chunked as text, embeddings don't capture tabular relationships well, and LLMs can struggle with complex tables in context.</p>
+<p>My approach: Extract tables separately during document processing, convert to structured formats (markdown tables or JSON), create text descriptions of table contents for embedding ('This table shows Q3 revenue by region...'), store both the description (for retrieval) and the original table (for context). For complex analytics, consider text-to-SQL approaches where the LLM generates queries against structured data rather than trying to understand raw tables."</p>
+<hr>
+<h3>Q14: What is contextual compression?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Contextual compression reduces the retrieved context to only the most relevant portions before passing to the LLM. After retrieving full chunks, a compressor extracts or summarizes just the sentences relevant to the query. This helps because: large chunks contain irrelevant information that dilutes the signal, it reduces token costs, and it helps the LLM focus on relevant content.</p>
+<p>Methods: LLM-based extraction (ask a model to extract relevant sentences), embedding-based filtering (score each sentence against the query), and learned compressors (models trained specifically for this). LangChain has ContextualCompressionRetriever that implements this pattern."</p>
+<hr>
+<h3>Q15: What are the common failure modes of RAG systems?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"The main failure modes I've encountered:</p>
+<ul>
+<li><strong>Retrieval failures</strong>: Wrong documents retrieved (embedding gap), relevant documents not indexed, chunk boundaries split critical information</li>
+<li><strong>Context integration failures</strong>: Right documents retrieved but model ignores them, 'lost in the middle' effect, conflicting information in retrieved docs</li>
+<li><strong>Generation failures</strong>: Model hallucinates despite good context, fails to synthesize multiple sources, generates overly generic answers</li>
+<li><strong>System failures</strong>: Stale index, embedding model mismatch (indexed with one model, querying with another), metadata corruption</li>
+</ul>
+<p>Root cause analysis: I log queries, retrieved docs, and responses separately to identify which stage is failing. Most issues are retrieval problems, not generation problems."</p>
+<hr>
+<h3>Q16: How do you handle document updates and freshness in RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Document freshness is a critical operational concern. My approach: implement an ingestion pipeline that detects changes (file watchers, webhooks, scheduled scans), compute document hashes to identify modifications, update only changed chunks (not re-index everything), maintain version metadata so you can filter by recency, implement TTL (time-to-live) for time-sensitive content, and have a deletion pipeline for removed documents.</p>
+<p>For real-time freshness: event-driven ingestion (document change → immediate re-indexing). For batch: nightly full reconciliation with delta detection. Always maintain a source-of-truth reference to verify the vector DB matches current documents."</p>
+<hr>
+<h3>Q17: What is the role of prompt engineering in RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"The RAG prompt template is crucial — it determines how the model uses retrieved context. Key elements: clear instruction to answer ONLY from the provided context, instruction to say 'I don't know' if context doesn't contain the answer, citation requirements, handling of conflicting sources, output format specification, and example of good responses.</p>
+<p>Common template structure:</p>
+<pre><code>System: You are a helpful assistant. Answer ONLY based on the provided context. If the context doesn&#39;t contain the answer, say &#39;I don&#39;t have information about that.&#39;
+
+Context: {retrieved_chunks}
+
+Question: {user_query}
+
+Answer (cite sources):</code></pre>
+<p>Bad practice: not telling the model to stick to context, leading to hallucination."</p>
+<hr>
+<h3>Q18: What is graph RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Graph RAG uses knowledge graphs instead of (or alongside) vector databases for retrieval. The idea: build a graph of entities and relationships from your documents, then traverse the graph to find relevant information. Benefits: better for multi-hop reasoning (follow relationships), better for structured queries ('who reports to the CEO?'), and better for understanding entity relationships.</p>
+<p>Microsoft's GraphRAG implementation: extracts entities and relationships, builds a community hierarchy, generates community summaries at different levels, and uses these for both local (specific entity queries) and global (summarization queries) retrieval. It's particularly powerful for large corpora where relationships matter more than individual document content."</p>
+<hr>
+<h3>Q19: How do you handle multi-modal documents in RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Multi-modal RAG processes documents with text, images, tables, and charts. My approach:</p>
+<ul>
+<li><strong>Text</strong>: Standard chunking and embedding</li>
+<li><strong>Images</strong>: Generate text descriptions using vision models (GPT-4V, Claude Vision), embed descriptions for retrieval, keep original image for context</li>
+<li><strong>Tables</strong>: Convert to structured format, generate natural language descriptions</li>
+<li><strong>Charts</strong>: Use vision models to extract data and insights, embed the descriptions</li>
+</ul>
+<p>For retrieval, I use a unified embedding space — all modalities are represented as text embeddings. When generating answers, I can include original images/tables in the prompt for multi-modal LLMs. Tools like Unstructured.io help with multi-modal document parsing."</p>
+<hr>
+<h3>Q20: What is the cost structure of a RAG system?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"RAG costs break down into: </p>
+<p><strong>Indexing (one-time + updates):</strong> Document processing, embedding generation ($0.02-0.13 per 1M tokens for OpenAI), vector storage ($0.05-0.25/GB/month for managed DBs).</p>
+<p><strong>Runtime per query:</strong> Embedding the query (~$0.0001), vector search (depends on scale, usually cheap), re-ranking if used (~$0.002 per query), LLM generation (the biggest cost, $0.01-0.10+ per query depending on model and context size).</p>
+<p><strong>Optimization levers:</strong> Smaller embedding models, semantic caching (30-60% cost reduction), model routing (simple queries to cheap models), chunk size optimization (less context = lower LLM costs), and batching embedding calls."</p>
+<hr>
+<h2>Intermediate Level (Questions 21-40)</h2>
+<h3>Q21: Design a production RAG pipeline for a large enterprise knowledge base.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"For a large enterprise (millions of documents, multiple formats):</p>
+<p><strong>Ingestion Pipeline:</strong> S3/SharePoint connector → Document parser (Unstructured.io) → Chunker (semantic, document-structure aware) → Embedding service (batched, async) → Vector DB + metadata store → Quality checks</p>
+<p><strong>Query Pipeline:</strong> Auth check → Query understanding (classify intent, extract entities) → Query transformation (rewrite + HyDE) → Hybrid retrieval (vector + BM25) → Re-ranking → Contextual compression → Prompt assembly → LLM generation → Citation extraction → Response validation → Logging</p>
+<p><strong>Infrastructure:</strong> Vector DB cluster (Qdrant/Weaviate), embedding service (GPU-backed), LLM gateway, Redis for caching, Kafka for ingestion events, monitoring dashboards.</p>
+<p><strong>Key design decisions:</strong> Multi-tenant with access controls, versioned indexes, A/B testing retrieval strategies, fallback to larger context on low-confidence answers."</p>
+<hr>
+<h3>Q22: How do you implement access control in RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Access control in RAG ensures users only retrieve documents they're authorized to see. Implementation:</p>
+<ul>
+<li><strong>At ingestion time:</strong> Tag every chunk with access metadata (department, role, classification level, document owner)</li>
+<li><strong>At query time:</strong> Resolve user's permissions (from IAM/RBAC system), apply metadata filters BEFORE vector search</li>
+<li><strong>Filter enforcement:</strong> Pre-filtering (most secure — chunks user can't see are never even searched), not post-filtering (which can leak information through ranking)</li>
+<li><strong>Group-based access:</strong> Map documents to groups, users to groups, filter by group membership</li>
+</ul>
+<p>Critical: Never rely on the LLM to enforce access control — it must be enforced at the retrieval layer. Also handle: document sharing updates, access revocation, and audit logging of who accessed what."</p>
+<hr>
+<h3>Q23: How do you handle conflicting information from multiple sources?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Conflicting information is common in enterprise RAG (outdated docs, different versions, different perspectives). My approach:</p>
+<ul>
+<li><strong>Temporal priority:</strong> Prefer newer documents (use date metadata)</li>
+<li><strong>Authority ranking:</strong> Official docs > internal wikis > emails</li>
+<li><strong>Explicit conflict detection:</strong> If retrieved chunks contradict, instruct the LLM to acknowledge the conflict and cite both sources</li>
+<li><strong>Version management:</strong> Only index the latest version of a document</li>
+<li><strong>Confidence scoring:</strong> If sources disagree, lower confidence in the response</li>
+<li><strong>Prompt engineering:</strong> 'If sources conflict, present both views and indicate which is more recent'</li>
+</ul>
+<p>The worst outcome is silently picking one side — always surface conflicts to the user."</p>
+<hr>
+<h3>Q24: Explain the concept of retrieval-augmented fine-tuning (RAFT).</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"RAFT combines RAG with fine-tuning — you fine-tune the model on question-answer pairs WHERE the context includes both relevant and irrelevant documents (like real RAG retrieval). The model learns to extract relevant information from noisy context and ignore distractors. This is different from standard fine-tuning (no retrieval) or standard RAG (no adaptation). RAFT-trained models are significantly better at using retrieved context because they've been trained to do so.</p>
+<p>The training data format: (question, [relevant_doc, distractor_1, distractor_2, ...], answer_with_citations). This teaches the model to identify what's relevant in retrieved context and cite properly."</p>
+<hr>
+<h3>Q25: How do you implement streaming in a RAG application?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Streaming in RAG requires careful orchestration because retrieval must complete before generation starts. My implementation:</p>
+<ul>
+<li><strong>Client sends query</strong> → immediately acknowledge receipt</li>
+<li><strong>Retrieval phase</strong> (non-streaming): query embedding, vector search, re-ranking — send a 'thinking' indicator to the client</li>
+<li><strong>Generation phase</strong> (streaming): Once context is assembled, stream LLM tokens via Server-Sent Events (SSE) or WebSocket</li>
+<li><strong>Citation phase</strong>: After generation completes, send structured citation metadata</li>
+</ul>
+<p>Technical considerations: use async frameworks (FastAPI with async endpoints), handle SSE connection drops gracefully, implement token-level streaming from LLM SDKs, and consider intermediate status events ('retrieving', 'generating')."</p>
+<hr>
+<h3>Q26: What is ColBERT and how does it differ from standard bi-encoder retrieval?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"ColBERT is a late-interaction retrieval model that provides a middle ground between fast bi-encoders and accurate cross-encoders. Instead of producing one vector per document (bi-encoder) or requiring full cross-attention (cross-encoder), ColBERT produces one vector per TOKEN in both query and document, then computes relevance using MaxSim — maximum similarity between each query token's vector and all document token vectors.</p>
+<p>This gives much better accuracy than bi-encoders (because fine-grained token matching) while being much faster than cross-encoders (document token vectors are precomputed and indexed). ColBERT v2 adds compression to reduce storage. It's ideal when you need high retrieval quality and can afford slightly higher compute than pure vector search."</p>
+<hr>
+<h3>Q27: How do you optimize chunk size for your specific use case?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Chunk size optimization is empirical, not theoretical. My process:</p>
+<ul>
+<li><strong>Create an evaluation dataset</strong>: 50-100 question-answer pairs with known source documents</li>
+<li><strong>Test multiple chunk sizes</strong>: 128, 256, 512, 1024, 2048 tokens</li>
+<li><strong>Test multiple overlap percentages</strong>: 0%, 10%, 20%</li>
+<li><strong>Measure retrieval metrics</strong>: Recall@5, MRR, precision</li>
+<li><strong>Measure generation quality</strong>: Answer correctness with each chunk size</li>
+<li><strong>Consider cost</strong>: Larger chunks = fewer but more expensive LLM calls</li>
+</ul>
+<p>Generally: factual QA benefits from smaller chunks (256-512), summarization from larger (1024+), and code from structural units (function/class). The overlap helps prevent information loss at boundaries. Always test with YOUR data and queries."</p>
+<hr>
+<h3>Q28: What is parent-child document retrieval?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Parent-child retrieval (or small-to-big) is a technique where you embed small, precise chunks for retrieval but return larger parent chunks to the LLM for generation. </p>
+<p>The idea: small chunks (128-256 tokens) are better for precise semantic matching — they're focused and unambiguous. But small chunks lack context for the LLM to generate good answers. So: embed small child chunks, retrieve them, but pass their parent chunks (full section or document) to the LLM.</p>
+<p>Implementation: maintain a mapping from child chunks to parent documents, retrieve using child embeddings, expand to parent context before LLM generation. This gives you the precision of small-chunk retrieval with the context richness of large chunks."</p>
+<hr>
+<h3>Q29: How do you implement citation and attribution in RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Attribution is critical for trust and verification. My implementation:</p>
+<ul>
+<li><strong>Source tracking</strong>: Every chunk carries metadata (document name, page, section, URL)</li>
+<li><strong>Prompt instruction</strong>: 'Cite your sources using [1], [2] format. Only make claims supported by the provided sources.'</li>
+<li><strong>Post-processing</strong>: Parse citations from the response, link them to source documents</li>
+<li><strong>Verification</strong>: For each cited claim, check if the referenced chunk actually supports it (using NLI models or LLM-as-judge)</li>
+<li><strong>UI presentation</strong>: Show inline citations, provide expandable source quotes, link to original documents</li>
+</ul>
+<p>Advanced: Implement claim-level attribution where each sentence in the response is mapped to supporting evidence. This enables fine-grained hallucination detection."</p>
+<hr>
+<h3>Q30: What is the role of query routing in a RAG system?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Query routing directs different types of queries to different retrieval strategies or data sources. Examples:</p>
+<ul>
+<li>Factual question → Standard RAG retrieval</li>
+<li>Aggregation question ('total revenue') → SQL query against structured data</li>
+<li>Comparison question → Multi-document retrieval with comparison prompt</li>
+<li>Conversational/greeting → No retrieval needed, direct LLM response</li>
+<li>Code question → Code-specific index with code-aware chunking</li>
+</ul>
+<p>Implementation: A classifier (can be a small model or LLM-based) analyzes the query and routes to the appropriate pipeline. This reduces unnecessary retrieval calls, improves answer quality by using the right strategy, and reduces cost. Think of it as a 'query dispatcher.'"</p>
+<hr>
+<h3>Q31: How do you handle long documents that exceed embedding model limits?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Embedding models have max input lengths (typically 512-8192 tokens). For long documents:</p>
+<ul>
+<li><strong>Chunking with overlap</strong> (most common): Split into chunks within the limit, overlap preserves boundary context</li>
+<li><strong>Hierarchical embedding</strong>: Embed at multiple granularities — document summary + section summaries + paragraphs</li>
+<li><strong>Late chunking</strong>: Process the full document through the model's encoder, then pool token embeddings into chunk embeddings (preserves cross-chunk context)</li>
+<li><strong>Map-reduce</strong>: For retrieval, retrieve chunks; for generation, use map-reduce (summarize each chunk, then synthesize summaries)</li>
+<li><strong>Long-context embedding models</strong>: Some newer models support 8192+ tokens (E5-mistral, jina-embeddings-v2)"</li>
+</ul>
+<hr>
+<h3>Q32: What is hypothetical document embedding (HyDE)?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"HyDE is a query transformation technique where instead of embedding the raw query, you first ask an LLM to generate a hypothetical answer, then embed THAT answer for retrieval. The insight: a generated answer is more lexically and semantically similar to actual documents than a short question.</p>
+<p>Example: Query 'How does photosynthesis work?' → LLM generates a paragraph explaining photosynthesis → embed this paragraph → search for similar documents.</p>
+<p>Benefits: Better retrieval for questions where the answer vocabulary differs from question vocabulary. Limitations: Adds an LLM call (latency and cost), hypothetical answer might be wrong (misleading retrieval). Works best for factual, well-defined queries."</p>
+<hr>
+<h3>Q33: How do you implement feedback loops in a RAG system?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Feedback loops continuously improve RAG quality. Implementation:</p>
+<ul>
+<li><strong>Explicit feedback</strong>: Thumbs up/down, report incorrect answer buttons</li>
+<li><strong>Implicit feedback</strong>: Did the user ask a follow-up (indicates incomplete answer)? Did they copy the response (positive signal)?</li>
+<li><strong>Feedback application</strong>: </li>
+</ul>
+<p>   - Negative feedback → add to evaluation dataset, analyze failure mode</p>
+<p>   - Identify common query patterns with low satisfaction → improve retrieval for those patterns</p>
+<p>   - Track which documents are frequently retrieved but lead to bad answers → improve chunking or remove</p>
+<ul>
+<li><strong>Continuous evaluation</strong>: Run automated eval on new queries, detect quality drift</li>
+<li><strong>Fine-tuning signal</strong>: Collected (query, good_response) pairs can fine-tune the retrieval or generation model"</li>
+</ul>
+<hr>
+<h3>Q34: What is the difference between retrieval and generation hallucination?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"These are distinct failure modes requiring different solutions:</p>
+<p><strong>Retrieval hallucination</strong>: The system retrieves wrong documents and the LLM faithfully answers based on irrelevant context. Fix: improve retrieval (better embeddings, re-ranking, hybrid search).</p>
+<p><strong>Generation hallucination</strong>: The right documents are retrieved but the LLM generates information NOT in those documents (makes stuff up or conflates). Fix: stronger grounding prompts, lower temperature, citation requirements, output validation against source.</p>
+<p><strong>Diagnosis</strong>: Log retrieved chunks and final answers. If chunks are irrelevant → retrieval problem. If chunks are relevant but answer contains ungrounded claims → generation problem. Most production issues are retrieval problems, but generation hallucination is more dangerous because it's harder to detect."</p>
+<hr>
+<h3>Q35: How do you implement multi-index RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Multi-index RAG uses different indexes for different types of content, each with optimized chunking and retrieval strategies:</p>
+<ul>
+<li><strong>Text index</strong>: Standard semantic search for prose content</li>
+<li><strong>Code index</strong>: Code-aware chunking (function level), code-specific embeddings</li>
+<li><strong>Table index</strong>: Structured data with text-to-SQL capabilities</li>
+<li><strong>FAQ index</strong>: Question-answer pairs, exact matching + semantic</li>
+<li><strong>Image index</strong>: Descriptions of diagrams/charts for visual content</li>
+</ul>
+<p>Query routing determines which indexes to search. Results are merged using Reciprocal Rank Fusion or a learned merger. This outperforms single-index approaches because each content type gets optimized treatment. The complexity trade-off is maintenance — multiple indexing pipelines, multiple retrieval strategies."</p>
+<hr>
+<h3>Q36: Explain the concept of self-RAG.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Self-RAG (Self-Reflective RAG) trains the LLM to decide WHEN to retrieve and to EVALUATE the quality of retrieved content. The model generates special tokens: [Retrieve] (should I retrieve?), [IsRel] (is retrieved content relevant?), [IsSup] (does my response use the content?), [IsUse] (is my response useful?).</p>
+<p>This is powerful because: not every query needs retrieval (wastes time and can confuse), the model can judge retrieval quality and decide to retrieve again, and it naturally handles the 'when to trust retrieval vs. training knowledge' problem. Implementation: fine-tune a model with these reflection capabilities, or approximate with an agent loop that critiques its own RAG results."</p>
+<hr>
+<h3>Q37: How do you scale RAG to millions of documents?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Scaling RAG to millions of documents requires attention to:</p>
+<ul>
+<li><strong>Indexing pipeline</strong>: Distributed processing (Spark/Ray for chunking + embedding), batched embedding calls, incremental updates not full re-index</li>
+<li><strong>Vector DB scaling</strong>: Sharded clusters (Milvus, Qdrant clusters), tiered storage (hot/cold), appropriate index type (HNSW for quality, IVF for scale)</li>
+<li><strong>Query performance</strong>: Pre-filtering narrows search space, approximate search (not exact), cached frequent queries</li>
+<li><strong>Cost</strong>: Open-source embedding models (avoid per-token API costs at scale), quantized vectors (reduce storage 4-8x with minimal quality loss)</li>
+<li><strong>Freshness</strong>: Event-driven indexing, partition by time for efficient updates</li>
+<li><strong>Multi-tenancy</strong>: Tenant isolation via namespaces/collections, per-tenant resource limits"</li>
+</ul>
+<hr>
+<h3>Q38: What is agentic RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Agentic RAG gives the retrieval system agency — instead of a fixed pipeline, an LLM agent decides how to retrieve, can reformulate queries, execute multiple retrieval steps, validate results, and iteratively refine until it has sufficient information. </p>
+<p>Flow: Query → Agent decides retrieval strategy → Retrieve → Agent evaluates results → If insufficient, reformulate and retrieve again → If sufficient, generate answer.</p>
+<p>This handles complex queries that fixed pipelines fail on — multi-hop reasoning, ambiguous queries, queries needing multiple sources. The trade-off is latency (multiple retrieval rounds) and cost (multiple LLM calls for planning). Frameworks like LangGraph make this implementable with state machines."</p>
+<hr>
+<h3>Q39: How do you handle conversational RAG (multi-turn)?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Conversational RAG must handle context from previous turns. Challenges: pronouns reference previous turns ('tell me more about THAT'), evolving topics, growing conversation history that exceeds context limits.</p>
+<p>My approach:</p>
+<ul>
+<li><strong>Query contextualization</strong>: Rewrite the current query incorporating conversation history ('it' → 'the RAG system we discussed')</li>
+<li><strong>Conversation memory</strong>: Maintain extracted entities and topics from previous turns</li>
+<li><strong>History summarization</strong>: Compress older turns into a summary when context limit approaches</li>
+<li><strong>Retrieval re-use</strong>: Cache previous retrieval results, they might be relevant for follow-ups</li>
+<li><strong>Sliding window</strong>: Keep last N turns verbatim + summary of older turns</li>
+</ul>
+<p>The key is the query rewrite step — without it, 'tell me more' has no useful embedding."</p>
+<hr>
+<h3>Q40: What are the key differences between RAG and fine-tuning?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"The decision framework I use:</p>
+<p><strong>Use RAG when:</strong> Knowledge changes frequently, you need attribution/citations, data privacy requires keeping data in your infrastructure, you have diverse knowledge sources, budget doesn't allow fine-tuning.</p>
+<p><strong>Use fine-tuning when:</strong> You need consistent style/format, domain-specific language understanding, reducing prompt size (bake instructions into weights), high throughput with low latency (no retrieval step).</p>
+<p><strong>Use both when:</strong> Fine-tune for domain language/format + RAG for specific knowledge retrieval. This combination often gives the best results.</p>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Factor</th>
+<th>RAG</th>
+<th>Fine-tuning</th>
+</tr></thead><tbody>
+<tr>
+<td>Knowledge updates</td>
+<td>Easy (update DB)</td>
+<td>Hard (retrain)</td>
+</tr>
+<tr>
+<td>Attribution</td>
+<td>Built-in</td>
+<td>Not possible</td>
+</tr>
+<tr>
+<td>Hallucination</td>
+<td>Reduced</td>
+<td>No guarantee</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>Per-query retrieval</td>
+<td>One-time training</td>
+</tr>
+<tr>
+<td>Latency</td>
+<td>Higher (retrieval step)</td>
+<td>Lower</td>
+</tr>
+<tr>
+<td>Domain adaptation</td>
+<td>Limited</td>
+<td>Strong</td>
+<td>"</td>
+</tr>
+</tbody></table></div>
+<hr>
+<h2>Advanced Level (Questions 41-60)</h2>
+<h3>Q41: Design a RAG system for a financial services company with strict compliance requirements.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"For financial services RAG:</p>
+<p><strong>Compliance-first architecture:</strong></p>
+<ul>
+<li>Document classification (public, internal, confidential, restricted) at ingestion</li>
+<li>Row-level security in vector DB mapped to user clearance</li>
+<li>Audit logging of every retrieval (who accessed what, when)</li>
+<li>Data residency (vectors stay in approved regions)</li>
+<li>PII detection and redaction in chunks before embedding</li>
+<li>Regulatory document versioning (keep all versions, timestamp-based retrieval)</li>
+</ul>
+<p><strong>Quality requirements:</strong></p>
+<ul>
+<li>Zero tolerance for hallucination in financial advice → strict grounding with validation</li>
+<li>Citation mandatory for every claim</li>
+<li>Confidence scoring with automatic escalation to human for low-confidence answers</li>
+<li>Regular compliance audits of generated responses</li>
+</ul>
+<p><strong>Architecture:</strong> On-premise vector DB (Qdrant/Milvus), encryption at rest and in transit, private LLM deployment or contractual guarantees with provider, separate indexes per compliance domain."</p>
+<hr>
+<h3>Q42: How do you implement RAG for code repositories?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Code RAG requires specialized treatment:</p>
+<p><strong>Chunking:</strong> Function/class level (not arbitrary token splits), preserve imports and type definitions, include docstrings/comments with code, maintain file path as metadata.</p>
+<p><strong>Embedding:</strong> Use code-specific embedding models (CodeBERT, StarCoder embeddings) or general models that handle code well.</p>
+<p><strong>Retrieval:</strong> Combine vector search with code-specific signals: file path matching, symbol search, dependency graph traversal, recent git changes.</p>
+<p><strong>Context:</strong> Include related files (imports, interfaces implemented), test files, configuration.</p>
+<p><strong>Generation:</strong> Code-aware prompts that maintain coding style, request complete working code not fragments.</p>
+<p><strong>Special considerations:</strong> Handle multiple languages, respect .gitignore, update on commits (webhook-driven), maintain repository structure awareness."</p>
+<hr>
+<h3>Q43: Explain advanced re-ranking strategies.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Beyond basic cross-encoder re-ranking:</p>
+<ul>
+<li><strong>Listwise re-ranking</strong>: Instead of scoring documents independently, consider them as a list and optimize the ordering (LLM-based: 'rank these documents by relevance')</li>
+<li><strong>Diversity-aware re-ranking</strong>: Ensure top-K results cover different aspects of the query (MMR — Maximum Marginal Relevance)</li>
+<li><strong>Multi-stage re-ranking</strong>: Fast filter → bi-encoder re-rank → cross-encoder final rank</li>
+<li><strong>Query-type aware</strong>: Different re-rankers for different query types (factual vs. exploratory)</li>
+<li><strong>Learned re-ranking</strong>: Train a model on your domain's click/feedback data</li>
+<li><strong>LLM-based re-ranking</strong>: Ask an LLM to judge relevance (expensive but highest quality)</li>
+<li><strong>Fusion re-ranking</strong>: Combine scores from multiple retrieval methods (RRF, linear combination)"</li>
+</ul>
+<hr>
+<h3>Q44: How would you implement RAG with real-time data?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Real-time RAG for streaming data (news, social media, market data):</p>
+<p><strong>Architecture:</strong></p>
+<ul>
+<li>Streaming ingestion: Kafka/Kinesis → processing pipeline → vector DB</li>
+<li>Sub-second indexing: Use vector DBs that support real-time inserts (Qdrant, Weaviate)</li>
+<li>TTL-based expiration: Automatically remove stale data</li>
+<li>Temporal weighting: Recent documents get relevance boost</li>
+<li>Incremental embedding: Embed new documents immediately upon arrival</li>
+</ul>
+<p><strong>Challenges:</strong> </p>
+<ul>
+<li>Embedding latency (batch vs. real-time trade-off)</li>
+<li>Index consistency (reads during writes)</li>
+<li>Volume (aggressive pruning needed)</li>
+<li>Quality (no time for human curation)</li>
+</ul>
+<p><strong>Example:</strong> A market intelligence RAG that indexes financial news in real-time and answers 'What's affecting AAPL stock right now?' with sources from the last hour."</p>
+<hr>
+<h3>Q45: What is RAPTOR and how does it work?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"RAPTOR (Recursive Abstractive Processing for Tree-Organized Retrieval) builds a hierarchical tree structure over documents. Instead of flat chunks, it:</p>
+<ul>
+<li>Chunks the document at leaf level</li>
+<li>Clusters similar chunks</li>
+<li>Summarizes each cluster → creates parent nodes</li>
+<li>Recursively clusters and summarizes up the tree</li>
+</ul>
+<p>At query time, retrieval can happen at any level — specific details from leaves, broader summaries from higher nodes. This handles both specific and general queries well.</p>
+<p>Benefits: Better for questions requiring synthesis across multiple chunks, provides multi-granularity retrieval, and the summaries capture cross-chunk relationships. It's particularly good for long documents where the answer requires understanding the overall structure."</p>
+<hr>
+<h3>Q46: How do you handle multilingual RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Multilingual RAG challenges: queries and documents may be in different languages, embedding quality varies by language, relevance assessment is harder across languages.</p>
+<p><strong>Approaches:</strong></p>
+<ul>
+<li><strong>Multilingual embeddings</strong>: Use models trained on multiple languages (multilingual-e5, Cohere multilingual) — query in English retrieves French documents</li>
+<li><strong>Translation-based</strong>: Translate everything to a common language at indexing time</li>
+<li><strong>Language-routed</strong>: Detect query language, route to language-specific index</li>
+<li><strong>Cross-lingual re-ranking</strong>: Re-ranker handles cross-language relevance</li>
+</ul>
+<p><strong>My recommendation:</strong> Multilingual embeddings + language detection + targeted re-ranking. For enterprise: translate to English at index time (simpler, one index, easier to evaluate) unless language nuance is critical."</p>
+<hr>
+<h3>Q47: Design a RAG evaluation harness.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"A production RAG evaluation harness:</p>
+<p><strong>Components:</strong></p>
+<ul>
+<li><strong>Golden dataset</strong>: 200+ question/answer/source triples curated by domain experts</li>
+<li><strong>Automated metrics pipeline</strong>: Runs on every change (retrieval, prompt, model)</li>
+</ul>
+<p>   - Retrieval: Recall@K, MRR, NDCG</p>
+<p>   - Generation: Faithfulness, relevance, correctness (via RAGAS/DeepEval)</p>
+<ul>
+<li><strong>Regression detection</strong>: Alert if any metric drops >5% from baseline</li>
+<li><strong>Slice analysis</strong>: Break down metrics by query type, difficulty, topic</li>
+<li><strong>A/B framework</strong>: Serve two configurations, compare with statistical significance</li>
+<li><strong>Human evaluation</strong>: Weekly sample review, calibrate automated metrics</li>
+</ul>
+<p><strong>Pipeline:</strong> Code change → CI builds new config → Runs eval suite → Compares to baseline → Pass/fail gate → Deploy or block.</p>
+<p><strong>Tools:</strong> RAGAS, DeepEval, LangSmith, custom dashboards."</p>
+<hr>
+<h3>Q48: What is the difference between dense passage retrieval (DPR) and contriever?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"DPR (Dense Passage Retrieval) is one of the original dense retrievers — it uses two BERT encoders (one for queries, one for passages) trained with contrastive learning on QA pairs. It requires labeled data (question-passage pairs) for training.</p>
+<p>Contriever is trained with unsupervised contrastive learning — no labeled pairs needed. It uses data augmentation (crop a passage, the two crops should be similar) and MoCo-style training. This means Contriever works well without domain-specific training data.</p>
+<p>In practice: If you have domain-specific QA pairs → fine-tune a DPR-style model. If you don't → use Contriever or modern models like E5/BGE that are trained with multi-task learning combining labeled and unlabeled objectives. Modern models generally outperform both original DPR and Contriever."</p>
+<hr>
+<h3>Q49: How do you implement RAG with knowledge graphs?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Knowledge Graph + RAG combines structured relationships with unstructured text:</p>
+<p><strong>Building the KG:</strong></p>
+<ul>
+<li>Extract entities and relationships from documents using NER + relation extraction (LLM-based)</li>
+<li>Resolve entities (different names for same entity)</li>
+<li>Store in a graph database (Neo4j, Amazon Neptune)</li>
+</ul>
+<p><strong>Retrieval:</strong></p>
+<ul>
+<li>Query → Extract entities → Traverse graph for related entities → Retrieve text chunks associated with graph nodes</li>
+<li>Or: Query → Graph query (Cypher) for structured answers → Augment with text chunks for detail</li>
+</ul>
+<p><strong>Benefits:</strong> Multi-hop reasoning (follow edges), structured answers for relationship queries, entity disambiguation, better for 'how is X related to Y' queries.</p>
+<p><strong>Trade-offs:</strong> Complex to build and maintain, entity extraction is imperfect, graph needs updating as documents change. Best combined with vector retrieval (graph for structure, vectors for content)."</p>
+<hr>
+<h3>Q50: How would you architect a RAG system that serves 10,000 requests per second?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"High-throughput RAG architecture:</p>
+<p><strong>Caching layer (biggest impact):</strong></p>
+<ul>
+<li>Semantic cache: 40-60% hit rate for repeated/similar queries</li>
+<li>Result cache: Cache (query_hash, retrieved_docs, response) </li>
+<li>Embedding cache: Don't re-embed identical queries</li>
+</ul>
+<p><strong>Retrieval optimization:</strong></p>
+<ul>
+<li>Distributed vector DB cluster (sharded by document partition)</li>
+<li>Pre-computed popular queries</li>
+<li>Tiered retrieval: cheap filter first, expensive re-ranking only if needed</li>
+<li>Read replicas for vector DB</li>
+</ul>
+<p><strong>Generation optimization:</strong></p>
+<ul>
+<li>Model routing: 70% of queries to small model (Llama 8B), 30% to large model</li>
+<li>Batched inference with continuous batching (vLLM)</li>
+<li>Multiple GPU instances behind load balancer</li>
+<li>Streaming responses (don't wait for full generation)</li>
+</ul>
+<p><strong>Infrastructure:</strong></p>
+<ul>
+<li>Horizontal scaling of all components</li>
+<li>Geographic distribution for latency</li>
+<li>Auto-scaling based on queue depth</li>
+<li>Circuit breakers for graceful degradation</li>
+</ul>
+<p>Target: <200ms p50 for cached, <2s p95 for cache miss."</p>
+<hr>
+<h3>Q51: Explain the concept of late-interaction models for RAG.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Late-interaction models (like ColBERT) represent a middle ground in the efficiency-quality spectrum. They pre-compute per-token embeddings for documents (offline), but delay the similarity computation to query time — computing fine-grained token-level similarity between query tokens and document tokens.</p>
+<p>Comparison:</p>
+<ul>
+<li><strong>Bi-encoder</strong>: One embedding per document, dot product similarity → Fast, less accurate</li>
+<li><strong>Cross-encoder</strong>: Full joint encoding of query+document → Slow, very accurate</li>
+<li><strong>Late-interaction</strong>: Pre-computed token embeddings, MaxSim at query time → Medium speed, high accuracy</li>
+</ul>
+<p>ColBERT v2 adds quantization to reduce the token embedding storage (major concern: storing per-token vectors for millions of docs). PLAID index makes it practical at scale. Best for scenarios where bi-encoder recall isn't sufficient but cross-encoder latency is too high."</p>
+<hr>
+<h3>Q52: How do you implement fact verification in RAG outputs?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Fact verification validates that generated claims are supported by retrieved sources:</p>
+<p><strong>Pipeline:</strong></p>
+<ul>
+<li><strong>Claim extraction</strong>: Split the generated response into individual claims</li>
+<li><strong>Evidence retrieval</strong>: For each claim, find the best-matching source chunk</li>
+<li><strong>Entailment check</strong>: Use an NLI model or LLM to verify: does the evidence SUPPORT, CONTRADICT, or neither (neutral) the claim?</li>
+<li><strong>Scoring</strong>: Faithfulness score = (supported claims) / (total claims)</li>
+<li><strong>Action</strong>: Flag or remove unsupported claims, add caveats, or regenerate</li>
+</ul>
+<p><strong>Implementation:</strong> Can be synchronous (before returning response — adds latency) or async (post-hoc analysis for monitoring). For production, I do lightweight synchronous checks and detailed async analysis.</p>
+<p><strong>Tools:</strong> Minicheck, TRUE benchmark models, or LLM-as-judge with structured prompts."</p>
+<hr>
+<h3>Q53: What is DSPy and how does it improve RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"DSPy (Declarative Self-improving Language Programs) is a framework that treats LLM pipelines as optimizable programs rather than manual prompt engineering. For RAG, instead of manually crafting retrieval prompts and generation prompts, you:</p>
+<ul>
+<li>Define the pipeline structure declaratively (retrieve → rerank → generate)</li>
+<li>Define a metric (answer correctness)</li>
+<li>DSPy automatically optimizes the prompts, few-shot examples, and pipeline parameters to maximize your metric</li>
+</ul>
+<p>This is powerful because: prompts that humans write are often suboptimal, few-shot example selection matters enormously, and manual optimization doesn't scale across configurations. DSPy performs automated prompt optimization using techniques like bootstrap few-shot (generate examples from the system's own successful runs) and MIPRO (multi-prompt optimization). It often finds prompts that significantly outperform human-crafted ones."</p>
+<hr>
+<h3>Q54: How do you handle ambiguous queries in RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Ambiguous queries are a major failure source. My handling approach:</p>
+<ul>
+<li><strong>Ambiguity detection</strong>: Classify query as clear vs. ambiguous (short queries, pronouns without antecedents, multiple interpretations)</li>
+<li><strong>Clarification</strong>: For interactive systems, ask the user to clarify ('Did you mean X or Y?')</li>
+<li><strong>Multi-interpretation retrieval</strong>: Retrieve for multiple interpretations of the query, diversify results</li>
+<li><strong>Hedged responses</strong>: 'If you're asking about X, then... If you're asking about Y, then...'</li>
+<li><strong>Context utilization</strong>: Use conversation history, user profile, and recent queries to disambiguate</li>
+<li><strong>Query reformulation</strong>: Generate multiple reformulations, retrieve for each, merge results</li>
+</ul>
+<p>The key principle: never confidently answer an ambiguous query with a single interpretation. Either clarify or cover multiple interpretations."</p>
+<hr>
+<h3>Q55: Explain dense retrieval training: hard negatives and their importance.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Hard negatives are training examples that are similar to the positive (relevant) document but actually irrelevant. They're critical for embedding model quality because:</p>
+<ul>
+<li>Easy negatives (random documents) don't teach the model much — it already knows they're irrelevant</li>
+<li>Hard negatives force the model to learn subtle distinctions between relevant and irrelevant content</li>
+</ul>
+<p><strong>Mining hard negatives:</strong></p>
+<ul>
+<li>BM25 negatives: Top BM25 results that aren't the answer (lexically similar but semantically different)</li>
+<li>In-batch negatives: Other positives in the training batch</li>
+<li>Model-mined: Use the current model's top retrievals that are wrong as negatives (iterative)</li>
+</ul>
+<p>Training with hard negatives improves retrieval accuracy by 10-30% compared to random negatives. The quality and diversity of hard negatives often matters more than the training algorithm itself."</p>
+<hr>
+<h3>Q56: How do you implement RAG for structured data (databases)?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"RAG for structured data (text-to-SQL or text-to-query):</p>
+<p><strong>Architecture:</strong></p>
+<ul>
+<li>Store schema information (tables, columns, relationships, sample values) as searchable context</li>
+<li>Query → retrieve relevant table/column schemas → LLM generates SQL → execute → format results</li>
+</ul>
+<p><strong>Key techniques:</strong></p>
+<ul>
+<li>Schema linking: Match query entities to column/table names</li>
+<li>Few-shot examples: Include similar question→SQL pairs</li>
+<li>Query validation: Parse and validate generated SQL before execution</li>
+<li>Error correction: If SQL fails, show error to LLM for correction</li>
+<li>Security: Read-only access, query sanitization, row limits</li>
+</ul>
+<p><strong>Hybrid approach:</strong> Use SQL for structured queries AND vector search for unstructured docs. Router decides which path based on query nature. 'What was Q3 revenue?' → SQL. 'Why did Q3 revenue drop?' → Vector RAG (retrieves analysis docs)."</p>
+<hr>
+<h3>Q57: What is the role of document parsing in RAG quality?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Document parsing is the most underrated component of RAG — garbage in, garbage out. Challenges by format:</p>
+<ul>
+<li><strong>PDF</strong>: Layout detection, table extraction, header/footer removal, multi-column handling, OCR for scanned documents</li>
+<li><strong>HTML</strong>: Boilerplate removal, navigation stripping, meaningful structure extraction</li>
+<li><strong>Slides</strong>: Relationship between text and visuals, speaker notes</li>
+<li><strong>Spreadsheets</strong>: Understanding cell relationships, formulas, named ranges</li>
+</ul>
+<p><strong>Impact:</strong> Poor parsing → chunks that mix headers from one section with content from another, broken tables, lost formatting that carries meaning.</p>
+<p><strong>Tools:</strong> Unstructured.io (multi-format), Azure Document Intelligence (enterprise), Docling (IBM), LlamaParse. My approach: invest heavily in parsing quality, validate with sampling, and maintain format-specific parsers rather than one-size-fits-all."</p>
+<hr>
+<h3>Q58: How do you handle very large context windows vs. RAG?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"With 1M+ token context windows (Gemini), the question becomes: do you still need RAG?</p>
+<p><strong>Still use RAG when:</strong></p>
+<ul>
+<li>You have millions of documents (can't fit all in context)</li>
+<li>Cost matters (stuffing 1M tokens per query is expensive)</li>
+<li>You need precision (relevant chunks > entire documents)</li>
+<li>You need attribution (which specific document answered this)</li>
+<li>You need access control (don't put unauthorized docs in context)</li>
+</ul>
+<p><strong>Use long context instead when:</strong></p>
+<ul>
+<li>Small, fixed corpus (single document or small set)</li>
+<li>Need holistic understanding (summarization, comparison across full doc)</li>
+<li>Query requires understanding document structure/flow</li>
+<li>Simpler architecture is preferred</li>
+</ul>
+<p><strong>Hybrid:</strong> Use long context for the generation step (stuff more retrieved context) while still using RAG for the retrieval step. The 'lost in the middle' problem persists even with long context, so ordering and relevance still matter."</p>
+<hr>
+<h3>Q59: Design a RAG system for a customer support chatbot.</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Customer support RAG architecture:</p>
+<p><strong>Data sources:</strong> Knowledge base articles, FAQ, product documentation, previous ticket resolutions, policy documents, troubleshooting guides.</p>
+<p><strong>Design decisions:</strong></p>
+<ul>
+<li><strong>Intent classification first</strong>: Determine if query needs retrieval, escalation, or direct answer</li>
+<li><strong>Multi-index</strong>: FAQ index (exact match priority), docs index (deep content), ticket history (similar resolved issues)</li>
+<li><strong>Personalization</strong>: Filter by customer's product, plan, region</li>
+<li><strong>Escalation logic</strong>: Low confidence → transfer to human agent with retrieved context</li>
+<li><strong>Conversation handling</strong>: Track issue context across turns, don't re-retrieve for follow-ups</li>
+</ul>
+<p><strong>Quality safeguards:</strong></p>
+<ul>
+<li>Never invent procedures (strict grounding)</li>
+<li>Policy compliance checking (don't offer unauthorized discounts)</li>
+<li>Sentiment detection → adjust tone or escalate</li>
+<li>Citation for every procedural step</li>
+</ul>
+<p><strong>Metrics:</strong> Resolution rate, escalation rate, CSAT, first-response accuracy."</p>
+<hr>
+<h3>Q60: What are the emerging trends in RAG (2025)?</h3>
+<p><strong>Interview Answer:</strong></p>
+<p>"Key trends I'm tracking:</p>
+<ul>
+<li><strong>Agentic RAG</strong>: Systems that iteratively retrieve, reason, and retrieve again — moving from fixed pipelines to autonomous retrieval agents</li>
+<li><strong>Graph RAG + Vector RAG fusion</strong>: Combining knowledge graphs for structure with vector search for content</li>
+<li><strong>Multi-modal RAG</strong>: Native handling of images, tables, and code in retrieval pipelines</li>
+<li><strong>RAG-native models</strong>: Models pre-trained or fine-tuned specifically for RAG contexts (RAFT, Self-RAG)</li>
+<li><strong>Retrieval-free alternatives</strong>: Long context models reducing the need for external retrieval in some use cases</li>
+<li><strong>Evaluation maturity</strong>: Better automated evaluation frameworks replacing brittle heuristics</li>
+<li><strong>Production tooling</strong>: Better observability, debugging, and optimization tools for RAG pipelines</li>
+<li><strong>Structured retrieval</strong>: Moving beyond pure text chunks to structured knowledge representations</li>
+<li><strong>Personalized RAG</strong>: User-aware retrieval that adapts to user expertise level and history</li>
+<li><strong>Edge RAG</strong>: Lightweight RAG systems for on-device/offline use"</li>
+</ul>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

@@ -1,0 +1,277 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>chat system</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Chat System (WhatsApp/Slack scale)</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>1:1 messaging (real-time)</li>
+<li>Group messaging (up to 500 members)</li>
+<li>Online/offline status (presence)</li>
+<li>Read receipts (delivered, read)</li>
+<li>Message history (persistent)</li>
+<li>Media sharing (images, files, voice)</li>
+<li>Push notifications for offline users</li>
+<li>Search messages</li>
+<li>Typing indicators</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Real-time delivery (< 100ms for online users)</li>
+<li>Message ordering guaranteed (per conversation)</li>
+<li>99.99% availability</li>
+<li>End-to-end consistency (no message loss)</li>
+<li>Scale: 500M DAU, 50B messages/day</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Messages: 50B/day = 580K messages/sec
+Users: 500M DAU, 2B registered
+Connections: 500M concurrent WebSocket connections
+Storage: 50B &#215; 100 bytes avg = 5 TB/day → 1.8 PB/year
+
+Peak: 3x average = 1.7M messages/sec
+Media: 10% of messages have media = 5B files/day</code></pre>
+<h2>3. API Design</h2>
+<pre><code>-- WebSocket events (bidirectional)
+
+// Send message
+Client → Server: { &quot;type&quot;: &quot;message&quot;, &quot;to&quot;: &quot;user_id|group_id&quot;, &quot;content&quot;: &quot;Hello&quot;, &quot;client_id&quot;: &quot;uuid&quot; }
+Server → Client: { &quot;type&quot;: &quot;ack&quot;, &quot;client_id&quot;: &quot;uuid&quot;, &quot;message_id&quot;: &quot;server_id&quot;, &quot;timestamp&quot;: 1234 }
+
+// Receive message
+Server → Client: { &quot;type&quot;: &quot;message&quot;, &quot;from&quot;: &quot;user_id&quot;, &quot;content&quot;: &quot;Hello&quot;, &quot;message_id&quot;: &quot;...&quot;, &quot;timestamp&quot;: 1234 }
+Client → Server: { &quot;type&quot;: &quot;delivered&quot;, &quot;message_id&quot;: &quot;...&quot; }
+
+// Presence
+Server → Client: { &quot;type&quot;: &quot;presence&quot;, &quot;user_id&quot;: &quot;...&quot;, &quot;status&quot;: &quot;online&quot; }
+
+// Typing
+Client → Server: { &quot;type&quot;: &quot;typing&quot;, &quot;conversation_id&quot;: &quot;...&quot; }
+
+-- REST APIs
+GET /api/v1/conversations/{id}/messages?before={timestamp}&amp;limit=50
+GET /api/v1/conversations (list user&#39;s conversations)
+POST /api/v1/media/upload (pre-signed URL)
+GET /api/v1/users/{id}/presence</code></pre>
+<h2>4. Data Model</h2>
+<pre><code class="language-sql">messages:
+  message_id: snowflake_id (PK, time-ordered)
+  conversation_id: bigint (PARTITION KEY)
+  sender_id: bigint
+  content: text (encrypted)
+  type: enum(&#39;text&#39;, &#39;image&#39;, &#39;file&#39;, &#39;voice&#39;)
+  media_url: text (nullable)
+  created_at: timestamp
+  -- Stored in Cassandra/ScyllaDB (partition by conversation_id)
+
+conversations:
+  id: bigint (PK)
+  type: enum(&#39;direct&#39;, &#39;group&#39;)
+  name: text (for groups)
+  created_at: timestamp
+
+conversation_members:
+  conversation_id: bigint (PK)
+  user_id: bigint (PK)
+  last_read_message_id: snowflake_id
+  joined_at: timestamp
+  role: enum(&#39;admin&#39;, &#39;member&#39;)
+
+user_inbox:
+  user_id: bigint (PARTITION KEY)
+  conversation_id: bigint (CLUSTERING KEY, desc)
+  last_message_preview: text
+  last_message_at: timestamp
+  unread_count: int</code></pre>
+<h2>5. High-Level Architecture</h2>
+<pre><code>┌──────────┐         ┌───────────────────────────────┐
+│ Client   │◀═══════▶│ WebSocket Gateway (Stateful)  │
+│ (Mobile/ │   WS    │ (Connection management)        │
+│  Web)    │         └───────────────────────────────┘
+└──────────┘                      │
+                                  ▼
+                    ┌───────────────────────┐
+                    │ Message Service       │
+                    │ (Routing + Ordering)  │
+                    └───────────────────────┘
+                         │            │
+              ┌──────────┘            └──────────┐
+              ▼                                  ▼
+    ┌──────────────────┐              ┌──────────────────┐
+    │ Message Store    │              │ Presence Service  │
+    │ (Cassandra)      │              │ (Redis Cluster)   │
+    └──────────────────┘              └──────────────────┘
+              │
+              ▼
+    ┌──────────────────┐
+    │ Push Service     │
+    │ (offline users)  │
+    └──────────────────┘</code></pre>
+<h2>6. Key Design Decisions</h2>
+<h3>Message Ordering</h3>
+<ul>
+<li><strong>Snowflake IDs:</strong> Timestamp-based, globally unique, time-ordered</li>
+<li><strong>Per-conversation ordering:</strong> Messages within a conversation are ordered</li>
+<li><strong>No global ordering</strong> needed (conversations are independent)</li>
+<li><strong>Client-side ordering:</strong> Use server timestamp for display order</li>
+</ul>
+<h3>WebSocket Connection Management</h3>
+<pre><code>- Each user maintains ONE WebSocket connection
+- Connection to nearest gateway (geo-routing)
+- Heartbeat every 30 seconds (detect disconnection)
+- Reconnection: client resumes from last_received_message_id
+- Connection metadata stored in Redis:
+  Key: user:{id}:connection
+  Value: { gateway_id, connected_at, last_active }</code></pre>
+<h3>Message Delivery Flow (1:1)</h3>
+<pre><code>1. Sender → WebSocket Gateway → Message Service
+2. Message Service:
+   a. Validate sender membership in conversation
+   b. Generate message_id (Snowflake)
+   c. Store in Cassandra (async, non-blocking)
+   d. ACK to sender (message accepted)
+   e. Look up recipient&#39;s connection (Redis)
+3. If online: Route to recipient&#39;s gateway → deliver
+4. If offline: Queue for push notification + store for sync
+5. Recipient connects → sync missed messages from last_read</code></pre>
+<h3>Group Message Fan-out</h3>
+<pre><code>Small groups (≤ 50): Fan-out on write
+- When message received, write to each member&#39;s delivery queue
+- Simple, low latency, acceptable storage cost
+
+Large groups (&gt; 50): Fan-out on read
+- Store message once in group timeline
+- Members read from group timeline on demand
+- Reduces write amplification</code></pre>
+<h3>Presence System</h3>
+<pre><code>- Store in Redis: user:{id}:presence → {status, last_seen}
+- Online: Update on WebSocket connect
+- Offline: Update on disconnect/heartbeat timeout
+- Publish presence changes via Pub/Sub to interested users
+- Optimization: Only broadcast to users who have the app open
+- Throttle: Max 1 presence update per user per 30 seconds</code></pre>
+<h2>7. Scaling</h2>
+<h3>WebSocket Gateways</h3>
+<ul>
+<li>Each gateway handles 100K-500K connections</li>
+<li>500M connections ÷ 300K/server = ~1700 gateway servers</li>
+<li>Stateful: Connection pinned to specific gateway</li>
+<li>Consistent hashing for connection routing</li>
+</ul>
+<h3>Message Store (Cassandra)</h3>
+<ul>
+<li>Partition key: conversation_id</li>
+<li>Clustering key: message_id (time-ordered)</li>
+<li>~100 nodes for 50B messages/day</li>
+<li>TTL: No TTL (messages are persistent)</li>
+<li>Compaction: Leveled (good for read-heavy)</li>
+</ul>
+<h3>Delivery Queue (Kafka)</h3>
+<ul>
+<li>Topic per gateway region</li>
+<li>Partition by recipient user_id</li>
+<li>Ensures ordering per recipient</li>
+<li>3-day retention (for offline users reconnecting)</li>
+</ul>
+<h2>8. Media Handling</h2>
+<pre><code>1. Client requests upload URL: POST /media/upload
+2. Server returns pre-signed S3 URL
+3. Client uploads directly to S3 (no server bandwidth used)
+4. Client sends message with media_url reference
+5. Recipient receives message, downloads from CDN
+
+Optimizations:
+- Thumbnail generation (Lambda on upload)
+- Progressive loading (low-res → high-res)
+- CDN for frequently accessed media
+- Compression before upload (client-side)</code></pre>
+<h2>9. Reliability & Consistency</h2>
+<h3>Message Delivery Guarantee</h3>
+<ul>
+<li><strong>At-least-once delivery:</strong> ACK-based (client ACKs receipt)</li>
+<li><strong>Deduplication:</strong> client_id (idempotency key from sender)</li>
+<li><strong>Ordering:</strong> Snowflake IDs + per-conversation partitioning</li>
+<li><strong>Durability:</strong> Cassandra RF=3, write CL=QUORUM</li>
+</ul>
+<h3>Handling Network Issues</h3>
+<pre><code>Scenario: User sends message, disconnects before ACK
+Solution: 
+- Client stores pending messages locally
+- On reconnect: re-send with same client_id
+- Server deduplicates by client_id
+- Server responds with actual message_id</code></pre>
+<h2>10. Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Decision</th>
+<th>Trade-off</th>
+</tr></thead><tbody>
+<tr>
+<td>WebSocket vs Long Polling</td>
+<td>Connection overhead vs real-time latency</td>
+</tr>
+<tr>
+<td>Fan-out on write vs read</td>
+<td>Storage vs read latency (groups)</td>
+</tr>
+<tr>
+<td>Cassandra vs MySQL</td>
+<td>Availability + scale vs strong consistency</td>
+</tr>
+<tr>
+<td>Push vs pull for offline sync</td>
+<td>Battery life vs freshness</td>
+</tr>
+<tr>
+<td>E2E encryption</td>
+<td>Security vs server-side search capability</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>

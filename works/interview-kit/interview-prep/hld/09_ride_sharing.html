@@ -1,0 +1,322 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ride sharing</title>
+    <style>
+        :root{--bg:#fff;--bg2:#f6f8fa;--text:#24292f;--text2:#57606a;--border:#d0d7de;--accent:#0969da;--code-bg:#f6f8fa;--tbl:#d0d7de;--hdr:#f6f8fa;--shadow:0 1px 3px rgba(0,0,0,.12)}
+        [data-theme=dark]{--bg:#0d1117;--bg2:#161b22;--text:#c9d1d9;--text2:#8b949e;--border:#30363d;--accent:#58a6ff;--code-bg:#161b22;--tbl:#30363d;--hdr:#161b22;--shadow:0 1px 3px rgba(0,0,0,.4)}
+        *{box-sizing:border-box;margin:0;padding:0}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.7;transition:background .3s,color .3s}
+        .nav{position:sticky;top:0;background:var(--bg2);border-bottom:1px solid var(--border);padding:12px 24px;display:flex;justify-content:space-between;align-items:center;z-index:100;box-shadow:var(--shadow)}
+        .nav a{color:var(--accent);text-decoration:none;font-weight:500;font-size:.9rem}
+        .nav a:hover{text-decoration:underline}
+        .tbtn{background:var(--bg);border:1px solid var(--border);color:var(--text);padding:6px 12px;border-radius:6px;cursor:pointer;font-size:.85rem}
+        .content{max-width:900px;margin:0 auto;padding:40px 24px}
+        h1{font-size:2rem;margin:24px 0 16px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+        h2{font-size:1.5rem;margin:32px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+        h3{font-size:1.25rem;margin:24px 0 10px}h4{font-size:1.1rem;margin:20px 0 8px}
+        p{margin:8px 0}a{color:var(--accent)}
+        hr{border:none;border-top:2px solid var(--border);margin:24px 0}
+        ul,ol{padding-left:24px;margin:8px 0}li{margin:4px 0}
+        li.checked,li.unchecked{list-style:none;margin-left:-20px}
+        blockquote{border-left:4px solid var(--accent);padding:8px 16px;margin:12px 0;background:var(--bg2);border-radius:0 6px 6px 0}
+        pre{background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:16px;overflow-x:auto;margin:12px 0;font-size:.85rem;line-height:1.5}
+        code{font-family:'SFMono-Regular',Consolas,'Liberation Mono',Menlo,monospace;font-size:.85em}
+        code.inline{background:var(--code-bg);border:1px solid var(--border);padding:2px 6px;border-radius:4px}
+        .table-wrapper{overflow-x:auto;margin:12px 0}
+        table{border-collapse:collapse;width:100%;font-size:.9rem}
+        th,td{border:1px solid var(--tbl);padding:8px 12px;text-align:left}
+        th{background:var(--hdr);font-weight:600}
+        thead{border-bottom:2px solid var(--border)}
+        tr:nth-child(even){background:var(--bg2)}
+        strong{font-weight:600}
+        @media(max-width:768px){.content{padding:20px 16px}pre{font-size:.8rem;padding:12px}}
+        @media print{.nav{display:none}}
+    </style>
+</head>
+<body>
+    <div class="nav">
+        <a href="../../portal.html">&#8592; Back to Portal</a>
+        <button class="tbtn" onclick="toggleTheme()">&#9790; Toggle Theme</button>
+    </div>
+    <div class="content">
+<h1>System Design: Uber/Ride-Sharing Platform</h1>
+<h2>1. Requirements</h2>
+<h3>Functional</h3>
+<ul>
+<li>Rider requests a ride (pickup + destination)</li>
+<li>Match rider with nearest available driver</li>
+<li>Real-time driver location tracking</li>
+<li>ETA calculation</li>
+<li>Fare estimation and billing</li>
+<li>Trip tracking (rider sees driver on map)</li>
+<li>Driver accepts/rejects ride requests</li>
+<li>Surge pricing</li>
+<li>Rating system (both sides)</li>
+</ul>
+<h3>Non-Functional</h3>
+<ul>
+<li>Match latency < 5 seconds</li>
+<li>Location updates every 3-5 seconds</li>
+<li>99.99% availability</li>
+<li>Scale: 20M rides/day, 5M concurrent drivers</li>
+<li>Strong consistency for payments</li>
+<li>Real-time (< 1 second for location updates to display)</li>
+</ul>
+<h2>2. Capacity Estimation</h2>
+<pre><code>Active drivers: 5M sending location every 4 seconds
+Location updates: 5M / 4 = 1.25M updates/sec
+Rides: 20M/day ≈ 230 rides/sec
+Peak: 10x → 2300 rides/sec
+
+Storage:
+- Location history: 5M &#215; 15 updates/min &#215; 60 min &#215; 16 hours = 72B points/day
+- Each point: 24 bytes (lat 8 + lng 8 + timestamp 8)
+- Daily: 72B &#215; 24 = 1.7 TB
+- Trip records: 20M &#215; 1KB = 20 GB/day
+
+Bandwidth: 1.25M updates/sec &#215; 50 bytes = 62.5 MB/sec (location only)</code></pre>
+<h2>3. API Design</h2>
+<pre><code>-- Rider APIs
+POST /api/v1/rides/estimate
+Body: { &quot;pickup&quot;: { &quot;lat&quot;: 40.7, &quot;lng&quot;: -74.0 }, &quot;dropoff&quot;: { &quot;lat&quot;: 40.8, &quot;lng&quot;: -73.9 } }
+Response: { &quot;eta_minutes&quot;: 5, &quot;fare_estimate&quot;: { &quot;min&quot;: 15, &quot;max&quot;: 22 }, &quot;surge&quot;: 1.5 }
+
+POST /api/v1/rides
+Body: { &quot;pickup&quot;: {...}, &quot;dropoff&quot;: {...}, &quot;ride_type&quot;: &quot;standard&quot; }
+Response: { &quot;ride_id&quot;: &quot;...&quot;, &quot;status&quot;: &quot;matching&quot; }
+
+GET /api/v1/rides/{id}/track
+Response: { &quot;driver_location&quot;: { &quot;lat&quot;: ..., &quot;lng&quot;: ... }, &quot;eta_minutes&quot;: 3 }
+
+-- Driver APIs
+PUT /api/v1/drivers/location
+Body: { &quot;lat&quot;: 40.7128, &quot;lng&quot;: -74.0060, &quot;heading&quot;: 90, &quot;speed&quot;: 30 }
+
+PUT /api/v1/drivers/availability
+Body: { &quot;available&quot;: true }
+
+POST /api/v1/rides/{id}/accept
+POST /api/v1/rides/{id}/start
+POST /api/v1/rides/{id}/complete</code></pre>
+<h2>4. Data Model</h2>
+<pre><code class="language-sql">drivers:
+  id: uuid (PK)
+  name: text
+  vehicle: jsonb
+  rating: decimal(3,2)
+  status: enum(&#39;offline&#39;, &#39;available&#39;, &#39;en_route&#39;, &#39;on_trip&#39;)
+  current_location: point (PostGIS) -- frequently updated
+
+rides:
+  id: uuid (PK)
+  rider_id: uuid
+  driver_id: uuid (nullable until matched)
+  pickup_location: point
+  dropoff_location: point
+  status: enum(&#39;requesting&#39;, &#39;matching&#39;, &#39;accepted&#39;, &#39;arrived&#39;, &#39;in_progress&#39;, &#39;completed&#39;, &#39;cancelled&#39;)
+  fare_amount: decimal(10,2)
+  surge_multiplier: decimal(3,2)
+  started_at: timestamp
+  completed_at: timestamp
+  distance_km: decimal(8,2)
+  duration_minutes: int
+
+location_history (time-series DB):
+  driver_id: uuid
+  timestamp: timestamp
+  lat: double
+  lng: double
+  heading: int
+  speed: int</code></pre>
+<h2>5. High-Level Architecture</h2>
+<pre><code>┌──────────────┐     ┌──────────────┐     ┌───────────────────┐
+│ Rider App    │────▶│ API Gateway  │────▶│ Ride Service      │
+└──────────────┘     └──────────────┘     └───────────────────┘
+                            │                       │
+┌──────────────┐            │                       ▼
+│ Driver App   │────────────┘              ┌───────────────────┐
+└──────────────┘                           │ Matching Service  │
+       │                                   └───────────────────┘
+       │ (location updates)                        │
+       ▼                                           ▼
+┌──────────────────────┐               ┌───────────────────┐
+│ Location Service     │◀──────────────│ Supply Service    │
+│ (Redis GeoIndex)     │               │ (available drivers)│
+└──────────────────────┘               └───────────────────┘
+       │
+       ▼
+┌──────────────────────┐               ┌───────────────────┐
+│ Map/ETA Service      │               │ Pricing Service   │
+│ (routing engine)     │               │ (surge calculator)│
+└──────────────────────┘               └───────────────────┘</code></pre>
+<h2>6. Key Design: Location Tracking</h2>
+<h3>Geospatial Index (Finding Nearby Drivers)</h3>
+<pre><code>Option A: Redis GEO
+- GEOADD drivers:available {lng} {lat} {driver_id}
+- GEORADIUS drivers:available {lng} {lat} 5 km COUNT 20 ASC
+- Fast, simple, single-machine limit
+
+Option B: Geohash Grid
+- Divide world into grid cells (geohash precision 6 = ~1.2km &#215; 0.6km)
+- Hash table: geohash → [driver_ids]
+- Search: current cell + 8 adjacent cells
+- Expandable search radius
+
+Option C: QuadTree
+- Recursively divide 2D space
+- Leaf nodes contain drivers
+- Good for non-uniform distribution
+
+Production choice: Redis GEO (per city) + Sharding by city
+- Each city has its own Redis instance
+- 5M drivers across 500 cities = 10K drivers/city avg
+- Redis GEORADIUS handles 10K easily</code></pre>
+<h3>Location Update Flow</h3>
+<pre><code>1. Driver app sends GPS every 4 seconds
+2. → Location Service (WebSocket or UDP)
+3. → Update Redis GEO index (current position)
+4. → Publish to Kafka (for history/analytics)
+5. → If driver on trip: push to rider&#39;s real-time channel
+6. → If matching in progress: update matching algorithm
+
+Optimization:
+- Batch location updates if network is poor
+- Don&#39;t update if &lt; 10m movement (save bandwidth)
+- Use cell tower + WiFi for coarse location (GPS fallback)</code></pre>
+<h2>7. Key Design: Ride Matching</h2>
+<h3>Matching Algorithm</h3>
+<pre><code>Score = f(distance, driver_rating, vehicle_type, wait_time, direction)
+
+Steps:
+1. Get available drivers within 5km radius (Redis GEORADIUS)
+2. Calculate ETA from each driver to pickup (routing engine)
+3. Score each candidate:
+   - ETA weight: 0.5 (closer is better)
+   - Rating weight: 0.2 (higher rating preferred)
+   - Acceptance rate: 0.15 (reliable drivers)
+   - Direction weight: 0.15 (already heading toward pickup)
+4. Sort by score, send to top driver
+5. Driver has 15 seconds to accept
+6. If rejected/timeout → send to next driver
+7. After 3 rejections → expand radius + increase surge</code></pre>
+<h3>Matching at Scale</h3>
+<pre><code>Challenge: 1000 ride requests/sec, need to match optimally
+
+Approach 1: Greedy (per-request matching)
+- Simple, low latency
+- Sub-optimal (first match, not best global match)
+
+Approach 2: Batch matching (every 2 seconds)
+- Collect requests in 2-second window
+- Hungarian algorithm for optimal assignment
+- Better global efficiency
+- 2-second additional latency
+
+Production: Hybrid
+- High supply: Greedy (enough drivers for everyone)
+- Low supply: Batch (optimize scarce resources)</code></pre>
+<h2>8. Key Design: Surge Pricing</h2>
+<pre><code>Algorithm:
+1. Define zones (geohash regions)
+2. Per zone, calculate supply/demand ratio
+   - Demand: ride requests in last 5 minutes
+   - Supply: available drivers in zone
+3. Surge multiplier: demand / (supply &#215; threshold)
+   - Ratio &lt; 1.0 → no surge (1.0x)
+   - Ratio 1.0-1.5 → mild surge (1.2-1.5x)
+   - Ratio &gt; 2.0 → heavy surge (2.0-3.0x)
+4. Smooth transitions (don&#39;t jump from 1x to 3x instantly)
+5. Cap at maximum (e.g., 5x)
+
+Real-time computation:
+- Sliding window (5 min) over Kafka stream
+- Flink aggregation per geohash zone
+- Update every 30 seconds
+- Push to Pricing Service cache</code></pre>
+<h2>9. ETA Calculation</h2>
+<pre><code>Components:
+1. Road network graph (weighted edges = travel time)
+2. Real-time traffic data (driver location updates → infer speed)
+3. Historical patterns (time of day, day of week)
+
+Algorithm: Modified Dijkstra / A*
+- Pre-compute: Contraction hierarchies for fast routing
+- Real-time adjustment: Scale edge weights by current traffic
+- ML model: Predict ETA based on historical accuracy
+
+Architecture:
+- Routing engine: OSRM or Valhalla (open source)
+- Traffic layer: Aggregate driver speeds per road segment
+- Update: Every 5 minutes from location stream
+- Cache: Popular routes pre-computed</code></pre>
+<h2>10. Scaling & Trade-offs</h2>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Component</th>
+<th>Strategy</th>
+</tr></thead><tbody>
+<tr>
+<td>Location updates</td>
+<td>Shard by city, WebSocket/UDP</td>
+</tr>
+<tr>
+<td>Matching</td>
+<td>Per-city service instances</td>
+</tr>
+<tr>
+<td>Trip data</td>
+<td>Sharded PostgreSQL (by city + time)</td>
+</tr>
+<tr>
+<td>Location history</td>
+<td>Time-series DB (InfluxDB/TimescaleDB)</td>
+</tr>
+<tr>
+<td>Payments</td>
+<td>Separate service, strong consistency</td>
+</tr>
+<tr>
+<td>Maps/Routing</td>
+<td>Distributed routing engine per region</td>
+</tr>
+</tbody></table></div>
+<div class="table-wrapper"><table>
+<thead><tr>
+<th>Trade-off</th>
+<th>Decision</th>
+</tr></thead><tbody>
+<tr>
+<td>GPS accuracy vs battery</td>
+<td>Adaptive frequency (lower when idle)</td>
+</tr>
+<tr>
+<td>Match speed vs quality</td>
+<td>Greedy (fast) vs batch (optimal)</td>
+</tr>
+<tr>
+<td>Location freshness vs load</td>
+<td>4-second interval (balanced)</td>
+</tr>
+<tr>
+<td>Surge aggressiveness</td>
+<td>Balance driver incentive vs rider price</td>
+</tr>
+<tr>
+<td>ETA accuracy vs compute</td>
+<td>Pre-computed popular routes + live adjustments</td>
+</tr>
+<tr>
+<td>Consistency (payments)</td>
+<td>Strong consistency, at-most-once charges</td>
+</tr>
+</tbody></table></div>
+    </div>
+    <script>
+        function toggleTheme(){const b=document.body;if(b.getAttribute('data-theme')==='dark'){b.removeAttribute('data-theme');localStorage.setItem('theme','light')}else{b.setAttribute('data-theme','dark');localStorage.setItem('theme','dark')}}
+        if(localStorage.getItem('theme')==='dark'||(!localStorage.getItem('theme')&&window.matchMedia('(prefers-color-scheme:dark)').matches))document.body.setAttribute('data-theme','dark');
+    </script>
+</body>
+</html>
