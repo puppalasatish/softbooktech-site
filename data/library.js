@@ -1561,22 +1561,22 @@ window.SB_LIBRARY={
  "repos": [
   {
    "title": "LLM From Scratch",
-   "desc": "Build a large language model from scratch: tokenization, embeddings, attention, transformers, training and inference.",
+   "desc": "A GPT built from scratch in 10 chapters: BPE tokenizer, RoPE, attention, training, KV cache (5.3× faster), LoRA and int8/int4 quantization. 73 tests.",
    "url": "https://github.com/puppalasatish/LLM_From_Scratch"
   },
   {
    "title": "GenAI Applied",
-   "desc": "Generative AI in practice: prompting, agents, tool use and harness design, with hands-on projects.",
+   "desc": "13 runnable GenAI projects: structured output, tool calling, RAG, MCP server, multi-agent, human-in-the-loop, evals, FastAPI streaming, text-to-SQL. 201 offline tests.",
    "url": "https://github.com/puppalasatish/GenAI_Applied"
   },
   {
    "title": "Engineering Fundamentals",
-   "desc": "DSA, low- and high-level design, C/C++ and systems fundamentals — memory, processes, threads, concurrency.",
+   "desc": "150+ DSA problems in C++, 22 design patterns and 10 LLD case studies in Java, 12 system designs, my HLD/LLD visual guides, C++ core and concurrency.",
    "url": "https://github.com/puppalasatish/Engineering_Fundamentals"
   },
   {
    "title": "Cloud Foundations",
-   "desc": "Microservices, core cloud concepts, Docker and Kubernetes.",
+   "desc": "A three-service FastAPI system with saga, outbox and circuit breakers, plus Docker, Kustomize, Helm, Terraform and cloud notes.",
    "url": "https://github.com/puppalasatish/Cloud_Foundations"
   },
   {
